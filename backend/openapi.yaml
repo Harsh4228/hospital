@@ -1,0 +1,891 @@
+openapi: 3.1.0
+info:
+  title: Hospita API
+  version: 1.0.0
+  description: |
+    The contract between the Hospita web app and the API. The web app writes its own types to match this file.
+
+    **Auth.** The web app logs in with `POST /auth/login`; the API sets httpOnly cookies (`hs_access`, `hs_refresh`)
+    and the browser sends them on every call. Other clients send `Authorization: Bearer <accessToken>` and refresh
+    with the `refreshToken` from the login response.
+
+    **Errors.** Every error has the shape `{ code, message, details }`. `message` is safe to show to staff.
+
+    **Money** is in integer minor units (paise). **Rates** are in basis points (1800 = 18%). **Times** are UTC ISO-8601.
+
+    **Lists** take `page`, `pageSize` (max 100) and `search`, and return `{ data, meta: { page, pageSize, total } }`.
+servers:
+  - url: /api/v1
+security:
+  - cookieAuth: []
+  - bearerAuth: []
+
+tags:
+  - name: Auth
+  - name: Users
+  - name: Roles
+  - name: Settings
+  - name: Audit
+
+paths:
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Log in
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200':
+          description: Logged in. Sets the auth cookies.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Session' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401':
+          description: 'INVALID_CREDENTIALS, ACCOUNT_LOCKED or ACCOUNT_DISABLED'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Swap the refresh token for a new pair
+      description: Reads the `hs_refresh` cookie, or `refreshToken` in the body. The session's absolute end does not move.
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken: { type: string }
+      responses:
+        '200':
+          description: New tokens. Sets the auth cookies.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Session' }
+        '401':
+          description: SESSION_EXPIRED. Cookies are cleared.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Log out and end the session
+      security: []
+      responses:
+        '204': { description: Logged out. Cookies are cleared. }
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: The logged-in user, their permissions and hospital rules
+      description: Works while a password change is pending, so the app can send the user to change it.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /auth/change-password:
+    post:
+      tags: [Auth]
+      summary: Change your own password
+      description: Logs out every other device. Clears the pending password change.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string }
+                newPassword: { $ref: '#/components/schemas/NewPassword' }
+      responses:
+        '204': { description: Changed }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /users:
+    get:
+      tags: [Users]
+      summary: List staff login accounts
+      description: 'Permission: users.read'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+        - { name: roleId, in: query, schema: { type: string, format: uuid } }
+        - { name: isActive, in: query, schema: { type: string, enum: ['true', 'false'] } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/User' } }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Users]
+      summary: Create a staff login account
+      description: 'Permission: users.create. The user must change the temporary password at first login.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, fullName, roleId, temporaryPassword]
+              properties:
+                email: { type: string, format: email }
+                fullName: { type: string, maxLength: 120 }
+                phone: { type: [string, 'null'], maxLength: 20 }
+                roleId: { type: string, format: uuid }
+                temporaryPassword: { $ref: '#/components/schemas/NewPassword' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /users/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [Users]
+      summary: Get one user
+      description: 'Permission: users.read'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/User' }
+        '404': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [Users]
+      summary: Edit a user, change their role, or (de)activate them
+      description: |
+        Permission: users.update for details and role; users.deactivate for `isActive`.
+        422 CANNOT_CHANGE_SELF: you cannot deactivate yourself or change your own role.
+        422 LAST_ADMIN: the last active Admin cannot be deactivated or moved to another role.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: { type: string, format: email }
+                fullName: { type: string, maxLength: 120 }
+                phone: { type: [string, 'null'], maxLength: 20 }
+                roleId: { type: string, format: uuid }
+                isActive: { type: boolean }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/User' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /users/{id}/reset-password:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [Users]
+      summary: Set a temporary password for a user
+      description: 'Permission: users.reset_password. Unlocks the account and logs the user out everywhere.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [temporaryPassword]
+              properties:
+                temporaryPassword: { $ref: '#/components/schemas/NewPassword' }
+      responses:
+        '204': { description: Reset }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /roles:
+    get:
+      tags: [Roles]
+      summary: List roles with their permissions
+      description: 'Permission: roles.read'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Role' } }
+
+  /roles/{id}/permissions:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    put:
+      tags: [Roles]
+      summary: Replace the permissions of a role
+      description: 'Permission: roles.update. 422 SYSTEM_ROLE_LOCKED for Admin.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [permissions]
+              properties:
+                permissions: { type: array, items: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Role' }
+        '400': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /permissions:
+    get:
+      tags: [Roles]
+      summary: The permission catalog
+      description: 'Permission: roles.read'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        key: { type: string, example: settings.read }
+                        module: { type: string, example: settings }
+                        description: { type: string }
+
+  /settings/hospital:
+    get:
+      tags: [Settings]
+      summary: The hospital profile
+      description: Any logged-in user. Used on every print.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Hospital' }
+    put:
+      tags: [Settings]
+      summary: Update the hospital profile
+      description: 'Permission: settings.hospital.update'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HospitalInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Hospital' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+
+  /settings/departments:
+    get:
+      tags: [Settings]
+      summary: List departments
+      description: 'Permission: settings.read'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+        - { name: kind, in: query, schema: { $ref: '#/components/schemas/DepartmentKind' } }
+        - { name: isActive, in: query, schema: { type: string, enum: ['true', 'false'] } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/Department' } }
+    post:
+      tags: [Settings]
+      summary: Create a department
+      description: 'Permission: settings.masters.manage. 409 if the code is taken.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DepartmentInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Department' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /settings/departments/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    patch:
+      tags: [Settings]
+      summary: Edit or (de)activate a department
+      description: 'Permission: settings.masters.manage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/DepartmentInput'
+                - type: object
+                  properties:
+                    isActive: { type: boolean }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Department' }
+
+  /settings/taxes:
+    get:
+      tags: [Settings]
+      summary: List taxes (not paginated; there are few)
+      description: 'Permission: settings.read'
+      parameters:
+        - { name: isActive, in: query, schema: { type: string, enum: ['true', 'false'] } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Tax' } }
+    post:
+      tags: [Settings]
+      summary: Create a tax
+      description: 'Permission: settings.masters.manage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaxInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Tax' }
+
+  /settings/taxes/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    patch:
+      tags: [Settings]
+      summary: Edit or (de)activate a tax
+      description: 'Permission: settings.masters.manage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/TaxInput'
+                - type: object
+                  properties:
+                    isActive: { type: boolean }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Tax' }
+
+  /settings/services:
+    get:
+      tags: [Settings]
+      summary: List services (the charge master)
+      description: 'Permission: settings.read'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+        - { name: category, in: query, schema: { $ref: '#/components/schemas/ServiceCategory' } }
+        - { name: departmentId, in: query, schema: { type: string, format: uuid } }
+        - { name: isActive, in: query, schema: { type: string, enum: ['true', 'false'] } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/Service' } }
+    post:
+      tags: [Settings]
+      summary: Create a service
+      description: 'Permission: settings.masters.manage. 422 INVALID_DEPARTMENT or INVALID_TAX.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ServiceInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Service' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /settings/services/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [Settings]
+      summary: Get one service
+      description: 'Permission: settings.read'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Service' }
+    patch:
+      tags: [Settings]
+      summary: Edit or (de)activate a service
+      description: 'Permission: settings.masters.manage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/ServiceInput'
+                - type: object
+                  properties:
+                    isActive: { type: boolean }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Service' }
+
+  /settings/id-formats:
+    get:
+      tags: [Settings]
+      summary: List ID formats with the next ID each will issue
+      description: 'Permission: settings.read'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/IdFormat' } }
+
+  /settings/id-formats/{key}:
+    parameters:
+      - { name: key, in: path, required: true, schema: { type: string, example: patient_mrn } }
+    patch:
+      tags: [Settings]
+      summary: Edit an ID format
+      description: 'Permission: settings.masters.manage. 422 ID_NUMBER_BACKWARDS if nextValue goes down.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                prefix: { type: string, pattern: '^[A-Za-z0-9]{1,10}$' }
+                includeYear: { type: boolean }
+                padding: { type: integer, minimum: 3, maximum: 10 }
+                resetYearly: { type: boolean }
+                nextValue: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/IdFormat' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /audit-logs:
+    get:
+      tags: [Audit]
+      summary: Search the audit log, newest first
+      description: 'Permission: audit.read'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+        - { name: userId, in: query, schema: { type: string, format: uuid } }
+        - { name: action, in: query, schema: { $ref: '#/components/schemas/AuditAction' } }
+        - { name: entity, in: query, schema: { type: string, example: user } }
+        - { name: entityId, in: query, schema: { type: string } }
+        - { name: patientId, in: query, schema: { type: string, format: uuid } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, description: Exclusive, schema: { type: string, format: date-time } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/AuditLog' } }
+
+components:
+  securitySchemes:
+    cookieAuth: { type: apiKey, in: cookie, name: hs_access }
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+
+  parameters:
+    id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+    pageSize: { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+    search: { name: search, in: query, schema: { type: string, maxLength: 100 } }
+
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ValidationError:
+      description: VALIDATION_ERROR; details lists each bad field
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    Error:
+      type: object
+      required: [code, message, details]
+      properties:
+        code: { type: string, example: VALIDATION_ERROR }
+        message: { type: string, example: Some fields are missing or invalid. }
+        details:
+          description: 'For VALIDATION_ERROR: [{ path, message }]. Otherwise varies or null.'
+
+    PageMeta:
+      type: object
+      properties:
+        meta:
+          type: object
+          properties:
+            page: { type: integer }
+            pageSize: { type: integer }
+            total: { type: integer }
+
+    NewPassword:
+      type: string
+      minLength: 10
+      maxLength: 128
+      description: At least one letter and one number.
+
+    Session:
+      type: object
+      properties:
+        accessToken: { type: string }
+        refreshToken: { type: string }
+        sessionExpiresAt: { type: string, format: date-time }
+
+    RoleRef:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        key: { type: string, example: nurse }
+        name: { type: string, example: Nurse }
+
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        hospitalId: { type: string, format: uuid }
+        branchId: { type: string, format: uuid }
+        email: { type: string, format: email }
+        fullName: { type: string }
+        phone: { type: [string, 'null'] }
+        roleId: { type: string, format: uuid }
+        role: { $ref: '#/components/schemas/RoleRef' }
+        isActive: { type: boolean }
+        mustChangePassword: { type: boolean }
+        lastLoginAt: { type: [string, 'null'], format: date-time }
+        lockedUntil: { type: [string, 'null'], format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    Me:
+      type: object
+      properties:
+        user: { $ref: '#/components/schemas/User' }
+        permissions: { type: array, items: { type: string } }
+        hospital:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+            timezone: { type: string, example: Asia/Kolkata }
+            currency: { type: string, example: INR }
+            country: { type: string, example: IN }
+            sessionIdleMinutes: { type: integer, example: 15 }
+
+    Role:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        key: { type: string }
+        name: { type: string }
+        description: { type: [string, 'null'] }
+        isSystem: { type: boolean }
+        permissions: { type: array, items: { type: string } }
+        activeUserCount: { type: integer }
+
+    HospitalInput:
+      type: object
+      required: [name, addressLine1, city, state, postalCode, country, phone, timezone, currency, sessionIdleMinutes]
+      properties:
+        name: { type: string }
+        legalName: { type: [string, 'null'] }
+        logoUrl: { type: [string, 'null'], format: uri }
+        addressLine1: { type: string }
+        addressLine2: { type: [string, 'null'] }
+        city: { type: string }
+        state: { type: string }
+        postalCode: { type: string }
+        country: { type: string, minLength: 2, maxLength: 2, example: IN }
+        phone: { type: string }
+        email: { type: [string, 'null'], format: email }
+        website: { type: [string, 'null'], format: uri }
+        taxNumber: { type: [string, 'null'], description: e.g. GSTIN }
+        registrationNumber: { type: [string, 'null'] }
+        timezone: { type: string, example: Asia/Kolkata }
+        currency: { type: string, minLength: 3, maxLength: 3, example: INR }
+        sessionIdleMinutes: { type: integer, minimum: 5, maximum: 120, description: Staff are logged out after this long without activity. }
+
+    Hospital:
+      allOf:
+        - $ref: '#/components/schemas/HospitalInput'
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            branch:
+              type: [object, 'null']
+              properties:
+                id: { type: string, format: uuid }
+                code: { type: string }
+                name: { type: string }
+            updatedAt: { type: string, format: date-time }
+
+    DepartmentKind:
+      type: string
+      enum: [CLINICAL, DIAGNOSTIC, SUPPORT, ADMINISTRATIVE]
+
+    DepartmentInput:
+      type: object
+      required: [code, name, kind]
+      properties:
+        code: { type: string, maxLength: 20, description: Stored uppercase }
+        name: { type: string, maxLength: 120 }
+        kind: { $ref: '#/components/schemas/DepartmentKind' }
+
+    Department:
+      allOf:
+        - $ref: '#/components/schemas/DepartmentInput'
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            isActive: { type: boolean }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+
+    TaxInput:
+      type: object
+      required: [name, rateBasisPoints]
+      properties:
+        name: { type: string, maxLength: 60, example: GST 18% }
+        rateBasisPoints: { type: integer, minimum: 0, maximum: 10000, example: 1800 }
+
+    Tax:
+      allOf:
+        - $ref: '#/components/schemas/TaxInput'
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            isActive: { type: boolean }
+
+    ServiceCategory:
+      type: string
+      enum: [CONSULTATION, PROCEDURE, ROOM, LAB_TEST, IMAGING, NURSING, OTHER]
+
+    ServiceInput:
+      type: object
+      required: [code, name, category, priceMinor]
+      properties:
+        code: { type: string, maxLength: 20 }
+        name: { type: string, maxLength: 120 }
+        category: { $ref: '#/components/schemas/ServiceCategory' }
+        departmentId: { type: [string, 'null'], format: uuid }
+        priceMinor: { type: integer, minimum: 0, description: 'Paise. ₹300.00 = 30000' }
+        taxId: { type: [string, 'null'], format: uuid }
+
+    Service:
+      allOf:
+        - $ref: '#/components/schemas/ServiceInput'
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            isActive: { type: boolean }
+            department:
+              type: [object, 'null']
+              properties:
+                id: { type: string, format: uuid }
+                name: { type: string }
+            tax:
+              type: [object, 'null']
+              properties:
+                id: { type: string, format: uuid }
+                name: { type: string }
+                rateBasisPoints: { type: integer }
+
+    IdFormat:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        key: { type: string, example: patient_mrn }
+        label: { type: string, example: Patient MRN }
+        prefix: { type: string, example: MRN }
+        includeYear: { type: boolean }
+        padding: { type: integer }
+        resetYearly: { type: boolean }
+        nextValue: { type: integer }
+        currentYear: { type: [integer, 'null'] }
+        nextId: { type: string, example: MRN-2026-000001, description: Preview; present in the list response }
+
+    AuditAction:
+      type: string
+      enum: [read, create, update, delete, deactivate, reactivate, login, login_failed, logout, password_change, password_reset, permissions_change]
+
+    AuditLog:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        occurredAt: { type: string, format: date-time }
+        userId: { type: [string, 'null'], format: uuid }
+        userName: { type: [string, 'null'] }
+        action: { $ref: '#/components/schemas/AuditAction' }
+        entity: { type: string, example: user }
+        entityId: { type: [string, 'null'] }
+        patientId: { type: [string, 'null'], format: uuid }
+        summary: { type: [string, 'null'] }
+        changes:
+          type: [object, 'null']
+          description: '{ field: { from, to } }'
+        ip: { type: [string, 'null'] }
+        userAgent: { type: [string, 'null'] }
+        requestId: { type: [string, 'null'] }

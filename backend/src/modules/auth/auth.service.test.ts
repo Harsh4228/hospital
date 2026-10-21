@@ -1,0 +1,177 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { mockDbModule } from '../../test/mock-db.ts';
+import { makeCtx } from '../../test/context.ts';
+
+vi.mock('../../database/client.ts', () => mockDbModule());
+vi.mock('../../audit/index.ts', () => ({ auditService: { record: vi.fn() }, diffChanges: vi.fn() }));
+vi.mock('../settings/index.ts', () => ({ settingsService: { getHospitalSummary: vi.fn() } }));
+vi.mock('./auth.repository.ts', () => ({
+  authRepository: {
+    findUserForLogin: vi.fn(),
+    findUserWithHash: vi.fn(),
+    findUser: vi.fn(),
+    updateUser: vi.fn(),
+    createRefreshToken: vi.fn(),
+    findRefreshToken: vi.fn(),
+    revokeRefreshToken: vi.fn(),
+    revokeFamily: vi.fn(),
+    revokeAllForUser: vi.fn(),
+  },
+}));
+vi.mock('./passwords.ts', () => ({
+  verifyPassword: vi.fn(),
+  hashPassword: vi.fn(async () => 'new-hash'),
+}));
+
+const { authService } = await import('./auth.service.ts');
+const { authRepository: repo } = await import('./auth.repository.ts');
+const { verifyPassword } = await import('./passwords.ts');
+const { auditService } = await import('../../audit/index.ts');
+
+const ctx = { requestId: 'r1', ip: '127.0.0.1', userAgent: 'vitest', user: null };
+
+function user(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'u1',
+    hospitalId: 'h1',
+    branchId: 'b1',
+    email: 'nurse@hospita.local',
+    fullName: 'Priya Nair',
+    passwordHash: 'hash',
+    failedLoginCount: 0,
+    lockedUntil: null,
+    isActive: true,
+    role: { id: 'r1', key: 'nurse', name: 'Nurse' },
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  vi.mocked(repo.updateUser).mockResolvedValue({} as never);
+  vi.mocked(repo.createRefreshToken).mockResolvedValue({} as never);
+});
+
+describe('authService.login', () => {
+  it('rejects an unknown email with the same error as a wrong password', async () => {
+    vi.mocked(repo.findUserForLogin).mockResolvedValue(null);
+    vi.mocked(verifyPassword).mockResolvedValue(false);
+
+    await expect(authService.login(ctx, { email: 'nobody@x.in', password: 'x' })).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
+    expect(verifyPassword).toHaveBeenCalledWith('x', null);
+    expect(auditService.record).toHaveBeenCalledWith(ctx, expect.objectContaining({ action: 'login_failed' }));
+  });
+
+  it('counts a wrong password and locks the account at the limit', async () => {
+    vi.mocked(repo.findUserForLogin).mockResolvedValue(user({ failedLoginCount: 4 }) as never);
+    vi.mocked(verifyPassword).mockResolvedValue(false);
+
+    await expect(authService.login(ctx, { email: 'nurse@hospita.local', password: 'wrong' })).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
+    const update = vi.mocked(repo.updateUser).mock.calls[0]![1];
+    expect(update.failedLoginCount).toBe(0);
+    expect(update.lockedUntil).toBeInstanceOf(Date);
+  });
+
+  it('refuses a locked account even with the right password', async () => {
+    vi.mocked(repo.findUserForLogin).mockResolvedValue(user({ lockedUntil: new Date(Date.now() + 60_000) }) as never);
+    vi.mocked(verifyPassword).mockResolvedValue(true);
+
+    await expect(authService.login(ctx, { email: 'nurse@hospita.local', password: 'right' })).rejects.toMatchObject({ code: 'ACCOUNT_LOCKED' });
+    expect(repo.createRefreshToken).not.toHaveBeenCalled();
+  });
+
+  it('refuses a deactivated account', async () => {
+    vi.mocked(repo.findUserForLogin).mockResolvedValue(user({ isActive: false }) as never);
+    vi.mocked(verifyPassword).mockResolvedValue(true);
+
+    await expect(authService.login(ctx, { email: 'nurse@hospita.local', password: 'right' })).rejects.toMatchObject({ code: 'ACCOUNT_DISABLED' });
+  });
+
+  it('issues tokens, resets the failure count and audits the login', async () => {
+    vi.mocked(repo.findUserForLogin).mockResolvedValue(user({ failedLoginCount: 2 }) as never);
+    vi.mocked(verifyPassword).mockResolvedValue(true);
+
+    const session = await authService.login(ctx, { email: 'nurse@hospita.local', password: 'right' });
+
+    expect(session.accessToken).toEqual(expect.any(String));
+    expect(session.refreshToken).toEqual(expect.any(String));
+    expect(vi.mocked(repo.updateUser).mock.calls[0]![1]).toMatchObject({ failedLoginCount: 0, lockedUntil: null });
+    // Only the hash of the refresh token is stored.
+    const stored = vi.mocked(repo.createRefreshToken).mock.calls[0]![0];
+    expect(stored.tokenHash).not.toBe(session.refreshToken);
+    expect(auditService.record).toHaveBeenCalledWith(ctx, expect.objectContaining({ action: 'login' }), expect.anything());
+  });
+});
+
+describe('authService.refresh', () => {
+  const stored = (overrides: Record<string, unknown> = {}) => ({
+    id: 't1',
+    userId: 'u1',
+    familyId: 'f1',
+    expiresAt: new Date(Date.now() + 3_600_000),
+    revokedAt: null,
+    ...overrides,
+  });
+
+  it('rotates a valid token and keeps the session end', async () => {
+    const token = stored();
+    vi.mocked(repo.findRefreshToken).mockResolvedValue(token as never);
+    vi.mocked(repo.findUserWithHash).mockResolvedValue(user() as never);
+
+    const session = await authService.refresh(ctx, 'raw-token');
+
+    expect(repo.revokeRefreshToken).toHaveBeenCalledWith('t1', expect.anything());
+    expect(session.sessionExpiresAt).toEqual(token.expiresAt);
+    expect(vi.mocked(repo.createRefreshToken).mock.calls[0]![0]).toMatchObject({ familyId: 'f1', expiresAt: token.expiresAt });
+  });
+
+  it('ends the whole session when an old token is reused', async () => {
+    vi.mocked(repo.findRefreshToken).mockResolvedValue(stored({ revokedAt: new Date(Date.now() - 5 * 60_000) }) as never);
+
+    await expect(authService.refresh(ctx, 'raw-token')).rejects.toMatchObject({ code: 'SESSION_EXPIRED' });
+    expect(repo.revokeFamily).toHaveBeenCalledWith('f1');
+    expect(repo.createRefreshToken).not.toHaveBeenCalled();
+  });
+
+  it('allows a token revoked seconds ago, for two tabs refreshing at once', async () => {
+    vi.mocked(repo.findRefreshToken).mockResolvedValue(stored({ revokedAt: new Date(Date.now() - 2_000) }) as never);
+    vi.mocked(repo.findUserWithHash).mockResolvedValue(user() as never);
+
+    await expect(authService.refresh(ctx, 'raw-token')).resolves.toMatchObject({ accessToken: expect.any(String) });
+    expect(repo.revokeFamily).not.toHaveBeenCalled();
+  });
+
+  it('rejects an expired session', async () => {
+    vi.mocked(repo.findRefreshToken).mockResolvedValue(stored({ expiresAt: new Date(Date.now() - 1) }) as never);
+    await expect(authService.refresh(ctx, 'raw-token')).rejects.toMatchObject({ code: 'SESSION_EXPIRED' });
+  });
+
+  it('rejects when the user was deactivated', async () => {
+    vi.mocked(repo.findRefreshToken).mockResolvedValue(stored() as never);
+    vi.mocked(repo.findUserWithHash).mockResolvedValue(user({ isActive: false }) as never);
+
+    await expect(authService.refresh(ctx, 'raw-token')).rejects.toMatchObject({ code: 'SESSION_EXPIRED' });
+    expect(repo.revokeFamily).toHaveBeenCalledWith('f1');
+  });
+});
+
+describe('authService.changePassword', () => {
+  it('rejects a wrong current password', async () => {
+    vi.mocked(repo.findUserWithHash).mockResolvedValue(user() as never);
+    vi.mocked(verifyPassword).mockResolvedValue(false);
+
+    await expect(
+      authService.changePassword(makeCtx(), { currentPassword: 'wrong', newPassword: 'NewPassword1' }, undefined),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('saves the new password and logs out other devices only', async () => {
+    vi.mocked(repo.findUserWithHash).mockResolvedValue(user() as never);
+    vi.mocked(verifyPassword).mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    vi.mocked(repo.findRefreshToken).mockResolvedValue({ familyId: 'current-family' } as never);
+
+    await authService.changePassword(makeCtx(), { currentPassword: 'old', newPassword: 'NewPassword1' }, 'raw-token');
+
+    expect(vi.mocked(repo.updateUser).mock.calls[0]![1]).toMatchObject({ passwordHash: 'new-hash', mustChangePassword: false });
+    expect(repo.revokeAllForUser).toHaveBeenCalledWith('u1', 'current-family', expect.anything());
+  });
+});

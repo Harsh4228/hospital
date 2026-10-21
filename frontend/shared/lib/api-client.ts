@@ -1,0 +1,99 @@
+// The one place the web app talks to the API. Feature api/ files call apiRequest; components
+// never fetch directly. Requests go to this app's /api, which forwards to the Express API.
+
+export interface ApiErrorBody {
+  code: string;
+  message: string;
+  details: unknown;
+}
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly details: unknown;
+
+  constructor(status: number, body: ApiErrorBody) {
+    super(body.message);
+    this.status = status;
+    this.code = body.code;
+    this.details = body.details;
+  }
+
+  // Field errors from VALIDATION_ERROR (and some 400s), keyed by field path.
+  fieldErrors(): Record<string, string> {
+    if (!Array.isArray(this.details)) return {};
+    return Object.fromEntries(
+      this.details
+        .filter((d): d is { path: string; message: string } => typeof d?.path === "string")
+        .map((d) => [d.path, d.message]),
+    );
+  }
+}
+
+export interface Page<T> {
+  data: T[];
+  meta: { page: number; pageSize: number; total: number };
+}
+
+type Query = Record<string, string | number | boolean | null | undefined>;
+
+interface RequestOptions {
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  query?: Query;
+  body?: unknown;
+}
+
+const API_BASE = "/api/v1";
+
+// Several requests can hit an expired access token at once; they share one refresh.
+let refreshing: Promise<boolean> | null = null;
+
+function refreshSession(): Promise<boolean> {
+  refreshing ??= fetch(`${API_BASE}/auth/refresh`, { method: "POST", credentials: "same-origin" })
+    .then((res) => res.ok)
+    .catch(() => false)
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
+function buildUrl(path: string, query?: Query) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null && value !== "") params.set(key, String(value));
+  }
+  const qs = params.toString();
+  return `${API_BASE}${path}${qs ? `?${qs}` : ""}`;
+}
+
+async function send(path: string, { method = "GET", query, body }: RequestOptions) {
+  return fetch(buildUrl(path, query), {
+    method,
+    credentials: "same-origin",
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+const AUTH_PATHS_WITHOUT_REFRESH = ["/auth/login", "/auth/refresh", "/auth/logout"];
+
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  let res = await send(path, options);
+
+  if (res.status === 401 && !AUTH_PATHS_WITHOUT_REFRESH.includes(path) && (await refreshSession())) {
+    res = await send(path, options);
+  }
+
+  if (res.status === 204) return undefined as T;
+
+  const payload = await res.json().catch(() => null);
+  if (!res.ok) {
+    const body: ApiErrorBody =
+      payload && typeof payload.code === "string"
+        ? payload
+        : { code: "NETWORK_ERROR", message: "The server could not be reached. Check your connection and try again.", details: null };
+    throw new ApiError(res.status, body);
+  }
+  return payload as T;
+}

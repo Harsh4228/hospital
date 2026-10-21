@@ -1,0 +1,221 @@
+import { auditService, diffChanges } from '../../audit/index.ts';
+import { businessRule, notFound } from '../../common/errors.ts';
+import { toPage } from '../../common/pagination.ts';
+import type { AuthedContext } from '../../common/request-context.ts';
+import { prisma, type Db } from '../../database/client.ts';
+import { formatId, ID_SEQUENCES, isIdSequenceKey, yearIn, type IdSequenceKey } from './id-formats.ts';
+import { settingsRepository as repo } from './settings.repository.ts';
+import type {
+  CreateDepartmentInput,
+  CreateServiceInput,
+  CreateTaxInput,
+  ListDepartmentsQuery,
+  ListServicesQuery,
+  ListTaxesQuery,
+  UpdateDepartmentInput,
+  UpdateHospitalInput,
+  UpdateIdFormatInput,
+  UpdateServiceInput,
+  UpdateTaxInput,
+} from './settings.schemas.ts';
+
+const HOSPITAL_FIELDS = [
+  'name', 'legalName', 'logoUrl', 'addressLine1', 'addressLine2', 'city', 'state', 'postalCode', 'country',
+  'phone', 'email', 'website', 'taxNumber', 'registrationNumber', 'timezone', 'currency', 'sessionIdleMinutes',
+] as const;
+const DEPARTMENT_FIELDS = ['code', 'name', 'kind', 'isActive'] as const;
+const TAX_FIELDS = ['name', 'rateBasisPoints', 'isActive'] as const;
+const SERVICE_FIELDS = ['code', 'name', 'category', 'departmentId', 'priceMinor', 'taxId', 'isActive'] as const;
+const ID_FORMAT_FIELDS = ['prefix', 'includeYear', 'padding', 'resetYearly', 'nextValue'] as const;
+
+function stamp(ctx: AuthedContext) {
+  return { hospitalId: ctx.user.hospitalId, createdBy: ctx.user.id, updatedBy: ctx.user.id };
+}
+
+function activityAction(before: { isActive: boolean }, after: { isActive: boolean }) {
+  if (before.isActive === after.isActive) return 'update' as const;
+  return after.isActive ? ('reactivate' as const) : ('deactivate' as const);
+}
+
+async function hospitalOrThrow(ctx: AuthedContext, db: Db = prisma) {
+  const hospital = await repo.findHospital(ctx.user.hospitalId, db);
+  if (!hospital) throw notFound('Hospital');
+  return hospital;
+}
+
+async function assertDepartmentInBranch(ctx: AuthedContext, departmentId: string | null | undefined, db: Db) {
+  if (!departmentId) return;
+  const department = await repo.findDepartment(ctx.user.branchId, departmentId, db);
+  if (!department) throw businessRule('INVALID_DEPARTMENT', 'Choose a department from this branch.');
+}
+
+async function assertActiveTax(ctx: AuthedContext, taxId: string | null | undefined, db: Db) {
+  if (!taxId) return;
+  const tax = await repo.findTax(ctx.user.hospitalId, taxId, db);
+  if (!tax || !tax.isActive) throw businessRule('INVALID_TAX', 'Choose an active tax.');
+}
+
+export const settingsService = {
+  // ---- Hospital profile ----
+
+  async getHospital(ctx: AuthedContext) {
+    const hospital = await hospitalOrThrow(ctx);
+    const branch = await repo.findBranch(ctx.user.branchId);
+    return { ...hospital, branch: branch ? { id: branch.id, code: branch.code, name: branch.name } : null };
+  },
+
+  async updateHospital(ctx: AuthedContext, input: UpdateHospitalInput) {
+    return prisma.$transaction(async (tx) => {
+      const before = await hospitalOrThrow(ctx, tx);
+      const after = await repo.updateHospital(before.id, { ...input, updatedBy: ctx.user.id }, tx);
+      const changes = diffChanges(before, after, HOSPITAL_FIELDS);
+      if (changes) {
+        await auditService.record(ctx, { action: 'update', entity: 'hospital', entityId: after.id, summary: 'Updated hospital profile', changes }, tx);
+      }
+      return after;
+    });
+  },
+
+  // What other modules need about the hospital (prints, session rules, local time).
+  async getHospitalSummary(hospitalId: string) {
+    const hospital = await repo.findHospital(hospitalId);
+    if (!hospital) throw notFound('Hospital');
+    const { id, name, timezone, currency, sessionIdleMinutes, country } = hospital;
+    return { id, name, timezone, currency, sessionIdleMinutes, country };
+  },
+
+  // ---- Departments ----
+
+  async listDepartments(ctx: AuthedContext, query: ListDepartmentsQuery) {
+    const { rows, total } = await repo.listDepartments(ctx.user.branchId, query);
+    return toPage(rows, total, query);
+  },
+
+  async createDepartment(ctx: AuthedContext, input: CreateDepartmentInput) {
+    return prisma.$transaction(async (tx) => {
+      const department = await repo.createDepartment({ ...input, ...stamp(ctx), branchId: ctx.user.branchId }, tx);
+      await auditService.record(ctx, { action: 'create', entity: 'department', entityId: department.id, summary: `Created department ${department.name}` }, tx);
+      return department;
+    });
+  },
+
+  async updateDepartment(ctx: AuthedContext, id: string, input: UpdateDepartmentInput) {
+    return prisma.$transaction(async (tx) => {
+      const before = await repo.findDepartment(ctx.user.branchId, id, tx);
+      if (!before) throw notFound('Department');
+      const after = await repo.updateDepartment(id, { ...input, updatedBy: ctx.user.id }, tx);
+      const changes = diffChanges(before, after, DEPARTMENT_FIELDS);
+      if (changes) {
+        await auditService.record(ctx, { action: activityAction(before, after), entity: 'department', entityId: id, summary: `Updated department ${after.name}`, changes }, tx);
+      }
+      return after;
+    });
+  },
+
+  // ---- Taxes ----
+
+  async listTaxes(ctx: AuthedContext, query: ListTaxesQuery) {
+    return { data: await repo.listTaxes(ctx.user.hospitalId, query) };
+  },
+
+  async createTax(ctx: AuthedContext, input: CreateTaxInput) {
+    return prisma.$transaction(async (tx) => {
+      const tax = await repo.createTax({ ...input, ...stamp(ctx) }, tx);
+      await auditService.record(ctx, { action: 'create', entity: 'tax', entityId: tax.id, summary: `Created tax ${tax.name}` }, tx);
+      return tax;
+    });
+  },
+
+  async updateTax(ctx: AuthedContext, id: string, input: UpdateTaxInput) {
+    return prisma.$transaction(async (tx) => {
+      const before = await repo.findTax(ctx.user.hospitalId, id, tx);
+      if (!before) throw notFound('Tax');
+      const after = await repo.updateTax(id, { ...input, updatedBy: ctx.user.id }, tx);
+      const changes = diffChanges(before, after, TAX_FIELDS);
+      if (changes) {
+        await auditService.record(ctx, { action: activityAction(before, after), entity: 'tax', entityId: id, summary: `Updated tax ${after.name}`, changes }, tx);
+      }
+      return after;
+    });
+  },
+
+  // ---- Services (charge master) ----
+
+  async listServices(ctx: AuthedContext, query: ListServicesQuery) {
+    const { rows, total } = await repo.listServices(ctx.user.branchId, query);
+    return toPage(rows, total, query);
+  },
+
+  async getService(ctx: AuthedContext, id: string) {
+    const service = await repo.findService(ctx.user.branchId, id);
+    if (!service) throw notFound('Service');
+    return service;
+  },
+
+  async createService(ctx: AuthedContext, input: CreateServiceInput) {
+    return prisma.$transaction(async (tx) => {
+      await assertDepartmentInBranch(ctx, input.departmentId, tx);
+      await assertActiveTax(ctx, input.taxId, tx);
+      const service = await repo.createService({ ...input, ...stamp(ctx), branchId: ctx.user.branchId }, tx);
+      await auditService.record(ctx, { action: 'create', entity: 'service', entityId: service.id, summary: `Created service ${service.name}` }, tx);
+      return service;
+    });
+  },
+
+  async updateService(ctx: AuthedContext, id: string, input: UpdateServiceInput) {
+    return prisma.$transaction(async (tx) => {
+      const before = await repo.findService(ctx.user.branchId, id, tx);
+      if (!before) throw notFound('Service');
+      await assertDepartmentInBranch(ctx, input.departmentId, tx);
+      if (input.taxId !== undefined && input.taxId !== before.taxId) await assertActiveTax(ctx, input.taxId, tx);
+      const after = await repo.updateService(id, { ...input, updatedBy: ctx.user.id }, tx);
+      const changes = diffChanges(before, after, SERVICE_FIELDS);
+      if (changes) {
+        await auditService.record(ctx, { action: activityAction(before, after), entity: 'service', entityId: id, summary: `Updated service ${after.name}`, changes }, tx);
+      }
+      return after;
+    });
+  },
+
+  // ---- ID formats ----
+
+  async listIdFormats(ctx: AuthedContext) {
+    const hospital = await hospitalOrThrow(ctx);
+    const year = yearIn(hospital.timezone);
+    const rows = await repo.listIdSequences(ctx.user.branchId);
+    return {
+      data: rows.map((row) => {
+        const restarts = row.resetYearly && row.currentYear !== year;
+        return { ...row, nextId: formatId(row, restarts ? 1 : row.nextValue, year) };
+      }),
+    };
+  },
+
+  async updateIdFormat(ctx: AuthedContext, key: string, input: UpdateIdFormatInput) {
+    if (!isIdSequenceKey(key)) throw notFound('ID format');
+    return prisma.$transaction(async (tx) => {
+      const before = await repo.findIdSequence(ctx.user.branchId, key, tx);
+      if (!before) throw notFound('ID format');
+      if (input.nextValue !== undefined && input.nextValue < before.nextValue) {
+        throw businessRule('ID_NUMBER_BACKWARDS', `The next number cannot go below ${before.nextValue}, or IDs already issued would repeat.`);
+      }
+      const after = await repo.updateIdSequence(before.id, { ...input, updatedBy: ctx.user.id }, tx);
+      const changes = diffChanges(before, after, ID_FORMAT_FIELDS);
+      if (changes) {
+        await auditService.record(ctx, { action: 'update', entity: 'id_format', entityId: key, summary: `Updated ${ID_SEQUENCES[key].label} format`, changes }, tx);
+      }
+      return after;
+    });
+  },
+
+  // For other modules: the next human-readable ID, e.g. MRN-2026-000124.
+  // Call it inside the same transaction that saves the record, so a rolled-back save does not
+  // burn a number.
+  async nextId(ctx: AuthedContext, key: IdSequenceKey, db: Db) {
+    const hospital = await hospitalOrThrow(ctx, db);
+    const year = yearIn(hospital.timezone);
+    const row = await repo.takeNextValue(ctx.user.branchId, key, year, db);
+    if (!row) throw businessRule('ID_FORMAT_MISSING', `No ID format is set up for ${ID_SEQUENCES[key].label}. Ask an admin to add it in Settings.`);
+    return formatId({ prefix: row.prefix, includeYear: row.include_year, padding: row.padding }, Number(row.value), year);
+  },
+};

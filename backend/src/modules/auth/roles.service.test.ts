@@ -1,0 +1,48 @@
+import { describe, expect, it, vi } from 'vitest';
+import { makeCtx } from '../../test/context.ts';
+import { mockDbModule } from '../../test/mock-db.ts';
+
+vi.mock('../../database/client.ts', () => mockDbModule());
+vi.mock('../../audit/index.ts', () => ({ auditService: { record: vi.fn() } }));
+vi.mock('./auth.repository.ts', () => ({
+  authRepository: { findRole: vi.fn(), replaceRolePermissions: vi.fn() },
+}));
+
+const { rolesService } = await import('./roles.service.ts');
+const { authRepository: repo } = await import('./auth.repository.ts');
+const { auditService } = await import('../../audit/index.ts');
+
+const ctx = makeCtx(['roles.update']);
+
+describe('rolesService.updatePermissions', () => {
+  it('rejects permissions that are not in the catalog', async () => {
+    await expect(rolesService.updatePermissions(ctx, 'r1', ['users.read', 'made.up'])).rejects.toMatchObject({
+      status: 400,
+      details: { unknown: ['made.up'] },
+    });
+  });
+
+  it('never edits a system role', async () => {
+    vi.mocked(repo.findRole).mockResolvedValue({ id: 'r1', name: 'Admin', isSystem: true, permissions: [] } as never);
+    await expect(rolesService.updatePermissions(ctx, 'r1', ['users.read'])).rejects.toMatchObject({ code: 'SYSTEM_ROLE_LOCKED' });
+  });
+
+  it('replaces the permissions and audits the change', async () => {
+    vi.mocked(repo.findRole).mockResolvedValue({
+      id: 'r1',
+      name: 'Nurse',
+      isSystem: false,
+      permissions: [{ permissionKey: 'settings.read' }],
+    } as never);
+
+    const role = await rolesService.updatePermissions(ctx, 'r1', ['users.read', 'users.read']);
+
+    expect(role.permissions).toEqual(['users.read']);
+    expect(repo.replaceRolePermissions).toHaveBeenCalledWith('r1', ['users.read'], ctx.user.id, expect.anything());
+    expect(auditService.record).toHaveBeenCalledWith(
+      ctx,
+      expect.objectContaining({ action: 'permissions_change', changes: { permissions: { from: ['settings.read'], to: ['users.read'] } } }),
+      expect.anything(),
+    );
+  });
+});

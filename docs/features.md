@@ -1,0 +1,279 @@
+# Hospita feature list
+
+v1 (the first version) needs about 12 modules to run a small to mid-size hospital day to day: patients, appointments, staff, OPD, IPD, wards and beds, pharmacy, lab, billing, basic inventory, reports, and roles and access.
+
+- **v1**: must-have for the first version. Without it, staff fall back to paper for that task.
+- **Later**: valuable, but the hospital can operate without it at launch. Do not build Later items unless asked.
+
+Assumes a single hospital (one branch) and a staff web app; a patient portal comes later. Design for multi-branch and country compliance from day one (`branch_id` on every table), but don't build them yet.
+
+## Module map
+
+Same name on both sides: `frontend/features/<module>` and `backend/src/modules/<module>`.
+
+| Module | Folder name | Owns these tables | Build phase |
+|---|---|---|---|
+| Roles and access | `auth` | users, roles, permissions | 1 |
+| Admin and settings | `settings` | hospital, branches, departments, services | 1 |
+| Audit | `audit` (backend `src/audit`) | audit_log | 1 |
+| Patients | `patients` | patients, documents, vitals | 2 |
+| Doctors and staff | `staff` | staff, schedules | 2 |
+| Appointments | `appointments` | appointments, queue tokens | 3 |
+| OPD | `opd` | visits, prescriptions | 3 |
+| Billing | `billing` | bills, bill items, payments, deposits | 3 |
+| Lab | `lab` | tests, orders, samples, results | 4 |
+| Pharmacy | `pharmacy` | medicines, batches, sales, purchases | 4 |
+| Wards and beds | `beds` | wards, rooms, beds | 5 |
+| IPD | `ipd` | admissions, notes, med charts, discharges | 5 |
+| Emergency and nursing | `emergency` | emergency cases, triage, nurse tasks | 5 |
+| Inventory | `inventory` | items, stock, indents, suppliers | 6 |
+| Reports | `reports` | none (reads via other modules' services or read views) | 6 |
+| Notifications | `notifications` | notifications, templates | 6 |
+
+## Build order
+
+1. **Foundation**: login, roles and permissions, hospital settings, master data (departments, services, prices), audit log.
+2. **Patients and staff**: patient registration and search, staff profiles, doctor schedules.
+3. **OPD flow**: appointments and queue, consultation and e-prescription, OPD billing. A clinic can go live after this phase.
+4. **Lab and pharmacy**: test orders and reports, medicine stock and dispensing, linked to OPD.
+5. **IPD flow**: wards and bed board, admission, rounds and nursing notes, running bill, discharge summary, final bill. The hospital can go live end to end after this phase.
+6. **Store and reports**: central inventory, daily reports, collections and occupancy.
+7. **Later additions**: insurance/TPA, OT and ICU, patient portal and SMS/WhatsApp, HR and payroll, radiology/PACS, integrations, multi-branch.
+
+---
+
+## 1. Patient registration and records (`patients`)
+
+Every other module hangs off the patient record, so this is built first.
+
+| Feature | Priority | Main users |
+|---|---|---|
+| Register new patient (name, age/DOB, gender, phone, address, ID proof, emergency contact) | v1 | Front desk |
+| Unique patient ID (UHID / MRN) with printable card or barcode | v1 | Front desk |
+| Search patient by name, phone, or ID; duplicate check | v1 | All staff |
+| Medical history: allergies, chronic conditions, past surgeries, blood group | v1 | Doctors, nurses |
+| Visit history (all OPD, IPD, lab, pharmacy events on one timeline) | v1 | Doctors |
+| Vitals recording (BP, pulse, temperature, weight, SpO2) | v1 | Nurses |
+| Upload documents (old reports, scans, consent forms) | v1 | Front desk, doctors |
+| Consent forms (e-sign or scanned) | Later | Front desk |
+| Family / guardian linking | Later | Front desk |
+| Merge duplicate records | Later | Admin |
+| National health ID link (e.g. ABHA in India) | Later | Front desk |
+
+## 2. Appointments and scheduling (`appointments`)
+
+| Feature | Priority | Main users |
+|---|---|---|
+| Book appointment by doctor, department, date and time slot | v1 | Front desk |
+| Doctor availability and slot setup (working hours, slot length, leave) | v1 | Admin, doctors |
+| Walk-in token / queue number | v1 | Front desk |
+| Reschedule and cancel | v1 | Front desk |
+| Daily appointment list per doctor | v1 | Doctors |
+| Check-in and live queue status (waiting, in consultation, done) | v1 | Front desk, doctors |
+| SMS / WhatsApp confirmation and reminders | Later | System |
+| Online self-booking by patients | Later | Patients |
+| Queue display screen in the waiting area | Later | Front desk |
+| Teleconsultation (video visits) | Later | Doctors, patients |
+| Follow-up scheduling suggested by doctor | Later | Doctors |
+
+## 3. Doctors and staff (`staff`)
+
+| Feature | Priority | Main users |
+|---|---|---|
+| Staff profiles (doctors, nurses, technicians, admin, pharmacists) | v1 | Admin, HR |
+| Departments and specialties | v1 | Admin |
+| Doctor consultation fees per visit type | v1 | Admin |
+| Login account per staff member, linked to a role | v1 | Admin |
+| Duty roster and shift scheduling | Later | HR, nursing head |
+| Attendance and leave management | Later | HR |
+| Payroll and salary slips | Later | HR, accounts |
+| Doctor revenue share / commission calculation | Later | Accounts |
+| Credentials and license expiry tracking | Later | HR |
+
+## 4. OPD, outpatient consultation (`opd`)
+
+| Feature | Priority | Main users |
+|---|---|---|
+| Consultation screen: complaints, examination notes, diagnosis | v1 | Doctors |
+| E-prescription (medicine, dose, frequency, duration) with print | v1 | Doctors |
+| Order lab tests and imaging from the consultation | v1 | Doctors |
+| Send prescription straight to pharmacy | v1 | Doctors, pharmacy |
+| Advise admission (hands off to IPD) | v1 | Doctors |
+| OPD bill generated from the visit | v1 | Front desk |
+| Prescription templates and favourite medicines | Later | Doctors |
+| ICD-10 diagnosis codes | Later | Doctors |
+| Drug interaction and allergy alerts | Later | Doctors |
+| Referral to another doctor or department | Later | Doctors |
+
+## 5. IPD, admission to discharge (`ipd`)
+
+| Feature | Priority | Main users |
+|---|---|---|
+| Admission form: admitting doctor, reason, ward/bed, advance deposit | v1 | Front desk |
+| Daily doctor rounds notes and progress notes | v1 | Doctors |
+| Medication orders and administration chart (who gave what, when) | v1 | Doctors, nurses |
+| Nursing notes and vitals chart | v1 | Nurses |
+| Running bill: room charges, medicines, tests, procedures added automatically | v1 | Billing |
+| Bed transfer between wards | v1 | Nurses, front desk |
+| Discharge summary (diagnosis, treatment, medicines, follow-up) with print | v1 | Doctors |
+| Final bill and discharge clearance | v1 | Billing |
+| Diet orders to kitchen | Later | Nurses, dietitian |
+| Death / LAMA / referral-out records | Later | Doctors |
+| Birth records | Later | Doctors |
+
+## 6. Wards and beds (`beds`)
+
+| Feature | Priority | Main users |
+|---|---|---|
+| Set up wards, rooms, and beds with type (general, semi-private, private, ICU) | v1 | Admin |
+| Room charges per bed type per day | v1 | Admin |
+| Live bed board: free, occupied, reserved, under cleaning | v1 | Front desk, nurses |
+| Assign and release beds on admission, transfer, discharge | v1 | Front desk |
+| Bed reservation for planned admissions | Later | Front desk |
+| Housekeeping requests and cleaning status | Later | Housekeeping |
+| Occupancy history and trends | Later | Management |
+
+## 7. Emergency, operation theatre, and nursing (`emergency`)
+
+A basic emergency flow belongs in v1; full OT and ICU tooling can come later.
+
+| Feature | Priority | Main users |
+|---|---|---|
+| Quick emergency registration (minimal details, fill the rest later) | v1 | Emergency desk |
+| Triage level and emergency case notes | v1 | Emergency doctors |
+| Nurse task list per shift (meds due, vitals due) | v1 | Nurses |
+| Medico-legal case (MLC) flag and police intimation details | Later | Emergency doctors |
+| OT scheduling (theatre, surgeon, anaesthetist, date) | Later | OT coordinator |
+| Pre-op checklist, surgery notes, anaesthesia record | Later | Surgeons |
+| OT consumables and implants charged to bill | Later | OT staff |
+| ICU charting (hourly vitals, ventilator settings) | Later | ICU nurses |
+| Ambulance booking and tracking | Later | Front desk |
+| Blood bank (donors, stock, cross-match, issue) | Later | Blood bank |
+
+## 8. Pharmacy (`pharmacy`)
+
+| Feature | Priority | Main users |
+|---|---|---|
+| Medicine master (name, generic, form, strength, price, tax) | v1 | Pharmacist |
+| Stock with batch number and expiry date | v1 | Pharmacist |
+| Dispense against doctor's prescription (OPD) and ward indent (IPD) | v1 | Pharmacist |
+| Walk-in counter sale with bill | v1 | Pharmacist |
+| Low-stock and near-expiry alerts | v1 | Pharmacist |
+| Returns from patients and wards | v1 | Pharmacist |
+| Purchase from suppliers (goods received note) | v1 | Pharmacist |
+| Barcode scanning | Later | Pharmacist |
+| Substitute / generic suggestions | Later | Pharmacist |
+| Narcotic and controlled drug register | Later | Pharmacist |
+| Return expired stock to supplier | Later | Pharmacist |
+
+## 9. Laboratory and radiology (`lab`)
+
+| Feature | Priority | Main users |
+|---|---|---|
+| Test master: test name, price, sample type, normal ranges | v1 | Lab admin |
+| Receive test orders from OPD, IPD, or walk-in | v1 | Lab staff |
+| Sample collection with sample ID / barcode label | v1 | Lab staff |
+| Result entry with abnormal values highlighted | v1 | Lab technician |
+| Verify and approve results before release | v1 | Pathologist |
+| Printable report with hospital header and signature | v1 | Lab staff |
+| Results visible to the ordering doctor | v1 | Doctors |
+| Test packages / panels (e.g. full body checkup) | Later | Lab admin |
+| Direct import from lab machines (analyzer interface) | Later | Lab staff |
+| Radiology orders and report writing (X-ray, CT, MRI, USG) | Later | Radiologists |
+| Image viewing via PACS / DICOM | Later | Radiologists |
+| Outsourced test tracking | Later | Lab staff |
+
+## 10. Billing, payments, and insurance (`billing`)
+
+| Feature | Priority | Main users |
+|---|---|---|
+| Service / charge master (consultation, procedures, room, tests) | v1 | Admin |
+| OPD bills, IPD running bill, final bill | v1 | Billing |
+| Payment modes: cash, card, UPI, bank transfer | v1 | Billing |
+| Advance deposits and refunds | v1 | Billing |
+| Discounts with approval and reason | v1 | Billing, admin |
+| Receipts and invoices with tax (e.g. GST) | v1 | Billing |
+| Daily cash collection / shift closing report | v1 | Billing, accounts |
+| Insurance / TPA: policy details, pre-authorization, claim tracking | Later | Insurance desk |
+| Corporate and government scheme billing | Later | Billing |
+| Package billing (fixed-price surgeries) | Later | Billing |
+| Online payment links | Later | Patients |
+| Export to accounting software (Tally, QuickBooks) | Later | Accounts |
+
+## 11. Inventory and procurement, non-pharmacy (`inventory`)
+
+Covers consumables, surgical items, linen, and equipment held outside the pharmacy.
+
+| Feature | Priority | Main users |
+|---|---|---|
+| Item master and central store stock | v1 | Store keeper |
+| Indent from departments and issue from store | v1 | Store keeper, nurses |
+| Supplier list and purchase entry | v1 | Store keeper |
+| Reorder level alerts | v1 | Store keeper |
+| Purchase orders with approval workflow | Later | Purchase, admin |
+| Sub-stores per department | Later | Store keeper |
+| Equipment / asset register and maintenance schedule | Later | Biomedical |
+| Stock audit and adjustments | Later | Store keeper |
+
+## 12. Reports and dashboards (`reports`)
+
+| Feature | Priority | Main users |
+|---|---|---|
+| Daily summary: OPD visits, admissions, discharges, collections | v1 | Management |
+| Revenue by department, doctor, and service | v1 | Management, accounts |
+| Bed occupancy now | v1 | Management |
+| Pharmacy sales and stock value | v1 | Pharmacist, accounts |
+| Pending dues / outstanding bills | v1 | Accounts |
+| Export any report to Excel / PDF | v1 | All managers |
+| Management dashboard with charts and trends | Later | Management |
+| Disease / diagnosis statistics | Later | Medical director |
+| Government statutory reports | Later | Admin |
+| Doctor performance (patients seen, revenue, waiting time) | Later | Management |
+
+## 13. Roles, access, security, and audit (`auth`, `audit`)
+
+Health data is sensitive, so access control is part of v1, not an add-on.
+
+| Feature | Priority | Main users |
+|---|---|---|
+| Secure login with password rules | v1 | All staff |
+| Roles: Admin, Doctor, Nurse, Front desk, Billing, Pharmacist, Lab, Store, Management | v1 | Admin |
+| Permissions per role (who can view, create, edit, delete, approve) | v1 | Admin |
+| Audit log: who viewed or changed which record, and when | v1 | Admin |
+| Automatic logout on inactivity | v1 | System |
+| Daily automated backups | v1 | IT |
+| Data encrypted in transit (HTTPS) and at rest | v1 | IT |
+| Two-factor login | Later | All staff |
+| Custom roles built by admin | Later | Admin |
+| Break-the-glass emergency access with reason logged | Later | Doctors |
+
+## 14. Notifications and patient portal (`notifications`)
+
+| Feature | Priority | Main users |
+|---|---|---|
+| In-app alerts for staff (new lab result, critical value, low stock, new admission) | v1 | Staff |
+| SMS / WhatsApp / email: appointment reminders, bill receipts, report ready | Later | Patients |
+| Patient portal or mobile app: book visits, view reports, prescriptions, bills, pay online | Later | Patients |
+| Feedback and complaint collection | Later | Patients, admin |
+| Doctor mobile app (today's list, results, rounds) | Later | Doctors |
+
+## 15. Admin, settings, integrations, and compliance (`settings`)
+
+| Feature | Priority | Main users |
+|---|---|---|
+| Hospital profile: name, logo, address, tax number (used on all prints) | v1 | Admin |
+| Master data setup: departments, services, prices, taxes, ID formats | v1 | Admin |
+| Print templates for bills, prescriptions, reports, discharge summary | v1 | Admin |
+| Multi-branch support (one system, several hospitals or clinics) | Later | Admin |
+| Multi-language interface | Later | All |
+| Health data standards: HL7 / FHIR for exchanging records | Later | IT |
+| Country compliance: e.g. ABDM (India), HIPAA (US), GDPR (EU) | Later, but design for it from day one | Admin, IT |
+| Payment gateway, SMS gateway, and WhatsApp integrations | Later | IT |
+| Data import from an old system or spreadsheets | Later | IT |
+
+## Open questions
+
+- [ ] Which country is the hospital in? This decides tax, insurance, and compliance rules.
+- [ ] Roughly how many beds and daily OPD patients?
+- [ ] One hospital or several branches?
+- [ ] Web app only, or mobile apps too for v1?

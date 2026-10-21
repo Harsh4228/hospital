@@ -1,0 +1,118 @@
+# Hospita
+
+Hospita is a hospital management system for a small to mid-size hospital: patient registration, appointments, OPD, IPD, wards and beds, pharmacy, lab, billing, inventory and reports, behind one staff login with role-based access and a full audit trail.
+
+It is built in phases. Each phase ends with something staff can use. See [Build status](#build-status).
+
+## How it is built
+
+| Part | Technology |
+| --- | --- |
+| Web app (`frontend/`) | Next.js 16 (App Router), React 19, Tailwind CSS 4, TanStack Query, React Hook Form + Zod |
+| API (`backend/`) | Express 5 on Node 24 (TypeScript runs natively, no build step), Zod validation |
+| Database | PostgreSQL, through Prisma 7 with versioned migrations |
+| Auth | JWT access token + rotating refresh token, in httpOnly cookies for the web app |
+| Contract | `backend/openapi.yaml`, browsable at http://localhost:4000/api/docs |
+
+The two apps share no code. They agree only on the HTTP API in `openapi.yaml`, and each validates its own data. Read [docs/architecture.md](docs/architecture.md) for how the pieces fit, and [docs/decisions/](docs/decisions/) for why.
+
+## Repository layout
+
+```
+hospital/
+├── backend/            Express API (see backend/README.md)
+│   ├── openapi.yaml    The API contract
+│   └── src/
+│       ├── modules/    One folder per hospital module (auth, settings, ...)
+│       ├── audit/      Audit log
+│       ├── common/     Router, validation, errors, pagination
+│       ├── config/     Environment variables, checked at startup
+│       └── database/   Prisma schema, migrations, seed
+├── frontend/           Next.js web app (see frontend/README.md)
+│   ├── app/            Routes only
+│   ├── features/       One folder per hospital module
+│   ├── shared/         Components and helpers used by several features
+│   └── providers/
+├── docs/
+│   ├── features.md         Feature list: what is v1 and what comes later
+│   ├── architecture.md     How the system works
+│   ├── decisions/          Short records of the big choices
+│   └── design-system/      Copy of the Hospita design system
+└── CLAUDE.md           Rules for Claude Code when working in this repo
+```
+
+## Getting started
+
+### 1. Prerequisites
+
+- **Node.js 24** or newer (`node -v`)
+- **PostgreSQL 16+** running locally, with a user that can create databases
+- npm (comes with Node)
+
+### 2. API
+
+```bash
+cd backend
+npm install                # also generates the Prisma client
+cp .env.example .env       # then edit .env (see below)
+npm run db:deploy          # creates the tables
+npm run db:seed            # hospital, roles, permissions, ID formats, first Admin
+npm run dev                # http://localhost:4000
+```
+
+In `backend/.env` set at least:
+
+- `DATABASE_URL`: your Postgres connection, e.g. `postgresql://postgres:<password>@localhost:5432/hospita`
+- `JWT_ACCESS_SECRET`: a long random string. Generate one with
+  `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`
+- `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`: the first Admin login (password: 10+ characters, with a letter and a number)
+
+### 3. Web app
+
+```bash
+cd frontend
+npm install
+npm run dev                # http://localhost:3000
+```
+
+Open http://localhost:3000 and log in with the seeded Admin. You will be asked to change the password first. Then fill in **Hospital profile**, **Departments**, **Services and prices**, **Taxes** and **Users** under Admin in the sidebar.
+
+## Everyday commands
+
+| Where | Command | What it does |
+| --- | --- | --- |
+| backend | `npm run dev` | Start the API and restart on changes |
+| backend | `npm test` | Unit and API tests (Vitest) |
+| backend | `npm run typecheck` | TypeScript check |
+| backend | `npm run db:migrate` | Create a migration after changing `schema.prisma` |
+| backend | `npm run db:deploy` | Apply migrations |
+| backend | `npm run db:seed` | Sync permissions and roles; safe to re-run |
+| frontend | `npm run dev` | Start the web app |
+| frontend | `npm run lint` | ESLint, including the feature-boundary rules |
+| frontend | `npx tsc --noEmit` | TypeScript check |
+| frontend | `npx next build` | Production build |
+
+## Build status
+
+The order comes from [docs/features.md](docs/features.md#build-order).
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 1. Foundation | Login, roles and permissions, hospital settings, master data, audit log | Built; not yet run against a real database |
+| 2. Patients and staff | Registration and search, medical history, vitals, documents, staff profiles, doctor schedules | Next |
+| 3. OPD flow | Appointments and queue, consultation, e-prescription, OPD billing | |
+| 4. Lab and pharmacy | Test orders and reports, medicine stock and dispensing | |
+| 5. IPD flow | Bed board, admission, rounds, nursing, discharge, final bill | |
+| 6. Store and reports | Inventory, daily reports, collections, occupancy | |
+| 7. Later additions | Insurance, OT and ICU, patient portal, HR, integrations, multi-branch | |
+
+Still open from Phase 1: print templates, logo upload, daily backups, background jobs (Redis), end-to-end browser tests.
+
+## Open questions
+
+These change tax, ID and compliance rules. Until answered, the app assumes India (₹, GST, `Asia/Kolkata`), one hospital with one branch, and a web app only.
+
+- Which country is the hospital in?
+- Roughly how many beds and daily OPD patients?
+- One hospital or several branches?
+- Web app only, or mobile apps too for v1?

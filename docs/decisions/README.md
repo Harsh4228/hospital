@@ -1,0 +1,24 @@
+# Decisions
+
+Short records of the big choices: what was decided, why, and what it costs. Add a new numbered file when a choice is hard to reverse or would surprise a new developer. Do not edit an accepted decision; write a new one that replaces it.
+
+| # | Decision | Status |
+| --- | --- | --- |
+| [0001](0001-modular-monolith-on-express.md) | A modular monolith on Express, not microservices or NestJS | Accepted |
+| [0002](0002-no-shared-code-between-apps.md) | The web app and the API share no code; the contract is OpenAPI | Accepted |
+| [0003](0003-auth-with-cookie-jwt-and-rotating-refresh.md) | JWT access tokens and rotating refresh tokens in httpOnly cookies | Accepted |
+| [0004](0004-typescript-runs-natively-on-node.md) | The API runs TypeScript directly on Node 24, with no build step | Accepted |
+| [0005](0005-own-components-from-the-design-system.md) | UI components built from the Hospita design system, not shadcn/ui | Accepted |
+| [0006](0006-frontend-tooling-versions.md) | Frontend stays on TypeScript 5 and ESLint 9 until Next.js lint supports newer | Accepted |
+
+Template:
+
+```markdown
+# NNNN. Title
+
+Date: YYYY-MM-DD · Status: Accepted
+
+## Context
+## Decision
+## Consequences
+```

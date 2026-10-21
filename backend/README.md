@@ -1,0 +1,118 @@
+# Hospita API
+
+The Express API behind Hospita. It runs TypeScript directly on Node 24 ([why](../docs/decisions/0004-typescript-runs-natively-on-node.md)) and stores data in PostgreSQL through Prisma 7.
+
+- API contract: [`openapi.yaml`](openapi.yaml), browsable at http://localhost:4000/api/docs while the API runs
+- How it works: [../docs/architecture.md](../docs/architecture.md)
+- Rules for new code: [../CLAUDE.md](../CLAUDE.md)
+
+## Run it
+
+```bash
+npm install            # also generates the Prisma client
+cp .env.example .env   # fill in DATABASE_URL, JWT_ACCESS_SECRET, SEED_ADMIN_*
+npm run db:deploy      # apply migrations
+npm run db:seed        # first hospital, branch, roles, permissions, ID formats, Admin user
+npm run dev            # http://localhost:4000, restarts on changes
+```
+
+Check it is up: http://localhost:4000/api/health returns `{"status":"ok","database":"ok"}`.
+
+## Scripts
+
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Start with `node --watch` |
+| `npm start` | Start for production |
+| `npm test` | Unit and API tests (Vitest + Supertest) |
+| `npm run typecheck` | `tsc`, types only |
+| `npm run db:generate` | Regenerate the Prisma client after editing the schema |
+| `npm run db:migrate` | Create and apply a new migration (development) |
+| `npm run db:deploy` | Apply committed migrations (any environment) |
+| `npm run db:seed` | Create missing system data and sync permissions. Safe to re-run |
+| `npm run db:studio` | Browse the database in Prisma Studio |
+
+## Environment variables
+
+All are checked at startup by `src/config/env.ts`; the API refuses to start if one is missing or invalid. `.env.example` lists them all.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `DATABASE_URL` | (required) | PostgreSQL connection string |
+| `JWT_ACCESS_SECRET` | (required) | Signs access tokens. At least 32 random characters |
+| `PORT` | `4000` | HTTP port |
+| `NODE_ENV` | `development` | `development`, `test` or `production` |
+| `LOG_LEVEL` | `info` | Pino log level |
+| `CORS_ORIGIN` | `http://localhost:3000` | Origin allowed to call the API directly |
+| `ACCESS_TOKEN_TTL_MINUTES` | `15` | Access token lifetime |
+| `REFRESH_TOKEN_TTL_HOURS` | `12` | Longest a session can last |
+| `COOKIE_SECURE` | `false` | `true` in production (HTTPS only cookies) |
+| `LOGIN_MAX_FAILED_ATTEMPTS` | `5` | Wrong passwords before lockout |
+| `LOGIN_LOCK_MINUTES` | `15` | Lockout length |
+| `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | | First Admin, used by `db:seed` only when no Admin exists |
+| `SEED_HOSPITAL_NAME`, `SEED_COUNTRY`, `SEED_TIMEZONE`, `SEED_CURRENCY` | | Placeholders for the first hospital profile |
+
+## Folder structure
+
+```
+backend/
+├── openapi.yaml               The API contract
+├── prisma.config.ts           Where Prisma finds the schema, migrations and seed
+├── vitest.config.ts
+└── src/
+    ├── server.ts              Starts the HTTP server
+    ├── app.ts                 Builds the Express app and mounts every module's routes
+    ├── config/env.ts          Environment variables, validated
+    ├── common/
+    │   ├── router.ts          createRouter(): every route must state its access rule
+    │   ├── validate.ts        validate({ body, query, params }, handler)
+    │   ├── errors.ts          AppError and helpers (notFound, conflict, businessRule ...)
+    │   ├── error-handler.ts   Turns every error into { code, message, details }
+    │   ├── pagination.ts      page / pageSize / search, and the list response shape
+    │   ├── request-context.ts req.ctx: request id, IP, logged-in user
+    │   └── logger.ts          Pino, with secrets redacted
+    ├── audit/                 Audit log: auditService.record(), diffChanges(), GET /audit-logs
+    ├── database/
+    │   ├── schema.prisma      The database schema
+    │   ├── migrations/        Committed SQL migrations
+    │   ├── seed.ts            System data
+    │   ├── client.ts          The Prisma client and the Db type
+    │   └── generated/         Generated Prisma client (not committed)
+    ├── modules/
+    │   ├── auth/              Login, sessions, users, roles, permissions
+    │   └── settings/          Hospital profile, departments, taxes, services, ID formats
+    └── test/                  Test helpers
+```
+
+## Adding a module
+
+Using `patients` as the example:
+
+1. **Scope**: check [docs/features.md](../docs/features.md) for what is v1.
+2. **Contract**: add the endpoints and schemas to `openapi.yaml`.
+3. **Tables**: add models to `src/database/schema.prisma`, mapped to `patients_*` tables, with `hospitalId`, `branchId`, `createdBy`, `updatedBy`, timestamps and, for clinical records, `deletedAt`. Run `npm run db:migrate -- --name patients`.
+4. **Permissions**: add keys such as `patients.read` and `patients.create` to `src/modules/auth/permissions.ts` and to the default role bundles, then run `npm run db:seed`.
+5. **Module folder** `src/modules/patients/`:
+   - `patients.schemas.ts`: Zod schemas for body, query and params
+   - `patients.repository.ts`: Prisma queries only; every method takes an optional `db: Db`
+   - `patients.service.ts`: business rules; writes inside `prisma.$transaction`, each with `auditService.record(ctx, ..., tx)`
+   - `patients.controller.ts`: `validate(...)` plus one service call
+   - `patients.routes.ts`: `createRouter()` with an access rule per route
+   - `patients.service.test.ts`: unit tests with the repository mocked
+   - `index.ts`: exports the service for other modules (never the routes)
+6. **Mount** the routes in `src/app.ts`.
+7. **Check**: `npm run typecheck` and `npm test`.
+
+## Conventions
+
+- Services take `ctx: AuthedContext` first (`authed(req.ctx)` in controllers). It carries the user, hospital, branch and request id.
+- Throw `AppError` helpers from services. `businessRule('CODE', 'What to do next')` gives a 422 with a message staff can act on.
+- Record numbers (MRN, bill number) come from `settingsService.nextId(ctx, key, tx)`, inside the saving transaction.
+- Never select or log `password_hash` or tokens. The logger already redacts auth headers, cookies and password fields.
+- Patient reads must be audited too (`action: 'read'`, with `patientId`).
+
+## Tests
+
+`npm test` runs every `src/**/*.test.ts` file. Unit tests mock the module's repository and `database/client.ts` (see `src/test/mock-db.ts`), so they need no database. `src/app.test.ts` checks the shared rules over HTTP: default deny, permission errors, the temporary-password block and the error shape.
+
+Tests against a real database and end-to-end tests are still to come.
