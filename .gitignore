@@ -1,0 +1,38 @@
+# Hospita repository root. Each app also has its own .gitignore (backend/, frontend/).
+
+# Dependencies (any folder)
+node_modules/
+
+# Secrets: never commit real environment files. Example files are committed.
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+
+# Test and coverage output
+coverage/
+playwright-report/
+test-results/
+
+# Operating system
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.idea/
+*.swp
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# Claude Code: personal settings stay local; shared project settings may be committed
+.claude/settings.local.json
+
+# Database dumps and backups: may contain patient data
+*.sql.gz
+*.dump
+backups/
