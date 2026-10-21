@@ -1,0 +1,73 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, type ReactNode } from "react";
+import { Alert } from "@/shared/components/alert";
+import { Button } from "@/shared/components/button";
+import { ApiError } from "@/shared/lib/api-client";
+import { SessionContext, type SessionInfo } from "@/shared/lib/session-context";
+import { useLogout, useMe } from "../hooks/use-auth";
+import { IdleLogout } from "./idle-logout";
+
+function FullScreenMessage({ children }: { children: ReactNode }) {
+  return <div className="grid min-h-full place-items-center p-6 text-ink-muted">{children}</div>;
+}
+
+// Wraps every staff screen: loads who is logged in, sends them to log in or change a
+// temporary password when needed, and starts the inactivity timer.
+export function SessionGate({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const me = useMe();
+  const logout = useLogout();
+
+  const expired = me.error instanceof ApiError && me.error.status === 401;
+  const mustChangePassword = me.data?.user.mustChangePassword ?? false;
+
+  useEffect(() => {
+    // Logging out clears the session hint cookie, so /login does not bounce back here.
+    if (expired) logout.mutate(undefined, { onSettled: () => router.replace("/login?reason=expired") });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [expired]);
+
+  useEffect(() => {
+    if (mustChangePassword) router.replace("/change-password");
+  }, [mustChangePassword, router]);
+
+  const session = useMemo<SessionInfo | null>(
+    () =>
+      me.data
+        ? {
+            userId: me.data.user.id,
+            userName: me.data.user.fullName,
+            roleName: me.data.user.role.name,
+            permissions: new Set(me.data.permissions),
+            hospital: me.data.hospital,
+          }
+        : null,
+    [me.data],
+  );
+
+  if (me.isError && !expired) {
+    return (
+      <FullScreenMessage>
+        <div className="flex max-w-md flex-col gap-4">
+          <Alert tone="critical" title="Hospita could not load">
+            {me.error instanceof ApiError ? me.error.message : "The server could not be reached."}
+          </Alert>
+          <Button variant="secondary" onClick={() => me.refetch()}>
+            Try again
+          </Button>
+        </div>
+      </FullScreenMessage>
+    );
+  }
+
+  if (!session || mustChangePassword) return <FullScreenMessage>Loading…</FullScreenMessage>;
+
+  return (
+    <SessionContext value={session}>
+      <IdleLogout idleMinutes={me.data!.hospital.sessionIdleMinutes} />
+      {children}
+    </SessionContext>
+  );
+}

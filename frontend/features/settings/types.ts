@@ -1,0 +1,106 @@
+// Response types for the settings endpoints. Written to match backend/openapi.yaml.
+
+export interface Hospital {
+  id: string;
+  name: string;
+  legalName: string | null;
+  logoUrl: string | null;
+  addressLine1: string;
+  addressLine2: string | null;
+  city: string;
+  state: string;
+  postalCode: string;
+  country: string;
+  phone: string;
+  email: string | null;
+  website: string | null;
+  taxNumber: string | null;
+  registrationNumber: string | null;
+  timezone: string;
+  currency: string;
+  sessionIdleMinutes: number;
+  branch: { id: string; code: string; name: string } | null;
+  updatedAt: string;
+}
+
+export const DEPARTMENT_KINDS = ["CLINICAL", "DIAGNOSTIC", "SUPPORT", "ADMINISTRATIVE"] as const;
+export type DepartmentKind = (typeof DEPARTMENT_KINDS)[number];
+
+export const DEPARTMENT_KIND_LABELS: Record<DepartmentKind, string> = {
+  CLINICAL: "Clinical",
+  DIAGNOSTIC: "Diagnostic",
+  SUPPORT: "Support",
+  ADMINISTRATIVE: "Administrative",
+};
+
+export interface Department {
+  id: string;
+  code: string;
+  name: string;
+  kind: DepartmentKind;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Tax {
+  id: string;
+  name: string;
+  rateBasisPoints: number;
+  isActive: boolean;
+}
+
+export const SERVICE_CATEGORIES = ["CONSULTATION", "PROCEDURE", "ROOM", "LAB_TEST", "IMAGING", "NURSING", "OTHER"] as const;
+export type ServiceCategory = (typeof SERVICE_CATEGORIES)[number];
+
+export const SERVICE_CATEGORY_LABELS: Record<ServiceCategory, string> = {
+  CONSULTATION: "Consultation",
+  PROCEDURE: "Procedure",
+  ROOM: "Room",
+  LAB_TEST: "Lab test",
+  IMAGING: "Imaging",
+  NURSING: "Nursing",
+  OTHER: "Other",
+};
+
+export interface Service {
+  id: string;
+  code: string;
+  name: string;
+  category: ServiceCategory;
+  departmentId: string | null;
+  priceMinor: number;
+  taxId: string | null;
+  isActive: boolean;
+  department: { id: string; name: string } | null;
+  tax: { id: string; name: string; rateBasisPoints: number } | null;
+}
+
+export interface IdFormat {
+  id: string;
+  key: string;
+  label: string;
+  prefix: string;
+  includeYear: boolean;
+  padding: number;
+  resetYearly: boolean;
+  nextValue: number;
+  currentYear: number | null;
+  nextId: string;
+}
+
+export interface ListQuery {
+  page: number;
+  pageSize: number;
+  search?: string;
+  isActive?: boolean;
+}
+
+export interface DepartmentsQuery extends ListQuery {
+  kind?: DepartmentKind;
+}
+
+export interface ServicesQuery extends ListQuery {
+  category?: ServiceCategory;
+  departmentId?: string;
+}

@@ -1,0 +1,59 @@
+import { apiRequest, type Page } from "@/shared/lib/api-client";
+import type { Department, DepartmentKind, DepartmentsQuery, Hospital, IdFormat, Service, ServiceCategory, ServicesQuery, Tax } from "../types";
+import type { HospitalValues } from "../schemas/settings-schemas";
+
+export interface DepartmentBody {
+  code?: string;
+  name?: string;
+  kind?: DepartmentKind;
+  isActive?: boolean;
+}
+
+export interface TaxBody {
+  name?: string;
+  rateBasisPoints?: number;
+  isActive?: boolean;
+}
+
+export interface ServiceBody {
+  code?: string;
+  name?: string;
+  category?: ServiceCategory;
+  departmentId?: string | null;
+  priceMinor?: number;
+  taxId?: string | null;
+  isActive?: boolean;
+}
+
+export interface IdFormatBody {
+  prefix?: string;
+  includeYear?: boolean;
+  padding?: number;
+  resetYearly?: boolean;
+  nextValue?: number;
+}
+
+const unwrap = <T,>(res: { data: T }) => res.data;
+
+export const settingsApi = {
+  getHospital: () => apiRequest<{ data: Hospital }>("/settings/hospital").then(unwrap),
+  updateHospital: (body: HospitalValues) => apiRequest<{ data: Hospital }>("/settings/hospital", { method: "PUT", body }).then(unwrap),
+
+  listDepartments: (query: DepartmentsQuery) => apiRequest<Page<Department>>("/settings/departments", { query: { ...query } }),
+  createDepartment: (body: DepartmentBody) => apiRequest<{ data: Department }>("/settings/departments", { method: "POST", body }).then(unwrap),
+  updateDepartment: (id: string, body: DepartmentBody) =>
+    apiRequest<{ data: Department }>(`/settings/departments/${id}`, { method: "PATCH", body }).then(unwrap),
+
+  listTaxes: () => apiRequest<{ data: Tax[] }>("/settings/taxes").then(unwrap),
+  createTax: (body: TaxBody) => apiRequest<{ data: Tax }>("/settings/taxes", { method: "POST", body }).then(unwrap),
+  updateTax: (id: string, body: TaxBody) => apiRequest<{ data: Tax }>(`/settings/taxes/${id}`, { method: "PATCH", body }).then(unwrap),
+
+  listServices: (query: ServicesQuery) => apiRequest<Page<Service>>("/settings/services", { query: { ...query } }),
+  createService: (body: ServiceBody) => apiRequest<{ data: Service }>("/settings/services", { method: "POST", body }).then(unwrap),
+  updateService: (id: string, body: ServiceBody) =>
+    apiRequest<{ data: Service }>(`/settings/services/${id}`, { method: "PATCH", body }).then(unwrap),
+
+  listIdFormats: () => apiRequest<{ data: IdFormat[] }>("/settings/id-formats").then(unwrap),
+  updateIdFormat: (key: string, body: IdFormatBody) =>
+    apiRequest<{ data: IdFormat }>(`/settings/id-formats/${key}`, { method: "PATCH", body }).then(unwrap),
+};

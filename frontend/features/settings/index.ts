@@ -1,0 +1,8 @@
+// Public API of the settings feature. Other code imports only from here.
+export { HospitalProfilePage } from "./components/hospital-profile-form";
+export { DepartmentsPage } from "./components/departments-page";
+export { ServicesPage } from "./components/services-page";
+export { TaxesPage } from "./components/taxes-page";
+export { IdFormatsPage } from "./components/id-formats-page";
+export { useActiveDepartments, useTaxes, useHospital } from "./hooks/use-settings";
+export type { Department, Hospital, Service, Tax } from "./types";
