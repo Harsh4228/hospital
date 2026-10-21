@@ -1,0 +1,134 @@
+import { z } from 'zod';
+import { booleanQuery, paginationQuery } from '../../common/pagination.ts';
+
+const code = z
+  .string()
+  .trim()
+  .min(1)
+  .max(20)
+  .regex(/^[A-Za-z0-9_-]+$/, 'Use letters, numbers, - or _ only')
+  .transform((value) => value.toUpperCase());
+
+const name = z.string().trim().min(1).max(120);
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullish()
+    .transform((value) => value || null);
+
+// ---- Hospital profile -------------------------------------------------------
+
+export const updateHospitalBody = z.object({
+  name,
+  legalName: optionalText(160),
+  logoUrl: z.url().max(500).nullish().transform((value) => value || null),
+  addressLine1: z.string().trim().min(1).max(160),
+  addressLine2: optionalText(160),
+  city: z.string().trim().min(1).max(80),
+  state: z.string().trim().min(1).max(80),
+  postalCode: z.string().trim().min(1).max(12),
+  country: z.string().trim().length(2).transform((value) => value.toUpperCase()),
+  phone: z.string().trim().min(6).max(20),
+  email: z.email().max(160).nullish().transform((value) => value || null),
+  website: z.url().max(200).nullish().transform((value) => value || null),
+  taxNumber: optionalText(30),
+  registrationNumber: optionalText(60),
+  timezone: z.string().refine((tz) => Intl.supportedValuesOf('timeZone').includes(tz) || tz === 'UTC', 'Unknown time zone'),
+  currency: z.string().trim().length(3).transform((value) => value.toUpperCase()),
+  sessionIdleMinutes: z.number().int().min(5).max(120),
+});
+
+export type UpdateHospitalInput = z.infer<typeof updateHospitalBody>;
+
+// ---- Departments ------------------------------------------------------------
+
+export const DEPARTMENT_KINDS = ['CLINICAL', 'DIAGNOSTIC', 'SUPPORT', 'ADMINISTRATIVE'] as const;
+
+export const listDepartmentsQuery = paginationQuery.extend({
+  kind: z.enum(DEPARTMENT_KINDS).optional(),
+  isActive: booleanQuery,
+});
+
+export const createDepartmentBody = z.object({
+  code,
+  name,
+  kind: z.enum(DEPARTMENT_KINDS),
+});
+
+export const updateDepartmentBody = createDepartmentBody.partial().extend({
+  isActive: z.boolean().optional(),
+});
+
+export type ListDepartmentsQuery = z.infer<typeof listDepartmentsQuery>;
+export type CreateDepartmentInput = z.infer<typeof createDepartmentBody>;
+export type UpdateDepartmentInput = z.infer<typeof updateDepartmentBody>;
+
+// ---- Taxes ------------------------------------------------------------------
+
+export const listTaxesQuery = z.object({ isActive: booleanQuery });
+
+export const createTaxBody = z.object({
+  name: z.string().trim().min(1).max(60),
+  // 1800 = 18.00%
+  rateBasisPoints: z.number().int().min(0).max(10000),
+});
+
+export const updateTaxBody = createTaxBody.partial().extend({
+  isActive: z.boolean().optional(),
+});
+
+export type ListTaxesQuery = z.infer<typeof listTaxesQuery>;
+export type CreateTaxInput = z.infer<typeof createTaxBody>;
+export type UpdateTaxInput = z.infer<typeof updateTaxBody>;
+
+// ---- Services (charge master) -----------------------------------------------
+
+export const SERVICE_CATEGORIES = ['CONSULTATION', 'PROCEDURE', 'ROOM', 'LAB_TEST', 'IMAGING', 'NURSING', 'OTHER'] as const;
+
+export const listServicesQuery = paginationQuery.extend({
+  category: z.enum(SERVICE_CATEGORIES).optional(),
+  departmentId: z.uuid().optional(),
+  isActive: booleanQuery,
+});
+
+export const createServiceBody = z.object({
+  code,
+  name,
+  category: z.enum(SERVICE_CATEGORIES),
+  departmentId: z.uuid().nullish().transform((value) => value ?? null),
+  // Minor units (paise / cents); the UI converts from rupees.
+  priceMinor: z.number().int().min(0).max(100_000_000_00),
+  taxId: z.uuid().nullish().transform((value) => value ?? null),
+});
+
+export const updateServiceBody = createServiceBody.partial().extend({
+  isActive: z.boolean().optional(),
+});
+
+export type ListServicesQuery = z.infer<typeof listServicesQuery>;
+export type CreateServiceInput = z.infer<typeof createServiceBody>;
+export type UpdateServiceInput = z.infer<typeof updateServiceBody>;
+
+// ---- ID formats -------------------------------------------------------------
+
+export const idFormatParams = z.object({ key: z.string().regex(/^[a-z_]{2,40}$/) });
+
+export const updateIdFormatBody = z.object({
+  prefix: z
+    .string()
+    .trim()
+    .min(1)
+    .max(10)
+    .regex(/^[A-Za-z0-9]+$/, 'Use letters and numbers only')
+    .transform((value) => value.toUpperCase())
+    .optional(),
+  includeYear: z.boolean().optional(),
+  padding: z.number().int().min(3).max(10).optional(),
+  resetYearly: z.boolean().optional(),
+  // Only allowed to move forward, so numbers already issued are never reused.
+  nextValue: z.number().int().min(1).optional(),
+});
+
+export type UpdateIdFormatInput = z.infer<typeof updateIdFormatBody>;
