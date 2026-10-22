@@ -23,6 +23,8 @@ export interface User {
   lockedUntil: string | null;
   failedLoginCount: number;
   passwordChangedAt: string | null;
+  // When the temporary password stops working; null once the user has chosen their own.
+  temporaryPasswordExpiresAt: string | null;
   createdAt: string;
   updatedAt: string;
 }

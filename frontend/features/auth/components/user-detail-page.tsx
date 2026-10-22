@@ -122,7 +122,16 @@ export function UserDetailPage({ userId, linkedStaff, activity }: UserDetailPage
             </Row>
             <Row label="Last login">{u.lastLoginAt ? <span className="font-mono">{formatDateTime(u.lastLoginAt, hospital.timezone)}</span> : "Never"}</Row>
             <Row label="Password set">
-              {u.mustChangePassword ? "Temporary password, not changed yet" : u.passwordChangedAt && <span className="font-mono">{formatDateTime(u.passwordChangedAt, hospital.timezone)}</span>}
+              {u.mustChangePassword ? (
+                u.temporaryPasswordExpiresAt && new Date(u.temporaryPasswordExpiresAt) <= new Date() ? (
+                  "Temporary password expired. Reset it to give them a new one."
+                ) : (
+                  <>
+                    Temporary password, works until{" "}
+                    <span className="font-mono">{u.temporaryPasswordExpiresAt ? formatDateTime(u.temporaryPasswordExpiresAt, hospital.timezone) : ""}</span>
+                  </>
+                )
+              ) : u.passwordChangedAt && <span className="font-mono">{formatDateTime(u.passwordChangedAt, hospital.timezone)}</span>}
             </Row>
             <Row label="Wrong passwords">{u.failedLoginCount > 0 ? `${u.failedLoginCount} since last login` : "None"}</Row>
             <Row label="Created">

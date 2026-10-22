@@ -1,6 +1,7 @@
 import { prisma, type Db, type Prisma } from '../../database/client.ts';
 import { skipTake } from '../../common/pagination.ts';
 import type { ListUsersQuery } from './auth.schemas.ts';
+import { temporaryPasswordExpiresAt } from './passwords.ts';
 
 // Never select password_hash except where a password is checked.
 const userSelect = {
@@ -25,7 +26,11 @@ type UserRow = Prisma.UserGetPayload<{ select: typeof userSelect }>;
 
 // The API shape: roles as a flat list, sorted by name.
 function toUser({ roles, ...user }: UserRow) {
-  return { ...user, roles: roles.map((r) => r.role).sort((a, b) => a.name.localeCompare(b.name)) };
+  return {
+    ...user,
+    roles: roles.map((r) => r.role).sort((a, b) => a.name.localeCompare(b.name)),
+    temporaryPasswordExpiresAt: temporaryPasswordExpiresAt(user),
+  };
 }
 
 // The account states the users list can filter on.

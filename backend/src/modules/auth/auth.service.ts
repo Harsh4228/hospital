@@ -7,7 +7,7 @@ import { prisma, type Db } from '../../database/client.ts';
 import { settingsService } from '../settings/index.ts';
 import { authRepository as repo } from './auth.repository.ts';
 import type { ChangePasswordInput, LoginInput } from './auth.schemas.ts';
-import { hashPassword, verifyPassword } from './passwords.ts';
+import { hashPassword, temporaryPasswordExpiresAt, verifyPassword } from './passwords.ts';
 import { forgetSessions, forgetUser } from './session-cache.ts';
 import { hashToken, newRefreshToken, signAccessToken } from './tokens.ts';
 
@@ -68,6 +68,12 @@ export const authService = {
     if (!user.isActive) {
       await failed('Account deactivated');
       throw unauthorized('This account is deactivated. Ask an admin to reactivate it.', 'ACCOUNT_DISABLED');
+    }
+
+    const expiresAt = temporaryPasswordExpiresAt(user);
+    if (expiresAt && expiresAt <= new Date()) {
+      await failed('Temporary password expired');
+      throw unauthorized('Your temporary password has expired. Ask an admin to reset it.', 'TEMPORARY_PASSWORD_EXPIRED');
     }
 
     return prisma.$transaction(async (tx) => {

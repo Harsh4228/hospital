@@ -19,7 +19,8 @@ vi.mock('./auth.repository.ts', () => ({
   },
 }));
 vi.mock('./session-cache.ts', () => ({ forgetUser: vi.fn(), forgetSessions: vi.fn() }));
-vi.mock('./passwords.ts', () => ({
+vi.mock('./passwords.ts', async () => ({
+  temporaryPasswordExpiresAt: (await vi.importActual<typeof import('./passwords.ts')>('./passwords.ts')).temporaryPasswordExpiresAt,
   verifyPassword: vi.fn(),
   hashPassword: vi.fn(async () => 'new-hash'),
 }));
@@ -42,6 +43,9 @@ function user(overrides: Record<string, unknown> = {}) {
     failedLoginCount: 0,
     lockedUntil: null,
     isActive: true,
+    mustChangePassword: false,
+    passwordChangedAt: null,
+    createdAt: new Date('2026-01-01T00:00:00Z'),
     role: { id: 'r1', key: 'nurse', name: 'Nurse' },
     ...overrides,
   };
@@ -85,6 +89,21 @@ describe('authService.login', () => {
     vi.mocked(verifyPassword).mockResolvedValue(true);
 
     await expect(authService.login(ctx, { email: 'nurse@hospita.local', password: 'right' })).rejects.toMatchObject({ code: 'ACCOUNT_DISABLED' });
+  });
+
+  it('refuses a temporary password older than the limit', async () => {
+    const issued = new Date(Date.now() - 73 * 3_600_000);
+    vi.mocked(repo.findUserForLogin).mockResolvedValue(user({ mustChangePassword: true, passwordChangedAt: issued }) as never);
+    vi.mocked(verifyPassword).mockResolvedValue(true);
+
+    await expect(authService.login(ctx, { email: 'nurse@hospita.local', password: 'right' })).rejects.toMatchObject({ code: 'TEMPORARY_PASSWORD_EXPIRED' });
+    expect(repo.createRefreshToken).not.toHaveBeenCalled();
+  });
+
+  it('accepts a fresh temporary password', async () => {
+    vi.mocked(repo.findUserForLogin).mockResolvedValue(user({ mustChangePassword: true, passwordChangedAt: new Date() }) as never);
+    vi.mocked(verifyPassword).mockResolvedValue(true);
+    await expect(authService.login(ctx, { email: 'nurse@hospita.local', password: 'right' })).resolves.toMatchObject({ userId: 'u1' });
   });
 
   it('issues tokens, resets the failure count and audits the login', async () => {

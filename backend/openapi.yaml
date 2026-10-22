@@ -56,7 +56,7 @@ paths:
                   data: { $ref: '#/components/schemas/Session' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401':
-          description: 'INVALID_CREDENTIALS, ACCOUNT_LOCKED or ACCOUNT_DISABLED'
+          description: 'INVALID_CREDENTIALS, ACCOUNT_LOCKED, ACCOUNT_DISABLED or TEMPORARY_PASSWORD_EXPIRED (a temporary password unused for TEMPORARY_PASSWORD_TTL_HOURS, 72 by default)'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -1432,6 +1432,12 @@ components:
             - string
             - "null"
           format: date-time
+        temporaryPasswordExpiresAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: When the temporary password stops working; null once the user has chosen their own.
         roles:
           type: array
           description: One or more roles. The user has every permission any of them has.

@@ -21,6 +21,8 @@ const envSchema = z.object({
   COOKIE_SECURE: booleanString.default(false),
   LOGIN_MAX_FAILED_ATTEMPTS: z.coerce.number().int().positive().default(5),
   LOGIN_LOCK_MINUTES: z.coerce.number().int().positive().default(15),
+  // A temporary password (new account or reset) stops working after this many hours unused.
+  TEMPORARY_PASSWORD_TTL_HOURS: z.coerce.number().int().positive().default(72),
   // 32 random bytes, base64. Encrypts sensitive fields (patient ID numbers) in the database.
   // Losing it makes those fields unreadable; changing it needs a re-encryption step.
   FIELD_ENCRYPTION_KEY: z

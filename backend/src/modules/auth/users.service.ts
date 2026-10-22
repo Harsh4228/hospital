@@ -80,6 +80,7 @@ export const usersService = {
           phone: input.phone,
           passwordHash,
           mustChangePassword: true,
+          passwordChangedAt: new Date(),
           createdBy: ctx.user.id,
           updatedBy: ctx.user.id,
         },
