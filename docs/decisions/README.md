@@ -13,6 +13,8 @@ Short records of the big choices: what was decided, why, and what it costs. Add 
 | [0007](0007-sensitive-fields-and-patient-files.md) | ID numbers encrypted with a blind index; patient files behind a storage interface | Accepted |
 | [0008](0008-aadhaar-numbers-are-not-stored.md) | Aadhaar: only the last 4 digits and a keyed hash are kept | Accepted |
 | [0009](0009-restricted-database-login.md) | The API runs as a restricted database login; the audit log is append-only | Accepted |
+| [0010](0010-hosting-in-india.md) | Hosting in an Indian cloud region (DPDP Act), one branch at go-live; the go-live checklist | Accepted |
+| [0011](0011-audit-log-archiving.md) | Audit log: one append-only table now, monthly archiving to object storage later | Accepted |
 
 Template:
 

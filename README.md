@@ -82,12 +82,22 @@ npm run dev                # http://localhost:3100
 
 Open http://localhost:3100 and log in with the seeded Admin. You will be asked to change the password first. Then fill in **Hospital profile**, **Departments**, **Services and prices**, **Taxes** and **Users** under Admin in the sidebar.
 
+### Or run everything with Docker
+
+```bash
+cp .env.example .env       # set the passwords and secrets
+docker compose up --build  # PostgreSQL, migrations and seed, API, web app on http://localhost:3100
+```
+
+The `migrate` service applies migrations, creates the restricted `hospita_app` login and seeds, then exits; the API starts after it. Uploaded files and the database live in Docker volumes.
+
 ## Everyday commands
 
 | Where | Command | What it does |
 | --- | --- | --- |
 | backend | `npm run dev` | Start the API and restart on changes |
-| backend | `npm test` | Unit and API tests (Vitest) |
+| backend | `npm test` | Unit tests and the route and permission matrix (Vitest, no database) |
+| backend | `npm run test:api` | Contract and concurrency tests against a running API on a test database |
 | backend | `npm run typecheck` | TypeScript check |
 | backend | `npm run db:migrate` | Create a migration after changing `schema.prisma` |
 | backend | `npm run db:deploy` | Apply migrations |
@@ -97,6 +107,9 @@ Open http://localhost:3100 and log in with the seeded Admin. You will be asked t
 | frontend | `npm run lint` | ESLint, including the feature-boundary rules |
 | frontend | `npx tsc --noEmit` | TypeScript check |
 | frontend | `npx next build` | Production build |
+| frontend | `npm run gen:api` | Regenerate types from `backend/openapi.yaml` (checked by `tsc`) |
+
+CI (`.github/workflows/ci.yml`) runs all of this on every push, plus a migration drift check, the API tests against PostgreSQL, and the Docker image builds.
 
 ## Build status
 
@@ -107,13 +120,14 @@ The order comes from [docs/features.md](docs/features.md#build-order).
 | 1. Foundation | Login, roles and permissions, hospital settings, master data, audit log | Done |
 | 2. Patients and staff | Registration and search, medical history, vitals, documents, patient card, staff profiles, fees, doctor schedules and leave | Done |
 | + User management | Logins created from staff profiles, user pages, sessions and "log out everywhere", unlock, generated temporary passwords, My account | Done |
+| + Hardening | Several roles per user, no privilege escalation, last-Admin lock, temporary passwords expire, server-side idle logout, restricted database login and append-only audit log, optimistic locking, idempotent creates, financial-year numbering, patient model gaps, ABDM registry IDs, contract tests, Docker and CI | Done |
 | 3. OPD flow | Appointments and queue, consultation, e-prescription, OPD billing | Next |
 | 4. Lab and pharmacy | Test orders and reports, medicine stock and dispensing | |
 | 5. IPD flow | Bed board, admission, rounds, nursing, discharge, final bill | |
 | 6. Store and reports | Inventory, daily reports, collections, occupancy | |
 | 7. Later additions | Insurance, OT and ICU, patient portal, HR, integrations, multi-branch | |
 
-Still open: print templates, logo upload, daily backups, background jobs (Redis), end-to-end browser tests, merging duplicate patients (Later in the feature list).
+Still open: print templates, logo upload, daily backups, background jobs (Redis), end-to-end browser tests, merging duplicate patients (Later in the feature list). Go-live items are listed in [decision 0010](docs/decisions/0010-hosting-in-india.md).
 
 ## Open questions
 
