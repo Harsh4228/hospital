@@ -13,6 +13,7 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "node src/database/seed.ts",
+    "db:app-role": "node src/database/app-role.ts",
     "db:studio": "prisma studio",
     "postinstall": "prisma generate"
   },

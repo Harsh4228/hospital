@@ -11,7 +11,8 @@ The Express API behind Hospita. It runs TypeScript directly on Node 24 ([why](..
 ```bash
 npm install            # also generates the Prisma client
 cp .env.example .env   # fill in DATABASE_URL, JWT_ACCESS_SECRET, SEED_ADMIN_*
-npm run db:deploy      # apply migrations
+npm run db:deploy      # apply migrations, as the owner (MIGRATION_DATABASE_URL)
+npm run db:app-role    # create the restricted login the API runs as (DATABASE_URL)
 npm run db:seed        # first hospital, branch, roles, permissions, ID formats, Admin user
 npm run dev            # http://localhost:4100, restarts on changes
 ```
@@ -29,6 +30,7 @@ Check it is up: http://localhost:4100/api/health returns `{"status":"ok","databa
 | `npm run db:generate` | Regenerate the Prisma client after editing the schema |
 | `npm run db:migrate` | Create and apply a new migration (development) |
 | `npm run db:deploy` | Apply committed migrations (any environment) |
+| `npm run db:app-role` | Create or update the restricted login the API runs as (see decision 0009) |
 | `npm run db:seed` | Create missing system data and sync permissions. Safe to re-run |
 | `npm run db:studio` | Browse the database in Prisma Studio |
 
@@ -38,7 +40,10 @@ All are checked at startup by `src/config/env.ts`; the API refuses to start if o
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `DATABASE_URL` | (required) | PostgreSQL connection string |
+| `DATABASE_URL` | (required) | PostgreSQL connection the API runs as: the restricted `hospita_app` login in production |
+| `MIGRATION_DATABASE_URL` | `DATABASE_URL` | The database owner, for migrations and `db:app-role` |
+| `APP_DB_ROLE`, `APP_DB_PASSWORD` | `hospita_app` | The login `db:app-role` creates or updates |
+| `TEMPORARY_PASSWORD_TTL_HOURS` | 72 | A temporary password stops working after this |
 | `JWT_ACCESS_SECRET` | (required) | Signs access tokens. At least 32 random characters |
 | `PORT` | `4100` | HTTP port |
 | `NODE_ENV` | `development` | `development`, `test` or `production` |

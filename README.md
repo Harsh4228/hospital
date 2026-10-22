@@ -55,7 +55,8 @@ hospital/
 cd backend
 npm install                # also generates the Prisma client
 cp .env.example .env       # then edit .env (see below)
-npm run db:deploy          # creates the tables
+npm run db:deploy          # creates the tables (as the owner, MIGRATION_DATABASE_URL)
+npm run db:app-role        # creates the restricted login the API uses (DATABASE_URL)
 npm run db:seed            # hospital, roles, permissions, ID formats, first Admin
 npm run dev                # http://localhost:4100
 ```
@@ -90,6 +91,7 @@ Open http://localhost:3100 and log in with the seeded Admin. You will be asked t
 | backend | `npm run typecheck` | TypeScript check |
 | backend | `npm run db:migrate` | Create a migration after changing `schema.prisma` |
 | backend | `npm run db:deploy` | Apply migrations |
+| backend | `npm run db:app-role` | Create or update the API's restricted database login (run after the first deploy) |
 | backend | `npm run db:seed` | Sync permissions and roles; safe to re-run |
 | frontend | `npm run dev` | Start the web app |
 | frontend | `npm run lint` | ESLint, including the feature-boundary rules |

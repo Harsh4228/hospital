@@ -99,7 +99,7 @@ Responses:
 - Every change to users, roles and settings writes an `audit_log` row **in the same transaction** as the change, with field-by-field before and after values.
 - Logins, failed logins, logouts and password changes are logged too, with IP and browser.
 - Patient modules will also log every read of a patient record.
-- The table is append-only: a database trigger rejects any UPDATE or DELETE.
+- The table is append-only: a database trigger rejects UPDATE, DELETE and TRUNCATE, and the API's own login (`hospita_app`) has no such privileges anyway. See [decision 0009](decisions/0009-restricted-database-login.md).
 
 ## Human-readable IDs
 
