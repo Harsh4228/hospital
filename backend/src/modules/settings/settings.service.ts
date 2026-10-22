@@ -4,7 +4,16 @@ import { assertVersion } from '../../common/optimistic-lock.ts';
 import { toPage } from '../../common/pagination.ts';
 import type { AuthedContext } from '../../common/request-context.ts';
 import { prisma, type Db } from '../../database/client.ts';
-import { formatId, ID_SEQUENCES, isIdSequenceKey, yearIn, type IdSequenceKey } from './id-formats.ts';
+import {
+  formatId,
+  ID_SEQUENCES,
+  INVOICE_ID_MAX_LENGTH,
+  isIdSequenceKey,
+  isInvoiceSequence,
+  periodsAt,
+  upcomingValue,
+  type IdSequenceKey,
+} from './id-formats.ts';
 import { settingsRepository as repo } from './settings.repository.ts';
 import type {
   CreateDepartmentInput,
@@ -27,7 +36,9 @@ const HOSPITAL_FIELDS = [
 const DEPARTMENT_FIELDS = ['code', 'name', 'kind', 'isActive'] as const;
 const TAX_FIELDS = ['name', 'rateBasisPoints', 'isActive'] as const;
 const SERVICE_FIELDS = ['code', 'name', 'category', 'departmentId', 'priceMinor', 'taxId', 'isActive'] as const;
-const ID_FORMAT_FIELDS = ['prefix', 'includeYear', 'padding', 'resetYearly', 'nextValue'] as const;
+const ID_FORMAT_FIELDS = ['prefix', 'includeYear', 'padding', 'resetRule', 'nextValue'] as const;
+// Fixed once the first number is issued, so every printed ID of a kind looks the same.
+const LOCKED_ONCE_USED = ['prefix', 'padding', 'includeYear'] as const;
 
 function stamp(ctx: AuthedContext) {
   return { hospitalId: ctx.user.hospitalId, createdBy: ctx.user.id, updatedBy: ctx.user.id };
@@ -203,13 +214,15 @@ export const settingsService = {
 
   async listIdFormats(ctx: AuthedContext) {
     const hospital = await hospitalOrThrow(ctx);
-    const year = yearIn(hospital.timezone);
+    const periods = periodsAt(hospital.timezone);
     const rows = await repo.listIdSequences(ctx.user.branchId);
     return {
-      data: rows.map((row) => {
-        const restarts = row.resetYearly && row.currentYear !== year;
-        return { ...row, nextId: formatId(row, restarts ? 1 : row.nextValue, year) };
-      }),
+      data: rows.map((row) => ({
+        ...row,
+        nextId: formatId(row, upcomingValue(row, periods), periods),
+        locked: row.lastIssuedAt !== null,
+        invoice: isIdSequenceKey(row.key) && isInvoiceSequence(row.key),
+      })),
     };
   },
 
@@ -223,12 +236,32 @@ export const settingsService = {
       if (input.nextValue !== undefined && input.nextValue < before.nextValue) {
         throw businessRule('ID_NUMBER_BACKWARDS', `The next number cannot go below ${before.nextValue}, or IDs already issued would repeat.`);
       }
-      const after = await repo.updateIdSequence(before.id, { ...fields, updatedBy: ctx.user.id }, tx, version);
-      const changes = diffChanges(before, after, ID_FORMAT_FIELDS);
+      const after = { ...before, ...Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) };
+      if (before.lastIssuedAt) {
+        const changed = LOCKED_ONCE_USED.filter((field) => after[field] !== before[field]);
+        if (changed.length > 0) {
+          throw businessRule('ID_FORMAT_LOCKED', 'IDs of this kind have already been issued, so the prefix, digits and year cannot change.', { fields: changed });
+        }
+      }
+      if (key === 'patient_mrn' && after.resetRule !== 'NEVER') {
+        throw businessRule('MRN_NEVER_RESETS', 'A patient keeps one MRN for life, so MRN numbering never restarts.');
+      }
+      if (after.resetRule !== 'NEVER' && !after.includeYear) {
+        throw businessRule('ID_WOULD_REPEAT', 'Numbering that restarts must include the year, or the same ID would be issued twice.');
+      }
+      if (isInvoiceSequence(key)) {
+        const hospital = await hospitalOrThrow(ctx, tx);
+        const sample = formatId(after, Math.max(after.nextValue, 10 ** (after.padding - 1)), periodsAt(hospital.timezone));
+        if (sample.length > INVOICE_ID_MAX_LENGTH) {
+          throw businessRule('ID_TOO_LONG', `GST invoice numbers can have at most ${INVOICE_ID_MAX_LENGTH} characters; ${sample} has ${sample.length}. Use a shorter prefix or fewer digits.`);
+        }
+      }
+      const saved = await repo.updateIdSequence(before.id, { ...fields, updatedBy: ctx.user.id }, tx, version);
+      const changes = diffChanges(before, saved, ID_FORMAT_FIELDS);
       if (changes) {
         await auditService.record(ctx, { action: 'update', entity: 'id_format', entityId: key, summary: `Updated ${ID_SEQUENCES[key].label} format`, changes }, tx);
       }
-      return after;
+      return saved;
     });
   },
 
@@ -237,9 +270,9 @@ export const settingsService = {
   // burn a number.
   async nextId(ctx: AuthedContext, key: IdSequenceKey, db: Db) {
     const hospital = await hospitalOrThrow(ctx, db);
-    const year = yearIn(hospital.timezone);
-    const row = await repo.takeNextValue(ctx.user.branchId, key, year, db);
+    const periods = periodsAt(hospital.timezone);
+    const row = await repo.takeNextValue(ctx.user.branchId, key, periods, db);
     if (!row) throw businessRule('ID_FORMAT_MISSING', `No ID format is set up for ${ID_SEQUENCES[key].label}. Ask an admin to add it in Settings.`);
-    return formatId({ prefix: row.prefix, includeYear: row.include_year, padding: row.padding }, Number(row.value), year);
+    return formatId({ prefix: row.prefix, includeYear: row.include_year, padding: row.padding, resetRule: row.reset_rule }, Number(row.value), periods);
   },
 };

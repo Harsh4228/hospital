@@ -1,35 +1,69 @@
 // Human-readable ID sequences. Other modules ask for the next number with
 // settingsService.nextId('patient_mrn', ...); admins edit the format in Settings.
+//
+// `invoice` sequences number GST invoices, which Indian rules limit to 16 characters, unique
+// within a financial year. Their defaults restart on 1 April.
 export const ID_SEQUENCES = {
-  patient_mrn: { label: 'Patient MRN', prefix: 'MRN' },
-  opd_visit: { label: 'OPD visit', prefix: 'OPD' },
-  ipd_admission: { label: 'IPD admission', prefix: 'IPD' },
-  emergency_case: { label: 'Emergency case', prefix: 'ER' },
-  bill: { label: 'Bill', prefix: 'BILL' },
-  receipt: { label: 'Receipt', prefix: 'RCPT' },
-  lab_sample: { label: 'Lab sample', prefix: 'LAB' },
-  pharmacy_sale: { label: 'Pharmacy sale', prefix: 'PHS' },
-} as const satisfies Record<string, { label: string; prefix: string }>;
+  patient_mrn: { label: 'Patient MRN', prefix: 'MRN', resetRule: 'NEVER', padding: 6 },
+  opd_visit: { label: 'OPD visit', prefix: 'OPD', resetRule: 'NEVER', padding: 6 },
+  ipd_admission: { label: 'IPD admission', prefix: 'IPD', resetRule: 'NEVER', padding: 6 },
+  emergency_case: { label: 'Emergency case', prefix: 'ER', resetRule: 'NEVER', padding: 6 },
+  bill: { label: 'Bill', prefix: 'BILL', resetRule: 'FINANCIAL_YEAR', padding: 5, invoice: true },
+  receipt: { label: 'Receipt', prefix: 'RCPT', resetRule: 'FINANCIAL_YEAR', padding: 6 },
+  lab_sample: { label: 'Lab sample', prefix: 'LAB', resetRule: 'NEVER', padding: 6 },
+  pharmacy_sale: { label: 'Pharmacy sale', prefix: 'PHS', resetRule: 'FINANCIAL_YEAR', padding: 6, invoice: true },
+} as const satisfies Record<string, { label: string; prefix: string; resetRule: ResetRule; padding: number; invoice?: boolean }>;
 
 export type IdSequenceKey = keyof typeof ID_SEQUENCES;
+
+export const RESET_RULES = ['NEVER', 'CALENDAR_YEAR', 'FINANCIAL_YEAR'] as const;
+export type ResetRule = (typeof RESET_RULES)[number];
+
+// GST invoice numbers: at most 16 characters.
+export const INVOICE_ID_MAX_LENGTH = 16;
 
 export function isIdSequenceKey(value: string): value is IdSequenceKey {
   return Object.hasOwn(ID_SEQUENCES, value);
 }
 
+export const isInvoiceSequence = (key: IdSequenceKey) => 'invoice' in ID_SEQUENCES[key];
+
 export interface IdFormat {
   prefix: string;
   includeYear: boolean;
   padding: number;
+  resetRule: ResetRule;
 }
 
-// MRN-2026-000123, or MRN-000123 without the year.
-export function formatId(format: IdFormat, value: number, year: number) {
+// The periods a date falls in, in the hospital's time zone. The financial year runs from
+// 1 April and is named by the year it starts in (2026 for 2026-27).
+export function periodsAt(timezone: string, at = new Date()) {
+  const parts = new Intl.DateTimeFormat('en', { timeZone: timezone, year: 'numeric', month: 'numeric' }).formatToParts(at);
+  const year = Number(parts.find((p) => p.type === 'year')!.value);
+  const month = Number(parts.find((p) => p.type === 'month')!.value);
+  return { calendarYear: year, financialYear: month >= 4 ? year : year - 1 };
+}
+
+export type Periods = ReturnType<typeof periodsAt>;
+
+// The period a rule counts in. NEVER still shows the calendar year when the year is included.
+export const periodFor = (rule: ResetRule, periods: Periods) => (rule === 'FINANCIAL_YEAR' ? periods.financialYear : periods.calendarYear);
+
+// 2026 for a calendar year, 26-27 for the financial year 2026-27 (short, for the 16-character limit).
+function yearLabel(rule: ResetRule, periods: Periods) {
+  if (rule !== 'FINANCIAL_YEAR') return String(periods.calendarYear);
+  const start = periods.financialYear;
+  return `${String(start % 100).padStart(2, '0')}-${String((start + 1) % 100).padStart(2, '0')}`;
+}
+
+// MRN-2026-000123, BILL-26-27-00042, or MRN-000123 without the year.
+export function formatId(format: IdFormat, value: number, periods: Periods) {
   const number = String(value).padStart(format.padding, '0');
-  return format.includeYear ? `${format.prefix}-${year}-${number}` : `${format.prefix}-${number}`;
+  return format.includeYear ? `${format.prefix}-${yearLabel(format.resetRule, periods)}-${number}` : `${format.prefix}-${number}`;
 }
 
-// The calendar year in the hospital's time zone, so numbering resets at local midnight on 1 Jan.
-export function yearIn(timezone: string, at = new Date()) {
-  return Number(new Intl.DateTimeFormat('en', { timeZone: timezone, year: 'numeric' }).format(at));
+// The number the next ID will use: 1 again if its rule has started a new period since the last one.
+export function upcomingValue(row: { resetRule: ResetRule; currentPeriod: number | null; nextValue: number }, periods: Periods) {
+  const restarts = row.resetRule !== 'NEVER' && row.currentPeriod !== null && row.currentPeriod !== periodFor(row.resetRule, periods);
+  return restarts ? 1 : row.nextValue;
 }

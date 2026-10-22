@@ -84,10 +84,10 @@ async function seedRoles(hospitalId: string, newPermissions: Set<string>) {
 }
 
 async function seedIdSequences(hospitalId: string, branchId: string) {
-  for (const [key, { label, prefix }] of Object.entries(ID_SEQUENCES)) {
+  for (const [key, { label, prefix, resetRule, padding }] of Object.entries(ID_SEQUENCES)) {
     await prisma.idSequence.upsert({
       where: { branchId_key: { branchId, key } },
-      create: { hospitalId, branchId, key, label, prefix },
+      create: { hospitalId, branchId, key, label, prefix, resetRule, padding },
       update: { label },
     });
   }

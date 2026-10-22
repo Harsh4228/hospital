@@ -107,8 +107,13 @@ MRNs, bill numbers, receipt numbers and similar come from `settings_id_sequence`
 
 - `settingsService.nextId(ctx, 'patient_mrn', tx)` takes the next number with an atomic `UPDATE ... RETURNING`, so two people registering at once never get the same MRN.
 - Call it inside the transaction that saves the record, so a failed save does not use up a number.
-- Admins can change the prefix, digits and year, and move the next number up (to continue from an old system), never down.
-- Yearly numbering resets on 1 January in the hospital's time zone.
+- Admins can move the next number up (to continue from an old system), never down. The first number issued keeps that starting value.
+- Prefix, digits and year display can be changed only until the first ID is issued ( after that), so every printed ID of a kind looks the same.
+- Each sequence has a reset rule: **never**, **calendar year** (1 January) or **financial year** (1 April, shown in IDs as ), in the hospital's time zone.
+  - MRNs never restart (): a patient keeps one for life.
+  - Bills, pharmacy sales and receipts restart each financial year by default.
+  - A rule that restarts must include the year, or IDs would repeat ().
+- Bills and pharmacy sales are GST invoices, so their IDs may have at most 16 characters (): .
 
 ## Patient records
 

@@ -1,4 +1,5 @@
 import { bumpVersion, versionWhere } from '../../common/optimistic-lock.ts';
+import type { ResetRule } from './id-formats.ts';
 import { prisma, type Db, type Prisma } from '../../database/client.ts';
 import { skipTake } from '../../common/pagination.ts';
 import type { ListDepartmentsQuery, ListServicesQuery, ListTaxesQuery } from './settings.schemas.ts';
@@ -135,14 +136,29 @@ export const settingsRepository = {
 
   // Atomically takes the next number. The row lock from UPDATE makes concurrent callers wait,
   // so two registrations can never get the same MRN. Returns null if the sequence is missing.
-  async takeNextValue(branchId: string, key: string, year: number, db: Db = prisma) {
-    const rows = await db.$queryRaw<{ value: number; prefix: string; include_year: boolean; padding: number }[]>`
-      UPDATE settings_id_sequence
-      SET next_value = CASE WHEN reset_yearly AND current_year IS DISTINCT FROM ${year} THEN 2 ELSE next_value + 1 END,
-          current_year = ${year},
-          updated_at = now()
-      WHERE branch_id = ${branchId}::uuid AND key = ${key}
-      RETURNING next_value - 1 AS value, prefix, include_year, padding`;
+  // Takes the next number in one statement, so two requests never get the same one. A rule that
+  // has started a new period since the last number restarts at 1. The very first number keeps the
+  // admin's starting value (continuing from an old system). Bumps the version, so an admin's edit
+  // made from an older copy is refused rather than moving numbering backwards.
+  async takeNextValue(branchId: string, key: string, periods: { calendarYear: number; financialYear: number }, db: Db = prisma) {
+    const rows = await db.$queryRaw<{ value: number; prefix: string; include_year: boolean; padding: number; reset_rule: ResetRule }[]>`
+      WITH target AS (
+        SELECT id, CASE reset_rule WHEN 'FINANCIAL_YEAR' THEN ${periods.financialYear}::int ELSE ${periods.calendarYear}::int END AS period
+        FROM settings_id_sequence
+        WHERE branch_id = ${branchId}::uuid AND key = ${key}
+      )
+      UPDATE settings_id_sequence s
+      SET next_value = CASE
+            WHEN s.reset_rule <> 'NEVER' AND s.current_period IS NOT NULL AND s.current_period <> target.period THEN 2
+            ELSE s.next_value + 1
+          END,
+          current_period = target.period,
+          last_issued_at = now(),
+          updated_at = now(),
+          version = s.version + 1
+      FROM target
+      WHERE s.id = target.id
+      RETURNING s.next_value - 1 AS value, s.prefix, s.include_year, s.padding, s.reset_rule`;
     return rows[0] ?? null;
   },
 };

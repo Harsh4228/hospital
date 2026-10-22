@@ -831,7 +831,7 @@ paths:
     patch:
       tags: [ Settings ]
       summary: Edit an ID format
-      description: 'Permission: settings.masters.manage. 422 ID_NUMBER_BACKWARDS if nextValue goes down.'
+      description: 'Permission: settings.masters.manage. 422 ID_NUMBER_BACKWARDS (nextValue can only go up), ID_FORMAT_LOCKED (prefix, padding or includeYear after the first ID; details.fields), MRN_NEVER_RESETS, ID_WOULD_REPEAT (a restarting rule without the year), ID_TOO_LONG (GST invoices: at most 16 characters).'
       requestBody:
         required: true
         content:
@@ -849,11 +849,11 @@ paths:
                       type: integer
                       minimum: 3
                       maximum: 10
-                    resetYearly:
-                      type: boolean
                     nextValue:
                       type: integer
                       minimum: 1
+                    resetRule:
+                      $ref: "#/components/schemas/IdResetRule"
                 - $ref: "#/components/schemas/Versioned"
       responses:
         '200':
@@ -1777,14 +1777,30 @@ components:
         prefix: { type: string, example: MRN }
         includeYear: { type: boolean }
         padding: { type: integer }
-        resetYearly: { type: boolean }
         nextValue: { type: integer }
-        currentYear: { type: [ integer, 'null' ] }
         nextId: { type: string, example: MRN-2026-000001, description: Preview; present in the list response }
         version:
           type: integer
           minimum: 1
           description: Goes up by one on every save. Send it back when editing.
+        resetRule:
+          $ref: "#/components/schemas/IdResetRule"
+        currentPeriod:
+          type:
+            - integer
+            - "null"
+          description: Calendar year, or financial-year start, of the last ID issued
+        lastIssuedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        locked:
+          type: boolean
+          description: An ID has been issued, so prefix, padding and includeYear can no longer change
+        invoice:
+          type: boolean
+          description: "A GST invoice sequence: IDs at most 16 characters"
 
     AuditAction:
       type: string
@@ -2082,3 +2098,10 @@ components:
           type: integer
           minimum: 1
           example: 3
+    IdResetRule:
+      type: string
+      enum:
+        - NEVER
+        - CALENDAR_YEAR
+        - FINANCIAL_YEAR
+      description: "When numbering restarts at 1: never, on 1 January, or on 1 April (financial year; the ID then shows it as 26-27). MRNs never restart."

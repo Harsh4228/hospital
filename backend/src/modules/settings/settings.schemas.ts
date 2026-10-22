@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { version } from '../../common/optimistic-lock.ts';
+import { RESET_RULES } from './id-formats.ts';
 
 // Any zone the runtime can format in. Intl.supportedValuesOf lists only canonical names, so it
 // rejects common aliases such as Asia/Kolkata (listed as Asia/Calcutta).
@@ -143,7 +144,7 @@ export const updateIdFormatBody = z.object({
     .optional(),
   includeYear: z.boolean().optional(),
   padding: z.number().int().min(3).max(10).optional(),
-  resetYearly: z.boolean().optional(),
+  resetRule: z.enum(RESET_RULES).optional(),
   // Only allowed to move forward, so numbers already issued are never reused.
   nextValue: z.number().int().min(1).optional(),
 });

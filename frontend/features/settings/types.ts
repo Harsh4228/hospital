@@ -93,9 +93,14 @@ export interface IdFormat {
   prefix: string;
   includeYear: boolean;
   padding: number;
-  resetYearly: boolean;
+  resetRule: IdResetRule;
   nextValue: number;
-  currentYear: number | null;
+  currentPeriod: number | null;
+  lastIssuedAt: string | null;
+  // An ID has been issued: prefix, padding and includeYear can no longer change.
+  locked: boolean;
+  // A GST invoice sequence: IDs at most 16 characters.
+  invoice: boolean;
   nextId: string;
 }
 
@@ -114,3 +119,12 @@ export interface ServicesQuery extends ListQuery {
   category?: ServiceCategory;
   departmentId?: string;
 }
+
+export const ID_RESET_RULES = ["NEVER", "CALENDAR_YEAR", "FINANCIAL_YEAR"] as const;
+export type IdResetRule = (typeof ID_RESET_RULES)[number];
+
+export const ID_RESET_RULE_LABELS: Record<IdResetRule, string> = {
+  NEVER: "Never restarts",
+  CALENDAR_YEAR: "Restarts on 1 January",
+  FINANCIAL_YEAR: "Restarts on 1 April (financial year)",
+};

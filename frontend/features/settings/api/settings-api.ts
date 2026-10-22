@@ -1,5 +1,5 @@
 import { apiRequest, type Page } from "@/shared/lib/api-client";
-import type { Department, DepartmentKind, DepartmentsQuery, Hospital, IdFormat, Service, ServiceCategory, ServicesQuery, Tax } from "../types";
+import type { Department, DepartmentKind, DepartmentsQuery, Hospital, IdFormat, IdResetRule, Service, ServiceCategory, ServicesQuery, Tax } from "../types";
 import type { HospitalValues } from "../schemas/settings-schemas";
 
 export interface DepartmentBody {
@@ -32,7 +32,7 @@ export interface IdFormatBody {
   prefix?: string;
   includeYear?: boolean;
   padding?: number;
-  resetYearly?: boolean;
+  resetRule?: IdResetRule;
   nextValue?: number;
 }
 

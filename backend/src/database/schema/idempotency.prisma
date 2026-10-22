@@ -3,17 +3,17 @@
 // Owned by src/common/idempotency.ts. Rows can hold patient data, so they expire and are purged.
 
 model IdempotencyKey {
-  id             String    @id @default(uuid(7)) @db.Uuid
-  userId         String    @map("user_id") @db.Uuid
+  id             String   @id @default(uuid(7)) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
   key            String
   method         String
   path           String
-  requestHash    String    @map("request_hash")
+  requestHash    String   @map("request_hash")
   // Null while the first request is still running.
-  responseStatus Int?      @map("response_status")
-  responseBody   Json?     @map("response_body")
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(3)
+  responseStatus Int?     @map("response_status")
+  responseBody   Json?    @map("response_body")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz(3)
 
   @@unique([userId, key])
   @@index([expiresAt])

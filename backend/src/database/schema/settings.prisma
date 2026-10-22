@@ -141,24 +141,38 @@ model ServiceItem {
 }
 
 // Running numbers for human-readable IDs: MRN-2026-000123, BILL-2026-000045.
+enum IdResetRule {
+  NEVER
+  // 1 January, in the hospital's time zone.
+  CALENDAR_YEAR
+  // 1 April (India's financial year), as GST invoice numbering expects.
+  FINANCIAL_YEAR
+
+  @@map("settings_id_reset_rule")
+}
+
 model IdSequence {
-  id          String   @id @default(uuid(7)) @db.Uuid
-  hospitalId  String   @map("hospital_id") @db.Uuid
-  branchId    String   @map("branch_id") @db.Uuid
-  key         String
-  label       String
-  prefix      String
-  includeYear Boolean  @default(true) @map("include_year")
-  padding     Int      @default(6)
-  resetYearly Boolean  @default(false) @map("reset_yearly")
-  nextValue   Int      @default(1) @map("next_value")
-  currentYear Int?     @map("current_year")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id            String      @id @default(uuid(7)) @db.Uuid
+  hospitalId    String      @map("hospital_id") @db.Uuid
+  branchId      String      @map("branch_id") @db.Uuid
+  key           String
+  label         String
+  prefix        String
+  includeYear   Boolean     @default(true) @map("include_year")
+  padding       Int         @default(6)
+  // When numbering starts again at 1. MRNs never restart.
+  resetRule     IdResetRule @default(NEVER) @map("reset_rule")
+  nextValue     Int         @default(1) @map("next_value")
+  // The calendar year or financial-year start of the last number issued.
+  currentPeriod Int?        @map("current_period")
+  // Set when the first number is issued; prefix, digits and year display are locked from then on.
+  lastIssuedAt  DateTime?   @map("last_issued_at") @db.Timestamptz(3)
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
   // Optimistic locking: every edit sends the version it loaded; see common/optimistic-lock.ts.
-  version     Int      @default(1)
-  createdBy   String?  @map("created_by") @db.Uuid
-  updatedBy   String?  @map("updated_by") @db.Uuid
+  version       Int         @default(1)
+  createdBy     String?     @map("created_by") @db.Uuid
+  updatedBy     String?     @map("updated_by") @db.Uuid
 
   @@unique([branchId, key])
   @@map("settings_id_sequence")

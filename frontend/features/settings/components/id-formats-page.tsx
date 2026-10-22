@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
-import { Checkbox, Field, Input } from "@/shared/components/field";
+import { Checkbox, Field, Input, Select } from "@/shared/components/field";
 import { DataTable, type Column } from "@/shared/components/data-table";
 import { Dialog } from "@/shared/components/dialog";
 import { PageHeader } from "@/shared/components/page-header";
@@ -14,18 +14,30 @@ import { usePermission } from "@/shared/hooks/use-permission";
 import { applyApiErrors } from "@/shared/lib/forms";
 import { useIdFormats, useUpdateIdFormat } from "../hooks/use-settings";
 import { idFormatSchema, type IdFormatFormInput, type IdFormatValues } from "../schemas/settings-schemas";
-import type { IdFormat } from "../types";
+import { ID_RESET_RULE_LABELS, ID_RESET_RULES, type IdFormat, type IdResetRule } from "../types";
+
+// GST invoice numbers: at most 16 characters.
+const INVOICE_MAX = 16;
+
+// The same format the API uses: 2026 for a calendar year, 26-27 for the financial year 2026-27.
+function yearLabel(rule: IdResetRule, now = new Date()) {
+  const year = now.getFullYear();
+  if (rule !== "FINANCIAL_YEAR") return String(year);
+  const start = now.getMonth() >= 3 ? year : year - 1;
+  return `${String(start % 100).padStart(2, "0")}-${String((start + 1) % 100).padStart(2, "0")}`;
+}
 
 function preview(values: IdFormatFormInput) {
   const digits = Math.min(Math.max(Number(values.padding) || 0, 1), 10);
   const number = String(Math.max(Number(values.nextValue) || 1, 1)).padStart(digits, "0");
   const prefix = (values.prefix || "?").toUpperCase();
-  return values.includeYear ? `${prefix}-${new Date().getFullYear()}-${number}` : `${prefix}-${number}`;
+  return values.includeYear ? `${prefix}-${yearLabel(values.resetRule)}-${number}` : `${prefix}-${number}`;
 }
 
 function IdFormatDialog({ format, onClose }: { format: IdFormat; onClose: () => void }) {
   const update = useUpdateIdFormat();
   const [formError, setFormError] = useState<string | null>(null);
+  const isMrn = format.key === "patient_mrn";
   const {
     register,
     handleSubmit,
@@ -37,22 +49,29 @@ function IdFormatDialog({ format, onClose }: { format: IdFormat; onClose: () => 
     defaultValues: {
       prefix: format.prefix,
       includeYear: format.includeYear,
-      resetYearly: format.resetYearly,
+      resetRule: format.resetRule,
       padding: String(format.padding),
       nextValue: String(format.nextValue),
     },
   });
   const watched = useWatch({ control }) as IdFormatFormInput;
+  const sample = preview(watched);
+  const tooLong = format.invoice && sample.length > INVOICE_MAX;
+  const repeats = watched.resetRule !== "NEVER" && !watched.includeYear;
 
   const onSubmit = handleSubmit((values) => {
     setFormError(null);
-    // Send nextValue only when it changed, so it does not trip the "no going back" rule after
-    // someone else issued more IDs meanwhile.
-    const { nextValue, ...rest } = values;
-    const body = nextValue === format.nextValue ? rest : values;
+    // Send only what changed: locked fields stay out, and nextValue does not trip the
+    // "no going back" rule after someone else issued more IDs meanwhile.
+    const body: Partial<IdFormatValues> = {};
+    if (values.prefix !== format.prefix) body.prefix = values.prefix;
+    if (values.padding !== format.padding) body.padding = values.padding;
+    if (values.includeYear !== format.includeYear) body.includeYear = values.includeYear;
+    if (values.resetRule !== format.resetRule) body.resetRule = values.resetRule;
+    if (values.nextValue !== format.nextValue) body.nextValue = values.nextValue;
     update.mutate(
       { key: format.key, body, version: format.version },
-      { onSuccess: onClose, onError: (error) => setFormError(applyApiErrors(error, setError, ["prefix", "padding", "nextValue"])) },
+      { onSuccess: onClose, onError: (error) => setFormError(applyApiErrors(error, setError, ["prefix", "padding", "nextValue", "resetRule"])) },
     );
   });
 
@@ -66,7 +85,7 @@ function IdFormatDialog({ format, onClose }: { format: IdFormat; onClose: () => 
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" form="id-format-form" disabled={update.isPending}>
+          <Button type="submit" form="id-format-form" disabled={update.isPending || tooLong || repeats}>
             {update.isPending ? "Saving…" : "Save format"}
           </Button>
         </>
@@ -76,13 +95,23 @@ function IdFormatDialog({ format, onClose }: { format: IdFormat; onClose: () => 
         {formError && <Alert tone="critical" title="Not saved">{formError}</Alert>}
         <div className="rounded-sm bg-surface-sunken px-4 py-3">
           <div className="text-eyebrow font-semibold tracking-[0.06em] text-ink-muted uppercase">Next ID will look like</div>
-          <div className="font-mono text-vital">{preview(watched)}</div>
+          <div className="font-mono text-vital">{sample}</div>
+          {format.invoice && (
+            <div className={`mt-1 text-caption ${tooLong ? "font-medium text-warning" : "text-ink-muted"}`}>
+              GST invoice: {sample.length} of {INVOICE_MAX} characters{tooLong ? ". Use a shorter prefix or fewer digits." : ""}
+            </div>
+          )}
         </div>
+        {format.locked && (
+          <Alert tone="info" title="Prefix, digits and year are locked">
+            {format.label} IDs have already been issued, so new ones must look the same. You can still change the next number and when numbering restarts.
+          </Alert>
+        )}
         <Field label="Prefix" htmlFor="fmt-prefix" required error={errors.prefix?.message}>
-          <Input id="fmt-prefix" className="max-w-32 font-mono uppercase" invalid={!!errors.prefix} {...register("prefix")} />
+          <Input id="fmt-prefix" className="max-w-32 font-mono uppercase" disabled={format.locked} invalid={!!errors.prefix} {...register("prefix")} />
         </Field>
         <Field label="Digits" htmlFor="fmt-padding" required hint="Numbers are padded with zeros to this length." error={errors.padding?.message}>
-          <Input id="fmt-padding" type="number" min={3} max={10} className="max-w-24 font-mono" invalid={!!errors.padding} {...register("padding")} />
+          <Input id="fmt-padding" type="number" min={3} max={10} className="max-w-24 font-mono" disabled={format.locked} invalid={!!errors.padding} {...register("padding")} />
         </Field>
         <Field
           label="Next number"
@@ -93,8 +122,21 @@ function IdFormatDialog({ format, onClose }: { format: IdFormat; onClose: () => 
         >
           <Input id="fmt-next" type="number" min={format.nextValue} className="max-w-40 font-mono" invalid={!!errors.nextValue} {...register("nextValue")} />
         </Field>
-        <Checkbox id="fmt-year" label="Include the year" {...register("includeYear")} />
-        <Checkbox id="fmt-reset" label="Restart numbering at 1 each year" description="Only makes sense with the year included." {...register("resetYearly")} />
+        <Checkbox id="fmt-year" label="Include the year" disabled={format.locked} {...register("includeYear")} />
+        <Field
+          label="Numbering restarts"
+          htmlFor="fmt-reset"
+          hint={isMrn ? "A patient keeps one MRN for life, so MRNs never restart." : "Bills and receipts usually restart each financial year."}
+          error={errors.resetRule?.message ?? (repeats ? "Include the year, or the same ID would be issued twice." : undefined)}
+        >
+          <Select id="fmt-reset" className="max-w-80" disabled={isMrn} invalid={repeats} {...register("resetRule")}>
+            {ID_RESET_RULES.map((rule) => (
+              <option key={rule} value={rule}>
+                {ID_RESET_RULE_LABELS[rule]}
+              </option>
+            ))}
+          </Select>
+        </Field>
       </form>
     </Dialog>
   );
@@ -111,8 +153,9 @@ export function IdFormatsPage() {
     {
       key: "rules",
       header: "Numbering",
-      cell: (f) => (f.resetYearly ? <StatusPill tone="info">Restarts yearly</StatusPill> : <StatusPill tone="neutral">Continuous</StatusPill>),
+      cell: (f) => <StatusPill tone={f.resetRule === "NEVER" ? "neutral" : "info"}>{ID_RESET_RULE_LABELS[f.resetRule]}</StatusPill>,
     },
+    { key: "state", header: "Format", cell: (f) => (f.locked ? <span className="text-ink-muted">Locked, in use</span> : "Not used yet") },
     ...(canManage
       ? [
           {

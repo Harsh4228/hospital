@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { parseMoneyToMinor } from "@/shared/lib/format";
-import { DEPARTMENT_KINDS, SERVICE_CATEGORIES } from "../types";
+import { DEPARTMENT_KINDS, ID_RESET_RULES, SERVICE_CATEGORIES } from "../types";
 
 const optional = (max: number) =>
   z
@@ -100,7 +100,7 @@ export const idFormatSchema = z.object({
     .regex(/^[A-Za-z0-9]+$/, "Use letters and numbers only")
     .transform((value) => value.toUpperCase()),
   includeYear: z.boolean(),
-  resetYearly: z.boolean(),
+  resetRule: z.enum(ID_RESET_RULES),
   padding: z.coerce.number<string>().int().min(3, "At least 3 digits").max(10, "At most 10 digits"),
   nextValue: z.coerce.number<string>().int().min(1, "At least 1"),
 });
