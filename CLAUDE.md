@@ -72,7 +72,7 @@ Source of truth: https://claude.ai/artifact/6mmfQuzqXHvreG2QAyEyFt. A copy lives
 - Auth: JWT access + refresh tokens. Permissions are strings like `billing.discount.approve`; roles are bundles of permissions. Endpoints deny by default.
 - Patient record reads and writes are written to the audit log.
 - Encrypt sensitive fields (ID numbers) at rest. No secrets in code; update `.env.example` when adding config.
-- Structured logs with a request ID; a health-check endpoint.
+- Structured logs with a request ID; a health-check endpoint. Logs never contain patient data: no query strings, headers or bodies (see `common/logger.ts`). Never log a patient object or a search term.
 
 ## Commands
 - Backend (`backend/`): `npm run dev`, `npm test`, `npm run typecheck`, `npm run db:migrate` (new migration), `npm run db:deploy` (apply), `npm run db:seed`. API docs at http://localhost:4100/api/docs.
