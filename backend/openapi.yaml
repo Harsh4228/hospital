@@ -1615,7 +1615,7 @@ components:
         postalCode: { type: [ string, 'null' ], pattern: '^\d{6}$' }
         idProof:
           type: [ object, 'null' ]
-          description: The number is checked against the type's format and stored encrypted.
+          description: The number is checked against the type's format (Aadhaar also by its Verhoeff check digit) and stored encrypted. Aadhaar numbers are not stored at all, only their last 4 digits and a keyed hash.
           properties:
             type: { $ref: '#/components/schemas/IdProofType' }
             number: { type: string, example: 2345 6789 0123 }

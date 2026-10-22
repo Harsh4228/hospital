@@ -11,6 +11,7 @@ Short records of the big choices: what was decided, why, and what it costs. Add 
 | [0005](0005-own-components-from-the-design-system.md) | UI components built from the Hospita design system, not shadcn/ui | Accepted |
 | [0006](0006-frontend-tooling-versions.md) | Frontend stays on TypeScript 5 and ESLint 9 until Next.js lint supports newer | Accepted |
 | [0007](0007-sensitive-fields-and-patient-files.md) | ID numbers encrypted with a blind index; patient files behind a storage interface | Accepted |
+| [0008](0008-aadhaar-numbers-are-not-stored.md) | Aadhaar: only the last 4 digits and a keyed hash are kept | Accepted |
 
 Template:
 

@@ -114,7 +114,9 @@ export function PatientDetailsFields({ register, control, errors, existingIdProo
             hint={
               existingIdProofLast4
                 ? `Stored number ends ${existingIdProofLast4}. Leave empty to keep it.`
-                : "Stored encrypted. Only the last 4 characters are shown afterwards."
+                : idProofType === "AADHAAR"
+                  ? "Checked, then only the last 4 digits are kept. Aadhaar is optional."
+                  : "Stored encrypted. Only the last 4 characters are shown afterwards."
             }
             error={errors.idProofNumber?.message}
           >

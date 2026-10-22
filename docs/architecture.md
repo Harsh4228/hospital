@@ -111,7 +111,7 @@ MRNs, bill numbers, receipt numbers and similar come from `settings_id_sequence`
 ## Patient records
 
 - **Registration** gives the next MRN and checks for possible duplicates first: same ID proof, same phone number (last 10 digits), or same name with a similar age. If any are found, the API answers `409 POSSIBLE_DUPLICATES` with the matches and the reasons. Staff open the existing record, or confirm and register again with `confirmNotDuplicate: true`.
-- **ID proof numbers** are encrypted, and only the last 4 characters are ever returned ([decision 0007](decisions/0007-sensitive-fields-and-patient-files.md)).
+- **ID proof numbers** are encrypted, and only the last 4 characters are ever returned ([decision 0007](decisions/0007-sensitive-fields-and-patient-files.md)). **Aadhaar numbers are not stored at all**: only the last 4 digits and a keyed hash, after a Verhoeff check ([decision 0008](decisions/0008-aadhaar-numbers-are-not-stored.md)).
 - **Phone numbers** are Indian numbers stored as digits only (`src/common/phone.ts`). A typed leading 0 is kept, because `080…` may be a landline. Numbers are compared by their last 10 digits.
 - **Allergies** have three states, and the patient banner always shows one: listed allergies, "No known allergies" (checked, none found), or "Allergies not recorded" (never asked). It is never blank.
 - **Medical history** is saved as whole lists. Items left out are soft-deleted, so what was once recorded stays in the database.

@@ -80,7 +80,7 @@ const registration = {
   city: 'Pune',
   state: null,
   postalCode: null,
-  idProof: { type: 'AADHAAR' as const, number: '2345 6789 0123' },
+  idProof: { type: 'AADHAAR' as const, number: '2345 6789 0124' },
   emergencyContact: null,
   confirmNotDuplicate: false,
 };
@@ -109,15 +109,15 @@ describe('patientsService.register', () => {
     expect(repo.create).toHaveBeenCalled();
   });
 
-  it('takes the MRN in the same transaction and stores the ID number encrypted', async () => {
+  it('takes the MRN in the same transaction and never stores the Aadhaar number', async () => {
     vi.mocked(repo.findPossibleDuplicates).mockResolvedValue([]);
     const patient = await patientsService.register(ctx, registration);
 
     const data = vi.mocked(repo.create).mock.calls[0]![0];
     expect(data.mrn).toBe('MRN-2026-000042');
     expect(data.fullName).toBe('Anita Sharma');
-    expect(data.idProofLast4).toBe('0123');
-    expect(String(data.idProofNumberEncrypted)).not.toContain('234567890123');
+    expect(data.idProofLast4).toBe('0124');
+    expect(data.idProofNumberEncrypted).toBeNull();
     expect(patient.idProof).toEqual({ type: 'AADHAAR', last4: '0123' });
     expect(JSON.stringify(patient)).not.toContain('v1.secret');
   });
