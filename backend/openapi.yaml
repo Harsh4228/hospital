@@ -255,6 +255,8 @@ paths:
         '400': { $ref: '#/components/responses/ValidationError' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
 
   /users/{id}:
     parameters:
@@ -362,6 +364,8 @@ paths:
                         $ref: "#/components/schemas/TemporaryPassword"
         "404":
           $ref: "#/components/responses/Error"
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
   /users/{id}/unlock:
     parameters:
       - $ref: "#/components/parameters/id"
@@ -384,6 +388,8 @@ paths:
                     $ref: "#/components/schemas/User"
         "404":
           $ref: "#/components/responses/Error"
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
   /users/{id}/sessions:
     parameters:
       - $ref: "#/components/parameters/id"
@@ -417,6 +423,8 @@ paths:
       responses:
         "204":
           description: Logged out
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
   /users/{id}/sessions/{sessionId}:
     parameters:
       - $ref: "#/components/parameters/id"
@@ -602,6 +610,8 @@ paths:
                 properties:
                   data: { $ref: '#/components/schemas/Department' }
         '409': { $ref: '#/components/responses/Error' }
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
 
   /settings/departments/{id}:
     parameters:
@@ -671,6 +681,8 @@ paths:
                 type: object
                 properties:
                   data: { $ref: '#/components/schemas/Tax' }
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
 
   /settings/taxes/{id}:
     parameters:
@@ -748,6 +760,8 @@ paths:
                 properties:
                   data: { $ref: '#/components/schemas/Service' }
         '422': { $ref: '#/components/responses/Error' }
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
 
   /settings/services/{id}:
     parameters:
@@ -954,6 +968,8 @@ paths:
                                 - type: object
                                   properties:
                                     reasons: { type: array, items: { type: string, example: Same phone number } }
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
 
   /patients/{id}:
     parameters:
@@ -1099,6 +1115,8 @@ paths:
                 type: object
                 properties:
                   data: { $ref: '#/components/schemas/Vitals' }
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
 
   /patients/{id}/vitals/{vitalsId}/entered-in-error:
     parameters:
@@ -1110,6 +1128,8 @@ paths:
       description: 'Permission: patients.vitals.record. The reading is hidden, never deleted.'
       responses:
         '204': { description: Marked }
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
 
   /patients/{id}/documents:
     parameters:
@@ -1155,6 +1175,8 @@ paths:
                   data: { $ref: '#/components/schemas/PatientDocument' }
         '413': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
 
   /patients/{id}/documents/{documentId}/file:
     parameters:
@@ -1231,6 +1253,8 @@ paths:
                 type: object
                 properties:
                   data: { $ref: '#/components/schemas/StaffProfile' }
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
 
   /staff/{id}:
     parameters:
@@ -1383,6 +1407,8 @@ paths:
                 type: object
                 properties:
                   data: { $ref: '#/components/schemas/StaffProfile' }
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
 
   /staff/{id}/leaves/{leaveId}:
     parameters:
@@ -1450,6 +1476,8 @@ paths:
         "409": &a1
           $ref: "#/components/responses/Error"
         "422": *a1
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
 
 components:
   securitySchemes:
@@ -1461,6 +1489,14 @@ components:
     page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
     pageSize: { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
     search: { name: search, in: query, schema: { type: string, maxLength: 100 } }
+    idempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: "Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key."
+      schema:
+        type: string
+        pattern: ^[\w-]{8,100}$
 
   responses:
     Error:

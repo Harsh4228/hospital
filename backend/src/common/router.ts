@@ -1,6 +1,7 @@
 import { Router, type NextFunction, type Request, type RequestHandler, type Response } from 'express';
 import type { Permission } from '../modules/auth/permissions.ts';
 import { AppError, forbidden, unauthorized } from './errors.ts';
+import { idempotency } from './idempotency.ts';
 
 // Every route states who may call it. There is no default: a route without an access rule
 // does not compile, which is how endpoints deny by default.
@@ -56,7 +57,9 @@ export function createRouter(): GuardedRouter {
   const add =
     (method: Method): AddRoute =>
     (path, access, ...handlers) => {
-      router[method](path, ...guard(access), ...handlers);
+      // Logged-in POSTs honour an Idempotency-Key header (see idempotency.ts).
+      const extra = method === 'post' && access !== 'public' ? [idempotency] : [];
+      router[method](path, ...guard(access), ...extra, ...handlers);
     };
   return {
     router,

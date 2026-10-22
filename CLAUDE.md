@@ -63,6 +63,7 @@ Source of truth: https://claude.ai/artifact/6mmfQuzqXHvreG2QAyEyFt. A copy lives
 - Shared backend pieces: `src/common/` (router, validate, errors, pagination, request context), `src/audit/`, `src/database/` (Prisma schema, migrations, seed), `src/config/` (env validated at startup). `src/jobs/` (BullMQ) comes when the first background job is needed.
 - Bills store the price and tax rate they were made with; changing a service price or tax affects new bills only.
 - Editable records use optimistic locking: a `version` column, `version` in the update body, `assertVersion` in the service, `versionWhere`/`bumpVersion` in the repository (`common/optimistic-lock.ts`). The frontend sends the version it loaded.
+- Create requests are idempotent: every logged-in POST honours an `Idempotency-Key` header (`common/idempotency.ts`, applied by the router). Frontend create hooks pass `useIdempotencyKey().keyFor(body)` and call `reset()` on success.
 
 ### Data and security
 - Every business table: UUID `id`, `created_at`, `updated_at`, `created_by`, `updated_by`, `branch_id` (and `hospital_id`).

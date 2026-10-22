@@ -43,16 +43,18 @@ export const settingsApi = {
   updateHospital: (body: Versioned<HospitalValues>) => apiRequest<{ data: Hospital }>("/settings/hospital", { method: "PUT", body }).then(unwrap),
 
   listDepartments: (query: DepartmentsQuery) => apiRequest<Page<Department>>("/settings/departments", { query: { ...query } }),
-  createDepartment: (body: DepartmentBody) => apiRequest<{ data: Department }>("/settings/departments", { method: "POST", body }).then(unwrap),
+  createDepartment: (body: DepartmentBody, idempotencyKey?: string) =>
+    apiRequest<{ data: Department }>("/settings/departments", { method: "POST", body, idempotencyKey }).then(unwrap),
   updateDepartment: (id: string, body: Versioned<DepartmentBody>) =>
     apiRequest<{ data: Department }>(`/settings/departments/${id}`, { method: "PATCH", body }).then(unwrap),
 
   listTaxes: () => apiRequest<{ data: Tax[] }>("/settings/taxes").then(unwrap),
-  createTax: (body: TaxBody) => apiRequest<{ data: Tax }>("/settings/taxes", { method: "POST", body }).then(unwrap),
+  createTax: (body: TaxBody, idempotencyKey?: string) => apiRequest<{ data: Tax }>("/settings/taxes", { method: "POST", body, idempotencyKey }).then(unwrap),
   updateTax: (id: string, body: Versioned<TaxBody>) => apiRequest<{ data: Tax }>(`/settings/taxes/${id}`, { method: "PATCH", body }).then(unwrap),
 
   listServices: (query: ServicesQuery) => apiRequest<Page<Service>>("/settings/services", { query: { ...query } }),
-  createService: (body: ServiceBody) => apiRequest<{ data: Service }>("/settings/services", { method: "POST", body }).then(unwrap),
+  createService: (body: ServiceBody, idempotencyKey?: string) =>
+    apiRequest<{ data: Service }>("/settings/services", { method: "POST", body, idempotencyKey }).then(unwrap),
   updateService: (id: string, body: Versioned<ServiceBody>) =>
     apiRequest<{ data: Service }>(`/settings/services/${id}`, { method: "PATCH", body }).then(unwrap),
 

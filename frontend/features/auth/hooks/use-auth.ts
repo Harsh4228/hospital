@@ -1,9 +1,10 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIdempotencyKey } from "@/shared/hooks/use-idempotency-key";
 import { authApi } from "../api/auth-api";
 import type { UsersQuery } from "../types";
-import type { UpdateUserValues } from "../schemas/auth-schemas";
+import type { CreateUserValues, UpdateUserValues } from "../schemas/auth-schemas";
 
 export const authKeys = {
   me: ["auth", "me"] as const,
@@ -51,9 +52,13 @@ export function useUsers(query: UsersQuery, enabled = true) {
 
 export function useCreateUser() {
   const queryClient = useQueryClient();
+  const idem = useIdempotencyKey();
   return useMutation({
-    mutationFn: authApi.createUser,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: authKeys.allUsers }),
+    mutationFn: (body: CreateUserValues) => authApi.createUser(body, idem.keyFor(body)),
+    onSuccess: () => {
+      idem.reset();
+      queryClient.invalidateQueries({ queryKey: authKeys.allUsers });
+    },
   });
 }
 

@@ -41,6 +41,8 @@ interface RequestOptions {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   query?: Query;
   body?: unknown;
+  // For create requests that may be retried; see shared/hooks/use-idempotency-key.ts.
+  idempotencyKey?: string;
 }
 
 const API_BASE = "/api/v1";
@@ -69,13 +71,16 @@ function buildUrl(path: string, query?: Query) {
   return `${API_BASE}${path}${qs ? `?${qs}` : ""}`;
 }
 
-async function send(path: string, { method = "GET", query, body }: RequestOptions) {
+async function send(path: string, { method = "GET", query, body, idempotencyKey }: RequestOptions) {
   // FormData (file uploads) sets its own multipart Content-Type.
   const isForm = body instanceof FormData;
+  const headers: Record<string, string> = {};
+  if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
+  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
   return fetch(buildUrl(path, query), {
     method,
     credentials: "same-origin",
-    headers: body === undefined || isForm ? undefined : { "Content-Type": "application/json" },
+    headers,
     body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
   });
 }

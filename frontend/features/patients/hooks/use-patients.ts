@@ -1,6 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIdempotencyKey } from "@/shared/hooks/use-idempotency-key";
 import { patientsApi } from "../api/patients-api";
 import type { DocumentKind } from "../types";
 import type { MedicalHistoryValues, PatientDetailsValues, VitalsValues } from "../schemas/patient-schemas";
@@ -25,9 +26,11 @@ export function usePatient(id: string) {
 
 export function useRegisterPatient() {
   const queryClient = useQueryClient();
+  const idem = useIdempotencyKey();
   return useMutation({
-    mutationFn: patientsApi.register,
+    mutationFn: (body: Parameters<typeof patientsApi.register>[0]) => patientsApi.register(body, idem.keyFor(body)),
     onSuccess: (patient) => {
+      idem.reset();
       queryClient.setQueryData(patientKeys.detail(patient.id), patient);
       queryClient.invalidateQueries({ queryKey: ["patients", "search"] });
     },
@@ -72,7 +75,14 @@ function useInvalidatePatientRecords(id: string) {
 
 export function useRecordVitals(id: string) {
   const invalidate = useInvalidatePatientRecords(id);
-  return useMutation({ mutationFn: (body: VitalsValues) => patientsApi.recordVitals(id, body), onSuccess: invalidate });
+  const idem = useIdempotencyKey();
+  return useMutation({
+    mutationFn: (body: VitalsValues) => patientsApi.recordVitals(id, body, idem.keyFor(body)),
+    onSuccess: () => {
+      idem.reset();
+      invalidate();
+    },
+  });
 }
 
 export function useMarkVitalsEnteredInError(id: string) {
@@ -86,9 +96,11 @@ export function useDocuments(id: string) {
 
 export function useUploadDocument(id: string) {
   const queryClient = useQueryClient();
+  const idem = useIdempotencyKey();
   return useMutation({
-    mutationFn: (input: { kind: DocumentKind; title: string; file: File }) => patientsApi.uploadDocument(id, input),
+    mutationFn: (input: { kind: DocumentKind; title: string; file: File }) => patientsApi.uploadDocument(id, input, idem.keyFor(input)),
     onSuccess: () => {
+      idem.reset();
       queryClient.invalidateQueries({ queryKey: patientKeys.documents(id) });
       queryClient.invalidateQueries({ queryKey: patientKeys.timeline(id) });
     },

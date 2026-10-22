@@ -11,8 +11,8 @@ export const authApi = {
 
   listUsers: (query: UsersQuery) => apiRequest<Page<User>>("/users", { query: { ...query } }),
   getUser: (id: string) => apiRequest<{ data: User }>(`/users/${id}`).then((res) => res.data),
-  createUser: (body: CreateUserValues) =>
-    apiRequest<{ data: WithTemporaryPassword<User> }>("/users", { method: "POST", body }).then((res) => res.data),
+  createUser: (body: CreateUserValues, idempotencyKey?: string) =>
+    apiRequest<{ data: WithTemporaryPassword<User> }>("/users", { method: "POST", body, idempotencyKey }).then((res) => res.data),
   updateUser: (id: string, body: UpdateUserValues & { version: number }) =>
     apiRequest<{ data: User }>(`/users/${id}`, { method: "PATCH", body }).then((res) => res.data),
   // Leave the password out to have one generated; it comes back once.

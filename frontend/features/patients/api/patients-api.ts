@@ -6,8 +6,8 @@ const unwrap = <T,>(res: { data: T }) => res.data;
 
 export const patientsApi = {
   search: (query: { page: number; pageSize: number; search?: string }) => apiRequest<Page<PatientSummary>>("/patients", { query }),
-  register: (body: PatientDetailsValues & { confirmNotDuplicate?: boolean }) =>
-    apiRequest<{ data: Patient }>("/patients", { method: "POST", body }).then(unwrap),
+  register: (body: PatientDetailsValues & { confirmNotDuplicate?: boolean }, idempotencyKey?: string) =>
+    apiRequest<{ data: Patient }>("/patients", { method: "POST", body, idempotencyKey }).then(unwrap),
   get: (id: string) => apiRequest<{ data: Patient }>(`/patients/${id}`).then(unwrap),
   update: (id: string, body: Partial<PatientDetailsValues> & { version: number }) =>
     apiRequest<{ data: Patient }>(`/patients/${id}`, { method: "PATCH", body }).then(unwrap),
@@ -16,18 +16,18 @@ export const patientsApi = {
   timeline: (id: string) => apiRequest<{ data: TimelineEvent[] }>(`/patients/${id}/timeline`).then(unwrap),
 
   listVitals: (id: string, query: { page: number; pageSize: number }) => apiRequest<Page<Vitals>>(`/patients/${id}/vitals`, { query }),
-  recordVitals: (id: string, body: VitalsValues) =>
-    apiRequest<{ data: Vitals }>(`/patients/${id}/vitals`, { method: "POST", body }).then(unwrap),
+  recordVitals: (id: string, body: VitalsValues, idempotencyKey?: string) =>
+    apiRequest<{ data: Vitals }>(`/patients/${id}/vitals`, { method: "POST", body, idempotencyKey }).then(unwrap),
   markVitalsEnteredInError: (id: string, vitalsId: string) =>
     apiRequest<void>(`/patients/${id}/vitals/${vitalsId}/entered-in-error`, { method: "POST" }),
 
   listDocuments: (id: string) => apiRequest<{ data: PatientDocument[] }>(`/patients/${id}/documents`).then(unwrap),
-  uploadDocument: (id: string, input: { kind: DocumentKind; title: string; file: File }) => {
+  uploadDocument: (id: string, input: { kind: DocumentKind; title: string; file: File }, idempotencyKey?: string) => {
     const form = new FormData();
     form.set("kind", input.kind);
     form.set("title", input.title);
     form.set("file", input.file);
-    return apiRequest<{ data: PatientDocument }>(`/patients/${id}/documents`, { method: "POST", body: form }).then(unwrap);
+    return apiRequest<{ data: PatientDocument }>(`/patients/${id}/documents`, { method: "POST", body: form, idempotencyKey }).then(unwrap);
   },
   removeDocument: (id: string, documentId: string) => apiRequest<void>(`/patients/${id}/documents/${documentId}`, { method: "DELETE" }),
   // Opened by the browser in a new tab, so it is a URL rather than a request.

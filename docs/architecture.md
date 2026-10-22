@@ -136,6 +136,7 @@ MRNs, bill numbers, receipt numbers and similar come from `settings_id_sequence`
 | Bills keep the price and tax rate they were made with | Price changes affect new bills only |
 | Schema changes only through committed Prisma migrations | Every environment matches |
 | Editable records carry a `version`; every edit sends the version it loaded and a stale one gets 409 `STALE_RECORD` (`common/optimistic-lock.ts`). The web app then reloads what is on screen | Two people editing the same patient or price never silently overwrite each other |
+| Logged-in POSTs accept an `Idempotency-Key`; a retry with the same key and request replays the first success for 24 hours (`common/idempotency.ts`, table `common_idempotency_key`). The web app sends one per create form (`useIdempotencyKey`) | A lost response on ward Wi-Fi and a second click do not register the patient twice |
 
 ## Web app structure
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIdempotencyKey } from "@/shared/hooks/use-idempotency-key";
 import { staffApi } from "../api/staff-api";
 import type { StaffValues } from "../schemas/staff-schemas";
 import type { ScheduleSession, StaffProfile, StaffQuery, VisitType } from "../types";
@@ -19,12 +20,15 @@ export function useStaffMember(id: string) {
   return useQuery({ queryKey: staffKeys.detail(id), queryFn: () => staffApi.get(id) });
 }
 
-// Every staff write returns the full profile; store it and refresh the lists.
-function useStaffMutation<A, R extends StaffProfile>(mutationFn: (arg: A) => Promise<R>) {
+// Every staff write returns the full profile; store it and refresh the lists. Creates also get an
+// Idempotency-Key (the second argument), so a retried request does not create twice.
+function useStaffMutation<A, R extends StaffProfile>(mutationFn: (arg: A, idempotencyKey: string) => Promise<R>) {
   const queryClient = useQueryClient();
+  const idem = useIdempotencyKey();
   return useMutation({
-    mutationFn,
+    mutationFn: (arg: A) => mutationFn(arg, idem.keyFor(arg)),
     onSuccess: (profile) => {
+      idem.reset();
       queryClient.setQueryData(staffKeys.detail(profile.id), profile);
       queryClient.invalidateQueries({ queryKey: staffKeys.lists });
     },
@@ -32,7 +36,7 @@ function useStaffMutation<A, R extends StaffProfile>(mutationFn: (arg: A) => Pro
 }
 
 export function useCreateStaff() {
-  return useStaffMutation((body: StaffValues) => staffApi.create(body));
+  return useStaffMutation((body: StaffValues, key) => staffApi.create(body, key));
 }
 
 export function useUpdateStaff(id: string) {
@@ -41,8 +45,8 @@ export function useUpdateStaff(id: string) {
 
 export function useCreateAccount(id: string) {
   const queryClient = useQueryClient();
-  return useStaffMutation(async (body: { email: string; roleIds: string[]; temporaryPassword?: string }) => {
-    const result = await staffApi.createAccount(id, body);
+  return useStaffMutation(async (body: { email: string; roleIds: string[]; temporaryPassword?: string }, key) => {
+    const result = await staffApi.createAccount(id, body, key);
     // A new login also appears in the users list.
     queryClient.invalidateQueries({ queryKey: ["auth", "users"] });
     return result;
@@ -58,7 +62,7 @@ export function useSetSchedule(id: string) {
 }
 
 export function useAddLeave(id: string) {
-  return useStaffMutation((body: { startDate: string; endDate: string; reason: string | null }) => staffApi.addLeave(id, body));
+  return useStaffMutation((body: { startDate: string; endDate: string; reason: string | null }, key) => staffApi.addLeave(id, body, key));
 }
 
 export function useCancelLeave(id: string) {

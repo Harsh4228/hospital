@@ -1,6 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIdempotencyKey } from "@/shared/hooks/use-idempotency-key";
 import { settingsApi, type DepartmentBody, type IdFormatBody, type ServiceBody, type TaxBody } from "../api/settings-api";
 import type { DepartmentsQuery, ServicesQuery } from "../types";
 
@@ -41,11 +42,13 @@ export function useActiveDepartments() {
 
 export function useSaveDepartment() {
   const queryClient = useQueryClient();
+  const idem = useIdempotencyKey();
   return useMutation({
     // An edit passes the version it started from; a create has none.
     mutationFn: ({ id, body, version }: { id?: string; body: DepartmentBody; version?: number }) =>
-      id ? settingsApi.updateDepartment(id, { ...body, version: version! }) : settingsApi.createDepartment(body),
+      id ? settingsApi.updateDepartment(id, { ...body, version: version! }) : settingsApi.createDepartment(body, idem.keyFor(body)),
     onSuccess: () => {
+      idem.reset();
       queryClient.invalidateQueries({ queryKey: settingsKeys.departments });
       queryClient.invalidateQueries({ queryKey: settingsKeys.services });
     },
@@ -58,10 +61,12 @@ export function useTaxes() {
 
 export function useSaveTax() {
   const queryClient = useQueryClient();
+  const idem = useIdempotencyKey();
   return useMutation({
     mutationFn: ({ id, body, version }: { id?: string; body: TaxBody; version?: number }) =>
-      id ? settingsApi.updateTax(id, { ...body, version: version! }) : settingsApi.createTax(body),
+      id ? settingsApi.updateTax(id, { ...body, version: version! }) : settingsApi.createTax(body, idem.keyFor(body)),
     onSuccess: () => {
+      idem.reset();
       queryClient.invalidateQueries({ queryKey: settingsKeys.taxes });
       queryClient.invalidateQueries({ queryKey: settingsKeys.services });
     },
@@ -74,10 +79,14 @@ export function useServices(query: ServicesQuery) {
 
 export function useSaveService() {
   const queryClient = useQueryClient();
+  const idem = useIdempotencyKey();
   return useMutation({
     mutationFn: ({ id, body, version }: { id?: string; body: ServiceBody; version?: number }) =>
-      id ? settingsApi.updateService(id, { ...body, version: version! }) : settingsApi.createService(body),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: settingsKeys.services }),
+      id ? settingsApi.updateService(id, { ...body, version: version! }) : settingsApi.createService(body, idem.keyFor(body)),
+    onSuccess: () => {
+      idem.reset();
+      queryClient.invalidateQueries({ queryKey: settingsKeys.services });
+    },
   });
 }
 
