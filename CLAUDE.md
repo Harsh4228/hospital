@@ -78,15 +78,19 @@ Source of truth: https://claude.ai/artifact/6mmfQuzqXHvreG2QAyEyFt. A copy lives
 
 ## Commands
 - Backend (`backend/`): `npm run dev`, `npm test`, `npm run typecheck`, `npm run db:migrate` (new migration), `npm run db:deploy` (apply), `npm run db:seed`. API docs at http://localhost:4100/api/docs.
-- Frontend (`frontend/`): `npm run dev` (http://localhost:3100), `npm run lint`, `npx tsc --noEmit`, `npx next build`.
+- Frontend (`frontend/`): `npm run dev` (http://localhost:3100), `npm run lint`, `npx tsc --noEmit`, `npx next build`, `npm run gen:api` (types from `openapi.yaml`).
+- Backend API tests: `npm run test:api` with `API_URL`, `ADMIN_PASSWORD` set, against a test database.
 
 ## Testing
 - Backend: Vitest + Supertest. Every service gets unit tests.
 - End to end: Playwright for key flows (register -> consult -> bill, admit -> discharge).
-- API tests guard the OpenAPI contract, since there are no shared types to catch a renamed field.
+- API tests guard the OpenAPI contract, since there are no shared types to catch a renamed field:
+  - `backend/src/routes.test.ts`: every route denies without its permission and is documented.
+  - `npm run test:api` (backend, needs a running API on a test database): responses validated against `openapi.yaml`, plus concurrency checks.
+  - Frontend: `npm run gen:api` regenerates `shared/api/openapi.d.ts`; each feature's `contract-check.ts` fails `tsc` if its response types drift. Run it after changing `openapi.yaml`.
 
 ## Workflow
 - Before starting a feature, check `docs/features.md` for its scope (v1 vs later) and build only what is asked.
-- Update `backend/openapi.yaml` first, then the backend module, then the frontend feature.
+- Update `backend/openapi.yaml` first, then the backend module, then `npm run gen:api` and the frontend feature.
 - Run lint, typecheck, and tests before finishing.
 - Keep changes inside the module you're working on unless asked otherwise.

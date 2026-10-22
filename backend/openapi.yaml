@@ -53,7 +53,8 @@ paths:
               schema:
                 type: object
                 properties:
-                  data: { $ref: '#/components/schemas/Session' }
+                  data:
+                    $ref: "#/components/schemas/AuthTokens"
         '400': { $ref: '#/components/responses/ValidationError' }
         '401':
           description: 'INVALID_CREDENTIALS, ACCOUNT_LOCKED, ACCOUNT_DISABLED or TEMPORARY_PASSWORD_EXPIRED (a temporary password unused for TEMPORARY_PASSWORD_TTL_HOURS, 72 by default)'
@@ -83,7 +84,8 @@ paths:
               schema:
                 type: object
                 properties:
-                  data: { $ref: '#/components/schemas/Session' }
+                  data:
+                    $ref: "#/components/schemas/AuthTokens"
         '401':
           description: SESSION_EXPIRED, or SESSION_IDLE when no request came for longer than the hospital's sessionIdleMinutes (the whole session ends). Cookies are cleared.
           content:
@@ -252,6 +254,7 @@ paths:
                         properties:
                           temporaryPassword:
                             $ref: "#/components/schemas/TemporaryPassword"
+                            x-optional: true
         '400': { $ref: '#/components/responses/ValidationError' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
@@ -362,6 +365,7 @@ paths:
                     properties:
                       temporaryPassword:
                         $ref: "#/components/schemas/TemporaryPassword"
+                        x-optional: true
         "404":
           $ref: "#/components/responses/Error"
       parameters:
@@ -1473,6 +1477,7 @@ paths:
                         properties:
                           temporaryPassword:
                             $ref: "#/components/schemas/TemporaryPassword"
+                            x-optional: true
         "409": &a1
           $ref: "#/components/responses/Error"
         "422": *a1
@@ -2325,3 +2330,15 @@ components:
         respiratoryRate: *a2
         temperatureC: *a2
         spo2: *a2
+    AuthTokens:
+      type: object
+      description: The web app uses the httpOnly cookies set alongside; the tokens are in the body for API clients.
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        sessionExpiresAt:
+          type: string
+          format: date-time
+          description: When this login ends, whatever the activity

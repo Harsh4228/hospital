@@ -130,4 +130,6 @@ Using `patients` as the example:
 
 `npm test` runs every `src/**/*.test.ts` file. Unit tests mock the module's repository and `database/client.ts` (see `src/test/mock-db.ts`), so they need no database. `src/app.test.ts` checks the shared rules over HTTP: default deny, permission errors, the temporary-password block and the error shape.
 
-Tests against a real database and end-to-end tests are still to come.
+`src/routes.test.ts` walks every registered route (`routeTable` in `common/router.ts`): each one must refuse a request without a login, without its permission, and with a temporary password still to change; each must be in `openapi.yaml`, with its permission named in the description; and `openapi.yaml` may not list an operation that does not exist.
+
+`npm run test:api` runs `src/**/*.api-test.ts` against a running API and a real database (`API_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`). Every response is validated against `openapi.yaml` (`src/test/contract.ts`), where every documented response property must be present unless marked `x-optional: true`, so a renamed field fails. It also checks the rules that only show under concurrency: ten registrations at once get ten MRNs, an idempotent create sent five times at once creates once, three simultaneous saves from one version let one through, and two Admins deactivating each other leave one. It creates data, so run it against a test database.

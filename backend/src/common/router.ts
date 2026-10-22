@@ -41,6 +41,10 @@ function guard(access: Access): RequestHandler[] {
 }
 
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
+
+// Every route and its access rule, as registered. Tests walk it to check that each route denies
+// without its permission and is documented in openapi.yaml.
+export const routeTable: { method: Method; path: string; access: Access }[] = [];
 type AddRoute = (path: string, access: Access, ...handlers: RequestHandler[]) => void;
 
 export interface GuardedRouter {
@@ -57,6 +61,7 @@ export function createRouter(): GuardedRouter {
   const add =
     (method: Method): AddRoute =>
     (path, access, ...handlers) => {
+      routeTable.push({ method, path, access });
       // Logged-in POSTs honour an Idempotency-Key header (see idempotency.ts).
       const extra = method === 'post' && access !== 'public' ? [idempotency] : [];
       router[method](path, ...guard(access), ...extra, ...handlers);
