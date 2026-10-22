@@ -1,0 +1,101 @@
+# Lint, typecheck and test both apps, check migrations, run the API contract tests against a
+# real database, and build the Docker images. Runs on every push and pull request.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: hospita_test
+          POSTGRES_USER: owner
+          POSTGRES_PASSWORD: owner-password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U owner -d hospita_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      MIGRATION_DATABASE_URL: postgresql://owner:owner-password@localhost:5432/hospita_test
+      DATABASE_URL: postgresql://hospita_app:ci-app-password-123@localhost:5432/hospita_test
+      APP_DB_PASSWORD: ci-app-password-123
+      JWT_ACCESS_SECRET: ci-jwt-secret-that-is-long-enough-for-the-check
+      FIELD_ENCRYPTION_KEY: BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=
+      SEED_ADMIN_EMAIL: admin@hospita.test
+      SEED_ADMIN_PASSWORD: CiAdminPass2026
+      SEED_TIMEZONE: Asia/Kolkata
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Unit and route tests
+        run: npm test
+      - name: Apply migrations (as the owner)
+        run: npx prisma migrate deploy
+      - name: Schema files match the migrations
+        run: npx prisma migrate diff --from-config-datasource --to-schema src/database/schema --exit-code
+      - name: Create the restricted app login, then seed
+        run: npm run db:app-role && npm run db:seed
+      - name: Start the API
+        run: |
+          NODE_ENV=production node src/server.ts > api.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:4100/api/health && break; sleep 1; done
+      - name: API contract and concurrency tests
+        run: npm run test:api
+        env:
+          API_URL: http://localhost:4100
+          ADMIN_EMAIL: admin@hospita.test
+          ADMIN_PASSWORD: CiAdminPass2026
+      - name: API log
+        if: failure()
+        run: cat api.log
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Types generated from openapi.yaml are up to date
+        run: npm run gen:api && git diff --exit-code shared/api/openapi.d.ts
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npx next build
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the API image
+        run: docker build --target runtime -t hospita-api backend
+      - name: Build the migrate image
+        run: docker build --target migrate -t hospita-migrate backend
+      - name: Build the web image
+        run: docker build --build-arg API_URL=http://api:4100 -t hospita-web frontend

@@ -1,10 +1,14 @@
 import type { NextConfig } from "next";
 
 // The browser only ever talks to this app; /api/* is forwarded to the Express API.
-// Same origin means the API's httpOnly auth cookies work without CORS.
+// Same origin means the API's httpOnly auth cookies work without CORS. API_URL is read at build
+// time, so a Docker build passes it as a build argument.
 const apiUrl = process.env.API_URL ?? "http://localhost:4100";
 
 const nextConfig: NextConfig = {
+  // The Docker image runs the minimal standalone server (see Dockerfile). Off by default, because
+  // standalone output needs symlink rights on Windows.
+  output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   experimental: {
     agentFeedback: true,
     // Staff screens render only after the browser has loaded the logged-in user (SessionGate),
