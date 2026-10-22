@@ -3,7 +3,9 @@ import { env } from '../config/env.ts';
 import { Prisma, PrismaClient } from './generated/client.ts';
 
 export const prisma = new PrismaClient({
-  adapter: new PrismaPg({ connectionString: env.DATABASE_URL }),
+  // Every session runs in UTC. The adapter sends dates as UTC wall-clock text without an offset,
+  // so a server whose time zone is, say, Asia/Kolkata would otherwise store every time 5.5 hours off.
+  adapter: new PrismaPg({ connectionString: env.DATABASE_URL, options: '-c TimeZone=UTC' }),
 });
 
 // Repositories accept either the client or a transaction, so a service can run several

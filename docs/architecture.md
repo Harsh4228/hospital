@@ -131,7 +131,7 @@ MRNs, bill numbers, receipt numbers and similar come from `settings_id_sequence`
 | Money in integer minor units (`price_minor` in paise) | No rounding errors |
 | Sensitive identifiers encrypted, with a blind index for exact lookups | ID numbers are useless if the database leaks |
 | Tax rates in basis points (1800 = 18%) | Same |
-| Times in UTC (`timestamptz`), shown in the hospital's time zone | One source of truth |
+| Times in UTC (`timestamptz`), shown in the hospital's time zone. Every database session is set to UTC (`database/client.ts`), whatever the server's own time zone | One source of truth |
 | Deactivate rather than delete; soft delete (`deleted_at`) for clinical and financial records | Never lose patient or money history |
 | Bills keep the price and tax rate they were made with | Price changes affect new bills only |
 | Schema changes only through committed Prisma migrations | Every environment matches |
