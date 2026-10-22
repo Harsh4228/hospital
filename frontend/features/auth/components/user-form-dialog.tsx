@@ -69,7 +69,7 @@ export function UserFormDialog({ user, open, onClose }: UserFormDialogProps) {
     const onError = (error: unknown) => setFormError(applyApiErrors(error, setError, FIELDS));
     if (isEdit) {
       const { fullName, email, phone, roleIds } = values;
-      updateUser.mutate({ id: user.id, values: { fullName, email, phone, roleIds } }, { onSuccess: close, onError });
+      updateUser.mutate({ id: user.id, values: { fullName, email, phone, roleIds }, version: user.version }, { onSuccess: close, onError });
     } else {
       createUser.mutate(values, {
         onSuccess: (newUser) => {

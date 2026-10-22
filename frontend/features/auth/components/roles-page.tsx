@@ -83,7 +83,7 @@ function RoleEditor({ role, catalog, canEdit }: { role: Role; catalog: Permissio
         <div className="flex gap-2">
           <Button
             disabled={!dirty || update.isPending}
-            onClick={() => update.mutate({ id: role.id, permissions: [...selected] }, { onSuccess: () => setSaved(true) })}
+            onClick={() => update.mutate({ id: role.id, permissions: [...selected], version: role.version }, { onSuccess: () => setSaved(true) })}
           >
             {update.isPending ? "Saving…" : "Save permissions"}
           </Button>

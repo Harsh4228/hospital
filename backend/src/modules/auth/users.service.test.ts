@@ -27,7 +27,7 @@ const ADMIN_ROLE = { id: 'role-admin', isSystem: true, name: 'Admin', permission
 const NURSE_ROLE = { id: 'role-nurse', isSystem: false, name: 'Nurse', permissions: [] };
 
 function userRecord(overrides: Record<string, unknown> = {}) {
-  return { id: 'u2', hospitalId: HOSPITAL_ID, fullName: 'Ravi Mehta', roles: [NURSE_ROLE], isActive: true, ...overrides };
+  return { id: 'u2', hospitalId: HOSPITAL_ID, fullName: 'Ravi Mehta', roles: [NURSE_ROLE], isActive: true, version: 1, ...overrides };
 }
 
 const allUserPermissions = ['users.update', 'users.deactivate', 'roles.update'];
@@ -40,24 +40,24 @@ beforeEach(() => {
 describe('usersService.update', () => {
   it('needs users.deactivate to deactivate', async () => {
     vi.mocked(repo.findUser).mockResolvedValue(userRecord() as never);
-    await expect(usersService.update(makeCtx(['users.update']), 'u2', { isActive: false })).rejects.toMatchObject({ status: 403 });
+    await expect(usersService.update(makeCtx(['users.update']), 'u2', { isActive: false, version: 1 })).rejects.toMatchObject({ status: 403 });
   });
 
   it('needs users.update to change details', async () => {
     vi.mocked(repo.findUser).mockResolvedValue(userRecord() as never);
-    await expect(usersService.update(makeCtx(['users.deactivate']), 'u2', { fullName: 'New Name' })).rejects.toMatchObject({ status: 403 });
+    await expect(usersService.update(makeCtx(['users.deactivate']), 'u2', { fullName: 'New Name', version: 1 })).rejects.toMatchObject({ status: 403 });
   });
 
   it('stops users deactivating themselves', async () => {
     vi.mocked(repo.findUser).mockResolvedValue(userRecord({ id: ADMIN_ID }) as never);
-    await expect(usersService.update(makeCtx(allUserPermissions), ADMIN_ID, { isActive: false })).rejects.toMatchObject({ code: 'CANNOT_CHANGE_SELF' });
+    await expect(usersService.update(makeCtx(allUserPermissions), ADMIN_ID, { isActive: false, version: 1 })).rejects.toMatchObject({ code: 'CANNOT_CHANGE_SELF' });
   });
 
   it('keeps at least one active Admin', async () => {
     vi.mocked(repo.findUser).mockResolvedValue(userRecord({ roles: [ADMIN_ROLE] }) as never);
     vi.mocked(repo.countActiveUsersWithRole).mockResolvedValue(1);
 
-    await expect(usersService.update(makeCtx(allUserPermissions), 'u2', { roleIds: [NURSE_ROLE.id] })).rejects.toMatchObject({ code: 'LAST_ADMIN' });
+    await expect(usersService.update(makeCtx(allUserPermissions), 'u2', { roleIds: [NURSE_ROLE.id], version: 1 })).rejects.toMatchObject({ code: 'LAST_ADMIN' });
   });
 
   it('locks the Admin role before counting, so two removals cannot both pass', async () => {
@@ -66,7 +66,7 @@ describe('usersService.update', () => {
     vi.mocked(repo.lockRole).mockImplementation(async () => void order.push('lock'));
     vi.mocked(repo.countActiveUsersWithRole).mockImplementation(async () => (order.push('count'), 2));
 
-    await usersService.update(makeCtx(allUserPermissions), 'u2', { isActive: false });
+    await usersService.update(makeCtx(allUserPermissions), 'u2', { isActive: false, version: 1 });
     expect(repo.lockRole).toHaveBeenCalledWith(ADMIN_ROLE.id, expect.anything());
     expect(order).toEqual(['lock', 'count']);
   });
@@ -75,33 +75,40 @@ describe('usersService.update', () => {
     vi.mocked(repo.findUser).mockResolvedValue(userRecord({ roles: [ADMIN_ROLE] }) as never);
     vi.mocked(repo.countActiveUsersWithRole).mockResolvedValue(1);
 
-    await usersService.update(makeCtx(allUserPermissions), 'u2', { roleIds: [ADMIN_ROLE.id, NURSE_ROLE.id] });
+    await usersService.update(makeCtx(allUserPermissions), 'u2', { roleIds: [ADMIN_ROLE.id, NURSE_ROLE.id], version: 1 });
 
     expect(repo.setUserRoles).toHaveBeenCalledWith('u2', [ADMIN_ROLE.id, NURSE_ROLE.id], expect.any(String), expect.anything());
   });
 
   it('does not touch roles when the same set is sent in another order', async () => {
     vi.mocked(repo.findUser).mockResolvedValue(userRecord({ roles: [ADMIN_ROLE, NURSE_ROLE] }) as never);
-    await usersService.update(makeCtx(allUserPermissions), 'u2', { roleIds: [NURSE_ROLE.id, ADMIN_ROLE.id] });
+    await usersService.update(makeCtx(allUserPermissions), 'u2', { roleIds: [NURSE_ROLE.id, ADMIN_ROLE.id], version: 1 });
     expect(repo.setUserRoles).not.toHaveBeenCalled();
   });
 
   it('stops users changing their own roles', async () => {
     vi.mocked(repo.findUser).mockResolvedValue(userRecord({ id: ADMIN_ID }) as never);
-    await expect(usersService.update(makeCtx(allUserPermissions), ADMIN_ID, { roleIds: [ADMIN_ROLE.id] })).rejects.toMatchObject({ code: 'CANNOT_CHANGE_SELF' });
+    await expect(usersService.update(makeCtx(allUserPermissions), ADMIN_ID, { roleIds: [ADMIN_ROLE.id], version: 1 })).rejects.toMatchObject({ code: 'CANNOT_CHANGE_SELF' });
   });
 
   it('logs a deactivated user out everywhere', async () => {
     vi.mocked(repo.findUser).mockResolvedValue(userRecord() as never);
 
-    await usersService.update(makeCtx(allUserPermissions), 'u2', { isActive: false });
+    await usersService.update(makeCtx(allUserPermissions), 'u2', { isActive: false, version: 1 });
 
     expect(repo.revokeAllForUser).toHaveBeenCalledWith('u2', null, expect.anything());
   });
 
   it('rejects a role from another hospital', async () => {
     vi.mocked(repo.findUser).mockResolvedValue(userRecord() as never);
-    await expect(usersService.update(makeCtx(allUserPermissions), 'u2', { roleIds: [NURSE_ROLE.id, 'role-elsewhere'] })).rejects.toMatchObject({ code: 'INVALID_ROLE' });
+    await expect(usersService.update(makeCtx(allUserPermissions), 'u2', { roleIds: [NURSE_ROLE.id, 'role-elsewhere'], version: 1 })).rejects.toMatchObject({ code: 'INVALID_ROLE' });
+  });
+});
+
+describe('optimistic locking', () => {
+  it('refuses a save based on an old version', async () => {
+    vi.mocked(repo.findUser).mockResolvedValue(userRecord({ version: 2 }) as never);
+    await expect(usersService.update(makeCtx(allUserPermissions), 'u2', { fullName: 'Old Copy', version: 1 })).rejects.toMatchObject({ code: 'STALE_RECORD' });
   });
 });
 
@@ -110,7 +117,7 @@ describe('privilege escalation', () => {
 
   it('cannot give a role with permissions the actor lacks', async () => {
     vi.mocked(repo.findUser).mockResolvedValue(userRecord() as never);
-    await expect(usersService.update(manager, 'u2', { roleIds: [NURSE_ROLE.id, ADMIN_ROLE.id] })).rejects.toMatchObject({
+    await expect(usersService.update(manager, 'u2', { roleIds: [NURSE_ROLE.id, ADMIN_ROLE.id], version: 1 })).rejects.toMatchObject({
       status: 403,
       code: 'PRIVILEGE_ESCALATION',
       details: { missing: ['roles.update'] },
@@ -124,7 +131,7 @@ describe('privilege escalation', () => {
   });
 
   it.each([
-    ['update', () => usersService.update(manager, 'u2', { fullName: 'Taken Over' })],
+    ['update', () => usersService.update(manager, 'u2', { fullName: 'Taken Over', version: 1 })],
     ['resetPassword', () => usersService.resetPassword(manager, 'u2')],
     ['unlock', () => usersService.unlock(manager, 'u2')],
     ['endAllSessions', () => usersService.endAllSessions(manager, 'u2')],

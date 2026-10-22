@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { version } from '../../common/optimistic-lock.ts';
 import { booleanQuery, paginationQuery } from '../../common/pagination.ts';
 import { optionalPhoneSchema } from '../../common/phone.ts';
 
@@ -98,6 +99,7 @@ export const updateStaffBody = z.object({
   userId: profile.userId.optional(),
   joinedOn: profile.joinedOn.optional(),
   isActive: z.boolean().optional(),
+  version,
 });
 
 export type ListStaffQuery = z.infer<typeof listStaffQuery>;
@@ -115,6 +117,8 @@ export const feesBody = z
         }),
       )
       .max(VISIT_TYPES.length),
+    // The staff profile version; fees and schedule changes bump it too.
+    version,
   })
   .refine((v) => new Set(v.fees.map((f) => f.visitType)).size === v.fees.length, { message: 'Each visit type can have one fee', path: ['fees'] });
 
@@ -136,6 +140,7 @@ export const scheduleBody = z
           .refine((s) => s.endTime - s.startTime >= s.slotMinutes, { message: 'The session is shorter than one slot', path: ['slotMinutes'] }),
       )
       .max(28),
+    version,
   })
   .superRefine((v, ctx) => {
     v.sessions.forEach((a, i) => {

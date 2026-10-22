@@ -10,6 +10,8 @@ export const roleNames = (roles: { name: string }[]) => roles.map((r) => r.name)
 
 export interface User {
   id: string;
+  // Goes up on every save; edits send it back (409 STALE_RECORD if someone saved first).
+  version: number;
   hospitalId: string;
   branchId: string;
   email: string;
@@ -44,6 +46,8 @@ export interface Me {
 
 export interface Role {
   id: string;
+  // Goes up on every save; edits send it back (409 STALE_RECORD if someone saved first).
+  version: number;
   key: string;
   name: string;
   description: string | null;

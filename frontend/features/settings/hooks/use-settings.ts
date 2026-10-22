@@ -42,8 +42,9 @@ export function useActiveDepartments() {
 export function useSaveDepartment() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, body }: { id?: string; body: DepartmentBody }) =>
-      id ? settingsApi.updateDepartment(id, body) : settingsApi.createDepartment(body),
+    // An edit passes the version it started from; a create has none.
+    mutationFn: ({ id, body, version }: { id?: string; body: DepartmentBody; version?: number }) =>
+      id ? settingsApi.updateDepartment(id, { ...body, version: version! }) : settingsApi.createDepartment(body),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: settingsKeys.departments });
       queryClient.invalidateQueries({ queryKey: settingsKeys.services });
@@ -58,7 +59,8 @@ export function useTaxes() {
 export function useSaveTax() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, body }: { id?: string; body: TaxBody }) => (id ? settingsApi.updateTax(id, body) : settingsApi.createTax(body)),
+    mutationFn: ({ id, body, version }: { id?: string; body: TaxBody; version?: number }) =>
+      id ? settingsApi.updateTax(id, { ...body, version: version! }) : settingsApi.createTax(body),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: settingsKeys.taxes });
       queryClient.invalidateQueries({ queryKey: settingsKeys.services });
@@ -73,7 +75,8 @@ export function useServices(query: ServicesQuery) {
 export function useSaveService() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, body }: { id?: string; body: ServiceBody }) => (id ? settingsApi.updateService(id, body) : settingsApi.createService(body)),
+    mutationFn: ({ id, body, version }: { id?: string; body: ServiceBody; version?: number }) =>
+      id ? settingsApi.updateService(id, { ...body, version: version! }) : settingsApi.createService(body),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: settingsKeys.services }),
   });
 }
@@ -85,7 +88,7 @@ export function useIdFormats() {
 export function useUpdateIdFormat() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ key, body }: { key: string; body: IdFormatBody }) => settingsApi.updateIdFormat(key, body),
+    mutationFn: ({ key, body, version }: { key: string; body: IdFormatBody; version: number }) => settingsApi.updateIdFormat(key, { ...body, version }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: settingsKeys.idFormats }),
   });
 }

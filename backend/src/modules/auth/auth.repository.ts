@@ -1,3 +1,4 @@
+import { bumpVersion, versionWhere } from '../../common/optimistic-lock.ts';
 import { prisma, type Db, type Prisma } from '../../database/client.ts';
 import { skipTake } from '../../common/pagination.ts';
 import type { ListUsersQuery } from './auth.schemas.ts';
@@ -17,6 +18,7 @@ const userSelect = {
   lockedUntil: true,
   failedLoginCount: true,
   passwordChangedAt: true,
+  version: true,
   createdAt: true,
   updatedAt: true,
   roles: { select: { role: { select: { id: true, key: true, name: true, isSystem: true } } } },
@@ -113,8 +115,10 @@ export const authRepository = {
     return toUser(row);
   },
 
-  async updateUser(id: string, data: Prisma.UserUncheckedUpdateInput, db: Db = prisma) {
-    return toUser(await db.user.update({ where: { id }, data, select: userSelect }));
+  // Pass expectedVersion for edits a person made on a screen; system updates (login counters,
+  // password resets) do not check it but still bump the version.
+  async updateUser(id: string, data: Prisma.UserUncheckedUpdateInput, db: Db = prisma, expectedVersion?: number) {
+    return toUser(await db.user.update({ where: { id, ...versionWhere(expectedVersion) }, data: { ...data, ...bumpVersion }, select: userSelect }));
   },
 
   // Replaces the user's roles.
@@ -165,10 +169,10 @@ export const authRepository = {
     });
   },
 
-  async replaceRolePermissions(roleId: string, keys: string[], userId: string, db: Db) {
+  async replaceRolePermissions(roleId: string, keys: string[], userId: string, db: Db, expectedVersion?: number) {
     await db.rolePermission.deleteMany({ where: { roleId } });
     await db.rolePermission.createMany({ data: keys.map((permissionKey) => ({ roleId, permissionKey, createdBy: userId })) });
-    await db.role.update({ where: { id: roleId }, data: { updatedBy: userId } });
+    await db.role.update({ where: { id: roleId, ...versionWhere(expectedVersion) }, data: { updatedBy: userId, ...bumpVersion } });
   },
 
   // ---- Refresh tokens ----

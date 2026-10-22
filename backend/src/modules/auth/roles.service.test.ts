@@ -16,7 +16,7 @@ const ctx = makeCtx(['roles.update', 'users.read']);
 
 describe('rolesService.updatePermissions', () => {
   it('rejects permissions that are not in the catalog', async () => {
-    await expect(rolesService.updatePermissions(ctx, 'r1', ['users.read', 'made.up'])).rejects.toMatchObject({
+    await expect(rolesService.updatePermissions(ctx, 'r1', ['users.read', 'made.up'], 1)).rejects.toMatchObject({
       status: 400,
       details: { unknown: ['made.up'] },
     });
@@ -24,12 +24,12 @@ describe('rolesService.updatePermissions', () => {
 
   it('never edits a system role', async () => {
     vi.mocked(repo.findRole).mockResolvedValue({ id: 'r1', name: 'Admin', isSystem: true, permissions: [] } as never);
-    await expect(rolesService.updatePermissions(ctx, 'r1', ['users.read'])).rejects.toMatchObject({ code: 'SYSTEM_ROLE_LOCKED' });
+    await expect(rolesService.updatePermissions(ctx, 'r1', ['users.read'], 1)).rejects.toMatchObject({ code: 'SYSTEM_ROLE_LOCKED' });
   });
 
   it('refuses to add a permission the editor does not have', async () => {
-    vi.mocked(repo.findRole).mockResolvedValue({ id: 'r1', name: 'Nurse', isSystem: false, permissions: [{ permissionKey: 'settings.read' }] } as never);
-    await expect(rolesService.updatePermissions(ctx, 'r1', ['settings.read', 'audit.read'])).rejects.toMatchObject({
+    vi.mocked(repo.findRole).mockResolvedValue({ id: 'r1', name: 'Nurse', isSystem: false, version: 1, permissions: [{ permissionKey: 'settings.read' }] } as never);
+    await expect(rolesService.updatePermissions(ctx, 'r1', ['settings.read', 'audit.read'], 1)).rejects.toMatchObject({
       status: 403,
       code: 'PRIVILEGE_ESCALATION',
       details: { missing: ['audit.read'] },
@@ -37,8 +37,8 @@ describe('rolesService.updatePermissions', () => {
   });
 
   it('lets the editor keep or remove permissions they do not have', async () => {
-    vi.mocked(repo.findRole).mockResolvedValue({ id: 'r1', name: 'Nurse', isSystem: false, permissions: [{ permissionKey: 'settings.read' }] } as never);
-    const role = await rolesService.updatePermissions(ctx, 'r1', ['settings.read']);
+    vi.mocked(repo.findRole).mockResolvedValue({ id: 'r1', name: 'Nurse', isSystem: false, version: 1, permissions: [{ permissionKey: 'settings.read' }] } as never);
+    const role = await rolesService.updatePermissions(ctx, 'r1', ['settings.read'], 1);
     expect(role.permissions).toEqual(['settings.read']);
   });
 
@@ -47,13 +47,14 @@ describe('rolesService.updatePermissions', () => {
       id: 'r1',
       name: 'Nurse',
       isSystem: false,
+      version: 1,
       permissions: [{ permissionKey: 'settings.read' }],
     } as never);
 
-    const role = await rolesService.updatePermissions(ctx, 'r1', ['users.read', 'users.read']);
+    const role = await rolesService.updatePermissions(ctx, 'r1', ['users.read', 'users.read'], 1);
 
     expect(role.permissions).toEqual(['users.read']);
-    expect(repo.replaceRolePermissions).toHaveBeenCalledWith('r1', ['users.read'], ctx.user.id, expect.anything());
+    expect(repo.replaceRolePermissions).toHaveBeenCalledWith('r1', ['users.read'], ctx.user.id, expect.anything(), 1);
     expect(auditService.record).toHaveBeenCalledWith(
       ctx,
       expect.objectContaining({ action: 'permissions_change', changes: { permissions: { from: ['settings.read'], to: ['users.read'] } } }),

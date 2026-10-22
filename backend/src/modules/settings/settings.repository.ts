@@ -1,3 +1,4 @@
+import { bumpVersion, versionWhere } from '../../common/optimistic-lock.ts';
 import { prisma, type Db, type Prisma } from '../../database/client.ts';
 import { skipTake } from '../../common/pagination.ts';
 import type { ListDepartmentsQuery, ListServicesQuery, ListTaxesQuery } from './settings.schemas.ts';
@@ -14,8 +15,8 @@ export const settingsRepository = {
     return db.hospital.findUnique({ where: { id } });
   },
 
-  async updateHospital(id: string, data: Prisma.HospitalUncheckedUpdateInput, db: Db = prisma) {
-    return db.hospital.update({ where: { id }, data });
+  async updateHospital(id: string, data: Prisma.HospitalUncheckedUpdateInput, db: Db = prisma, expectedVersion?: number) {
+    return db.hospital.update({ where: { id, ...versionWhere(expectedVersion) }, data: { ...data, ...bumpVersion } });
   },
 
   async findBranch(id: string, db: Db = prisma) {
@@ -57,8 +58,8 @@ export const settingsRepository = {
     return db.department.create({ data });
   },
 
-  async updateDepartment(id: string, data: Prisma.DepartmentUncheckedUpdateInput, db: Db = prisma) {
-    return db.department.update({ where: { id }, data });
+  async updateDepartment(id: string, data: Prisma.DepartmentUncheckedUpdateInput, db: Db = prisma, expectedVersion?: number) {
+    return db.department.update({ where: { id, ...versionWhere(expectedVersion) }, data: { ...data, ...bumpVersion } });
   },
 
   // ---- Taxes ----
@@ -78,8 +79,8 @@ export const settingsRepository = {
     return db.tax.create({ data });
   },
 
-  async updateTax(id: string, data: Prisma.TaxUncheckedUpdateInput, db: Db = prisma) {
-    return db.tax.update({ where: { id }, data });
+  async updateTax(id: string, data: Prisma.TaxUncheckedUpdateInput, db: Db = prisma, expectedVersion?: number) {
+    return db.tax.update({ where: { id, ...versionWhere(expectedVersion) }, data: { ...data, ...bumpVersion } });
   },
 
   // ---- Services (charge master) ----
@@ -114,8 +115,8 @@ export const settingsRepository = {
     return db.serviceItem.create({ data, include: serviceInclude });
   },
 
-  async updateService(id: string, data: Prisma.ServiceItemUncheckedUpdateInput, db: Db = prisma) {
-    return db.serviceItem.update({ where: { id }, data, include: serviceInclude });
+  async updateService(id: string, data: Prisma.ServiceItemUncheckedUpdateInput, db: Db = prisma, expectedVersion?: number) {
+    return db.serviceItem.update({ where: { id, ...versionWhere(expectedVersion) }, data: { ...data, ...bumpVersion }, include: serviceInclude });
   },
 
   // ---- ID sequences ----
@@ -128,8 +129,8 @@ export const settingsRepository = {
     return db.idSequence.findUnique({ where: { branchId_key: { branchId, key } } });
   },
 
-  async updateIdSequence(id: string, data: Prisma.IdSequenceUncheckedUpdateInput, db: Db = prisma) {
-    return db.idSequence.update({ where: { id }, data });
+  async updateIdSequence(id: string, data: Prisma.IdSequenceUncheckedUpdateInput, db: Db = prisma, expectedVersion?: number) {
+    return db.idSequence.update({ where: { id, ...versionWhere(expectedVersion) }, data: { ...data, ...bumpVersion } });
   },
 
   // Atomically takes the next number. The row lock from UPDATE makes concurrent callers wait,

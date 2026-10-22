@@ -124,6 +124,6 @@ export const authController = {
   }),
 
   updateRolePermissions: validate({ params: idParams, body: updateRolePermissionsBody }, async (req, res) => {
-    res.json({ data: await rolesService.updatePermissions(authed(req.ctx), req.valid.params.id, req.valid.body.permissions) });
+    res.json({ data: await rolesService.updatePermissions(authed(req.ctx), req.valid.params.id, req.valid.body.permissions, req.valid.body.version) });
   }),
 };

@@ -2,6 +2,7 @@ import { auditService, diffChanges } from '../../audit/index.ts';
 import { AppError, businessRule, notFound } from '../../common/errors.ts';
 import { toPage } from '../../common/pagination.ts';
 import type { AuthedContext } from '../../common/request-context.ts';
+import { assertVersion } from '../../common/optimistic-lock.ts';
 import { prisma, type Db } from '../../database/client.ts';
 import type { PatientVitals } from '../../database/generated/client.ts';
 import { usersService } from '../auth/index.ts';
@@ -63,6 +64,7 @@ function toProfile(row: PatientProfileRow) {
   return {
     id: row.id,
     mrn: row.mrn,
+    version: row.version,
     firstName: row.firstName,
     lastName: row.lastName,
     fullName: row.fullName,
@@ -197,6 +199,7 @@ export const patientsService = {
     await prisma.$transaction(async (tx) => {
       const before = await repo.findPatient(ctx.user.hospitalId, id, tx);
       if (!before) throw notFound('Patient');
+      assertVersion('patient record', before, input.version);
 
       const firstName = input.firstName ?? before.firstName;
       const lastName = input.lastName !== undefined ? input.lastName : before.lastName;
@@ -224,6 +227,7 @@ export const patientsService = {
           updatedBy: ctx.user.id,
         },
         tx,
+        input.version,
       );
 
       const changes = diffChanges(before, after, DEMOGRAPHIC_FIELDS) ?? {};
@@ -241,6 +245,7 @@ export const patientsService = {
   async updateMedicalHistory(ctx: AuthedContext, id: string, input: MedicalHistoryInput) {
     await prisma.$transaction(async (tx) => {
       const before = await profileOrThrow(ctx, id, tx);
+      assertVersion('patient record', before, input.version);
       const stamp = { hospitalId: ctx.user.hospitalId, branchId: ctx.user.branchId, patientId: id, createdBy: ctx.user.id, updatedBy: ctx.user.id };
       const now = new Date();
 
@@ -286,7 +291,7 @@ export const patientsService = {
         }
       }
 
-      await repo.update(id, { bloodGroup: input.bloodGroup, noKnownAllergies: input.noKnownAllergies, updatedBy: ctx.user.id }, tx);
+      await repo.update(id, { bloodGroup: input.bloodGroup, noKnownAllergies: input.noKnownAllergies, updatedBy: ctx.user.id }, tx, input.version);
 
       const list = (items: { description?: string; allergen?: string; severity?: string }[]) =>
         items.map((i) => (i.allergen ? `${i.allergen} (${i.severity?.toLowerCase()})` : i.description)).sort();

@@ -2,6 +2,7 @@ import { auditService, diffChanges } from '../../audit/index.ts';
 import { businessRule, forbidden, notFound } from '../../common/errors.ts';
 import { toPage } from '../../common/pagination.ts';
 import type { AuthedContext } from '../../common/request-context.ts';
+import { assertVersion } from '../../common/optimistic-lock.ts';
 import { prisma, type Db } from '../../database/client.ts';
 import { assertCanGrant, assertCanManage, permissionsOf } from './access-guard.ts';
 import { authRepository as repo, type UserRecord } from './auth.repository.ts';
@@ -96,9 +97,10 @@ export const usersService = {
   async update(ctx: AuthedContext, id: string, input: UpdateUserInput) {
     const result = await prisma.$transaction(async (tx) => {
       const before = await userOrThrow(ctx, id, tx);
+      assertVersion('user', before, input.version);
       const deactivating = input.isActive === false && before.isActive;
       const reactivating = input.isActive === true && !before.isActive;
-      const { roleIds, ...details } = input;
+      const { roleIds, version, ...details } = input;
       const changingRoles = roleIds !== undefined && !sameRoles(roleIds, before.roles.map((r) => r.id));
 
       const editingDetails = changingRoles || USER_FIELDS.some((field) => field !== 'isActive' && details[field] !== undefined);
@@ -115,7 +117,7 @@ export const usersService = {
       else if (newRoles) await assertNotLastAdmin(before, newRoles.some((r) => r.isSystem), tx);
 
       if (newRoles) await repo.setUserRoles(id, roleIds!, ctx.user.id, tx);
-      const after = await repo.updateUser(id, { ...details, updatedBy: ctx.user.id }, tx);
+      const after = await repo.updateUser(id, { ...details, updatedBy: ctx.user.id }, tx, version);
       if (deactivating) await repo.revokeAllForUser(id, null, tx);
 
       const changes = diffChanges(before, after, USER_FIELDS) ?? {};

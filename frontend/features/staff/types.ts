@@ -21,6 +21,8 @@ export const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"
 
 export interface StaffMember {
   id: string;
+  // Goes up on every save; edits send it back (409 STALE_RECORD if someone saved first).
+  version: number;
   fullName: string;
   staffType: StaffType;
   staffCode: string | null;
@@ -47,7 +49,7 @@ export interface ScheduleSession {
 }
 
 export interface StaffProfile extends StaffMember {
-  user: { id: string; email: string; fullName: string; roles: string[]; isActive: boolean } | null;
+  user: { id: string; email: string; fullName: string; roles: string[]; isActive: boolean; version: number } | null;
   fees: { visitType: VisitType; feeMinor: number }[];
   schedule: ScheduleSession[];
   upcomingLeave: { id: string; startDate: string; endDate: string; reason: string | null }[];

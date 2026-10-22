@@ -124,6 +124,7 @@ Using `patients` as the example:
 - Record numbers (MRN, bill number) come from `settingsService.nextId(ctx, key, tx)`, inside the saving transaction.
 - Never select or log `password_hash` or tokens. The logger already redacts auth headers, cookies and password fields.
 - Patient reads must be audited too (`action: 'read'`, with `patientId`).
+- An editable record gets a `version Int @default(1)` column. Its update schema includes `version`, the service calls `assertVersion`, and the repository updates with `where: { id, ...versionWhere(v) }` and `data: { ...bumpVersion }`. See `src/common/optimistic-lock.ts`.
 
 ## Tests
 

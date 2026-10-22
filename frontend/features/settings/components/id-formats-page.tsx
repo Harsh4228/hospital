@@ -51,7 +51,7 @@ function IdFormatDialog({ format, onClose }: { format: IdFormat; onClose: () => 
     const { nextValue, ...rest } = values;
     const body = nextValue === format.nextValue ? rest : values;
     update.mutate(
-      { key: format.key, body },
+      { key: format.key, body, version: format.version },
       { onSuccess: onClose, onError: (error) => setFormError(applyApiErrors(error, setError, ["prefix", "padding", "nextValue"])) },
     );
   });

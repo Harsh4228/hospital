@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { version } from '../../common/optimistic-lock.ts';
 import { paginationQuery } from '../../common/pagination.ts';
 import { optionalPhoneSchema, phoneSchema } from '../../common/phone.ts';
 import { ID_PROOF_TYPES, idProofProblem } from './id-proof.ts';
@@ -97,6 +98,7 @@ export const updatePatientBody = z
     idProof: demographics.idProof.optional(),
     emergencyContact: demographics.emergencyContact.optional(),
     ...birth,
+    version,
   })
   .refine((v) => v.dateOfBirth === undefined || v.ageYears === undefined, {
     message: 'Give either the date of birth or the age, not both',
@@ -136,6 +138,8 @@ export const medicalHistoryBody = z
       .max(50),
     conditions: z.array(historyEntry).max(50),
     surgeries: z.array(historyEntry).max(50),
+    // The patient record version; demographics and history share it.
+    version,
   })
   .refine((v) => !(v.noKnownAllergies && v.allergies.length > 0), {
     message: 'Remove the allergies, or untick "No known allergies"',

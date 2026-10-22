@@ -47,7 +47,7 @@ function ServiceDialog({ service, open, onClose }: { service: Service | null; op
   const onSubmit = handleSubmit(({ price, ...rest }) => {
     setFormError(null);
     save.mutate(
-      { id: service?.id, body: { ...rest, priceMinor: price } },
+      { id: service?.id, body: { ...rest, priceMinor: price }, version: service?.version },
       {
         onSuccess: onClose,
         onError: (error) => setFormError(applyApiErrors(error, setError, ["code", "name", "category", "departmentId", "taxId"])),
@@ -166,7 +166,7 @@ export function ServicesPage() {
                 <Button variant="ghost" size="sm" onClick={() => setEditing(s)}>
                   Edit
                 </Button>
-                <Button variant="ghost" size="sm" disabled={save.isPending} onClick={() => save.mutate({ id: s.id, body: { isActive: !s.isActive } })}>
+                <Button variant="ghost" size="sm" disabled={save.isPending} onClick={() => save.mutate({ id: s.id, body: { isActive: !s.isActive }, version: s.version })}>
                   {s.isActive ? "Deactivate" : "Reactivate"}
                 </Button>
               </div>

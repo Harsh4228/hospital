@@ -1,4 +1,16 @@
 import { z } from 'zod';
+import { version } from '../../common/optimistic-lock.ts';
+
+// Any zone the runtime can format in. Intl.supportedValuesOf lists only canonical names, so it
+// rejects common aliases such as Asia/Kolkata (listed as Asia/Calcutta).
+function isTimeZone(tz: string) {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
 import { booleanQuery, paginationQuery } from '../../common/pagination.ts';
 
 const code = z
@@ -35,9 +47,10 @@ export const updateHospitalBody = z.object({
   website: z.url().max(200).nullish().transform((value) => value || null),
   taxNumber: optionalText(30),
   registrationNumber: optionalText(60),
-  timezone: z.string().refine((tz) => Intl.supportedValuesOf('timeZone').includes(tz) || tz === 'UTC', 'Unknown time zone'),
+  timezone: z.string().max(64).refine(isTimeZone, 'Unknown time zone'),
   currency: z.string().trim().length(3).transform((value) => value.toUpperCase()),
   sessionIdleMinutes: z.number().int().min(5).max(120),
+  version,
 });
 
 export type UpdateHospitalInput = z.infer<typeof updateHospitalBody>;
@@ -59,6 +72,7 @@ export const createDepartmentBody = z.object({
 
 export const updateDepartmentBody = createDepartmentBody.partial().extend({
   isActive: z.boolean().optional(),
+  version,
 });
 
 export type ListDepartmentsQuery = z.infer<typeof listDepartmentsQuery>;
@@ -77,6 +91,7 @@ export const createTaxBody = z.object({
 
 export const updateTaxBody = createTaxBody.partial().extend({
   isActive: z.boolean().optional(),
+  version,
 });
 
 export type ListTaxesQuery = z.infer<typeof listTaxesQuery>;
@@ -105,6 +120,7 @@ export const createServiceBody = z.object({
 
 export const updateServiceBody = createServiceBody.partial().extend({
   isActive: z.boolean().optional(),
+  version,
 });
 
 export type ListServicesQuery = z.infer<typeof listServicesQuery>;
@@ -116,6 +132,7 @@ export type UpdateServiceInput = z.infer<typeof updateServiceBody>;
 export const idFormatParams = z.object({ key: z.string().regex(/^[a-z_]{2,40}$/) });
 
 export const updateIdFormatBody = z.object({
+  version,
   prefix: z
     .string()
     .trim()

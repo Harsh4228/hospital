@@ -9,6 +9,9 @@ export interface DepartmentBody {
   isActive?: boolean;
 }
 
+// Edits send the version of the record they started from (optimistic locking).
+export type Versioned<T> = T & { version: number };
+
 export interface TaxBody {
   name?: string;
   rateBasisPoints?: number;
@@ -37,23 +40,23 @@ const unwrap = <T,>(res: { data: T }) => res.data;
 
 export const settingsApi = {
   getHospital: () => apiRequest<{ data: Hospital }>("/settings/hospital").then(unwrap),
-  updateHospital: (body: HospitalValues) => apiRequest<{ data: Hospital }>("/settings/hospital", { method: "PUT", body }).then(unwrap),
+  updateHospital: (body: Versioned<HospitalValues>) => apiRequest<{ data: Hospital }>("/settings/hospital", { method: "PUT", body }).then(unwrap),
 
   listDepartments: (query: DepartmentsQuery) => apiRequest<Page<Department>>("/settings/departments", { query: { ...query } }),
   createDepartment: (body: DepartmentBody) => apiRequest<{ data: Department }>("/settings/departments", { method: "POST", body }).then(unwrap),
-  updateDepartment: (id: string, body: DepartmentBody) =>
+  updateDepartment: (id: string, body: Versioned<DepartmentBody>) =>
     apiRequest<{ data: Department }>(`/settings/departments/${id}`, { method: "PATCH", body }).then(unwrap),
 
   listTaxes: () => apiRequest<{ data: Tax[] }>("/settings/taxes").then(unwrap),
   createTax: (body: TaxBody) => apiRequest<{ data: Tax }>("/settings/taxes", { method: "POST", body }).then(unwrap),
-  updateTax: (id: string, body: TaxBody) => apiRequest<{ data: Tax }>(`/settings/taxes/${id}`, { method: "PATCH", body }).then(unwrap),
+  updateTax: (id: string, body: Versioned<TaxBody>) => apiRequest<{ data: Tax }>(`/settings/taxes/${id}`, { method: "PATCH", body }).then(unwrap),
 
   listServices: (query: ServicesQuery) => apiRequest<Page<Service>>("/settings/services", { query: { ...query } }),
   createService: (body: ServiceBody) => apiRequest<{ data: Service }>("/settings/services", { method: "POST", body }).then(unwrap),
-  updateService: (id: string, body: ServiceBody) =>
+  updateService: (id: string, body: Versioned<ServiceBody>) =>
     apiRequest<{ data: Service }>(`/settings/services/${id}`, { method: "PATCH", body }).then(unwrap),
 
   listIdFormats: () => apiRequest<{ data: IdFormat[] }>("/settings/id-formats").then(unwrap),
-  updateIdFormat: (key: string, body: IdFormatBody) =>
+  updateIdFormat: (key: string, body: Versioned<IdFormatBody>) =>
     apiRequest<{ data: IdFormat }>(`/settings/id-formats/${key}`, { method: "PATCH", body }).then(unwrap),
 };

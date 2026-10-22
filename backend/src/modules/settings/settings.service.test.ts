@@ -46,13 +46,25 @@ describe('yearIn', () => {
 
 describe('settingsService.updateIdFormat', () => {
   it('never lets the next number go backwards', async () => {
-    vi.mocked(repo.findIdSequence).mockResolvedValue({ id: 's1', key: 'patient_mrn', nextValue: 50 } as never);
-    await expect(settingsService.updateIdFormat(ctx, 'patient_mrn', { nextValue: 10 })).rejects.toMatchObject({ code: 'ID_NUMBER_BACKWARDS' });
+    vi.mocked(repo.findIdSequence).mockResolvedValue({ id: 's1', key: 'patient_mrn', nextValue: 50, version: 1 } as never);
+    await expect(settingsService.updateIdFormat(ctx, 'patient_mrn', { nextValue: 10, version: 1 })).rejects.toMatchObject({ code: 'ID_NUMBER_BACKWARDS' });
     expect(repo.updateIdSequence).not.toHaveBeenCalled();
   });
 
   it('rejects unknown sequence keys', async () => {
-    await expect(settingsService.updateIdFormat(ctx, 'not_a_key', { padding: 5 })).rejects.toMatchObject({ status: 404 });
+    await expect(settingsService.updateIdFormat(ctx, 'not_a_key', { padding: 5, version: 1 })).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('optimistic locking', () => {
+  it('refuses a save based on an old version', async () => {
+    vi.mocked(repo.findIdSequence).mockResolvedValue({ id: 's1', key: 'patient_mrn', nextValue: 50, version: 3 } as never);
+    await expect(settingsService.updateIdFormat(ctx, 'patient_mrn', { padding: 6, version: 2 })).rejects.toMatchObject({
+      status: 409,
+      code: 'STALE_RECORD',
+      details: { currentVersion: 3 },
+    });
+    expect(repo.updateIdSequence).not.toHaveBeenCalled();
   });
 });
 
@@ -94,5 +106,16 @@ describe('settingsService.createService', () => {
     await settingsService.createService(ctx, input);
 
     expect(vi.mocked(repo.createService).mock.calls[0]![0]).toMatchObject({ priceMinor: 30000, branchId: ctx.user.branchId, createdBy: ctx.user.id });
+  });
+});
+
+describe('updateHospitalBody', () => {
+  it('accepts time zone aliases such as Asia/Kolkata, and rejects made-up zones', async () => {
+    const { updateHospitalBody } = await import('./settings.schemas.ts');
+    const zone = (timezone: string) => updateHospitalBody.shape.timezone.safeParse(timezone).success;
+    expect(zone('Asia/Kolkata')).toBe(true);
+    expect(zone('Asia/Calcutta')).toBe(true);
+    expect(zone('UTC')).toBe(true);
+    expect(zone('Mars/Olympus')).toBe(false);
   });
 });

@@ -75,7 +75,7 @@ export function MedicalHistoryDialog({ patient, open, onClose }: { patient: Pati
 
   const onSubmit = handleSubmit((values) => {
     setFormError(null);
-    update.mutate(historyFormToBody(values), {
+    update.mutate({ ...historyFormToBody(values), version: patient.version }, {
       onSuccess: onClose,
       onError: (error) => setFormError(applyApiErrors(error, setError, ["bloodGroup", "noKnownAllergies"])),
     });

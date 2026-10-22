@@ -36,7 +36,7 @@ export function useCreateStaff() {
 }
 
 export function useUpdateStaff(id: string) {
-  return useStaffMutation((body: Partial<StaffValues> & { isActive?: boolean }) => staffApi.update(id, body));
+  return useStaffMutation((body: Partial<StaffValues> & { isActive?: boolean; version: number }) => staffApi.update(id, body));
 }
 
 export function useCreateAccount(id: string) {
@@ -50,11 +50,11 @@ export function useCreateAccount(id: string) {
 }
 
 export function useSetFees(id: string) {
-  return useStaffMutation((fees: { visitType: VisitType; feeMinor: number }[]) => staffApi.setFees(id, fees));
+  return useStaffMutation(({ fees, version }: { fees: { visitType: VisitType; feeMinor: number }[]; version: number }) => staffApi.setFees(id, fees, version));
 }
 
 export function useSetSchedule(id: string) {
-  return useStaffMutation((sessions: Omit<ScheduleSession, "id">[]) => staffApi.setSchedule(id, sessions));
+  return useStaffMutation(({ sessions, version }: { sessions: Omit<ScheduleSession, "id">[]; version: number }) => staffApi.setSchedule(id, sessions, version));
 }
 
 export function useAddLeave(id: string) {

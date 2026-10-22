@@ -13,7 +13,7 @@ export const authApi = {
   getUser: (id: string) => apiRequest<{ data: User }>(`/users/${id}`).then((res) => res.data),
   createUser: (body: CreateUserValues) =>
     apiRequest<{ data: WithTemporaryPassword<User> }>("/users", { method: "POST", body }).then((res) => res.data),
-  updateUser: (id: string, body: UpdateUserValues) =>
+  updateUser: (id: string, body: UpdateUserValues & { version: number }) =>
     apiRequest<{ data: User }>(`/users/${id}`, { method: "PATCH", body }).then((res) => res.data),
   // Leave the password out to have one generated; it comes back once.
   resetPassword: (id: string, temporaryPassword?: string) =>
@@ -31,6 +31,6 @@ export const authApi = {
 
   listRoles: () => apiRequest<{ data: Role[] }>("/roles").then((res) => res.data),
   listPermissions: () => apiRequest<{ data: PermissionInfo[] }>("/permissions").then((res) => res.data),
-  updateRolePermissions: (id: string, permissions: string[]) =>
-    apiRequest<{ data: Role }>(`/roles/${id}/permissions`, { method: "PUT", body: { permissions } }).then((res) => res.data),
+  updateRolePermissions: (id: string, permissions: string[], version: number) =>
+    apiRequest<{ data: Role }>(`/roles/${id}/permissions`, { method: "PUT", body: { permissions, version } }).then((res) => res.data),
 };

@@ -32,7 +32,7 @@ export function EditPatientDialog({ patient, open, onClose }: { patient: Patient
       return;
     }
     setFormError(null);
-    update.mutate(formToPatientBody(values, patient), {
+    update.mutate({ ...formToPatientBody(values, patient), version: patient.version }, {
       onSuccess: onClose,
       onError: (error) => {
         if (error instanceof ApiError && error.fieldErrors()["idProof.number"]) setError("idProofNumber", { message: error.fieldErrors()["idProof.number"] });

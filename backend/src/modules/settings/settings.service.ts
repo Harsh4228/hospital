@@ -1,5 +1,6 @@
 import { auditService, diffChanges } from '../../audit/index.ts';
 import { businessRule, notFound } from '../../common/errors.ts';
+import { assertVersion } from '../../common/optimistic-lock.ts';
 import { toPage } from '../../common/pagination.ts';
 import type { AuthedContext } from '../../common/request-context.ts';
 import { prisma, type Db } from '../../database/client.ts';
@@ -67,7 +68,9 @@ export const settingsService = {
   async updateHospital(ctx: AuthedContext, input: UpdateHospitalInput) {
     return prisma.$transaction(async (tx) => {
       const before = await hospitalOrThrow(ctx, tx);
-      const after = await repo.updateHospital(before.id, { ...input, updatedBy: ctx.user.id }, tx);
+      const { version, ...fields } = input;
+      assertVersion('hospital profile', before, version);
+      const after = await repo.updateHospital(before.id, { ...fields, updatedBy: ctx.user.id }, tx, version);
       const changes = diffChanges(before, after, HOSPITAL_FIELDS);
       if (changes) {
         await auditService.record(ctx, { action: 'update', entity: 'hospital', entityId: after.id, summary: 'Updated hospital profile', changes }, tx);
@@ -103,7 +106,9 @@ export const settingsService = {
     return prisma.$transaction(async (tx) => {
       const before = await repo.findDepartment(ctx.user.branchId, id, tx);
       if (!before) throw notFound('Department');
-      const after = await repo.updateDepartment(id, { ...input, updatedBy: ctx.user.id }, tx);
+      const { version, ...fields } = input;
+      assertVersion('department', before, version);
+      const after = await repo.updateDepartment(id, { ...fields, updatedBy: ctx.user.id }, tx, version);
       const changes = diffChanges(before, after, DEPARTMENT_FIELDS);
       if (changes) {
         await auditService.record(ctx, { action: activityAction(before, after), entity: 'department', entityId: id, summary: `Updated department ${after.name}`, changes }, tx);
@@ -143,7 +148,9 @@ export const settingsService = {
     return prisma.$transaction(async (tx) => {
       const before = await repo.findTax(ctx.user.hospitalId, id, tx);
       if (!before) throw notFound('Tax');
-      const after = await repo.updateTax(id, { ...input, updatedBy: ctx.user.id }, tx);
+      const { version, ...fields } = input;
+      assertVersion('tax', before, version);
+      const after = await repo.updateTax(id, { ...fields, updatedBy: ctx.user.id }, tx, version);
       const changes = diffChanges(before, after, TAX_FIELDS);
       if (changes) {
         await auditService.record(ctx, { action: activityAction(before, after), entity: 'tax', entityId: id, summary: `Updated tax ${after.name}`, changes }, tx);
@@ -179,9 +186,11 @@ export const settingsService = {
     return prisma.$transaction(async (tx) => {
       const before = await repo.findService(ctx.user.branchId, id, tx);
       if (!before) throw notFound('Service');
+      const { version, ...fields } = input;
+      assertVersion('service', before, version);
       await assertDepartmentInBranch(ctx, input.departmentId, tx);
       if (input.taxId !== undefined && input.taxId !== before.taxId) await assertActiveTax(ctx, input.taxId, tx);
-      const after = await repo.updateService(id, { ...input, updatedBy: ctx.user.id }, tx);
+      const after = await repo.updateService(id, { ...fields, updatedBy: ctx.user.id }, tx, version);
       const changes = diffChanges(before, after, SERVICE_FIELDS);
       if (changes) {
         await auditService.record(ctx, { action: activityAction(before, after), entity: 'service', entityId: id, summary: `Updated service ${after.name}`, changes }, tx);
@@ -209,10 +218,12 @@ export const settingsService = {
     return prisma.$transaction(async (tx) => {
       const before = await repo.findIdSequence(ctx.user.branchId, key, tx);
       if (!before) throw notFound('ID format');
+      const { version, ...fields } = input;
+      assertVersion('ID format', before, version);
       if (input.nextValue !== undefined && input.nextValue < before.nextValue) {
         throw businessRule('ID_NUMBER_BACKWARDS', `The next number cannot go below ${before.nextValue}, or IDs already issued would repeat.`);
       }
-      const after = await repo.updateIdSequence(before.id, { ...input, updatedBy: ctx.user.id }, tx);
+      const after = await repo.updateIdSequence(before.id, { ...fields, updatedBy: ctx.user.id }, tx, version);
       const changes = diffChanges(before, after, ID_FORMAT_FIELDS);
       if (changes) {
         await auditService.record(ctx, { action: 'update', entity: 'id_format', entityId: key, summary: `Updated ${ID_SEQUENCES[key].label} format`, changes }, tx);

@@ -70,7 +70,7 @@ function FeesCard({ staff, canEdit }: { staff: StaffProfile; canEdit: boolean })
       if (minor === null) return setProblem(`${VISIT_TYPE_LABELS[t]}: enter an amount like 500 or 500.50`);
       fees.push({ visitType: t, feeMinor: minor });
     }
-    setFees.mutate(fees, { onSuccess: () => setEditing(false), onError: (e) => setProblem(e instanceof ApiError ? e.message : "Not saved.") });
+    setFees.mutate({ fees, version: staff.version }, { onSuccess: () => setEditing(false), onError: (e) => setProblem(e instanceof ApiError ? e.message : "Not saved.") });
   };
 
   return (
@@ -140,7 +140,10 @@ function ScheduleCard({ staff, canEdit }: { staff: StaffProfile; canEdit: boolea
   const onSubmit = handleSubmit((v) => {
     setFormError(null);
     setSchedule.mutate(
-      v.sessions.map((s) => ({ dayOfWeek: Number(s.dayOfWeek), startTime: s.startTime, endTime: s.endTime, slotMinutes: Number(s.slotMinutes), room: s.room.trim() || null })),
+      {
+        sessions: v.sessions.map((s) => ({ dayOfWeek: Number(s.dayOfWeek), startTime: s.startTime, endTime: s.endTime, slotMinutes: Number(s.slotMinutes), room: s.room.trim() || null })),
+        version: staff.version,
+      },
       { onSuccess: () => setEditing(false), onError: (e) => setFormError(applyApiErrors(e, setError, [])) },
     );
   });
@@ -347,11 +350,11 @@ function StatusDialog({ staff, open, onClose }: { staff: StaffProfile; open: boo
 
   const confirm = () => {
     update.mutate(
-      { isActive: !staff.isActive },
+      { isActive: !staff.isActive, version: staff.version },
       {
         onSuccess: () => {
           if (deactivating && loginActive && alsoLogin && canDeactivateLogin && staff.user) {
-            updateUser.mutate({ id: staff.user.id, values: { isActive: false } }, { onSuccess: onClose });
+            updateUser.mutate({ id: staff.user.id, values: { isActive: false }, version: staff.user.version }, { onSuccess: onClose });
           } else onClose();
         },
       },

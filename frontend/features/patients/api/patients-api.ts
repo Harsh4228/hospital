@@ -9,9 +9,9 @@ export const patientsApi = {
   register: (body: PatientDetailsValues & { confirmNotDuplicate?: boolean }) =>
     apiRequest<{ data: Patient }>("/patients", { method: "POST", body }).then(unwrap),
   get: (id: string) => apiRequest<{ data: Patient }>(`/patients/${id}`).then(unwrap),
-  update: (id: string, body: Partial<PatientDetailsValues>) =>
+  update: (id: string, body: Partial<PatientDetailsValues> & { version: number }) =>
     apiRequest<{ data: Patient }>(`/patients/${id}`, { method: "PATCH", body }).then(unwrap),
-  updateMedicalHistory: (id: string, body: MedicalHistoryValues) =>
+  updateMedicalHistory: (id: string, body: MedicalHistoryValues & { version: number }) =>
     apiRequest<{ data: Patient }>(`/patients/${id}/medical-history`, { method: "PUT", body }).then(unwrap),
   timeline: (id: string) => apiRequest<{ data: TimelineEvent[] }>(`/patients/${id}/timeline`).then(unwrap),
 

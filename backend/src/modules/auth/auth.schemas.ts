@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { version } from '../../common/optimistic-lock.ts';
 import { booleanQuery, paginationQuery } from '../../common/pagination.ts';
 import { optionalPhoneSchema } from '../../common/phone.ts';
 import { passwordPolicy } from './passwords.ts';
@@ -49,6 +50,7 @@ export const updateUserBody = z.object({
   phone: optionalPhoneSchema.optional(),
   roleIds: roleIds.optional(),
   isActive: z.boolean().optional(),
+  version,
 });
 
 export const resetPasswordBody = z.object({
@@ -61,6 +63,7 @@ export const userSessionParams = z.object({ id: z.uuid(), sessionId: z.uuid('Inv
 
 export const updateRolePermissionsBody = z.object({
   permissions: z.array(z.string().max(64)).max(500),
+  version,
 });
 
 export type LoginInput = z.infer<typeof loginBody>;

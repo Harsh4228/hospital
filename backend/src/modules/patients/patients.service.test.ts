@@ -34,6 +34,7 @@ function profileRow(overrides: Record<string, unknown> = {}) {
   return {
     id: 'p1',
     mrn: 'MRN-2026-000042',
+    version: 4,
     firstName: 'Anita',
     lastName: 'Sharma',
     fullName: 'Anita Sharma',
@@ -160,6 +161,7 @@ describe('patientsService.updateMedicalHistory', () => {
       ],
       conditions: [],
       surgeries: [],
+      version: 4,
     });
 
     expect(repo.updateAllergy).toHaveBeenCalledWith('a1', expect.objectContaining({ reaction: 'Rash' }), expect.anything());
@@ -181,18 +183,26 @@ describe('patientsService.updateMedicalHistory', () => {
         allergies: [{ id: '00000000-0000-7000-8000-000000000099', allergen: 'X', reaction: null, severity: 'MILD' }],
         conditions: [],
         surgeries: [],
+        version: 4,
       }),
     ).rejects.toMatchObject({ code: 'UNKNOWN_ITEM' });
   });
 });
 
 describe('patientsService.update', () => {
+  it('refuses to overwrite a newer version of the record', async () => {
+    vi.mocked(repo.findPatient).mockResolvedValue(profileRow({ version: 5 }) as never);
+    await expect(patientsService.update(ctx, 'p1', { firstName: 'Anu', version: 4 })).rejects.toMatchObject({ code: 'STALE_RECORD' });
+    expect(repo.update).not.toHaveBeenCalled();
+  });
+
+
   it('audits an ID proof change in masked form only', async () => {
     const before = profileRow({ idProofType: 'AADHAAR', idProofLast4: '0123', idProofHash: 'old' });
     vi.mocked(repo.findPatient).mockResolvedValue(before as never);
     vi.mocked(repo.update).mockImplementation(async (_id, data) => ({ ...before, ...data }) as never);
 
-    await patientsService.update(ctx, 'p1', { idProof: { type: 'PAN', number: 'ABCDE1234F' } });
+    await patientsService.update(ctx, 'p1', { idProof: { type: 'PAN', number: 'ABCDE1234F' }, version: 4 });
 
     const entry = vi.mocked(auditService.record).mock.calls.at(-1)![1];
     expect(entry.changes?.idProof).toEqual({ from: 'AADHAAR ending 0123', to: 'PAN ending 234F' });

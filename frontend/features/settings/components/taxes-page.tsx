@@ -34,7 +34,7 @@ function TaxDialog({ tax, open, onClose }: { tax: Tax | null; open: boolean; onC
   const onSubmit = handleSubmit(({ name, rate }) => {
     setFormError(null);
     save.mutate(
-      { id: tax?.id, body: { name, rateBasisPoints: rate } },
+      { id: tax?.id, body: { name, rateBasisPoints: rate }, version: tax?.version },
       {
         onSuccess: onClose,
         onError: (error) => {
@@ -96,7 +96,7 @@ export function TaxesPage() {
                 <Button variant="ghost" size="sm" onClick={() => setEditing(t)}>
                   Edit
                 </Button>
-                <Button variant="ghost" size="sm" disabled={save.isPending} onClick={() => save.mutate({ id: t.id, body: { isActive: !t.isActive } })}>
+                <Button variant="ghost" size="sm" disabled={save.isPending} onClick={() => save.mutate({ id: t.id, body: { isActive: !t.isActive }, version: t.version })}>
                   {t.isActive ? "Deactivate" : "Reactivate"}
                 </Button>
               </div>

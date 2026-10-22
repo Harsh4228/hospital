@@ -2,6 +2,7 @@ import { auditService, diffChanges } from '../../audit/index.ts';
 import { AppError, businessRule, forbidden, notFound } from '../../common/errors.ts';
 import { toPage } from '../../common/pagination.ts';
 import type { AuthedContext } from '../../common/request-context.ts';
+import { assertVersion } from '../../common/optimistic-lock.ts';
 import { prisma, type Db } from '../../database/client.ts';
 import type { StaffLeave, StaffMember, StaffSchedule } from '../../database/generated/client.ts';
 import { usersService } from '../auth/index.ts';
@@ -85,7 +86,7 @@ export const staffService = {
     const user = staff.userId ? await usersService.get(ctx, staff.userId).catch(() => null) : null;
     return {
       ...toStaff(staff, departments),
-      user: user ? { id: user.id, email: user.email, fullName: user.fullName, roles: user.roles.map((r) => r.name), isActive: user.isActive } : null,
+      user: user ? { id: user.id, email: user.email, fullName: user.fullName, roles: user.roles.map((r) => r.name), isActive: user.isActive, version: user.version } : null,
       fees: fees.map(({ visitType, feeMinor }) => ({ visitType, feeMinor })),
       schedule: schedules.map(toSession),
       upcomingLeave: leaves.map(toLeave),
@@ -117,12 +118,14 @@ export const staffService = {
     await assertDepartment(ctx, input.departmentId);
     await prisma.$transaction(async (tx) => {
       const before = await staffOrThrow(ctx, id, tx);
+      assertVersion('staff profile', before, input.version);
       await assertLinkableUser(ctx, input.userId, id, tx);
-      const { joinedOn, ...rest } = input;
+      const { joinedOn, version, ...rest } = input;
       const after = await repo.update(
         id,
         { ...rest, ...(joinedOn !== undefined ? { joinedOn: joinedOn ? toDate(joinedOn) : null } : {}), updatedBy: ctx.user.id },
         tx,
+        version,
       );
       const changes = diffChanges(before, after, PROFILE_FIELDS);
       if (changes) {
@@ -157,7 +160,9 @@ export const staffService = {
   async setFees(ctx: AuthedContext, id: string, input: FeesInput) {
     await prisma.$transaction(async (tx) => {
       const staff = await staffOrThrow(ctx, id, tx);
+      assertVersion('staff profile', staff, input.version);
       assertDoctor(staff, 'consultation fees');
+      await repo.update(id, { updatedBy: ctx.user.id }, tx, input.version);
       const before = await repo.listFees(id, tx);
       await repo.replaceFees(
         id,
@@ -175,7 +180,9 @@ export const staffService = {
   async setSchedule(ctx: AuthedContext, id: string, input: ScheduleInput) {
     await prisma.$transaction(async (tx) => {
       const staff = await staffOrThrow(ctx, id, tx);
+      assertVersion('staff profile', staff, input.version);
       assertDoctor(staff, 'a consultation schedule');
+      await repo.update(id, { updatedBy: ctx.user.id }, tx, input.version);
       const before = await repo.listSchedule(id, tx);
       await repo.replaceSchedule(
         id,

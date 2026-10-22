@@ -50,6 +50,16 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
     return;
   }
 
+  // An update whose where (id + version) no longer matches: someone saved first.
+  if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2025') {
+    res.status(409).json({
+      code: 'STALE_RECORD',
+      message: 'Someone else changed or removed this record while you were editing. Reload to see the latest.',
+      details: null,
+    });
+    return;
+  }
+
   logger.error({ err, requestId: req.ctx?.requestId }, 'Unhandled error');
   res.status(500).json({
     code: 'INTERNAL_ERROR',

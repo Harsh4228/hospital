@@ -60,7 +60,7 @@ export function useCreateUser() {
 export function useUpdateUser() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, values }: { id: string; values: UpdateUserValues }) => authApi.updateUser(id, values),
+    mutationFn: ({ id, values, version }: { id: string; values: UpdateUserValues; version: number }) => authApi.updateUser(id, { ...values, version }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: authKeys.allUsers });
       queryClient.invalidateQueries({ queryKey: authKeys.roles });
@@ -133,7 +133,7 @@ export function usePermissionCatalog() {
 export function useUpdateRolePermissions() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, permissions }: { id: string; permissions: string[] }) => authApi.updateRolePermissions(id, permissions),
+    mutationFn: ({ id, permissions, version }: { id: string; permissions: string[]; version: number }) => authApi.updateRolePermissions(id, permissions, version),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: authKeys.roles });
       queryClient.invalidateQueries({ queryKey: authKeys.me });

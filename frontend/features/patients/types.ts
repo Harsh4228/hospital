@@ -62,6 +62,8 @@ export interface Vitals {
 
 export interface Patient {
   id: string;
+  // Goes up on every save; edits send it back (409 STALE_RECORD if someone saved first).
+  version: number;
   mrn: string;
   firstName: string;
   lastName: string | null;

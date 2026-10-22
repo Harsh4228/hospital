@@ -1,4 +1,5 @@
 import { skipTake } from '../../common/pagination.ts';
+import { bumpVersion, versionWhere } from '../../common/optimistic-lock.ts';
 import { prisma, type Db, type Prisma } from '../../database/client.ts';
 import type { ListStaffQuery } from './staff.schemas.ts';
 
@@ -51,8 +52,8 @@ export const staffRepository = {
     return db.staffMember.create({ data });
   },
 
-  async update(id: string, data: Prisma.StaffMemberUncheckedUpdateInput, db: Db = prisma) {
-    return db.staffMember.update({ where: { id }, data });
+  async update(id: string, data: Prisma.StaffMemberUncheckedUpdateInput, db: Db = prisma, expectedVersion?: number) {
+    return db.staffMember.update({ where: { id, ...versionWhere(expectedVersion) }, data: { ...data, ...bumpVersion } });
   },
 
   // ---- Fees ----

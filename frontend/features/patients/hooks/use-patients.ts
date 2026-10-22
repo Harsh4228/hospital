@@ -37,7 +37,7 @@ export function useRegisterPatient() {
 export function useUpdatePatient(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: Partial<PatientDetailsValues>) => patientsApi.update(id, body),
+    mutationFn: (body: Partial<PatientDetailsValues> & { version: number }) => patientsApi.update(id, body),
     onSuccess: (patient) => {
       queryClient.setQueryData(patientKeys.detail(id), patient);
       queryClient.invalidateQueries({ queryKey: ["patients", "search"] });
@@ -48,7 +48,7 @@ export function useUpdatePatient(id: string) {
 export function useUpdateMedicalHistory(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: MedicalHistoryValues) => patientsApi.updateMedicalHistory(id, body),
+    mutationFn: (body: MedicalHistoryValues & { version: number }) => patientsApi.updateMedicalHistory(id, body),
     onSuccess: (patient) => queryClient.setQueryData(patientKeys.detail(id), patient),
   });
 }

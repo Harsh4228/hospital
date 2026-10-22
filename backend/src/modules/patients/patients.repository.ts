@@ -1,4 +1,5 @@
 import { skipTake } from '../../common/pagination.ts';
+import { bumpVersion, versionWhere } from '../../common/optimistic-lock.ts';
 import { prisma, type Db, type Prisma } from '../../database/client.ts';
 
 const active = { deletedAt: null } as const;
@@ -83,8 +84,8 @@ export const patientsRepository = {
     return db.patient.create({ data });
   },
 
-  async update(id: string, data: Prisma.PatientUncheckedUpdateInput, db: Db = prisma) {
-    return db.patient.update({ where: { id }, data });
+  async update(id: string, data: Prisma.PatientUncheckedUpdateInput, db: Db = prisma, expectedVersion?: number) {
+    return db.patient.update({ where: { id, ...versionWhere(expectedVersion) }, data: { ...data, ...bumpVersion } });
   },
 
   // ---- Allergies and history ----

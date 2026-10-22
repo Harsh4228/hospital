@@ -1,6 +1,7 @@
 import { auditService } from '../../audit/index.ts';
 import { badRequest, businessRule, notFound } from '../../common/errors.ts';
 import type { AuthedContext } from '../../common/request-context.ts';
+import { assertVersion } from '../../common/optimistic-lock.ts';
 import { prisma } from '../../database/client.ts';
 import { assertCanGrant } from './access-guard.ts';
 import { authRepository as repo } from './auth.repository.ts';
@@ -26,7 +27,7 @@ export const rolesService = {
     };
   },
 
-  async updatePermissions(ctx: AuthedContext, roleId: string, permissions: string[]) {
+  async updatePermissions(ctx: AuthedContext, roleId: string, permissions: string[], version: number) {
     const unknown = permissions.filter((key) => !isPermission(key));
     if (unknown.length > 0) throw badRequest('Unknown permissions.', { unknown });
     const wanted = [...new Set(permissions)].sort();
@@ -35,6 +36,7 @@ export const rolesService = {
       const role = await repo.findRole(ctx.user.hospitalId, roleId, tx);
       if (!role) throw notFound('Role');
       if (role.isSystem) throw businessRule('SYSTEM_ROLE_LOCKED', `${role.name} always has every permission and cannot be edited.`);
+      assertVersion('role', role, version);
 
       const current = new Set(role.permissions.map((p) => p.permissionKey));
       const added = wanted.filter((key) => !current.has(key));
@@ -42,7 +44,7 @@ export const rolesService = {
       assertCanGrant(ctx, added);
       if (added.length === 0 && removed.length === 0) return { ...role, permissions: wanted };
 
-      await repo.replaceRolePermissions(role.id, wanted, ctx.user.id, tx);
+      await repo.replaceRolePermissions(role.id, wanted, ctx.user.id, tx, version);
       await auditService.record(
         ctx,
         {
@@ -54,7 +56,7 @@ export const rolesService = {
         },
         tx,
       );
-      return { ...role, permissions: wanted };
+      return { ...role, version: role.version + 1, permissions: wanted };
     });
     forgetAllUsers();
     return result;

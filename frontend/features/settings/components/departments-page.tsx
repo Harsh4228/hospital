@@ -36,7 +36,7 @@ function DepartmentDialog({ department, open, onClose }: { department: Departmen
   const onSubmit = handleSubmit((body) => {
     setFormError(null);
     save.mutate(
-      { id: department?.id, body },
+      { id: department?.id, body, version: department?.version },
       { onSuccess: onClose, onError: (error) => setFormError(applyApiErrors(error, setError, ["code", "name", "kind"])) },
     );
   });
@@ -106,7 +106,7 @@ export function DepartmentsPage() {
                 <Button variant="ghost" size="sm" onClick={() => setEditing(d)}>
                   Edit
                 </Button>
-                <Button variant="ghost" size="sm" disabled={save.isPending} onClick={() => save.mutate({ id: d.id, body: { isActive: !d.isActive } })}>
+                <Button variant="ghost" size="sm" disabled={save.isPending} onClick={() => save.mutate({ id: d.id, body: { isActive: !d.isActive }, version: d.version })}>
                   {d.isActive ? "Deactivate" : "Reactivate"}
                 </Button>
               </div>

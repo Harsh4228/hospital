@@ -2,6 +2,8 @@
 
 export interface Hospital {
   id: string;
+  // Goes up on every save; edits send it back (409 STALE_RECORD if someone saved first).
+  version: number;
   name: string;
   legalName: string | null;
   logoUrl: string | null;
@@ -35,6 +37,8 @@ export const DEPARTMENT_KIND_LABELS: Record<DepartmentKind, string> = {
 
 export interface Department {
   id: string;
+  // Goes up on every save; edits send it back (409 STALE_RECORD if someone saved first).
+  version: number;
   code: string;
   name: string;
   kind: DepartmentKind;
@@ -45,6 +49,8 @@ export interface Department {
 
 export interface Tax {
   id: string;
+  // Goes up on every save; edits send it back (409 STALE_RECORD if someone saved first).
+  version: number;
   name: string;
   rateBasisPoints: number;
   isActive: boolean;
@@ -65,6 +71,8 @@ export const SERVICE_CATEGORY_LABELS: Record<ServiceCategory, string> = {
 
 export interface Service {
   id: string;
+  // Goes up on every save; edits send it back (409 STALE_RECORD if someone saved first).
+  version: number;
   code: string;
   name: string;
   category: ServiceCategory;
@@ -78,6 +86,8 @@ export interface Service {
 
 export interface IdFormat {
   id: string;
+  // Goes up on every save; edits send it back (409 STALE_RECORD if someone saved first).
+  version: number;
   key: string;
   label: string;
   prefix: string;

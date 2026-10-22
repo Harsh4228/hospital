@@ -52,6 +52,9 @@ function Section({ title, description, children }: { title: string; description?
 }
 
 function HospitalForm({ hospital, canEdit }: { hospital: Hospital; canEdit: boolean }) {
+  // The browser lists canonical names only (Asia/Calcutta, not Asia/Kolkata). Keep the saved zone
+  // in the list, or the select would silently show, and save, the first zone instead.
+  const timeZones = TIME_ZONES.includes(hospital.timezone) ? TIME_ZONES : [hospital.timezone, ...TIME_ZONES];
   const update = useUpdateHospital();
   const [formError, setFormError] = useState<string | null>(null);
   const {
@@ -68,7 +71,7 @@ function HospitalForm({ hospital, canEdit }: { hospital: Hospital; canEdit: bool
 
   const onSubmit = handleSubmit((values) => {
     setFormError(null);
-    update.mutate(values, {
+    update.mutate({ ...values, version: hospital.version }, {
       onSuccess: (saved) => reset(toFormValues(saved)),
       onError: (error) => setFormError(applyApiErrors(error, setError, FIELDS)),
     });
@@ -132,7 +135,7 @@ function HospitalForm({ hospital, canEdit }: { hospital: Hospital; canEdit: bool
       <Section title="Regional and security">
         <Field label="Time zone" htmlFor="timezone" required hint="Times are stored in UTC and shown in this zone." error={errors.timezone?.message}>
           <Select {...field("timezone")}>
-            {TIME_ZONES.map((tz) => (
+            {timeZones.map((tz) => (
               <option key={tz} value={tz}>
                 {tz}
               </option>

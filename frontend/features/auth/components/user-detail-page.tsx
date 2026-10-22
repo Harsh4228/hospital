@@ -66,8 +66,8 @@ export function UserDetailPage({ userId, linkedStaff, activity }: UserDetailPage
 
   const runConfirm = () => {
     const done = { onSuccess: () => setConfirm(null) };
-    if (confirm === "deactivate") update.mutate({ id: u.id, values: { isActive: false } }, done);
-    if (confirm === "reactivate") update.mutate({ id: u.id, values: { isActive: true } }, done);
+    if (confirm === "deactivate") update.mutate({ id: u.id, values: { isActive: false }, version: u.version }, done);
+    if (confirm === "reactivate") update.mutate({ id: u.id, values: { isActive: true }, version: u.version }, done);
     if (confirm === "end-all") endAll.mutate(undefined, done);
   };
 

@@ -41,7 +41,7 @@ export function StaffFormDialog({ staff, open, onClose }: { staff: StaffProfile 
     setFormError(null);
     const onError = (error: unknown) => setFormError(applyApiErrors(error, setError, FIELDS));
     const body = formToStaffBody(values);
-    if (staff) update.mutate(body, { onSuccess: onClose, onError });
+    if (staff) update.mutate({ ...body, version: staff.version }, { onSuccess: onClose, onError });
     else create.mutate(body, { onSuccess: (created) => router.push(`/staff/${created.id}`), onError });
   });
 
