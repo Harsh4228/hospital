@@ -6,7 +6,7 @@ import { Button } from "@/shared/components/button";
 import { StatusPill } from "@/shared/components/status-pill";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { formatDay, formatPhone } from "@/shared/lib/format";
-import { BLOOD_GROUP_LABELS, GENDER_LABELS, ID_PROOF_LABELS, SEVERITY_LABELS } from "../labels";
+import { ALLERGY_KIND_LABELS, BLOOD_GROUP_LABELS, GENDER_LABELS, ID_PROOF_LABELS, SEVERITY_LABELS } from "../labels";
 import type { Patient } from "../types";
 import { EditPatientDialog } from "./edit-patient-dialog";
 import { MedicalHistoryDialog } from "./medical-history-dialog";
@@ -101,6 +101,7 @@ export function OverviewTab({ patient }: { patient: Patient }) {
                 {patient.allergies.map((a) => (
                   <li key={a.id} className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-critical">{a.allergen}</span>
+                    <span className="text-label text-ink-muted">{ALLERGY_KIND_LABELS[a.kind]}</span>
                     <StatusPill tone={SEVERITY_TONE[a.severity]}>{SEVERITY_LABELS[a.severity]}</StatusPill>
                     {a.reaction && <span className="text-label text-ink-muted">{a.reaction}</span>}
                   </li>
@@ -118,6 +119,7 @@ export function OverviewTab({ patient }: { patient: Patient }) {
                 {patient.conditions.map((c) => (
                   <li key={c.id}>
                     {c.description}
+                    {c.icd10Code && <span className="font-mono text-ink-muted"> · {c.icd10Code}</span>}
                     {c.year && <span className="font-mono text-ink-muted"> · since {c.year}</span>}
                     {c.notes && <span className="block text-label text-ink-muted">{c.notes}</span>}
                   </li>

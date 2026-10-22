@@ -120,9 +120,10 @@ MRNs, bill numbers, receipt numbers and similar come from `settings_id_sequence`
 - **Registration** gives the next MRN and checks for possible duplicates first: same ID proof, same phone number (last 10 digits), or same name with a similar age. If any are found, the API answers `409 POSSIBLE_DUPLICATES` with the matches and the reasons. Staff open the existing record, or confirm and register again with `confirmNotDuplicate: true`.
 - **ID proof numbers** are encrypted, and only the last 4 characters are ever returned ([decision 0007](decisions/0007-sensitive-fields-and-patient-files.md)). **Aadhaar numbers are not stored at all**: only the last 4 digits and a keyed hash, after a Verhoeff check ([decision 0008](decisions/0008-aadhaar-numbers-are-not-stored.md)).
 - **Phone numbers** are Indian numbers stored as digits only (`src/common/phone.ts`). A typed leading 0 is kept, because `080…` may be a landline. Numbers are compared by their last 10 digits.
-- **Allergies** have three states, and the patient banner always shows one: listed allergies, "No known allergies" (checked, none found), or "Allergies not recorded" (never asked). It is never blank.
-- **Medical history** is saved as whole lists. Items left out are soft-deleted, so what was once recorded stays in the database.
-- **Vitals** are never deleted. A wrong reading is marked "entered in error" and hidden.
+- **Names and sex:** first, optional middle and last name; `fullName` joins them for search. Sex can be `UNKNOWN` for an unconscious or unidentified patient brought to emergency.
+- **Allergies** have three states, and the patient banner always shows one: listed allergies, "No known allergies" (checked, none found), or "Allergies not recorded" (never asked). It is never blank. Each allergy has a type (drug, food, other); drug allergies are labelled as such, because prescribing will check them.
+- **Medical history** is saved as whole lists. Items left out are soft-deleted, so what was once recorded stays in the database. Chronic conditions may carry an ICD-10 code (`E11.9`).
+- **Vitals** are never deleted. A wrong reading is marked "entered in error" and hidden. The API flags each reading (`flags`: H, L, and urgent H!/L!) against ranges for the patient's age at the time (`patients/vitals-flags.ts`): infant, 1–2, 3–5, 6–12, 13–17 years and adult. Any fever under 3 months is urgent. The ranges draw attention; they are not a diagnosis, and the clinical team should review them before go-live.
 - **Documents** are PDF, JPEG or PNG files, checked by content, kept in file storage and opened only through the API.
 - **Audit:** every view of a patient record or document is a `read` entry with `patient_id` set. Changes record before and after values, with ID numbers masked.
 

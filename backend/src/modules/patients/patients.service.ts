@@ -8,6 +8,7 @@ import type { PatientVitals } from '../../database/generated/client.ts';
 import { usersService } from '../auth/index.ts';
 import { settingsService } from '../settings/index.ts';
 import { idProofColumns, idProofHash } from './id-proof.ts';
+import { flagVitals } from './vitals-flags.ts';
 import { patientsRepository as repo, type PatientProfileRow } from './patients.repository.ts';
 import type {
   MedicalHistoryInput,
@@ -18,7 +19,7 @@ import type {
 } from './patients.schemas.ts';
 
 const DEMOGRAPHIC_FIELDS = [
-  'firstName', 'lastName', 'gender', 'dateOfBirth', 'dobIsEstimated', 'phone', 'alternatePhone', 'email',
+  'firstName', 'middleName', 'lastName', 'gender', 'dateOfBirth', 'dobIsEstimated', 'phone', 'alternatePhone', 'email',
   'addressLine1', 'addressLine2', 'city', 'state', 'postalCode',
   'emergencyContactName', 'emergencyContactRelation', 'emergencyContactPhone',
 ] as const;
@@ -29,8 +30,8 @@ export function isoDate(date: Date) {
   return date.toISOString().slice(0, 10);
 }
 
-function fullNameOf(firstName: string, lastName: string | null) {
-  return [firstName, lastName].filter(Boolean).join(' ');
+function fullNameOf(firstName: string, middleName: string | null, lastName: string | null) {
+  return [firstName, middleName, lastName].filter(Boolean).join(' ');
 }
 
 // From an age in years: today's date that many years ago, marked as estimated.
@@ -43,8 +44,18 @@ function birthDate(input: { dateOfBirth?: string; ageYears?: number }) {
 
 const num = (value: { toNumber(): number } | null) => (value === null ? null : value.toNumber());
 
-export function toVitals(row: PatientVitals, names?: Map<string, string>) {
+// Flags are judged for the patient's age when the reading was taken.
+export function toVitals(row: PatientVitals, dateOfBirth: Date, names?: Map<string, string>) {
+  const reading = {
+    systolic: row.systolic,
+    diastolic: row.diastolic,
+    pulse: row.pulse,
+    respiratoryRate: row.respiratoryRate,
+    temperatureC: num(row.temperatureC),
+    spo2: row.spo2,
+  };
   return {
+    flags: flagVitals(reading, dateOfBirth, row.recordedAt),
     id: row.id,
     recordedAt: row.recordedAt,
     systolic: row.systolic,
@@ -66,6 +77,7 @@ function toProfile(row: PatientProfileRow) {
     mrn: row.mrn,
     version: row.version,
     firstName: row.firstName,
+    middleName: row.middleName,
     lastName: row.lastName,
     fullName: row.fullName,
     gender: row.gender,
@@ -86,10 +98,14 @@ function toProfile(row: PatientProfileRow) {
       : null,
     bloodGroup: row.bloodGroup,
     noKnownAllergies: row.noKnownAllergies,
-    allergies: row.allergies.map(({ id, allergen, reaction, severity }) => ({ id, allergen, reaction, severity })),
-    conditions: row.historyItems.filter((h) => h.kind === 'CHRONIC_CONDITION').map(({ id, description, year, notes }) => ({ id, description, year, notes })),
-    surgeries: row.historyItems.filter((h) => h.kind === 'PAST_SURGERY').map(({ id, description, year, notes }) => ({ id, description, year, notes })),
-    latestVitals: row.vitals[0] ? toVitals(row.vitals[0]) : null,
+    allergies: row.allergies.map(({ id, kind, allergen, reaction, severity }) => ({ id, kind, allergen, reaction, severity })),
+    conditions: row.historyItems
+      .filter((h) => h.kind === 'CHRONIC_CONDITION')
+      .map(({ id, description, icd10Code, year, notes }) => ({ id, description, icd10Code, year, notes })),
+    surgeries: row.historyItems
+      .filter((h) => h.kind === 'PAST_SURGERY')
+      .map(({ id, description, icd10Code, year, notes }) => ({ id, description, icd10Code, year, notes })),
+    latestVitals: row.vitals[0] ? toVitals(row.vitals[0], row.dateOfBirth) : null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -119,7 +135,7 @@ export const patientsService = {
 
   async register(ctx: AuthedContext, input: RegisterPatientInput) {
     const birth = birthDate(input)!;
-    const fullName = fullNameOf(input.firstName, input.lastName);
+    const fullName = fullNameOf(input.firstName, input.middleName, input.lastName);
 
     if (!input.confirmNotDuplicate) {
       const proofHash = input.idProof ? idProofHash(input.idProof.type, input.idProof.number) : null;
@@ -151,6 +167,7 @@ export const patientsService = {
           branchId: ctx.user.branchId,
           mrn,
           firstName: input.firstName,
+          middleName: input.middleName,
           lastName: input.lastName,
           fullName,
           gender: input.gender,
@@ -202,14 +219,16 @@ export const patientsService = {
       assertVersion('patient record', before, input.version);
 
       const firstName = input.firstName ?? before.firstName;
+      const middleName = input.middleName !== undefined ? input.middleName : before.middleName;
       const lastName = input.lastName !== undefined ? input.lastName : before.lastName;
       const ec = input.emergencyContact;
       const after = await repo.update(
         id,
         {
           firstName,
+          middleName,
           lastName,
-          fullName: fullNameOf(firstName, lastName),
+          fullName: fullNameOf(firstName, middleName, lastName),
           gender: input.gender,
           ...(birthDate(input) ?? {}),
           phone: input.phone,
@@ -257,13 +276,13 @@ export const patientsService = {
       for (const existing of before.allergies) {
         const wanted = input.allergies.find((a) => a.id === existing.id);
         if (!wanted) await repo.updateAllergy(existing.id, { deletedAt: now, updatedBy: ctx.user.id }, tx);
-        else if (wanted.allergen !== existing.allergen || wanted.reaction !== existing.reaction || wanted.severity !== existing.severity) {
-          await repo.updateAllergy(existing.id, { allergen: wanted.allergen, reaction: wanted.reaction, severity: wanted.severity, updatedBy: ctx.user.id }, tx);
+        else if (wanted.kind !== existing.kind || wanted.allergen !== existing.allergen || wanted.reaction !== existing.reaction || wanted.severity !== existing.severity) {
+          await repo.updateAllergy(existing.id, { kind: wanted.kind, allergen: wanted.allergen, reaction: wanted.reaction, severity: wanted.severity, updatedBy: ctx.user.id }, tx);
         }
       }
       const newAllergies = input.allergies.filter((a) => !a.id);
       if (newAllergies.length > 0) {
-        await repo.createAllergies(newAllergies.map(({ allergen, reaction, severity }) => ({ ...stamp, allergen, reaction, severity })), tx);
+        await repo.createAllergies(newAllergies.map(({ kind, allergen, reaction, severity }) => ({ ...stamp, kind, allergen, reaction, severity })), tx);
       }
 
       // Conditions and surgeries
@@ -271,7 +290,9 @@ export const patientsService = {
         { kind: 'CHRONIC_CONDITION' as const, items: input.conditions },
         { kind: 'PAST_SURGERY' as const, items: input.surgeries },
       ];
-      for (const { kind, items } of groups) {
+      for (const { kind, items: listed } of groups) {
+        // Only conditions carry an ICD-10 code.
+        const items = listed.map((i) => ({ ...i, icd10Code: kind === 'CHRONIC_CONDITION' ? i.icd10Code : null }));
         const existingOfKind = before.historyItems.filter((h) => h.kind === kind);
         for (const item of items) {
           if (item.id && !existingOfKind.some((h) => h.id === item.id)) {
@@ -281,20 +302,28 @@ export const patientsService = {
         for (const existing of existingOfKind) {
           const wanted = items.find((i) => i.id === existing.id);
           if (!wanted) await repo.updateHistoryItem(existing.id, { deletedAt: now, updatedBy: ctx.user.id }, tx);
-          else if (wanted.description !== existing.description || wanted.year !== existing.year || wanted.notes !== existing.notes) {
-            await repo.updateHistoryItem(existing.id, { description: wanted.description, year: wanted.year, notes: wanted.notes, updatedBy: ctx.user.id }, tx);
+          else if (wanted.description !== existing.description || wanted.icd10Code !== existing.icd10Code || wanted.year !== existing.year || wanted.notes !== existing.notes) {
+            await repo.updateHistoryItem(
+              existing.id,
+              { description: wanted.description, icd10Code: wanted.icd10Code, year: wanted.year, notes: wanted.notes, updatedBy: ctx.user.id },
+              tx,
+            );
           }
         }
         const added = items.filter((i) => !i.id);
         if (added.length > 0) {
-          await repo.createHistoryItems(added.map(({ description, year, notes }) => ({ ...stamp, kind, description, year, notes })), tx);
+          await repo.createHistoryItems(added.map(({ description, icd10Code, year, notes }) => ({ ...stamp, kind, description, icd10Code, year, notes })), tx);
         }
       }
 
       await repo.update(id, { bloodGroup: input.bloodGroup, noKnownAllergies: input.noKnownAllergies, updatedBy: ctx.user.id }, tx, input.version);
 
-      const list = (items: { description?: string; allergen?: string; severity?: string }[]) =>
-        items.map((i) => (i.allergen ? `${i.allergen} (${i.severity?.toLowerCase()})` : i.description)).sort();
+      const list = (items: { description?: string; icd10Code?: string | null; allergen?: string; kind?: string; severity?: string }[]) =>
+        items
+          .map((i) =>
+            i.allergen ? `${i.allergen} (${i.kind?.toLowerCase()}, ${i.severity?.toLowerCase()})` : `${i.description}${i.icd10Code ? ` [${i.icd10Code}]` : ''}`,
+          )
+          .sort();
       const changes: Record<string, { from: unknown; to: unknown }> = {};
       const compare = (field: string, from: unknown, to: unknown) => {
         if (JSON.stringify(from) !== JSON.stringify(to)) changes[field] = { from, to };
@@ -314,10 +343,10 @@ export const patientsService = {
   // ---- Vitals ----
 
   async listVitals(ctx: AuthedContext, patientId: string, query: { page: number; pageSize: number }) {
-    await profileOrThrow(ctx, patientId);
+    const patient = await profileOrThrow(ctx, patientId);
     const { rows, total } = await repo.listVitals(patientId, query);
     const names = await usersService.names(ctx, rows.map((r) => r.createdBy));
-    return toPage(rows.map((r) => toVitals(r, names)), total, query);
+    return toPage(rows.map((r) => toVitals(r, patient.dateOfBirth, names)), total, query);
   },
 
   async recordVitals(ctx: AuthedContext, patientId: string, input: RecordVitalsInput) {
@@ -337,9 +366,9 @@ export const patientsService = {
         tx,
       );
       await auditService.record(ctx, { action: 'create', entity: 'vitals', entityId: vitals.id, patientId, summary: `Recorded vitals for ${patient.fullName} (${patient.mrn})` }, tx);
-      return vitals;
+      return { vitals, dateOfBirth: patient.dateOfBirth };
     });
-    return toVitals(row, new Map([[ctx.user.id, ctx.user.name]]));
+    return toVitals(row.vitals, row.dateOfBirth, new Map([[ctx.user.id, ctx.user.name]]));
   },
 
   // A wrong reading is never deleted: it is marked as entered in error and hidden from lists.

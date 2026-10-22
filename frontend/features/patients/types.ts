@@ -1,6 +1,7 @@
 // Response types for the patients endpoints. Written to match backend/openapi.yaml.
 
-export const GENDERS = ["MALE", "FEMALE", "OTHER"] as const;
+// UNKNOWN: not known yet, e.g. an unconscious patient brought to emergency.
+export const GENDERS = ["MALE", "FEMALE", "OTHER", "UNKNOWN"] as const;
 export type Gender = (typeof GENDERS)[number];
 
 export const BLOOD_GROUPS = ["A_POS", "A_NEG", "B_POS", "B_NEG", "AB_POS", "AB_NEG", "O_POS", "O_NEG"] as const;
@@ -10,6 +11,10 @@ export const ID_PROOF_TYPES = ["AADHAAR", "PAN", "VOTER_ID", "PASSPORT", "DRIVIN
 export type IdProofType = (typeof ID_PROOF_TYPES)[number];
 
 export const ALLERGY_SEVERITIES = ["MILD", "MODERATE", "SEVERE"] as const;
+
+// Drug allergies drive prescribing alerts, so they are told apart.
+export const ALLERGY_KINDS = ["DRUG", "FOOD", "OTHER"] as const;
+export type AllergyKind = (typeof ALLERGY_KINDS)[number];
 export type AllergySeverity = (typeof ALLERGY_SEVERITIES)[number];
 
 export const DOCUMENT_KINDS = ["PREVIOUS_REPORT", "SCAN", "CONSENT_FORM", "ID_PROOF", "OTHER"] as const;
@@ -33,6 +38,7 @@ export interface DuplicateCandidate extends PatientSummary {
 
 export interface Allergy {
   id: string;
+  kind: AllergyKind;
   allergen: string;
   reaction: string | null;
   severity: AllergySeverity;
@@ -41,12 +47,28 @@ export interface Allergy {
 export interface HistoryEntry {
   id: string;
   description: string;
+  // ICD-10 code, chronic conditions only.
+  icd10Code: string | null;
   year: number | null;
   notes: string | null;
 }
 
+// H/L outside the usual range for the patient's age, H!/L! urgent. Judged by the API.
+export type VitalsFlag = "H" | "L" | "H!" | "L!" | null;
+
+export interface VitalsFlags {
+  // The age band whose ranges were used, e.g. "Child 1–2 years".
+  band: string;
+  bp: VitalsFlag;
+  pulse: VitalsFlag;
+  respiratoryRate: VitalsFlag;
+  temperatureC: VitalsFlag;
+  spo2: VitalsFlag;
+}
+
 export interface Vitals {
   id: string;
+  flags: VitalsFlags;
   recordedAt: string;
   systolic: number | null;
   diastolic: number | null;
@@ -66,6 +88,7 @@ export interface Patient {
   version: number;
   mrn: string;
   firstName: string;
+  middleName: string | null;
   lastName: string | null;
   fullName: string;
   gender: Gender;

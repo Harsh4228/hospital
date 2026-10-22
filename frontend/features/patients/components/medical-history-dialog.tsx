@@ -10,9 +10,9 @@ import { Dialog } from "@/shared/components/dialog";
 import { Checkbox, Field, Input, Select } from "@/shared/components/field";
 import { applyApiErrors } from "@/shared/lib/forms";
 import { useUpdateMedicalHistory } from "../hooks/use-patients";
-import { BLOOD_GROUP_LABELS, SEVERITY_LABELS } from "../labels";
+import { ALLERGY_KIND_LABELS, BLOOD_GROUP_LABELS, SEVERITY_LABELS } from "../labels";
 import { historyFormToBody, medicalHistorySchema, patientToHistoryForm, type MedicalHistoryForm } from "../schemas/patient-schemas";
-import { ALLERGY_SEVERITIES, BLOOD_GROUPS, type Patient } from "../types";
+import { ALLERGY_KINDS, ALLERGY_SEVERITIES, BLOOD_GROUPS, type Patient } from "../types";
 
 function HistoryRows({
   name,
@@ -35,23 +35,28 @@ function HistoryRows({
       <legend className="mb-1 text-section-title">{label}</legend>
       {fields.length === 0 && <p className="text-ink-muted">None recorded.</p>}
       {fields.map((f, i) => (
-        <div key={f.id} className="grid gap-2 rounded-sm border border-border p-3 sm:grid-cols-[1fr_96px_auto]">
+        <div key={f.id} className={`grid gap-2 rounded-sm border border-border p-3 ${name === "conditions" ? "sm:grid-cols-[1fr_120px_96px_auto]" : "sm:grid-cols-[1fr_96px_auto]"}`}>
           <Field label="Description" htmlFor={`${name}-${i}-d`} error={errors[name]?.[i]?.description?.message}>
             <Input id={`${name}-${i}-d`} invalid={!!errors[name]?.[i]?.description} {...register(`${name}.${i}.description`)} />
           </Field>
+          {name === "conditions" && (
+            <Field label="ICD-10 (optional)" htmlFor={`${name}-${i}-c`} error={errors[name]?.[i]?.icd10Code?.message}>
+              <Input id={`${name}-${i}-c`} placeholder="E11.9" className="font-mono uppercase" invalid={!!errors[name]?.[i]?.icd10Code} {...register(`${name}.${i}.icd10Code`)} />
+            </Field>
+          )}
           <Field label="Year" htmlFor={`${name}-${i}-y`} error={errors[name]?.[i]?.year?.message}>
             <Input id={`${name}-${i}-y`} inputMode="numeric" maxLength={4} className="font-mono" invalid={!!errors[name]?.[i]?.year} {...register(`${name}.${i}.year`)} />
           </Field>
           <Button variant="ghost" size="sm" className="self-end" onClick={() => remove(i)} aria-label={`Remove ${label.toLowerCase()} ${i + 1}`}>
             <Trash2 size={16} aria-hidden /> Remove
           </Button>
-          <Field label="Notes (optional)" htmlFor={`${name}-${i}-n`} className="sm:col-span-3">
+          <Field label="Notes (optional)" htmlFor={`${name}-${i}-n`} className={name === "conditions" ? "sm:col-span-4" : "sm:col-span-3"}>
             <Input id={`${name}-${i}-n`} {...register(`${name}.${i}.notes`)} />
           </Field>
         </div>
       ))}
       <div>
-        <Button variant="secondary" size="sm" onClick={() => append({ description: "", year: "", notes: "" })}>
+        <Button variant="secondary" size="sm" onClick={() => append({ description: "", icd10Code: "", year: "", notes: "" })}>
           <Plus size={16} aria-hidden /> {addLabel}
         </Button>
       </div>
@@ -123,7 +128,16 @@ export function MedicalHistoryDialog({ patient, open, onClose }: { patient: Pati
           />
           {errors.noKnownAllergies && <p className="text-label font-medium text-critical">{errors.noKnownAllergies.message}</p>}
           {allergies.fields.map((f, i) => (
-            <div key={f.id} className="grid gap-2 rounded-sm border border-critical/40 bg-critical-soft/40 p-3 sm:grid-cols-[1fr_1fr_140px_auto]">
+            <div key={f.id} className="grid gap-2 rounded-sm border border-critical/40 bg-critical-soft/40 p-3 sm:grid-cols-[120px_1fr_1fr_140px_auto]">
+              <Field label="Type" htmlFor={`al-${i}-k`}>
+                <Select id={`al-${i}-k`} {...register(`allergies.${i}.kind`)}>
+                  {ALLERGY_KINDS.map((k) => (
+                    <option key={k} value={k}>
+                      {ALLERGY_KIND_LABELS[k]}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
               <Field label="Allergic to" htmlFor={`al-${i}-a`} error={errors.allergies?.[i]?.allergen?.message}>
                 <Input id={`al-${i}-a`} invalid={!!errors.allergies?.[i]?.allergen} {...register(`allergies.${i}.allergen`)} />
               </Field>
@@ -151,7 +165,7 @@ export function MedicalHistoryDialog({ patient, open, onClose }: { patient: Pati
               disabled={noKnownAllergies}
               onClick={() => {
                 setValue("noKnownAllergies", false);
-                allergies.append({ allergen: "", reaction: "", severity: "MODERATE" });
+                allergies.append({ kind: "DRUG", allergen: "", reaction: "", severity: "MODERATE" });
               }}
             >
               <Plus size={16} aria-hidden /> Add allergy

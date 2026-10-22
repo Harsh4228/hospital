@@ -35,6 +35,9 @@ export function PatientDetailsFields({ register, control, errors, existingIdProo
         <Field label="First name" htmlFor="pt-firstName" required error={errors.firstName?.message}>
           <Input autoComplete="off" autoFocus {...field("firstName")} />
         </Field>
+        <Field label="Middle name (optional)" htmlFor="pt-middleName" error={errors.middleName?.message}>
+          <Input autoComplete="off" {...field("middleName")} />
+        </Field>
         <Field label="Last name (optional)" htmlFor="pt-lastName" error={errors.lastName?.message}>
           <Input autoComplete="off" {...field("lastName")} />
         </Field>

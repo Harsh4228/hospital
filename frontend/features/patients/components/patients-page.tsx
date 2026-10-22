@@ -17,7 +17,7 @@ import { useSessionInfo } from "@/shared/lib/session-context";
 import { usePatientSearch } from "../hooks/use-patients";
 import type { PatientSummary } from "../types";
 
-const SEX = { MALE: "M", FEMALE: "F", OTHER: "O" } as const;
+const SEX = { MALE: "M", FEMALE: "F", OTHER: "O", UNKNOWN: "Sex unknown" } as const;
 
 export function PatientsPage() {
   const router = useRouter();

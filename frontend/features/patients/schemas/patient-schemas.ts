@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ALLERGY_SEVERITIES, BLOOD_GROUPS, GENDERS, ID_PROOF_TYPES, type IdProofType, type Patient } from "../types";
+import { ALLERGY_KINDS, ALLERGY_SEVERITIES, BLOOD_GROUPS, GENDERS, ID_PROOF_TYPES, type IdProofType, type Patient } from "../types";
 
 // The same rules the API applies (backend/src/common/phone.ts, modules/patients/id-proof.ts),
 // repeated here so mistakes show while typing. The API still checks everything.
@@ -62,6 +62,7 @@ function verhoeffValid(digits: string) {
 export const patientDetailsSchema = z
   .object({
     firstName: z.string().trim().min(1, "Enter the first name").max(60),
+    middleName: z.string().trim().max(60),
     lastName: z.string().trim().max(60),
     gender: z.enum(GENDERS, "Choose the gender"),
     birthMode: z.enum(["dob", "age"]),
@@ -109,6 +110,7 @@ export type PatientDetailsForm = z.infer<typeof patientDetailsSchema>;
 // The body the API takes for registration and edits.
 export interface PatientDetailsValues {
   firstName: string;
+  middleName: string | null;
   lastName: string | null;
   gender: (typeof GENDERS)[number];
   dateOfBirth?: string;
@@ -127,6 +129,7 @@ export interface PatientDetailsValues {
 
 export const emptyPatientDetails: PatientDetailsForm = {
   firstName: "",
+  middleName: "",
   lastName: "",
   gender: "" as PatientDetailsForm["gender"],
   birthMode: "dob",
@@ -152,6 +155,7 @@ export const emptyPatientDetails: PatientDetailsForm = {
 export function patientToForm(p: Patient): PatientDetailsForm {
   return {
     firstName: p.firstName,
+    middleName: p.middleName ?? "",
     lastName: p.lastName ?? "",
     gender: p.gender,
     birthMode: p.dobIsEstimated ? "age" : "dob",
@@ -178,6 +182,7 @@ const orNull = (value: string) => value.trim() || null;
 export function formToPatientBody(v: PatientDetailsForm, existing?: Patient): PatientDetailsValues {
   const body: PatientDetailsValues = {
     firstName: v.firstName,
+    middleName: orNull(v.middleName),
     lastName: orNull(v.lastName),
     gender: v.gender,
     ...(v.birthMode === "dob" ? { dateOfBirth: v.dateOfBirth } : { ageYears: Number(v.ageYears) }),
@@ -207,6 +212,11 @@ export function formToPatientBody(v: PatientDetailsForm, existing?: Patient): Pa
 const historyRow = z.object({
   id: z.string().optional(),
   description: z.string().trim().min(1, "Enter a description").max(200),
+  // Same rule as the API: a letter, two digits, optional detail after a dot (E11, E11.9).
+  icd10Code: z
+    .string()
+    .trim()
+    .refine((v) => !v || /^[A-Za-z]\d{2}(\.[0-9A-Za-z]{1,4})?$/.test(v), "An ICD-10 code looks like E11 or E11.9"),
   year: z.string().refine((v) => !v || (/^\d{4}$/.test(v) && Number(v) >= 1900 && Number(v) <= new Date().getFullYear()), "Enter a year like 2018"),
   notes: z.string().trim().max(500),
 });
@@ -218,6 +228,7 @@ export const medicalHistorySchema = z
     allergies: z.array(
       z.object({
         id: z.string().optional(),
+        kind: z.enum(ALLERGY_KINDS),
         allergen: z.string().trim().min(1, "Enter what the patient is allergic to").max(120),
         reaction: z.string().trim().max(200),
         severity: z.enum(ALLERGY_SEVERITIES),
@@ -236,17 +247,18 @@ export type MedicalHistoryForm = z.infer<typeof medicalHistorySchema>;
 export interface MedicalHistoryValues {
   bloodGroup: (typeof BLOOD_GROUPS)[number] | null;
   noKnownAllergies: boolean;
-  allergies: { id?: string; allergen: string; reaction: string | null; severity: (typeof ALLERGY_SEVERITIES)[number] }[];
-  conditions: { id?: string; description: string; year: number | null; notes: string | null }[];
-  surgeries: { id?: string; description: string; year: number | null; notes: string | null }[];
+  allergies: { id?: string; kind: (typeof ALLERGY_KINDS)[number]; allergen: string; reaction: string | null; severity: (typeof ALLERGY_SEVERITIES)[number] }[];
+  conditions: { id?: string; description: string; icd10Code: string | null; year: number | null; notes: string | null }[];
+  surgeries: { id?: string; description: string; icd10Code: string | null; year: number | null; notes: string | null }[];
 }
 
 export function patientToHistoryForm(p: Patient): MedicalHistoryForm {
-  const rows = (items: Patient["conditions"]) => items.map((i) => ({ id: i.id, description: i.description, year: i.year ? String(i.year) : "", notes: i.notes ?? "" }));
+  const rows = (items: Patient["conditions"]) =>
+    items.map((i) => ({ id: i.id, description: i.description, icd10Code: i.icd10Code ?? "", year: i.year ? String(i.year) : "", notes: i.notes ?? "" }));
   return {
     bloodGroup: p.bloodGroup ?? "",
     noKnownAllergies: p.noKnownAllergies,
-    allergies: p.allergies.map((a) => ({ id: a.id, allergen: a.allergen, reaction: a.reaction ?? "", severity: a.severity })),
+    allergies: p.allergies.map((a) => ({ id: a.id, kind: a.kind, allergen: a.allergen, reaction: a.reaction ?? "", severity: a.severity })),
     conditions: rows(p.conditions),
     surgeries: rows(p.surgeries),
   };
@@ -254,11 +266,17 @@ export function patientToHistoryForm(p: Patient): MedicalHistoryForm {
 
 export function historyFormToBody(v: MedicalHistoryForm): MedicalHistoryValues {
   const rows = (items: MedicalHistoryForm["conditions"]) =>
-    items.map((i) => ({ id: i.id, description: i.description, year: i.year ? Number(i.year) : null, notes: orNull(i.notes) }));
+    items.map((i) => ({
+      id: i.id,
+      description: i.description,
+      icd10Code: i.icd10Code.trim() ? i.icd10Code.trim().toUpperCase() : null,
+      year: i.year ? Number(i.year) : null,
+      notes: orNull(i.notes),
+    }));
   return {
     bloodGroup: v.bloodGroup || null,
     noKnownAllergies: v.noKnownAllergies,
-    allergies: v.allergies.map((a) => ({ id: a.id, allergen: a.allergen, reaction: orNull(a.reaction), severity: a.severity })),
+    allergies: v.allergies.map((a) => ({ id: a.id, kind: a.kind, allergen: a.allergen, reaction: orNull(a.reaction), severity: a.severity })),
     conditions: rows(v.conditions),
     surgeries: rows(v.surgeries),
   };

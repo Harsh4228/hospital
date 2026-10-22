@@ -1,6 +1,8 @@
-import type { AllergySeverity, BloodGroup, DocumentKind, Gender, IdProofType } from "./types";
+import type { AllergyKind, AllergySeverity, BloodGroup, DocumentKind, Gender, IdProofType } from "./types";
 
-export const GENDER_LABELS: Record<Gender, string> = { MALE: "Male", FEMALE: "Female", OTHER: "Other" };
+export const GENDER_LABELS: Record<Gender, string> = { MALE: "Male", FEMALE: "Female", OTHER: "Other", UNKNOWN: "Not known yet" };
+
+export const ALLERGY_KIND_LABELS: Record<AllergyKind, string> = { DRUG: "Drug", FOOD: "Food", OTHER: "Other" };
 
 export const BLOOD_GROUP_LABELS: Record<BloodGroup, string> = {
   A_POS: "A+",

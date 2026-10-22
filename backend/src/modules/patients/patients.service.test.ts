@@ -70,6 +70,7 @@ function profileRow(overrides: Record<string, unknown> = {}) {
 
 const registration = {
   firstName: 'Anita',
+  middleName: null,
   lastName: 'Sharma',
   gender: 'FEMALE' as const,
   dateOfBirth: '1984-03-14',
@@ -156,8 +157,8 @@ describe('patientsService.updateMedicalHistory', () => {
       bloodGroup: 'O_POS',
       noKnownAllergies: false,
       allergies: [
-        { id: 'a1', allergen: 'Penicillin', reaction: 'Rash', severity: 'SEVERE' },
-        { allergen: 'Latex', reaction: null, severity: 'MODERATE' },
+        { id: 'a1', kind: 'DRUG', allergen: 'Penicillin', reaction: 'Rash', severity: 'SEVERE' },
+        { kind: 'OTHER', allergen: 'Latex', reaction: null, severity: 'MODERATE' },
       ],
       conditions: [],
       surgeries: [],
@@ -180,7 +181,7 @@ describe('patientsService.updateMedicalHistory', () => {
       patientsService.updateMedicalHistory(ctx, 'p1', {
         bloodGroup: null,
         noKnownAllergies: false,
-        allergies: [{ id: '00000000-0000-7000-8000-000000000099', allergen: 'X', reaction: null, severity: 'MILD' }],
+        allergies: [{ id: '00000000-0000-7000-8000-000000000099', kind: 'FOOD', allergen: 'X', reaction: null, severity: 'MILD' }],
         conditions: [],
         surgeries: [],
         version: 4,

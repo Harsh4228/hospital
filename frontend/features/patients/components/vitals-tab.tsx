@@ -14,39 +14,11 @@ import { applyApiErrors } from "@/shared/lib/forms";
 import { useSessionInfo } from "@/shared/lib/session-context";
 import { useMarkVitalsEnteredInError, useRecordVitals, useVitals } from "../hooks/use-patients";
 import { emptyVitals, vitalsFormToBody, vitalsSchema, type VitalsForm } from "../schemas/patient-schemas";
-import type { Vitals } from "../types";
-
-// Adult reference ranges, used only to draw attention. "H!"/"L!" are urgent.
-type Flag = "H" | "L" | "H!" | "L!" | null;
-
-function flagFor(kind: string, v: Vitals): Flag {
-  switch (kind) {
-    case "bp":
-      if (v.systolic === null || v.diastolic === null) return null;
-      if (v.systolic >= 180 || v.diastolic >= 120) return "H!";
-      if (v.systolic < 80) return "L!";
-      if (v.systolic >= 140 || v.diastolic >= 90) return "H";
-      if (v.systolic < 90) return "L";
-      return null;
-    case "pulse":
-      if (v.pulse === null) return null;
-      return v.pulse > 130 ? "H!" : v.pulse < 40 ? "L!" : v.pulse > 100 ? "H" : v.pulse < 60 ? "L" : null;
-    case "rr":
-      if (v.respiratoryRate === null) return null;
-      return v.respiratoryRate > 30 ? "H!" : v.respiratoryRate < 8 ? "L!" : v.respiratoryRate > 20 ? "H" : v.respiratoryRate < 12 ? "L" : null;
-    case "temp":
-      if (v.temperatureC === null) return null;
-      return v.temperatureC >= 40 ? "H!" : v.temperatureC < 35 ? "L!" : v.temperatureC >= 38 ? "H" : null;
-    case "spo2":
-      if (v.spo2 === null) return null;
-      return v.spo2 < 90 ? "L!" : v.spo2 < 94 ? "L" : null;
-    default:
-      return null;
-  }
-}
+import type { Vitals, VitalsFlag } from "../types";
 
 // Flagged values get a tinted cell and a text flag, so the meaning survives printing and colour blindness.
-function Reading({ value, flag }: { value: ReactNode; flag: Flag }) {
+// Flags come from the API, judged for the patient's age at the reading. "H!"/"L!" are urgent.
+function Reading({ value, flag }: { value: ReactNode; flag: VitalsFlag }) {
   if (value === null) return <span className="text-ink-muted">—</span>;
   const urgent = flag?.endsWith("!");
   return (
@@ -178,21 +150,24 @@ export function VitalsTab({ patientId }: { patientId: string }) {
             ) : (
               vitals.data?.data.map((v) => (
                 <tr key={v.id} className="border-b border-border last:border-b-0">
-                  <td className="p-3 whitespace-nowrap">{formatDateTime(v.recordedAt, hospital.timezone)}</td>
                   <td className="p-3 whitespace-nowrap">
-                    <Reading value={v.systolic !== null ? `${v.systolic}/${v.diastolic}` : null} flag={flagFor("bp", v)} />
+                    {formatDateTime(v.recordedAt, hospital.timezone)}
+                    {v.flags.band !== "Adult" && <span className="block font-sans text-caption text-ink-muted">Ranges for {v.flags.band.toLowerCase()}</span>}
+                  </td>
+                  <td className="p-3 whitespace-nowrap">
+                    <Reading value={v.systolic !== null ? `${v.systolic}/${v.diastolic}` : null} flag={v.flags.bp} />
                   </td>
                   <td className="p-3">
-                    <Reading value={v.pulse} flag={flagFor("pulse", v)} />
+                    <Reading value={v.pulse} flag={v.flags.pulse} />
                   </td>
                   <td className="p-3">
-                    <Reading value={v.respiratoryRate} flag={flagFor("rr", v)} />
+                    <Reading value={v.respiratoryRate} flag={v.flags.respiratoryRate} />
                   </td>
                   <td className="p-3">
-                    <Reading value={v.temperatureC?.toFixed(1) ?? null} flag={flagFor("temp", v)} />
+                    <Reading value={v.temperatureC?.toFixed(1) ?? null} flag={v.flags.temperatureC} />
                   </td>
                   <td className="p-3">
-                    <Reading value={v.spo2} flag={flagFor("spo2", v)} />
+                    <Reading value={v.spo2} flag={v.flags.spo2} />
                   </td>
                   <td className="p-3 whitespace-nowrap">{v.weightKg !== null ? `${v.weightKg} kg` : <span className="text-ink-muted">—</span>}</td>
                   <td className="p-3">{bmi(v) ?? <span className="text-ink-muted">—</span>}</td>

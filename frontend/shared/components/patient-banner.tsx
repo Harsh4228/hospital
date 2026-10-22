@@ -8,20 +8,20 @@ import { StatusPill } from "./status-pill";
 // it is given.
 export interface PatientBannerProps {
   fullName: string;
-  gender: "MALE" | "FEMALE" | "OTHER";
+  gender: "MALE" | "FEMALE" | "OTHER" | "UNKNOWN";
   dateOfBirth: string;
   dobIsEstimated: boolean;
   mrn: string;
   phone?: string | null;
   bloodGroup?: string | null;
-  allergies: { allergen: string; severity: string }[];
+  allergies: { allergen: string; severity: string; kind?: string }[];
   noKnownAllergies: boolean;
   // Bed, OPD room or treating doctor, once those modules exist.
   location?: ReactNode;
   actions?: ReactNode;
 }
 
-const SEX = { MALE: "M", FEMALE: "F", OTHER: "O" } as const;
+const SEX = { MALE: "M", FEMALE: "F", OTHER: "O", UNKNOWN: "Sex not known" } as const;
 
 export function PatientBanner(props: PatientBannerProps) {
   const { fullName, gender, dateOfBirth, dobIsEstimated, mrn, phone, bloodGroup, allergies, noKnownAllergies, location, actions } = props;
@@ -60,7 +60,7 @@ export function PatientBanner(props: PatientBannerProps) {
               className="inline-flex items-center gap-1.5 rounded-sm border border-critical bg-critical-soft px-2 py-1 text-label font-semibold text-critical"
             >
               <TriangleAlert size={14} aria-hidden />
-              Allergy: {a.allergen}
+              {a.kind === "DRUG" ? "Drug allergy" : "Allergy"}: {a.allergen}
               {a.severity === "SEVERE" && " (severe)"}
             </span>
           ))

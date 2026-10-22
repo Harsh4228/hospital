@@ -4,9 +4,11 @@ import { paginationQuery } from '../../common/pagination.ts';
 import { optionalPhoneSchema, phoneSchema } from '../../common/phone.ts';
 import { ID_PROOF_TYPES, idProofProblem } from './id-proof.ts';
 
-export const GENDERS = ['MALE', 'FEMALE', 'OTHER'] as const;
+// UNKNOWN: not known yet, e.g. an unconscious patient brought to emergency.
+export const GENDERS = ['MALE', 'FEMALE', 'OTHER', 'UNKNOWN'] as const;
 export const BLOOD_GROUPS = ['A_POS', 'A_NEG', 'B_POS', 'B_NEG', 'AB_POS', 'AB_NEG', 'O_POS', 'O_NEG'] as const;
 export const ALLERGY_SEVERITIES = ['MILD', 'MODERATE', 'SEVERE'] as const;
+export const ALLERGY_KINDS = ['DRUG', 'FOOD', 'OTHER'] as const;
 export const DOCUMENT_KINDS = ['PREVIOUS_REPORT', 'SCAN', 'CONSENT_FORM', 'ID_PROOF', 'OTHER'] as const;
 
 const text = (max: number) =>
@@ -40,6 +42,7 @@ const emergencyContact = z.object({
 
 const demographics = {
   firstName: z.string().trim().min(1, 'Enter the first name').max(60),
+  middleName: text(60),
   lastName: text(60),
   gender: z.enum(GENDERS),
   phone: phoneSchema,
@@ -85,6 +88,7 @@ export const registerPatientBody = z
 export const updatePatientBody = z
   .object({
     firstName: demographics.firstName.optional(),
+    middleName: demographics.middleName.optional(),
     lastName: demographics.lastName.optional(),
     gender: demographics.gender.optional(),
     phone: demographics.phone.optional(),
@@ -115,9 +119,21 @@ export const patientParams = z.object({ id: z.uuid('Invalid patient id') });
 
 // ---- Medical history -------------------------------------------------------
 
+// ICD-10 codes look like E11 or E11.9 (a letter, two digits, and optional detail after a dot).
+const icd10Code = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z]\d{2}(\.[0-9A-Z]{1,4})?$/, 'An ICD-10 code looks like E11 or E11.9')
+  .nullish()
+  .or(z.literal(''))
+  .transform((value) => value || null);
+
 const historyEntry = z.object({
   id: z.uuid().optional(),
   description: z.string().trim().min(1).max(200),
+  // Used for chronic conditions; ignored for surgeries.
+  icd10Code,
   year: z.number().int().min(1900).max(new Date().getFullYear()).nullish().transform((v) => v ?? null),
   notes: text(500),
 });
@@ -130,6 +146,7 @@ export const medicalHistoryBody = z
       .array(
         z.object({
           id: z.uuid().optional(),
+          kind: z.enum(ALLERGY_KINDS).default('OTHER'),
           allergen: z.string().trim().min(1, 'Enter what the patient is allergic to').max(120),
           reaction: text(200),
           severity: z.enum(ALLERGY_SEVERITIES),

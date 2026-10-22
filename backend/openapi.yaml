@@ -1830,7 +1830,14 @@ components:
       description: 'Indian number. Accepts "+91 98765 43210", "98765-43210" or "080 2345 6789"; stored as digits only (a typed leading 0 is kept).'
       example: '9876543210'
 
-    Gender: { type: string, enum: [ MALE, FEMALE, OTHER ] }
+    Gender:
+      type: string
+      enum:
+        - MALE
+        - FEMALE
+        - OTHER
+        - UNKNOWN
+      description: "UNKNOWN: not known yet, e.g. an unconscious patient brought to emergency"
     BloodGroup: { type: string, enum: [ A_POS, A_NEG, B_POS, B_NEG, AB_POS, AB_NEG, O_POS, O_NEG ] }
     IdProofType: { type: string, enum: [ AADHAAR, PAN, VOTER_ID, PASSPORT, DRIVING_LICENCE, ABHA, OTHER ] }
     DocumentKind: { type: string, enum: [ PREVIOUS_REPORT, SCAN, CONSENT_FORM, ID_PROOF, OTHER ] }
@@ -1853,47 +1860,128 @@ components:
       type: object
       description: Give either `dateOfBirth` or `ageYears` (then the date of birth is estimated).
       properties:
-        firstName: { type: string, maxLength: 60 }
-        lastName: { type: [ string, 'null' ], maxLength: 60 }
-        gender: { $ref: '#/components/schemas/Gender' }
-        dateOfBirth: { type: string, format: date }
-        ageYears: { type: integer, minimum: 0, maximum: 130 }
-        phone: { $ref: '#/components/schemas/Phone' }
-        alternatePhone: { type: [ string, 'null' ] }
-        email: { type: [ string, 'null' ], format: email }
-        addressLine1: { type: [ string, 'null' ] }
-        addressLine2: { type: [ string, 'null' ] }
-        city: { type: [ string, 'null' ] }
-        state: { type: [ string, 'null' ] }
-        postalCode: { type: [ string, 'null' ], pattern: '^\d{6}$' }
+        firstName:
+          type: string
+          maxLength: 60
+        middleName:
+          type:
+            - string
+            - "null"
+          maxLength: 60
+        lastName:
+          type:
+            - string
+            - "null"
+          maxLength: 60
+        gender:
+          $ref: "#/components/schemas/Gender"
+        dateOfBirth:
+          type: string
+          format: date
+        ageYears:
+          type: integer
+          minimum: 0
+          maximum: 130
+        phone:
+          $ref: "#/components/schemas/Phone"
+        alternatePhone:
+          type:
+            - string
+            - "null"
+        email:
+          type:
+            - string
+            - "null"
+          format: email
+        addressLine1:
+          type:
+            - string
+            - "null"
+        addressLine2:
+          type:
+            - string
+            - "null"
+        city:
+          type:
+            - string
+            - "null"
+        state:
+          type:
+            - string
+            - "null"
+        postalCode:
+          type:
+            - string
+            - "null"
+          pattern: ^\d{6}$
         idProof:
-          type: [ object, 'null' ]
+          type:
+            - object
+            - "null"
           description: The number is checked against the type's format (Aadhaar also by its Verhoeff check digit) and stored encrypted. Aadhaar numbers are not stored at all, only their last 4 digits and a keyed hash.
           properties:
-            type: { $ref: '#/components/schemas/IdProofType' }
-            number: { type: string, example: 2345 6789 0123 }
+            type:
+              $ref: "#/components/schemas/IdProofType"
+            number:
+              type: string
+              example: 2345 6789 0123
         emergencyContact:
-          type: [ object, 'null' ]
+          type:
+            - object
+            - "null"
           properties:
-            name: { type: string }
-            relation: { type: [ string, 'null' ] }
-            phone: { $ref: '#/components/schemas/Phone' }
+            name:
+              type: string
+            relation:
+              type:
+                - string
+                - "null"
+            phone:
+              $ref: "#/components/schemas/Phone"
 
     HistoryEntry:
       type: object
       properties:
-        id: { type: string, format: uuid }
-        description: { type: string, maxLength: 200 }
-        year: { type: [ integer, 'null' ] }
-        notes: { type: [ string, 'null' ] }
+        id:
+          type: string
+          format: uuid
+        description:
+          type: string
+          maxLength: 200
+        icd10Code:
+          type:
+            - string
+            - "null"
+          pattern: ^[A-Z][0-9]{2}([.][0-9A-Z]{1,4})?$
+          example: E11.9
+          description: ICD-10 code; kept for chronic conditions only
+        year:
+          type:
+            - integer
+            - "null"
+        notes:
+          type:
+            - string
+            - "null"
 
     Allergy:
       type: object
       properties:
-        id: { type: string, format: uuid }
-        allergen: { type: string, example: Penicillin }
-        reaction: { type: [ string, 'null' ], example: Rash }
-        severity: { $ref: '#/components/schemas/AllergySeverity' }
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/AllergyKind"
+        allergen:
+          type: string
+          example: Penicillin
+        reaction:
+          type:
+            - string
+            - "null"
+          example: Rash
+        severity:
+          $ref: "#/components/schemas/AllergySeverity"
 
     MedicalHistoryInput:
       type: object
@@ -1908,42 +1996,115 @@ components:
     Patient:
       type: object
       properties:
-        id: { type: string, format: uuid }
-        mrn: { type: string }
-        firstName: { type: string }
-        lastName: { type: [ string, 'null' ] }
-        fullName: { type: string }
-        gender: { $ref: '#/components/schemas/Gender' }
-        dateOfBirth: { type: string, format: date }
-        dobIsEstimated: { type: boolean }
-        phone: { $ref: '#/components/schemas/Phone' }
-        alternatePhone: { type: [ string, 'null' ] }
-        email: { type: [ string, 'null' ] }
-        addressLine1: { type: [ string, 'null' ] }
-        addressLine2: { type: [ string, 'null' ] }
-        city: { type: [ string, 'null' ] }
-        state: { type: [ string, 'null' ] }
-        postalCode: { type: [ string, 'null' ] }
+        id:
+          type: string
+          format: uuid
+        mrn:
+          type: string
+        firstName:
+          type: string
+        middleName:
+          type:
+            - string
+            - "null"
+        lastName:
+          type:
+            - string
+            - "null"
+        fullName:
+          type: string
+        gender:
+          $ref: "#/components/schemas/Gender"
+        dateOfBirth:
+          type: string
+          format: date
+        dobIsEstimated:
+          type: boolean
+        phone:
+          $ref: "#/components/schemas/Phone"
+        alternatePhone:
+          type:
+            - string
+            - "null"
+        email:
+          type:
+            - string
+            - "null"
+        addressLine1:
+          type:
+            - string
+            - "null"
+        addressLine2:
+          type:
+            - string
+            - "null"
+        city:
+          type:
+            - string
+            - "null"
+        state:
+          type:
+            - string
+            - "null"
+        postalCode:
+          type:
+            - string
+            - "null"
         idProof:
-          type: [ object, 'null' ]
+          type:
+            - object
+            - "null"
           description: Only the last 4 characters are ever returned.
           properties:
-            type: { $ref: '#/components/schemas/IdProofType' }
-            last4: { type: string, example: '0123' }
+            type:
+              $ref: "#/components/schemas/IdProofType"
+            last4:
+              type: string
+              example: "0123"
         emergencyContact:
-          type: [ object, 'null' ]
+          type:
+            - object
+            - "null"
           properties:
-            name: { type: string }
-            relation: { type: [ string, 'null' ] }
-            phone: { type: [ string, 'null' ] }
-        bloodGroup: { oneOf: [ { $ref: '#/components/schemas/BloodGroup' }, { type: 'null' } ] }
-        noKnownAllergies: { type: boolean, description: 'false with no allergies means "not recorded yet"' }
-        allergies: { type: array, items: { $ref: '#/components/schemas/Allergy' } }
-        conditions: { type: array, items: { $ref: '#/components/schemas/HistoryEntry' } }
-        surgeries: { type: array, items: { $ref: '#/components/schemas/HistoryEntry' } }
-        latestVitals: { oneOf: [ { $ref: '#/components/schemas/Vitals' }, { type: 'null' } ] }
-        createdAt: { type: string, format: date-time }
-        updatedAt: { type: string, format: date-time }
+            name:
+              type: string
+            relation:
+              type:
+                - string
+                - "null"
+            phone:
+              type:
+                - string
+                - "null"
+        bloodGroup:
+          oneOf:
+            - $ref: "#/components/schemas/BloodGroup"
+            - type: "null"
+        noKnownAllergies:
+          type: boolean
+          description: false with no allergies means "not recorded yet"
+        allergies:
+          type: array
+          items:
+            $ref: "#/components/schemas/Allergy"
+        conditions:
+          type: array
+          items:
+            $ref: "#/components/schemas/HistoryEntry"
+        surgeries:
+          type: array
+          items:
+            $ref: "#/components/schemas/HistoryEntry"
+        latestVitals:
+          oneOf:
+            - $ref: "#/components/schemas/Vitals"
+            - type: "null"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
         version:
           type: integer
           minimum: 1
@@ -1974,6 +2135,8 @@ components:
               properties:
                 id: { type: string, format: uuid }
                 name: { type: [ string, 'null' ] }
+            flags:
+              $ref: "#/components/schemas/VitalsFlags"
 
     PatientDocument:
       type: object
@@ -2105,3 +2268,32 @@ components:
         - CALENDAR_YEAR
         - FINANCIAL_YEAR
       description: "When numbering restarts at 1: never, on 1 January, or on 1 April (financial year; the ID then shows it as 26-27). MRNs never restart."
+    AllergyKind:
+      type: string
+      enum:
+        - DRUG
+        - FOOD
+        - OTHER
+      description: Drug allergies drive prescribing alerts
+    VitalsFlags:
+      type: object
+      description: Judged against ranges for the patient's age at the reading. Draws attention; not a diagnosis.
+      properties:
+        band:
+          type: string
+          example: Child 1–2 years
+        bp: &a2
+          type:
+            - string
+            - "null"
+          enum:
+            - H
+            - L
+            - H!
+            - L!
+            - null
+          description: H/L outside the usual range for the age, H!/L! urgent
+        pulse: *a2
+        respiratoryRate: *a2
+        temperatureC: *a2
+        spo2: *a2

@@ -5,6 +5,8 @@ enum Gender {
   MALE
   FEMALE
   OTHER
+  // Not known yet: an unconscious or unidentified patient brought to emergency.
+  UNKNOWN
 
   @@map("patients_gender")
 }
@@ -40,8 +42,9 @@ model Patient {
   branchId                 String       @map("branch_id") @db.Uuid
   mrn                      String
   firstName                String       @map("first_name")
+  middleName               String?      @map("middle_name")
   lastName                 String?      @map("last_name")
-  // First + last name, kept for search and display.
+  // First, middle and last name, kept for search and display.
   fullName                 String       @map("full_name")
   gender                   Gender
   dateOfBirth              DateTime     @map("date_of_birth") @db.Date
@@ -88,6 +91,15 @@ model Patient {
   @@map("patients_patient")
 }
 
+// Drug allergies drive prescribing alerts, so they are told apart from food and others.
+enum AllergyKind {
+  DRUG
+  FOOD
+  OTHER
+
+  @@map("patients_allergy_kind")
+}
+
 enum AllergySeverity {
   MILD
   MODERATE
@@ -101,6 +113,7 @@ model PatientAllergy {
   hospitalId String          @map("hospital_id") @db.Uuid
   branchId   String          @map("branch_id") @db.Uuid
   patientId  String          @map("patient_id") @db.Uuid
+  kind       AllergyKind     @default(OTHER)
   allergen   String
   reaction   String?
   severity   AllergySeverity
@@ -130,6 +143,8 @@ model PatientHistoryItem {
   patientId   String          @map("patient_id") @db.Uuid
   kind        HistoryItemKind
   description String
+  // ICD-10 code of a chronic condition, e.g. E11.9 for type 2 diabetes. Optional.
+  icd10Code   String?         @map("icd10_code")
   year        Int?
   notes       String?
   createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
