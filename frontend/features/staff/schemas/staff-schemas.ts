@@ -17,6 +17,7 @@ export const staffSchema = z.object({
   specialty: z.string().trim().max(80),
   qualifications: z.string().trim().max(200),
   registrationNumber: z.string().trim().max(40),
+  hprId: z.string().trim().refine((v) => !v || /^\d{14}$/.test(v.replace(/[\s-]/g, "")), "An HPR ID is 14 digits, like 71-1234-5678-9012"),
   phone: z.string().refine((v) => !v.trim() || isPhone(v), "Enter a 10-digit mobile number, or a landline with its STD code"),
   email: z.string().trim().refine((v) => !v || z.email().safeParse(v).success, "Enter a valid email address"),
   userId: z.string(),
@@ -34,6 +35,7 @@ export interface StaffValues {
   specialty: string | null;
   qualifications: string | null;
   registrationNumber: string | null;
+  hprId: string | null;
   phone: string | null;
   email: string | null;
   userId: string | null;
@@ -49,6 +51,7 @@ export const emptyStaff: StaffForm = {
   specialty: "",
   qualifications: "",
   registrationNumber: "",
+  hprId: "",
   phone: "",
   email: "",
   userId: "",
@@ -65,6 +68,7 @@ export function staffToForm(s: StaffProfile): StaffForm {
     specialty: s.specialty ?? "",
     qualifications: s.qualifications ?? "",
     registrationNumber: s.registrationNumber ?? "",
+    hprId: s.hprId ?? "",
     phone: s.phone ?? "",
     email: s.email ?? "",
     userId: s.userId ?? "",
@@ -83,6 +87,7 @@ export function formToStaffBody(v: StaffForm): StaffValues {
     specialty: orNull(v.specialty),
     qualifications: orNull(v.qualifications),
     registrationNumber: orNull(v.registrationNumber),
+    hprId: orNull(v.hprId.replace(/[\s-]/g, "")),
     phone: orNull(v.phone),
     email: orNull(v.email),
     userId: orNull(v.userId),

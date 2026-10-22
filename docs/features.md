@@ -88,6 +88,7 @@ Every other module hangs off the patient record, so this is built first.
 | Attendance and leave management | Later | HR |
 | Payroll and salary slips | Later | HR, accounts |
 | Doctor revenue share / commission calculation | Later | Accounts |
+| ABDM IDs stored for later linking: HPR ID on staff, HFR ID on the hospital profile | v1 (built) | Admin |
 | Credentials and license expiry tracking | Later | HR |
 
 ## 4. OPD, outpatient consultation (`opd`)

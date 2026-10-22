@@ -33,6 +33,7 @@ function toFormValues(h: Hospital): HospitalFormInput {
     website: h.website ?? "",
     taxNumber: h.taxNumber ?? "",
     registrationNumber: h.registrationNumber ?? "",
+    hfrId: h.hfrId ?? "",
     timezone: h.timezone,
     currency: h.currency,
     sessionIdleMinutes: String(h.sessionIdleMinutes),
@@ -99,6 +100,9 @@ function HospitalForm({ hospital, canEdit }: { hospital: Hospital; canEdit: bool
         </Field>
         <Field label="Registration number (optional)" htmlFor="registrationNumber" error={errors.registrationNumber?.message}>
           <Input className="font-mono" {...field("registrationNumber")} />
+        </Field>
+        <Field label="ABDM facility ID, HFR (optional)" htmlFor="hfrId" hint="From the Health Facility Registry, for linking records with ABHA later." error={errors.hfrId?.message}>
+          <Input className="max-w-56 font-mono uppercase" placeholder="IN2910000123" {...field("hfrId")} />
         </Field>
       </Section>
 

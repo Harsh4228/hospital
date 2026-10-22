@@ -105,6 +105,9 @@ export function StaffFormDialog({ staff, open, onClose }: { staff: StaffProfile 
         <Field label="Council registration no. (optional)" htmlFor="st-registrationNumber" error={errors.registrationNumber?.message}>
           <Input className="font-mono" {...field("registrationNumber")} />
         </Field>
+        <Field label="ABDM HPR ID (optional)" htmlFor="st-hprId" hint="Healthcare Professional Registry, 14 digits." error={errors.hprId?.message}>
+          <Input className="max-w-56 font-mono" inputMode="numeric" placeholder="71-1234-5678-9012" {...field("hprId")} />
+        </Field>
         <Field label="Joined on (optional)" htmlFor="st-joinedOn" error={errors.joinedOn?.message}>
           <Input type="date" className="max-w-48" {...field("joinedOn")} />
         </Field>

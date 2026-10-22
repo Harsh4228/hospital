@@ -17,6 +17,8 @@ model Hospital {
   website            String?
   taxNumber          String?  @map("tax_number")
   registrationNumber String?  @map("registration_number")
+  // ABDM Health Facility Registry ID, e.g. IN2910000123. Optional.
+  hfrId              String?  @map("hfr_id")
   timezone           String   @default("Asia/Kolkata")
   currency           String   @default("INR") @db.Char(3)
   sessionIdleMinutes Int      @default(15) @map("session_idle_minutes")

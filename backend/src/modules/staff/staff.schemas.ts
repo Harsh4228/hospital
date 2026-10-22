@@ -73,6 +73,14 @@ const profile = {
   specialty: text(80),
   qualifications: text(200),
   registrationNumber: text(40),
+  // ABDM Healthcare Professional Registry ID: 14 digits, typed with or without dashes.
+  hprId: z
+    .string()
+    .trim()
+    .transform((value) => value.replace(/[\s-]/g, ''))
+    .refine((value) => value === '' || /^\d{14}$/.test(value), 'An HPR ID is 14 digits, like 71-1234-5678-9012')
+    .nullish()
+    .transform((value) => value || null),
   phone: optionalPhoneSchema,
   email: z
     .email()
@@ -94,6 +102,7 @@ export const updateStaffBody = z.object({
   specialty: profile.specialty.optional(),
   qualifications: profile.qualifications.optional(),
   registrationNumber: profile.registrationNumber.optional(),
+  hprId: profile.hprId.optional(),
   phone: profile.phone.optional(),
   email: profile.email.optional(),
   userId: profile.userId.optional(),

@@ -32,6 +32,8 @@ export interface StaffMember {
   specialty: string | null;
   qualifications: string | null;
   registrationNumber: string | null;
+  // ABDM Healthcare Professional Registry ID, 14 digits.
+  hprId: string | null;
   phone: string | null;
   email: string | null;
   userId: string | null;

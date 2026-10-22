@@ -1666,6 +1666,13 @@ components:
         timezone: { type: string, example: Asia/Kolkata }
         currency: { type: string, minLength: 3, maxLength: 3, example: INR }
         sessionIdleMinutes: { type: integer, minimum: 5, maximum: 120, description: Staff are logged out after this long without activity. }
+        hfrId:
+          type:
+            - string
+            - "null"
+          pattern: ^IN[0-9A-Z]{8,12}$
+          example: IN2910000123
+          description: ABDM Health Facility Registry ID
 
     Hospital:
       allOf:
@@ -1684,6 +1691,13 @@ components:
               type: integer
               minimum: 1
               description: Goes up by one on every save. Send it back when editing.
+            hfrId:
+              type:
+                - string
+                - "null"
+              pattern: ^IN[0-9A-Z]{8,12}$
+              example: IN2910000123
+              description: ABDM Health Facility Registry ID
 
     DepartmentKind:
       type: string
@@ -2174,6 +2188,13 @@ components:
         email: { type: [ string, 'null' ], format: email }
         userId: { type: [ string, 'null' ], format: uuid, description: Login account; one staff member per account }
         joinedOn: { type: [ string, 'null' ], format: date }
+        hprId:
+          type:
+            - string
+            - "null"
+          pattern: ^[0-9]{14}$
+          example: "71123456789012"
+          description: ABDM Healthcare Professional Registry ID. Dashes and spaces are removed.
 
     StaffMember:
       allOf:
@@ -2191,6 +2212,13 @@ components:
               type: integer
               minimum: 1
               description: Goes up by one on every save. Send it back when editing.
+            hprId:
+              type:
+                - string
+                - "null"
+              pattern: ^[0-9]{14}$
+              example: "71123456789012"
+              description: ABDM Healthcare Professional Registry ID. Dashes and spaces are removed.
 
     ConsultationFee:
       type: object

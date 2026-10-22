@@ -27,6 +27,8 @@ model StaffMember {
   qualifications     String?
   // Medical or nursing council registration number.
   registrationNumber String?   @map("registration_number")
+  // ABDM Healthcare Professional Registry ID: 14 digits, stored without dashes. Optional.
+  hprId              String?   @map("hpr_id")
   phone              String?
   email              String?
   // auth_user (owned by auth): the login account, if this person uses Hospita.

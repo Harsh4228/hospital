@@ -46,6 +46,11 @@ export const hospitalSchema = z.object({
   website: optionalUrl,
   taxNumber: optional(30),
   registrationNumber: optional(60),
+  hfrId: z
+    .string()
+    .trim()
+    .refine((v) => !v || /^IN[0-9A-Z]{8,12}$/i.test(v), "An HFR ID starts with IN, like IN2910000123")
+    .transform((v) => (v ? v.toUpperCase() : null)),
   timezone: z.string().min(1, "Choose a time zone"),
   currency: z
     .string()

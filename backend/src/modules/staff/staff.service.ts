@@ -12,7 +12,7 @@ import type { CreateAccountInput, CreateStaffInput, FeesInput, LeaveInput, ListS
 
 const PROFILE_FIELDS = [
   'fullName', 'staffType', 'staffCode', 'designation', 'departmentId', 'specialty', 'qualifications',
-  'registrationNumber', 'phone', 'email', 'userId', 'joinedOn', 'isActive',
+  'registrationNumber', 'hprId', 'phone', 'email', 'userId', 'joinedOn', 'isActive',
 ] as const;
 
 const isoDate = (date: Date) => date.toISOString().slice(0, 10);

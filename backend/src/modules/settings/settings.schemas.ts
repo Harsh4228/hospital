@@ -48,6 +48,14 @@ export const updateHospitalBody = z.object({
   website: z.url().max(200).nullish().transform((value) => value || null),
   taxNumber: optionalText(30),
   registrationNumber: optionalText(60),
+  // ABDM Health Facility Registry ID, e.g. IN2910000123.
+  hfrId: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .refine((value) => value === '' || /^IN[0-9A-Z]{8,12}$/.test(value), 'An HFR ID starts with IN, like IN2910000123')
+    .nullish()
+    .transform((value) => value || null),
   timezone: z.string().max(64).refine(isTimeZone, 'Unknown time zone'),
   currency: z.string().trim().length(3).transform((value) => value.toUpperCase()),
   sessionIdleMinutes: z.number().int().min(5).max(120),

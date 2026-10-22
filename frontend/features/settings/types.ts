@@ -18,6 +18,8 @@ export interface Hospital {
   website: string | null;
   taxNumber: string | null;
   registrationNumber: string | null;
+  // ABDM Health Facility Registry ID.
+  hfrId: string | null;
   timezone: string;
   currency: string;
   sessionIdleMinutes: number;

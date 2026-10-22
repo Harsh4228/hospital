@@ -450,6 +450,7 @@ export function StaffProfilePage({ staffId }: { staffId: string }) {
             <Row label="Designation">{s.designation}</Row>
             <Row label="Qualifications">{s.qualifications}</Row>
             <Row label="Council reg. no.">{s.registrationNumber && <span className="font-mono">{s.registrationNumber}</span>}</Row>
+            <Row label="ABDM HPR ID">{s.hprId && <span className="font-mono">{s.hprId.replace(/^(\d{2})(\d{4})(\d{4})(\d{4})$/, "$1-$2-$3-$4")}</span>}</Row>
             <Row label="Phone">{s.phone && <span className="font-mono">{formatPhone(s.phone)}</span>}</Row>
             <Row label="Email">{s.email}</Row>
             <Row label="Joined on">{s.joinedOn && formatDay(s.joinedOn)}</Row>

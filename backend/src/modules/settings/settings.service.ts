@@ -31,7 +31,7 @@ import type {
 
 const HOSPITAL_FIELDS = [
   'name', 'legalName', 'logoUrl', 'addressLine1', 'addressLine2', 'city', 'state', 'postalCode', 'country',
-  'phone', 'email', 'website', 'taxNumber', 'registrationNumber', 'timezone', 'currency', 'sessionIdleMinutes',
+  'phone', 'email', 'website', 'taxNumber', 'registrationNumber', 'hfrId', 'timezone', 'currency', 'sessionIdleMinutes',
 ] as const;
 const DEPARTMENT_FIELDS = ['code', 'name', 'kind', 'isActive'] as const;
 const TAX_FIELDS = ['name', 'rateBasisPoints', 'isActive'] as const;
