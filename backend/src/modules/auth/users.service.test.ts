@@ -13,6 +13,7 @@ vi.mock('./auth.repository.ts', () => ({
     setUserRoles: vi.fn(),
     revokeSession: vi.fn(),
     countActiveUsersWithRole: vi.fn(),
+    lockRole: vi.fn(),
     revokeAllForUser: vi.fn(),
   },
 }));
@@ -57,6 +58,17 @@ describe('usersService.update', () => {
     vi.mocked(repo.countActiveUsersWithRole).mockResolvedValue(1);
 
     await expect(usersService.update(makeCtx(allUserPermissions), 'u2', { roleIds: [NURSE_ROLE.id] })).rejects.toMatchObject({ code: 'LAST_ADMIN' });
+  });
+
+  it('locks the Admin role before counting, so two removals cannot both pass', async () => {
+    vi.mocked(repo.findUser).mockResolvedValue(userRecord({ roles: [ADMIN_ROLE] }) as never);
+    const order: string[] = [];
+    vi.mocked(repo.lockRole).mockImplementation(async () => void order.push('lock'));
+    vi.mocked(repo.countActiveUsersWithRole).mockImplementation(async () => (order.push('count'), 2));
+
+    await usersService.update(makeCtx(allUserPermissions), 'u2', { isActive: false });
+    expect(repo.lockRole).toHaveBeenCalledWith(ADMIN_ROLE.id, expect.anything());
+    expect(order).toEqual(['lock', 'count']);
   });
 
   it('lets the last Admin gain another role, as long as Admin stays', async () => {

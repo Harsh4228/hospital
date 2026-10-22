@@ -31,6 +31,7 @@ const sameRoles = (a: string[], b: string[]) => a.length === b.length && a.every
 async function assertNotLastAdmin(user: UserRecord, keepsAdmin: boolean, db: Db) {
   const adminRole = user.roles.find((r) => r.isSystem);
   if (!adminRole || !user.isActive || keepsAdmin) return;
+  await repo.lockRole(adminRole.id, db);
   if ((await repo.countActiveUsersWithRole(adminRole.id, db)) <= 1) {
     throw businessRule('LAST_ADMIN', `${user.fullName} is the only active Admin. Make someone else an Admin first.`);
   }

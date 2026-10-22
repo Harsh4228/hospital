@@ -88,7 +88,7 @@ Responses:
 
 - Permissions are strings such as `settings.masters.manage`. The catalog lives in code: `backend/src/modules/auth/permissions.ts`.
 - A role is a bundle of permissions. Admins edit bundles on the Roles and permissions screen.
-- A user can hold several roles (for example Doctor and Management for a department head); their permissions are the union of all their roles (`auth_user_role`). The Admin role always has every permission, and the last active Admin cannot be deactivated or moved to another role.
+- A user can hold several roles (for example Doctor and Management for a department head); their permissions are the union of all their roles (`auth_user_role`). The Admin role always has every permission, and the last active Admin cannot be deactivated or moved to another role. The check locks the Admin role row first, so two people removing different Admins at the same moment cannot both succeed.
 - No one can give access they do not have (`auth/access-guard.ts`). Giving a user a role, or adding a permission to a role, needs every permission involved: otherwise 403 `PRIVILEGE_ESCALATION`. Editing, resetting, unlocking or logging out another user needs every permission that user has: otherwise 403 `TARGET_MORE_PRIVILEGED`. So only an Admin can manage an Admin. The web app disables the roles and permissions you cannot give.
 - **Deny by default**: every API route must state its access rule, or it does not compile.
 - The web app hides what a role cannot use (`usePermission`, `RequirePermission`, the sidebar), but the API is what enforces it.
