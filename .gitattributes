@@ -1,0 +1,12 @@
+# Keep LF line endings in the repository and in working copies on every OS,
+# so Docker, CI and editors all see the same files.
+* text=auto eol=lf
+
+# Binary files: never touch line endings.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
