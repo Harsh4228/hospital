@@ -47,7 +47,7 @@ export interface ScheduleSession {
 }
 
 export interface StaffProfile extends StaffMember {
-  user: { id: string; email: string; fullName: string; role: string; isActive: boolean } | null;
+  user: { id: string; email: string; fullName: string; roles: string[]; isActive: boolean } | null;
   fees: { visitType: VisitType; feeMinor: number }[];
   schedule: ScheduleSession[];
   upcomingLeave: { id: string; startDate: string; endDate: string; reason: string | null }[];

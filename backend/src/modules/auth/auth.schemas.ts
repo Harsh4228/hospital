@@ -8,6 +8,13 @@ const email = z
   .max(160)
   .transform((value) => value.toLowerCase());
 
+// One or more roles; a user's permissions are the union of all of them.
+const roleIds = z
+  .array(z.uuid())
+  .min(1, 'Choose at least one role')
+  .max(10)
+  .transform((ids) => [...new Set(ids)]);
+
 export const loginBody = z.object({
   email,
   // Not the policy: old passwords that predate a rule change must still log in.
@@ -31,7 +38,7 @@ export const createUserBody = z.object({
   email,
   fullName: z.string().trim().min(1).max(120),
   phone: optionalPhoneSchema,
-  roleId: z.uuid(),
+  roleIds: roleIds,
   // Left out: the API generates one and returns it once.
   temporaryPassword: passwordPolicy.optional(),
 });
@@ -40,7 +47,7 @@ export const updateUserBody = z.object({
   email: email.optional(),
   fullName: z.string().trim().min(1).max(120).optional(),
   phone: optionalPhoneSchema.optional(),
-  roleId: z.uuid().optional(),
+  roleIds: roleIds.optional(),
   isActive: z.boolean().optional(),
 });
 

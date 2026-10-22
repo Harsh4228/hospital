@@ -69,7 +69,7 @@ Source of truth: https://claude.ai/artifact/6mmfQuzqXHvreG2QAyEyFt. A copy lives
 - Soft delete (`deleted_at`) for clinical and financial records. Never hard-delete patient data.
 - Money as integer minor units (paise) or NUMERIC, never float. Times stored in UTC, shown in the hospital's time zone.
 - Schema changes only through committed Prisma migrations.
-- Auth: JWT access + refresh tokens. Permissions are strings like `billing.discount.approve`; roles are bundles of permissions. Endpoints deny by default.
+- Auth: JWT access + refresh tokens. Permissions are strings like `billing.discount.approve`; roles are bundles of permissions; a user can hold several roles and gets the union of their permissions (`ctx.user.permissions`). Endpoints deny by default.
 - Patient record reads and writes are written to the audit log.
 - Encrypt sensitive fields (ID numbers) at rest. No secrets in code; update `.env.example` when adding config.
 - Structured logs with a request ID; a health-check endpoint. Logs never contain patient data: no query strings, headers or bodies (see `common/logger.ts`). Never log a patient object or a search term.

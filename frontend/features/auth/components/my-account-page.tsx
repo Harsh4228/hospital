@@ -11,6 +11,7 @@ import { formatDateTime, formatPhone } from "@/shared/lib/format";
 import { useSessionInfo } from "@/shared/lib/session-context";
 import { applyTheme, useTheme } from "@/shared/lib/theme";
 import { useEndMyOtherSessions, useEndMySession, useMe, useMySessions } from "../hooks/use-auth";
+import { roleNames } from "../types";
 import { SessionsList } from "./sessions-list";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -38,14 +39,14 @@ export function MyAccountPage() {
 
   return (
     <>
-      <PageHeader title="My account" description={`${u.fullName} · ${u.role.name}`} />
+      <PageHeader title="My account" description={`${u.fullName} · ${roleNames(u.roles)}`} />
       <div className="grid gap-4 xl:grid-cols-2">
-        <Card title="Profile" description="Ask an admin to change your name, email or role.">
+        <Card title="Profile" description="Ask an admin to change your name, email or roles.">
           <dl>
             <Row label="Name">{u.fullName}</Row>
             <Row label="Email (login)">{u.email}</Row>
             <Row label="Phone">{u.phone && <span className="font-mono">{formatPhone(u.phone)}</span>}</Row>
-            <Row label="Role">{u.role.name}</Row>
+            <Row label={u.roles.length === 1 ? "Role" : "Roles"}>{roleNames(u.roles)}</Row>
             <Row label="Last login">{u.lastLoginAt && <span className="font-mono">{formatDateTime(u.lastLoginAt, hospital.timezone)}</span>}</Row>
           </dl>
         </Card>

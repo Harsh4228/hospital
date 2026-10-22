@@ -15,7 +15,7 @@ import { usePermission } from "@/shared/hooks/use-permission";
 import { formatDateTime, formatPhone } from "@/shared/lib/format";
 import { useSessionInfo } from "@/shared/lib/session-context";
 import { useRoles, useUsers } from "../hooks/use-auth";
-import type { User, UserStatus as Status } from "../types";
+import { roleNames, type User, type UserStatus as Status } from "../types";
 import { UserFormDialog } from "./user-form-dialog";
 import { UserStatus } from "./user-status";
 
@@ -64,7 +64,7 @@ export function UsersPage() {
         </div>
       ),
     },
-    { key: "role", header: "Role", cell: (u) => u.role.name },
+    { key: "roles", header: "Roles", cell: (u) => roleNames(u.roles) },
     { key: "phone", header: "Phone", cell: (u) => <span className="font-mono">{u.phone ? formatPhone(u.phone) : "—"}</span> },
     { key: "status", header: "Status", cell: (u) => <UserStatus user={u} /> },
     {

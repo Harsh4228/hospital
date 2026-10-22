@@ -7,7 +7,7 @@ export interface AuthUser {
   name: string;
   hospitalId: string;
   branchId: string;
-  roleId: string;
+  roleIds: string[];
   permissions: ReadonlySet<string>;
   // Set for new accounts and after an admin reset: only the password change is allowed.
   mustChangePassword: boolean;

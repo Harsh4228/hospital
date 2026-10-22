@@ -10,4 +10,5 @@ export { MyAccountPage } from "./components/my-account-page";
 export { TemporaryPasswordNotice } from "./components/temporary-password-notice";
 export { UserStatus } from "./components/user-status";
 export { useRoles, useUpdateUser, useUsers } from "./hooks/use-auth";
+export { roleNames } from "./types";
 export type { User, Role, Me } from "./types";

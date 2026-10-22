@@ -460,7 +460,7 @@ export function StaffProfilePage({ staffId }: { staffId: string }) {
                   ) : (
                     s.user.email
                   )}
-                  <span className="text-ink-muted">({s.user.role})</span>
+                  <span className="text-ink-muted">({s.user.roles.join(", ")})</span>
                   {!s.user.isActive && <StatusPill tone="neutral">Deactivated</StatusPill>}
                 </span>
               ) : canManage && canCreateLogin && s.isActive ? (

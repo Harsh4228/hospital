@@ -41,7 +41,11 @@ export const createAccountBody = z.object({
     .email('Enter a valid email address')
     .max(160)
     .transform((value) => value.toLowerCase()),
-  roleId: z.uuid(),
+  roleIds: z
+    .array(z.uuid())
+    .min(1, 'Choose at least one role')
+    .max(10)
+    .transform((ids) => [...new Set(ids)]),
   // Left out: the API generates one and returns it once. Same rule as auth's password policy.
   temporaryPassword: z
     .string()

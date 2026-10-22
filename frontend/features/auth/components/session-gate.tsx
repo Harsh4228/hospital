@@ -7,6 +7,7 @@ import { Button } from "@/shared/components/button";
 import { ApiError } from "@/shared/lib/api-client";
 import { SessionContext, type SessionInfo } from "@/shared/lib/session-context";
 import { useLogout, useMe } from "../hooks/use-auth";
+import { roleNames } from "../types";
 import { IdleLogout } from "./idle-logout";
 
 function FullScreenMessage({ children }: { children: ReactNode }) {
@@ -39,7 +40,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
         ? {
             userId: me.data.user.id,
             userName: me.data.user.fullName,
-            roleName: me.data.user.role.name,
+            roleName: roleNames(me.data.user.roles),
             permissions: new Set(me.data.permissions),
             hospital: me.data.hospital,
           }

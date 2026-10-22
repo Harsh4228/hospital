@@ -26,7 +26,7 @@ model Role {
   updatedBy   String?  @map("updated_by") @db.Uuid
 
   permissions RolePermission[]
-  users       User[]
+  users       UserRole[]
 
   @@unique([hospitalId, key])
   @@map("auth_role")
@@ -53,7 +53,6 @@ model User {
   email              String    @unique
   fullName           String    @map("full_name")
   phone              String?
-  roleId             String    @map("role_id") @db.Uuid
   passwordHash       String    @map("password_hash")
   mustChangePassword Boolean   @default(true) @map("must_change_password")
   passwordChangedAt  DateTime? @map("password_changed_at") @db.Timestamptz(3)
@@ -66,11 +65,25 @@ model User {
   createdBy          String?   @map("created_by") @db.Uuid
   updatedBy          String?   @map("updated_by") @db.Uuid
 
-  role          Role           @relation(fields: [roleId], references: [id])
+  roles         UserRole[]
   refreshTokens RefreshToken[]
 
-  @@index([hospitalId, roleId])
   @@map("auth_user")
+}
+
+// A user can hold several roles; their permissions are the union of all of them.
+model UserRole {
+  userId    String   @map("user_id") @db.Uuid
+  roleId    String   @map("role_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy String?  @map("created_by") @db.Uuid
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id])
+
+  @@id([userId, roleId])
+  @@index([roleId])
+  @@map("auth_user_role")
 }
 
 // One row per issued refresh token. Rotated on every refresh; a reused (revoked) token

@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { useUsers } from "@/features/auth";
+import { roleNames, useUsers } from "@/features/auth";
 import { useActiveDepartments } from "@/features/settings";
 import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
@@ -120,7 +120,7 @@ export function StaffFormDialog({ staff, open, onClose }: { staff: StaffProfile 
               <option value="">No login</option>
               {users.data?.data.map((u) => (
                 <option key={u.id} value={u.id}>
-                  {u.fullName} · {u.email} ({u.role.name})
+                  {u.fullName} · {u.email} ({roleNames(u.roles)})
                 </option>
               ))}
             </Select>

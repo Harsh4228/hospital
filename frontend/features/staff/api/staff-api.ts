@@ -11,7 +11,7 @@ export const staffApi = {
   update: (id: string, body: Partial<StaffValues> & { isActive?: boolean }) =>
     apiRequest<{ data: StaffProfile }>(`/staff/${id}`, { method: "PATCH", body }).then(unwrap),
   // Creates and links a login. Leave the password out to have one generated; it comes back once.
-  createAccount: (id: string, body: { email: string; roleId: string; temporaryPassword?: string }) =>
+  createAccount: (id: string, body: { email: string; roleIds: string[]; temporaryPassword?: string }) =>
     apiRequest<{ data: StaffProfile & { temporaryPassword?: string } }>(`/staff/${id}/account`, { method: "POST", body }).then(unwrap),
   setFees: (id: string, fees: { visitType: VisitType; feeMinor: number }[]) =>
     apiRequest<{ data: StaffProfile }>(`/staff/${id}/fees`, { method: "PUT", body: { fees } }).then(unwrap),

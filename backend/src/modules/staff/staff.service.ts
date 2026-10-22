@@ -85,7 +85,7 @@ export const staffService = {
     const user = staff.userId ? await usersService.get(ctx, staff.userId).catch(() => null) : null;
     return {
       ...toStaff(staff, departments),
-      user: user ? { id: user.id, email: user.email, fullName: user.fullName, role: user.role.name, isActive: user.isActive } : null,
+      user: user ? { id: user.id, email: user.email, fullName: user.fullName, roles: user.roles.map((r) => r.name), isActive: user.isActive } : null,
       fees: fees.map(({ visitType, feeMinor }) => ({ visitType, feeMinor })),
       schedule: schedules.map(toSession),
       upcomingLeave: leaves.map(toLeave),
@@ -143,7 +143,7 @@ export const staffService = {
       if (!staff.isActive) throw businessRule('STAFF_INACTIVE', `${staff.fullName} is inactive. Mark them active first.`);
       const user = await usersService.create(
         ctx,
-        { email: input.email, fullName: staff.fullName, phone: staff.phone, roleId: input.roleId, temporaryPassword: input.temporaryPassword },
+        { email: input.email, fullName: staff.fullName, phone: staff.phone, roleIds: input.roleIds, temporaryPassword: input.temporaryPassword },
         tx,
       );
       await repo.update(id, { userId: user.id, email: staff.email ?? input.email, updatedBy: ctx.user.id }, tx);

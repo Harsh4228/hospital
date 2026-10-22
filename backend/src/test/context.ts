@@ -15,7 +15,7 @@ export function makeCtx(permissions: string[] = [], overrides: Partial<AuthedCon
       name: 'Test Admin',
       hospitalId: HOSPITAL_ID,
       branchId: BRANCH_ID,
-      roleId: '00000000-0000-7000-8000-0000000000r1',
+      roleIds: ['00000000-0000-7000-8000-0000000000r1'],
       permissions: new Set(permissions),
       mustChangePassword: false,
       ...overrides,

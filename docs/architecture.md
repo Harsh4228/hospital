@@ -24,7 +24,7 @@ Every hospital module has the same name on both sides:
 
 | Module | Web app | API | Owns tables | Phase |
 | --- | --- | --- | --- | --- |
-| auth | `frontend/features/auth` | `backend/src/modules/auth` | `auth_user`, `auth_role`, `auth_role_permission`, `auth_permission`, `auth_refresh_token` | 1 |
+| auth | `frontend/features/auth` | `backend/src/modules/auth` | `auth_user`, `auth_user_role`, `auth_role`, `auth_role_permission`, `auth_permission`, `auth_refresh_token` | 1 |
 | settings | `frontend/features/settings` | `backend/src/modules/settings` | `settings_hospital`, `settings_branch`, `settings_department`, `settings_tax`, `settings_service`, `settings_id_sequence` | 1 |
 | audit | `frontend/features/audit` | `backend/src/audit` | `audit_log` | 1 |
 | patients | `frontend/features/patients` | `backend/src/modules/patients` | `patients_patient`, `patients_allergy`, `patients_history_item`, `patients_vitals`, `patients_document` | 2 |
@@ -87,7 +87,8 @@ Responses:
 ## Permissions
 
 - Permissions are strings such as `settings.masters.manage`. The catalog lives in code: `backend/src/modules/auth/permissions.ts`.
-- A role is a bundle of permissions. Admins edit bundles on the Roles and permissions screen. The Admin role always has every permission, and the last active Admin cannot be deactivated or moved to another role.
+- A role is a bundle of permissions. Admins edit bundles on the Roles and permissions screen.
+- A user can hold several roles (for example Doctor and Management for a department head); their permissions are the union of all their roles (`auth_user_role`). The Admin role always has every permission, and the last active Admin cannot be deactivated or moved to another role.
 - **Deny by default**: every API route must state its access rule, or it does not compile.
 - The web app hides what a role cannot use (`usePermission`, `RequirePermission`, the sidebar), but the API is what enforces it.
 - A permission change reaches logged-in users within 30 seconds (the session cache).

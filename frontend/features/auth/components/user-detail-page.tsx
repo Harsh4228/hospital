@@ -11,6 +11,7 @@ import { usePermission } from "@/shared/hooks/use-permission";
 import { ApiError } from "@/shared/lib/api-client";
 import { formatDateTime, formatPhone } from "@/shared/lib/format";
 import { useSessionInfo } from "@/shared/lib/session-context";
+import { roleNames } from "../types";
 import { useEndAllUserSessions, useEndUserSession, useUnlockUser, useUpdateUser, useUser, useUserSessions } from "../hooks/use-auth";
 import { ResetPasswordDialog } from "./reset-password-dialog";
 import { SessionsList } from "./sessions-list";
@@ -74,7 +75,7 @@ export function UserDetailPage({ userId, linkedStaff, activity }: UserDetailPage
     <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="text-page-title">{u.fullName}</h1>
-        <span className="text-ink-muted">{u.role.name}</span>
+        <span className="text-ink-muted">{roleNames(u.roles)}</span>
         <UserStatus user={u} />
         <div className="ml-auto flex flex-wrap gap-2">
           {canUpdate && (
@@ -100,7 +101,7 @@ export function UserDetailPage({ userId, linkedStaff, activity }: UserDetailPage
         </div>
       </div>
 
-      {isMe && <Alert tone="info" title="This is your own account">Change your password and devices on My account. You cannot deactivate yourself or change your own role.</Alert>}
+      {isMe && <Alert tone="info" title="This is your own account">Change your password and devices on My account. You cannot deactivate yourself or change your own roles.</Alert>}
       {locked && (
         <Alert tone="critical" title="Locked after too many wrong passwords">
           Unlocks by itself at <span className="font-mono">{formatDateTime(u.lockedUntil, hospital.timezone)}</span>. Unlock now if you are sure it was them.
@@ -113,8 +114,8 @@ export function UserDetailPage({ userId, linkedStaff, activity }: UserDetailPage
           <dl>
             <Row label="Email (login)">{u.email}</Row>
             <Row label="Phone">{u.phone && <span className="font-mono">{formatPhone(u.phone)}</span>}</Row>
-            <Row label="Role">
-              {u.role.name}{" "}
+            <Row label={u.roles.length === 1 ? "Role" : "Roles"}>
+              {roleNames(u.roles)}{" "}
               <Link href="/settings/roles" className="text-label text-primary hover:underline">
                 See what it can do
               </Link>

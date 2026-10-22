@@ -20,8 +20,9 @@ export async function loadSessionUser(userId: string): Promise<AuthUser | null> 
           name: row.fullName,
           hospitalId: row.hospitalId,
           branchId: row.branchId,
-          roleId: row.roleId,
-          permissions: new Set(row.role.permissions.map((p) => p.permissionKey)),
+          roleIds: row.roles.map((r) => r.roleId),
+          // A user with several roles gets every permission any of them has.
+          permissions: new Set(row.roles.flatMap((r) => r.role.permissions.map((p) => p.permissionKey))),
           mustChangePassword: row.mustChangePassword,
         }
       : null;

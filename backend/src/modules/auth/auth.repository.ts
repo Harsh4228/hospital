@@ -18,9 +18,15 @@ const userSelect = {
   passwordChangedAt: true,
   createdAt: true,
   updatedAt: true,
-  roleId: true,
-  role: { select: { id: true, key: true, name: true } },
+  roles: { select: { role: { select: { id: true, key: true, name: true, isSystem: true } } } },
 } satisfies Prisma.UserSelect;
+
+type UserRow = Prisma.UserGetPayload<{ select: typeof userSelect }>;
+
+// The API shape: roles as a flat list, sorted by name.
+function toUser({ roles, ...user }: UserRow) {
+  return { ...user, roles: roles.map((r) => r.role).sort((a, b) => a.name.localeCompare(b.name)) };
+}
 
 // The account states the users list can filter on.
 function statusWhere(status: ListUsersQuery['status']): Prisma.UserWhereInput {
@@ -43,7 +49,7 @@ export const authRepository = {
   // ---- Users ----
 
   async findUserForLogin(email: string, db: Db = prisma) {
-    return db.user.findUnique({ where: { email }, include: { role: { select: { id: true, key: true, name: true } } } });
+    return db.user.findUnique({ where: { email } });
   },
 
   async findUserWithHash(id: string, db: Db = prisma) {
@@ -59,22 +65,22 @@ export const authRepository = {
         fullName: true,
         hospitalId: true,
         branchId: true,
-        roleId: true,
         isActive: true,
         mustChangePassword: true,
-        role: { select: { permissions: { select: { permissionKey: true } } } },
+        roles: { select: { roleId: true, role: { select: { permissions: { select: { permissionKey: true } } } } } },
       },
     });
   },
 
   async findUser(hospitalId: string, id: string, db: Db = prisma) {
-    return db.user.findFirst({ where: { id, hospitalId }, select: userSelect });
+    const row = await db.user.findFirst({ where: { id, hospitalId }, select: userSelect });
+    return row ? toUser(row) : null;
   },
 
   async listUsers(hospitalId: string, query: ListUsersQuery) {
     const where: Prisma.UserWhereInput = {
       hospitalId,
-      roleId: query.roleId,
+      ...(query.roleId ? { roles: { some: { roleId: query.roleId } } } : {}),
       isActive: query.isActive,
       ...statusWhere(query.status),
       ...(query.search
@@ -91,15 +97,25 @@ export const authRepository = {
       prisma.user.findMany({ where, select: userSelect, orderBy: { fullName: 'asc' }, ...skipTake(query) }),
       prisma.user.count({ where }),
     ]);
-    return { rows, total };
+    return { rows: rows.map(toUser), total };
   },
 
-  async createUser(data: Prisma.UserUncheckedCreateInput, db: Db = prisma) {
-    return db.user.create({ data, select: userSelect });
+  async createUser(data: Omit<Prisma.UserUncheckedCreateInput, 'roles'>, roleIds: string[], db: Db = prisma) {
+    const row = await db.user.create({
+      data: { ...data, roles: { create: roleIds.map((roleId) => ({ roleId, createdBy: data.createdBy })) } },
+      select: userSelect,
+    });
+    return toUser(row);
   },
 
   async updateUser(id: string, data: Prisma.UserUncheckedUpdateInput, db: Db = prisma) {
-    return db.user.update({ where: { id }, data, select: userSelect });
+    return toUser(await db.user.update({ where: { id }, data, select: userSelect }));
+  },
+
+  // Replaces the user's roles.
+  async setUserRoles(userId: string, roleIds: string[], actorId: string, db: Db) {
+    await db.userRole.deleteMany({ where: { userId } });
+    await db.userRole.createMany({ data: roleIds.map((roleId) => ({ userId, roleId, createdBy: actorId })) });
   },
 
   async findUserNames(hospitalId: string, ids: string[]) {
@@ -107,7 +123,7 @@ export const authRepository = {
   },
 
   async countActiveUsersWithRole(roleId: string, db: Db = prisma) {
-    return db.user.count({ where: { roleId, isActive: true } });
+    return db.user.count({ where: { isActive: true, roles: { some: { roleId } } } });
   },
 
   // ---- Roles ----
@@ -118,7 +134,7 @@ export const authRepository = {
       orderBy: { name: 'asc' },
       include: {
         permissions: { select: { permissionKey: true }, orderBy: { permissionKey: 'asc' } },
-        _count: { select: { users: { where: { isActive: true } } } },
+        _count: { select: { users: { where: { user: { isActive: true } } } } },
       },
     });
   },
@@ -126,6 +142,14 @@ export const authRepository = {
   async findRole(hospitalId: string, id: string, db: Db = prisma) {
     return db.role.findFirst({
       where: { id, hospitalId },
+      include: { permissions: { select: { permissionKey: true } } },
+    });
+  },
+
+  // Roles of this hospital with these ids, with their permissions. Missing ids are left out.
+  async findRoles(hospitalId: string, ids: string[], db: Db = prisma) {
+    return db.role.findMany({
+      where: { hospitalId, id: { in: ids } },
       include: { permissions: { select: { permissionKey: true } } },
     });
   },

@@ -47,7 +47,7 @@ export function CreateLoginDialog({ staff, open, onClose }: { staff: StaffProfil
     }
     setProblem(null);
     create.mutate(
-      { email: email.trim(), roleId: chosenRole, temporaryPassword: password || undefined },
+      { email: email.trim(), roleIds: [chosenRole], temporaryPassword: password || undefined },
       {
         onSuccess: (profile) => setResult({ userId: profile.user?.id ?? "", password: profile.temporaryPassword }),
         onError: (error) => setProblem(error instanceof ApiError ? error.message : "Not created. Try again."),
@@ -103,7 +103,7 @@ export function CreateLoginDialog({ staff, open, onClose }: { staff: StaffProfil
         <Field label="Work email" htmlFor="login-email" required hint="Used to log in.">
           <Input id="login-email" type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />
         </Field>
-        <Field label="Role" htmlFor="login-role" required hint="Decides what they can see and do.">
+        <Field label="Role" htmlFor="login-role" required hint="Decides what they can see and do. Add more roles later on their user page.">
           <Select id="login-role" className="max-w-72" value={chosenRole} onChange={(e) => setRoleId(e.target.value)}>
             <option value="">Choose a role</option>
             {roles.data?.map((r) => (

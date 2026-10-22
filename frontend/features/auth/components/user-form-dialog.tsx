@@ -7,14 +7,14 @@ import { useForm } from "react-hook-form";
 import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
 import { Dialog } from "@/shared/components/dialog";
-import { Field, Input, Select } from "@/shared/components/field";
+import { Checkbox, Field, Input } from "@/shared/components/field";
 import { applyApiErrors } from "@/shared/lib/forms";
 import { useCreateUser, useRoles, useUpdateUser } from "../hooks/use-auth";
 import { createUserSchema, editUserSchema, type CreateUserValues, type UserFormInput } from "../schemas/auth-schemas";
 import type { User } from "../types";
 import { TemporaryPasswordNotice } from "./temporary-password-notice";
 
-const FIELDS = ["fullName", "email", "phone", "roleId", "temporaryPassword"] as const;
+const FIELDS = ["fullName", "email", "phone", "roleIds", "temporaryPassword"] as const;
 
 interface UserFormDialogProps {
   // Edit this user, or create a new one when null.
@@ -45,7 +45,7 @@ export function UserFormDialog({ user, open, onClose }: UserFormDialogProps) {
       fullName: user?.fullName ?? "",
       email: user?.email ?? "",
       phone: user?.phone ?? "",
-      roleId: user?.roleId ?? "",
+      roleIds: user?.roles.map((r) => r.id) ?? [],
       temporaryPassword: "",
     },
   });
@@ -63,8 +63,8 @@ export function UserFormDialog({ user, open, onClose }: UserFormDialogProps) {
     setFormError(null);
     const onError = (error: unknown) => setFormError(applyApiErrors(error, setError, FIELDS));
     if (isEdit) {
-      const { fullName, email, phone, roleId } = values;
-      updateUser.mutate({ id: user.id, values: { fullName, email, phone, roleId } }, { onSuccess: close, onError });
+      const { fullName, email, phone, roleIds } = values;
+      updateUser.mutate({ id: user.id, values: { fullName, email, phone, roleIds } }, { onSuccess: close, onError });
     } else {
       createUser.mutate(values, {
         onSuccess: (newUser) => {
@@ -132,16 +132,18 @@ export function UserFormDialog({ user, open, onClose }: UserFormDialogProps) {
         <Field label="Phone (optional)" htmlFor="phone" error={errors.phone?.message}>
           <Input id="phone" type="tel" className="max-w-56 font-mono" invalid={!!errors.phone} {...register("phone")} />
         </Field>
-        <Field label="Role" htmlFor="roleId" required hint="Decides what this person can see and do." error={errors.roleId?.message}>
-          <Select id="roleId" className="max-w-72" invalid={!!errors.roleId} {...register("roleId")}>
-            <option value="">Choose a role</option>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="text-label font-medium text-ink">
+            Roles <span className="text-critical">*</span>
+          </legend>
+          <p className="text-caption text-ink-muted">Tick every role this person works in. They get the permissions of all of them.</p>
+          <div className="grid gap-2 sm:grid-cols-2">
             {roles.data?.map((role) => (
-              <option key={role.id} value={role.id}>
-                {role.name}
-              </option>
+              <Checkbox key={role.id} id={`role-${role.id}`} value={role.id} label={role.name} description={role.description ?? undefined} {...register("roleIds")} />
             ))}
-          </Select>
-        </Field>
+          </div>
+          {errors.roleIds && <p className="text-label font-medium text-critical">{errors.roleIds.message}</p>}
+        </fieldset>
         {!isEdit && (
           <Field
             label="Temporary password (optional)"

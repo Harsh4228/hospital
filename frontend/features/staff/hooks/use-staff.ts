@@ -41,7 +41,7 @@ export function useUpdateStaff(id: string) {
 
 export function useCreateAccount(id: string) {
   const queryClient = useQueryClient();
-  return useStaffMutation(async (body: { email: string; roleId: string; temporaryPassword?: string }) => {
+  return useStaffMutation(async (body: { email: string; roleIds: string[]; temporaryPassword?: string }) => {
     const result = await staffApi.createAccount(id, body);
     // A new login also appears in the users list.
     queryClient.invalidateQueries({ queryKey: ["auth", "users"] });

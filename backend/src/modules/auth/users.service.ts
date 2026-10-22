@@ -9,7 +9,7 @@ import { hashPassword } from './passwords.ts';
 import { forgetSessions, forgetUser } from './session-cache.ts';
 import { generateTemporaryPassword } from './tokens.ts';
 
-const USER_FIELDS = ['email', 'fullName', 'phone', 'roleId', 'isActive'] as const;
+const USER_FIELDS = ['email', 'fullName', 'phone', 'isActive'] as const;
 
 async function userOrThrow(ctx: AuthedContext, id: string, db: Db = prisma) {
   const user = await repo.findUser(ctx.user.hospitalId, id, db);
@@ -17,19 +17,25 @@ async function userOrThrow(ctx: AuthedContext, id: string, db: Db = prisma) {
   return user;
 }
 
-async function roleOrThrow(ctx: AuthedContext, roleId: string, db: Db) {
-  const role = await repo.findRole(ctx.user.hospitalId, roleId, db);
-  if (!role) throw businessRule('INVALID_ROLE', 'Choose a role that exists.');
-  return role;
+async function rolesOrThrow(ctx: AuthedContext, roleIds: string[], db: Db) {
+  const roles = await repo.findRoles(ctx.user.hospitalId, roleIds, db);
+  if (roles.length !== roleIds.length) throw businessRule('INVALID_ROLE', 'Choose roles that exist.');
+  return roles.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-// The hospital must always keep at least one active user with the Admin role.
-async function assertNotLastAdmin(user: UserRecord, db: Db) {
-  const role = await repo.findRole(user.hospitalId, user.roleId, db);
-  if (role?.isSystem && user.isActive && (await repo.countActiveUsersWithRole(role.id, db)) <= 1) {
+const sameRoles = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
+
+// The hospital must always keep at least one active user with the Admin (system) role.
+// Called before deactivating a user or taking the Admin role away from them.
+async function assertNotLastAdmin(user: UserRecord, keepsAdmin: boolean, db: Db) {
+  const adminRole = user.roles.find((r) => r.isSystem);
+  if (!adminRole || !user.isActive || keepsAdmin) return;
+  if ((await repo.countActiveUsersWithRole(adminRole.id, db)) <= 1) {
     throw businessRule('LAST_ADMIN', `${user.fullName} is the only active Admin. Make someone else an Admin first.`);
   }
 }
+
+const roleNames = (roles: { name: string }[]) => roles.map((r) => r.name).join(', ');
 
 // Runs fn in the caller's transaction, or in a new one.
 function inTransaction<T>(db: Db | undefined, fn: (tx: Db) => Promise<T>): Promise<T> {
@@ -61,7 +67,7 @@ export const usersService = {
     const temporaryPassword = input.temporaryPassword ?? generateTemporaryPassword();
     const passwordHash = await hashPassword(temporaryPassword);
     const user = await inTransaction(db, async (tx) => {
-      const role = await roleOrThrow(ctx, input.roleId, tx);
+      const roles = await rolesOrThrow(ctx, input.roleIds, tx);
       const created = await repo.createUser(
         {
           hospitalId: ctx.user.hospitalId,
@@ -69,15 +75,15 @@ export const usersService = {
           email: input.email,
           fullName: input.fullName,
           phone: input.phone,
-          roleId: role.id,
           passwordHash,
           mustChangePassword: true,
           createdBy: ctx.user.id,
           updatedBy: ctx.user.id,
         },
+        input.roleIds,
         tx,
       );
-      await auditService.record(ctx, { action: 'create', entity: 'user', entityId: created.id, summary: `Created login for ${created.fullName} as ${role.name}` }, tx);
+      await auditService.record(ctx, { action: 'create', entity: 'user', entityId: created.id, summary: `Created login for ${created.fullName} as ${roleNames(roles)}` }, tx);
       return created;
     });
     return { ...user, ...(input.temporaryPassword ? {} : { temporaryPassword }) };
@@ -88,22 +94,26 @@ export const usersService = {
       const before = await userOrThrow(ctx, id, tx);
       const deactivating = input.isActive === false && before.isActive;
       const reactivating = input.isActive === true && !before.isActive;
-      const changingRole = input.roleId !== undefined && input.roleId !== before.roleId;
+      const { roleIds, ...details } = input;
+      const changingRoles = roleIds !== undefined && !sameRoles(roleIds, before.roles.map((r) => r.id));
 
-      const editingDetails = USER_FIELDS.some((field) => field !== 'isActive' && input[field] !== undefined);
+      const editingDetails = changingRoles || USER_FIELDS.some((field) => field !== 'isActive' && details[field] !== undefined);
       if (editingDetails && !ctx.user.permissions.has('users.update')) throw forbidden();
       if ((deactivating || reactivating) && !ctx.user.permissions.has('users.deactivate')) throw forbidden();
-      if (id === ctx.user.id && (deactivating || changingRole)) {
-        throw businessRule('CANNOT_CHANGE_SELF', 'You cannot deactivate yourself or change your own role.');
+      if (id === ctx.user.id && (deactivating || changingRoles)) {
+        throw businessRule('CANNOT_CHANGE_SELF', 'You cannot deactivate yourself or change your own roles.');
       }
-      if (changingRole) await roleOrThrow(ctx, input.roleId!, tx);
-      if (deactivating || changingRole) await assertNotLastAdmin(before, tx);
+      const newRoles = changingRoles ? await rolesOrThrow(ctx, roleIds!, tx) : null;
+      if (deactivating) await assertNotLastAdmin(before, false, tx);
+      else if (newRoles) await assertNotLastAdmin(before, newRoles.some((r) => r.isSystem), tx);
 
-      const after = await repo.updateUser(id, { ...input, updatedBy: ctx.user.id }, tx);
+      if (newRoles) await repo.setUserRoles(id, roleIds!, ctx.user.id, tx);
+      const after = await repo.updateUser(id, { ...details, updatedBy: ctx.user.id }, tx);
       if (deactivating) await repo.revokeAllForUser(id, null, tx);
 
-      const changes = diffChanges(before, after, USER_FIELDS);
-      if (changes) {
+      const changes = diffChanges(before, after, USER_FIELDS) ?? {};
+      if (newRoles) changes.roles = { from: roleNames(before.roles), to: roleNames(after.roles) };
+      if (Object.keys(changes).length > 0) {
         const action = deactivating ? 'deactivate' : reactivating ? 'reactivate' : 'update';
         await auditService.record(ctx, { action, entity: 'user', entityId: id, summary: `Updated user ${after.fullName}`, changes }, tx);
       }

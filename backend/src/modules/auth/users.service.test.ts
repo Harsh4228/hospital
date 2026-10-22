@@ -7,9 +7,10 @@ vi.mock('../../audit/index.ts', () => ({ auditService: { record: vi.fn() }, diff
 vi.mock('./auth.repository.ts', () => ({
   authRepository: {
     findUser: vi.fn(),
-    findRole: vi.fn(),
+    findRoles: vi.fn(),
     createUser: vi.fn(),
     updateUser: vi.fn(),
+    setUserRoles: vi.fn(),
     revokeSession: vi.fn(),
     countActiveUsersWithRole: vi.fn(),
     revokeAllForUser: vi.fn(),
@@ -25,13 +26,13 @@ const ADMIN_ROLE = { id: 'role-admin', isSystem: true, name: 'Admin', permission
 const NURSE_ROLE = { id: 'role-nurse', isSystem: false, name: 'Nurse', permissions: [] };
 
 function userRecord(overrides: Record<string, unknown> = {}) {
-  return { id: 'u2', hospitalId: HOSPITAL_ID, fullName: 'Ravi Mehta', roleId: NURSE_ROLE.id, isActive: true, ...overrides };
+  return { id: 'u2', hospitalId: HOSPITAL_ID, fullName: 'Ravi Mehta', roles: [NURSE_ROLE], isActive: true, ...overrides };
 }
 
 const allUserPermissions = ['users.update', 'users.deactivate'];
 
 beforeEach(() => {
-  vi.mocked(repo.findRole).mockImplementation(async (_h, id) => ([ADMIN_ROLE, NURSE_ROLE].find((r) => r.id === id) ?? null) as never);
+  vi.mocked(repo.findRoles).mockImplementation(async (_h, ids) => [ADMIN_ROLE, NURSE_ROLE].filter((r) => ids.includes(r.id)) as never);
   vi.mocked(repo.updateUser).mockImplementation(async (id, data) => ({ ...userRecord({ id }), ...data }) as never);
 });
 
@@ -52,10 +53,30 @@ describe('usersService.update', () => {
   });
 
   it('keeps at least one active Admin', async () => {
-    vi.mocked(repo.findUser).mockResolvedValue(userRecord({ roleId: ADMIN_ROLE.id }) as never);
+    vi.mocked(repo.findUser).mockResolvedValue(userRecord({ roles: [ADMIN_ROLE] }) as never);
     vi.mocked(repo.countActiveUsersWithRole).mockResolvedValue(1);
 
-    await expect(usersService.update(makeCtx(allUserPermissions), 'u2', { roleId: NURSE_ROLE.id })).rejects.toMatchObject({ code: 'LAST_ADMIN' });
+    await expect(usersService.update(makeCtx(allUserPermissions), 'u2', { roleIds: [NURSE_ROLE.id] })).rejects.toMatchObject({ code: 'LAST_ADMIN' });
+  });
+
+  it('lets the last Admin gain another role, as long as Admin stays', async () => {
+    vi.mocked(repo.findUser).mockResolvedValue(userRecord({ roles: [ADMIN_ROLE] }) as never);
+    vi.mocked(repo.countActiveUsersWithRole).mockResolvedValue(1);
+
+    await usersService.update(makeCtx(allUserPermissions), 'u2', { roleIds: [ADMIN_ROLE.id, NURSE_ROLE.id] });
+
+    expect(repo.setUserRoles).toHaveBeenCalledWith('u2', [ADMIN_ROLE.id, NURSE_ROLE.id], expect.any(String), expect.anything());
+  });
+
+  it('does not touch roles when the same set is sent in another order', async () => {
+    vi.mocked(repo.findUser).mockResolvedValue(userRecord({ roles: [ADMIN_ROLE, NURSE_ROLE] }) as never);
+    await usersService.update(makeCtx(allUserPermissions), 'u2', { roleIds: [NURSE_ROLE.id, ADMIN_ROLE.id] });
+    expect(repo.setUserRoles).not.toHaveBeenCalled();
+  });
+
+  it('stops users changing their own roles', async () => {
+    vi.mocked(repo.findUser).mockResolvedValue(userRecord({ id: ADMIN_ID }) as never);
+    await expect(usersService.update(makeCtx(allUserPermissions), ADMIN_ID, { roleIds: [ADMIN_ROLE.id] })).rejects.toMatchObject({ code: 'CANNOT_CHANGE_SELF' });
   });
 
   it('logs a deactivated user out everywhere', async () => {
@@ -68,7 +89,7 @@ describe('usersService.update', () => {
 
   it('rejects a role from another hospital', async () => {
     vi.mocked(repo.findUser).mockResolvedValue(userRecord() as never);
-    await expect(usersService.update(makeCtx(allUserPermissions), 'u2', { roleId: 'role-elsewhere' })).rejects.toMatchObject({ code: 'INVALID_ROLE' });
+    await expect(usersService.update(makeCtx(allUserPermissions), 'u2', { roleIds: [NURSE_ROLE.id, 'role-elsewhere'] })).rejects.toMatchObject({ code: 'INVALID_ROLE' });
   });
 });
 
@@ -107,13 +128,13 @@ describe('usersService.endSession', () => {
 
 describe('usersService.create', () => {
   it('creates the account with a temporary password that must be changed', async () => {
-    vi.mocked(repo.createUser).mockImplementation(async (data) => ({ id: 'new', ...data }) as never);
+    vi.mocked(repo.createUser).mockImplementation(async (data) => ({ id: 'new', ...data, roles: [NURSE_ROLE] }) as never);
 
     await usersService.create(makeCtx(['users.create']), {
       email: 'new@hospita.local',
       fullName: 'New Nurse',
       phone: null,
-      roleId: NURSE_ROLE.id,
+      roleIds: [NURSE_ROLE.id],
       temporaryPassword: 'Temporary123',
     });
 
@@ -121,8 +142,8 @@ describe('usersService.create', () => {
   });
 
   it('generates and returns a temporary password when none is given', async () => {
-    vi.mocked(repo.createUser).mockImplementation(async (data) => ({ id: 'new', ...data }) as never);
-    const user = await usersService.create(makeCtx(['users.create']), { email: 'x@hospita.local', fullName: 'X', phone: null, roleId: NURSE_ROLE.id });
+    vi.mocked(repo.createUser).mockImplementation(async (data) => ({ id: 'new', ...data, roles: [NURSE_ROLE] }) as never);
+    const user = await usersService.create(makeCtx(['users.create']), { email: 'x@hospita.local', fullName: 'X', phone: null, roleIds: [NURSE_ROLE.id] });
     expect(user.temporaryPassword).toMatch(/^[A-Za-z0-9]{4}-[A-Za-z0-9]{4}-[A-Za-z0-9]{4}$/);
   });
 });

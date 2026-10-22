@@ -95,7 +95,7 @@ async function seedIdSequences(hospitalId: string, branchId: string) {
 
 async function seedAdmin(hospitalId: string, branchId: string) {
   const adminRole = await prisma.role.findUniqueOrThrow({ where: { hospitalId_key: { hospitalId, key: 'admin' } } });
-  if ((await prisma.user.count({ where: { roleId: adminRole.id } })) > 0) return;
+  if ((await prisma.user.count({ where: { roles: { some: { roleId: adminRole.id } } } })) > 0) return;
 
   const email = process.env.SEED_ADMIN_EMAIL?.toLowerCase();
   const password = process.env.SEED_ADMIN_PASSWORD;
@@ -111,7 +111,7 @@ async function seedAdmin(hospitalId: string, branchId: string) {
       branchId,
       email,
       fullName: 'Administrator',
-      roleId: adminRole.id,
+      roles: { create: [{ roleId: adminRole.id }] },
       passwordHash: await hashPassword(password),
       // The seed password sits in .env, so it must be replaced at first login.
       mustChangePassword: true,

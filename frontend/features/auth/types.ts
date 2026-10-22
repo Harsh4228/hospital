@@ -6,6 +6,8 @@ export interface RoleRef {
   name: string;
 }
 
+export const roleNames = (roles: { name: string }[]) => roles.map((r) => r.name).join(", ");
+
 export interface User {
   id: string;
   hospitalId: string;
@@ -13,8 +15,8 @@ export interface User {
   email: string;
   fullName: string;
   phone: string | null;
-  roleId: string;
-  role: RoleRef;
+  // One or more roles; permissions are the union of all of them.
+  roles: (RoleRef & { isSystem: boolean })[];
   isActive: boolean;
   mustChangePassword: boolean;
   lastLoginAt: string | null;

@@ -28,7 +28,7 @@ export const createUserSchema = z.object({
     .trim()
     .max(20)
     .transform((value) => value || null),
-  roleId: z.string().min(1, "Choose a role"),
+  roleIds: z.array(z.string()).min(1, "Choose at least one role"),
   // Empty: the API generates one and shows it once.
   temporaryPassword: newPassword.or(z.literal("")).transform((value) => value || undefined),
 });
