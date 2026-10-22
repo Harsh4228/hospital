@@ -73,7 +73,7 @@ interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "typ
 
 export function Checkbox({ label, description, id, className = "", ...props }: CheckboxProps) {
   return (
-    <label htmlFor={id} className={`flex items-start gap-3 ${className}`}>
+    <label htmlFor={id} className={`flex items-start gap-3 has-disabled:opacity-60 ${className}`}>
       <input id={id} type="checkbox" className="mt-0.5 size-5 shrink-0 accent-primary" {...props} />
       <span className="flex flex-col">
         <span className="text-body text-ink">{label}</span>

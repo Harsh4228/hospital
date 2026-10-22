@@ -2,6 +2,7 @@ import { auditService } from '../../audit/index.ts';
 import { badRequest, businessRule, notFound } from '../../common/errors.ts';
 import type { AuthedContext } from '../../common/request-context.ts';
 import { prisma } from '../../database/client.ts';
+import { assertCanGrant } from './access-guard.ts';
 import { authRepository as repo } from './auth.repository.ts';
 import { isPermission, PERMISSIONS } from './permissions.ts';
 import { forgetAllUsers } from './session-cache.ts';
@@ -38,6 +39,7 @@ export const rolesService = {
       const current = new Set(role.permissions.map((p) => p.permissionKey));
       const added = wanted.filter((key) => !current.has(key));
       const removed = [...current].filter((key) => !wanted.includes(key)).sort();
+      assertCanGrant(ctx, added);
       if (added.length === 0 && removed.length === 0) return { ...role, permissions: wanted };
 
       await repo.replaceRolePermissions(role.id, wanted, ctx.user.id, tx);

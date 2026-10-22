@@ -8,6 +8,7 @@ import { PageHeader } from "@/shared/components/page-header";
 import { StatusPill } from "@/shared/components/status-pill";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { ApiError } from "@/shared/lib/api-client";
+import { useSessionInfo } from "@/shared/lib/session-context";
 import { usePermissionCatalog, useRoles, useUpdateRolePermissions } from "../hooks/use-auth";
 import type { PermissionInfo, Role } from "../types";
 
@@ -27,7 +28,11 @@ function RoleEditor({ role, catalog, canEdit }: { role: Role; catalog: Permissio
   const update = useUpdateRolePermissions();
   const [selected, setSelected] = useState(() => new Set(role.permissions));
   const [saved, setSaved] = useState(false);
+  const mine = useSessionInfo().permissions;
   const readOnly = role.isSystem || !canEdit;
+  // The API refuses to add a permission the editor does not have; removing is always allowed.
+  const canAdd = (key: string) => mine.has(key) || role.permissions.includes(key);
+  const lacking = !readOnly && catalog.some((p) => !canAdd(p.key));
   const dirty = selected.size !== role.permissions.length || role.permissions.some((p) => !selected.has(p));
 
   const toggle = (key: string) => {
@@ -55,6 +60,8 @@ function RoleEditor({ role, catalog, canEdit }: { role: Role; catalog: Permissio
       {update.error && <Alert tone="critical" title="Not saved">{update.error instanceof ApiError ? update.error.message : "Try again."}</Alert>}
       {saved && !dirty && <Alert tone="success" title="Permissions saved">Users with this role get the change within a minute.</Alert>}
 
+      {lacking && <p className="text-caption text-ink-muted">You can only add permissions that you have yourself.</p>}
+
       {groupByModule(catalog).map(([module, permissions]) => (
         <fieldset key={module} className="flex flex-col gap-3">
           <legend className="mb-1 text-eyebrow font-semibold tracking-[0.06em] text-ink-muted uppercase">{MODULE_NAMES[module] ?? module}</legend>
@@ -63,7 +70,7 @@ function RoleEditor({ role, catalog, canEdit }: { role: Role; catalog: Permissio
               key={permission.key}
               id={`perm-${permission.key}`}
               checked={role.isSystem || selected.has(permission.key)}
-              disabled={readOnly}
+              disabled={readOnly || !canAdd(permission.key)}
               onChange={() => toggle(permission.key)}
               label={permission.description}
               description={permission.key}

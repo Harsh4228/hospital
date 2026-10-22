@@ -22,14 +22,14 @@ const { usersService } = await import('./users.service.ts');
 const { passwordPolicy } = await import('./passwords.ts');
 const { authRepository: repo } = await import('./auth.repository.ts');
 
-const ADMIN_ROLE = { id: 'role-admin', isSystem: true, name: 'Admin', permissions: [] };
+const ADMIN_ROLE = { id: 'role-admin', isSystem: true, name: 'Admin', permissions: [{ permissionKey: 'roles.update' }] };
 const NURSE_ROLE = { id: 'role-nurse', isSystem: false, name: 'Nurse', permissions: [] };
 
 function userRecord(overrides: Record<string, unknown> = {}) {
   return { id: 'u2', hospitalId: HOSPITAL_ID, fullName: 'Ravi Mehta', roles: [NURSE_ROLE], isActive: true, ...overrides };
 }
 
-const allUserPermissions = ['users.update', 'users.deactivate'];
+const allUserPermissions = ['users.update', 'users.deactivate', 'roles.update'];
 
 beforeEach(() => {
   vi.mocked(repo.findRoles).mockImplementation(async (_h, ids) => [ADMIN_ROLE, NURSE_ROLE].filter((r) => ids.includes(r.id)) as never);
@@ -90,6 +90,35 @@ describe('usersService.update', () => {
   it('rejects a role from another hospital', async () => {
     vi.mocked(repo.findUser).mockResolvedValue(userRecord() as never);
     await expect(usersService.update(makeCtx(allUserPermissions), 'u2', { roleIds: [NURSE_ROLE.id, 'role-elsewhere'] })).rejects.toMatchObject({ code: 'INVALID_ROLE' });
+  });
+});
+
+describe('privilege escalation', () => {
+  const manager = makeCtx(['users.update', 'users.reset_password', 'users.unlock']);
+
+  it('cannot give a role with permissions the actor lacks', async () => {
+    vi.mocked(repo.findUser).mockResolvedValue(userRecord() as never);
+    await expect(usersService.update(manager, 'u2', { roleIds: [NURSE_ROLE.id, ADMIN_ROLE.id] })).rejects.toMatchObject({
+      status: 403,
+      code: 'PRIVILEGE_ESCALATION',
+      details: { missing: ['roles.update'] },
+    });
+  });
+
+  it('cannot create a user with a role above the actor', async () => {
+    await expect(
+      usersService.create(manager, { email: 'x@hospita.local', fullName: 'X', phone: null, roleIds: [ADMIN_ROLE.id], temporaryPassword: 'TempPass2026' }),
+    ).rejects.toMatchObject({ code: 'PRIVILEGE_ESCALATION' });
+  });
+
+  it.each([
+    ['update', () => usersService.update(manager, 'u2', { fullName: 'Taken Over' })],
+    ['resetPassword', () => usersService.resetPassword(manager, 'u2')],
+    ['unlock', () => usersService.unlock(manager, 'u2')],
+    ['endAllSessions', () => usersService.endAllSessions(manager, 'u2')],
+  ])('cannot %s an account with more access', async (_name, call) => {
+    vi.mocked(repo.findUser).mockResolvedValue(userRecord({ roles: [ADMIN_ROLE] }) as never);
+    await expect(call()).rejects.toMatchObject({ status: 403, code: 'TARGET_MORE_PRIVILEGED' });
   });
 });
 

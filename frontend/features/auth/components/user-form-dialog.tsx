@@ -9,6 +9,7 @@ import { Button } from "@/shared/components/button";
 import { Dialog } from "@/shared/components/dialog";
 import { Checkbox, Field, Input } from "@/shared/components/field";
 import { applyApiErrors } from "@/shared/lib/forms";
+import { useSessionInfo } from "@/shared/lib/session-context";
 import { useCreateUser, useRoles, useUpdateUser } from "../hooks/use-auth";
 import { createUserSchema, editUserSchema, type CreateUserValues, type UserFormInput } from "../schemas/auth-schemas";
 import type { User } from "../types";
@@ -26,6 +27,10 @@ interface UserFormDialogProps {
 export function UserFormDialog({ user, open, onClose }: UserFormDialogProps) {
   const router = useRouter();
   const roles = useRoles(open);
+  const mine = useSessionInfo().permissions;
+  // The API refuses to give a role with permissions you lack; one the user already has can stay.
+  const canGive = (role: { id: string; permissions: string[] }) =>
+    role.permissions.every((p) => mine.has(p)) || !!user?.roles.some((r) => r.id === role.id);
   const createUser = useCreateUser();
   const updateUser = useUpdateUser();
   const [formError, setFormError] = useState<string | null>(null);
@@ -136,10 +141,13 @@ export function UserFormDialog({ user, open, onClose }: UserFormDialogProps) {
           <legend className="text-label font-medium text-ink">
             Roles <span className="text-critical">*</span>
           </legend>
-          <p className="text-caption text-ink-muted">Tick every role this person works in. They get the permissions of all of them.</p>
+          <p className="text-caption text-ink-muted">
+            Tick every role this person works in. They get the permissions of all of them.
+            {roles.data?.some((role) => !canGive(role)) && " You can only give roles whose permissions you have yourself."}
+          </p>
           <div className="grid gap-2 sm:grid-cols-2">
             {roles.data?.map((role) => (
-              <Checkbox key={role.id} id={`role-${role.id}`} value={role.id} label={role.name} description={role.description ?? undefined} {...register("roleIds")} />
+              <Checkbox key={role.id} id={`role-${role.id}`} value={role.id} label={role.name} description={role.description ?? undefined} disabled={!canGive(role)} {...register("roleIds")} />
             ))}
           </div>
           {errors.roleIds && <p className="text-label font-medium text-critical">{errors.roleIds.message}</p>}

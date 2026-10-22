@@ -12,7 +12,7 @@ const { rolesService } = await import('./roles.service.ts');
 const { authRepository: repo } = await import('./auth.repository.ts');
 const { auditService } = await import('../../audit/index.ts');
 
-const ctx = makeCtx(['roles.update']);
+const ctx = makeCtx(['roles.update', 'users.read']);
 
 describe('rolesService.updatePermissions', () => {
   it('rejects permissions that are not in the catalog', async () => {
@@ -25,6 +25,21 @@ describe('rolesService.updatePermissions', () => {
   it('never edits a system role', async () => {
     vi.mocked(repo.findRole).mockResolvedValue({ id: 'r1', name: 'Admin', isSystem: true, permissions: [] } as never);
     await expect(rolesService.updatePermissions(ctx, 'r1', ['users.read'])).rejects.toMatchObject({ code: 'SYSTEM_ROLE_LOCKED' });
+  });
+
+  it('refuses to add a permission the editor does not have', async () => {
+    vi.mocked(repo.findRole).mockResolvedValue({ id: 'r1', name: 'Nurse', isSystem: false, permissions: [{ permissionKey: 'settings.read' }] } as never);
+    await expect(rolesService.updatePermissions(ctx, 'r1', ['settings.read', 'audit.read'])).rejects.toMatchObject({
+      status: 403,
+      code: 'PRIVILEGE_ESCALATION',
+      details: { missing: ['audit.read'] },
+    });
+  });
+
+  it('lets the editor keep or remove permissions they do not have', async () => {
+    vi.mocked(repo.findRole).mockResolvedValue({ id: 'r1', name: 'Nurse', isSystem: false, permissions: [{ permissionKey: 'settings.read' }] } as never);
+    const role = await rolesService.updatePermissions(ctx, 'r1', ['settings.read']);
+    expect(role.permissions).toEqual(['settings.read']);
   });
 
   it('replaces the permissions and audits the change', async () => {

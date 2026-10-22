@@ -211,7 +211,9 @@ paths:
     post:
       tags: [ Users ]
       summary: Create a staff login account
-      description: 'Permission: users.create. Leave `temporaryPassword` out to have one generated; it is returned once. The user must change it at first login.'
+      description: |
+        Permission: users.create. Leave `temporaryPassword` out to have one generated; it is returned once. The user must change it at first login.
+        403 PRIVILEGE_ESCALATION: a role has permissions you do not have (`details.missing`).
       requestBody:
         required: true
         content:
@@ -278,6 +280,8 @@ paths:
         Permission: users.update for details and roles; users.deactivate for `isActive`.
         422 CANNOT_CHANGE_SELF: you cannot deactivate yourself or change your own roles.
         422 LAST_ADMIN: the last active Admin cannot be deactivated or lose the Admin role.
+        403 TARGET_MORE_PRIVILEGED: the user has permissions you do not have (`details.missing`).
+        403 PRIVILEGE_ESCALATION: an added role has permissions you do not have (`details.missing`).
       requestBody:
         required: true
         content:
@@ -315,7 +319,9 @@ paths:
     post:
       tags: [ Users ]
       summary: Set a temporary password for a user
-      description: 'Permission: users.reset_password. Leave `temporaryPassword` out to have one generated. Unlocks the account and logs the user out everywhere.'
+      description: |
+        Permission: users.reset_password. Leave `temporaryPassword` out to have one generated. Unlocks the account and logs the user out everywhere.
+        403 TARGET_MORE_PRIVILEGED: the user has permissions you do not have (`details.missing`).
       requestBody:
         required: false
         content:
@@ -346,7 +352,9 @@ paths:
       tags:
         - Users
       summary: Clear a lockout after too many wrong passwords
-      description: "Permission: users.update. The password stays the same."
+      description: |
+        Permission: users.update. The password stays the same.
+        403 TARGET_MORE_PRIVILEGED: the user has permissions you do not have (`details.missing`).
       responses:
         "200":
           description: Unlocked
@@ -386,7 +394,9 @@ paths:
       tags:
         - Users
       summary: Log the user out everywhere
-      description: "Permission: users.sessions.manage. Their password does not change."
+      description: |
+        Permission: users.sessions.manage. Their password does not change.
+        403 TARGET_MORE_PRIVILEGED: the user has permissions you do not have (`details.missing`).
       responses:
         "204":
           description: Logged out
@@ -403,7 +413,9 @@ paths:
       tags:
         - Users
       summary: Log the user out on one device
-      description: "Permission: users.sessions.manage"
+      description: |
+        Permission: users.sessions.manage.
+        403 TARGET_MORE_PRIVILEGED: the user has permissions you do not have (`details.missing`).
       responses:
         "204":
           description: Logged out
@@ -431,7 +443,9 @@ paths:
     put:
       tags: [ Roles ]
       summary: Replace the permissions of a role
-      description: 'Permission: roles.update. 422 SYSTEM_ROLE_LOCKED for Admin.'
+      description: |
+        Permission: roles.update. 422 SYSTEM_ROLE_LOCKED for Admin.
+        403 PRIVILEGE_ESCALATION: you can only add permissions you have yourself (`details.missing`). Removing is always allowed.
       requestBody:
         required: true
         content:

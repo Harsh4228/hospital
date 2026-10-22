@@ -3,6 +3,7 @@ import { businessRule, forbidden, notFound } from '../../common/errors.ts';
 import { toPage } from '../../common/pagination.ts';
 import type { AuthedContext } from '../../common/request-context.ts';
 import { prisma, type Db } from '../../database/client.ts';
+import { assertCanGrant, assertCanManage, permissionsOf } from './access-guard.ts';
 import { authRepository as repo, type UserRecord } from './auth.repository.ts';
 import type { CreateUserInput, ListUsersQuery, UpdateUserInput } from './auth.schemas.ts';
 import { hashPassword } from './passwords.ts';
@@ -68,6 +69,7 @@ export const usersService = {
     const passwordHash = await hashPassword(temporaryPassword);
     const user = await inTransaction(db, async (tx) => {
       const roles = await rolesOrThrow(ctx, input.roleIds, tx);
+      assertCanGrant(ctx, permissionsOf(roles));
       const created = await repo.createUser(
         {
           hospitalId: ctx.user.hospitalId,
@@ -103,7 +105,10 @@ export const usersService = {
       if (id === ctx.user.id && (deactivating || changingRoles)) {
         throw businessRule('CANNOT_CHANGE_SELF', 'You cannot deactivate yourself or change your own roles.');
       }
+      await assertCanManage(ctx, before, tx);
       const newRoles = changingRoles ? await rolesOrThrow(ctx, roleIds!, tx) : null;
+      // Only roles being added need checking; keeping a role someone already has is not a grant.
+      if (newRoles) assertCanGrant(ctx, permissionsOf(newRoles.filter((r) => !before.roles.some((b) => b.id === r.id))));
       if (deactivating) await assertNotLastAdmin(before, false, tx);
       else if (newRoles) await assertNotLastAdmin(before, newRoles.some((r) => r.isSystem), tx);
 
@@ -131,6 +136,7 @@ export const usersService = {
     const passwordHash = await hashPassword(password);
     await prisma.$transaction(async (tx) => {
       const user = await userOrThrow(ctx, id, tx);
+      await assertCanManage(ctx, user, tx);
       await repo.updateUser(
         id,
         { passwordHash, mustChangePassword: true, passwordChangedAt: new Date(), failedLoginCount: 0, lockedUntil: null, updatedBy: ctx.user.id },
@@ -148,6 +154,7 @@ export const usersService = {
   async unlock(ctx: AuthedContext, id: string) {
     return prisma.$transaction(async (tx) => {
       const user = await userOrThrow(ctx, id, tx);
+      await assertCanManage(ctx, user, tx);
       const after = await repo.updateUser(id, { failedLoginCount: 0, lockedUntil: null, updatedBy: ctx.user.id }, tx);
       await auditService.record(ctx, { action: 'update', entity: 'user', entityId: id, summary: `Unlocked ${user.fullName}`, changes: { lockedUntil: { from: user.lockedUntil?.toISOString() ?? null, to: null } } }, tx);
       return after;
@@ -164,6 +171,7 @@ export const usersService = {
 
   async endSession(ctx: AuthedContext, id: string, sessionId: string) {
     const user = await userOrThrow(ctx, id);
+    await assertCanManage(ctx, user);
     const ended = await prisma.$transaction(async (tx) => {
       const done = await repo.revokeSession(id, sessionId, tx);
       if (done) await auditService.record(ctx, { action: 'logout', entity: 'user', entityId: id, summary: `Ended a session of ${user.fullName}` }, tx);
@@ -176,6 +184,7 @@ export const usersService = {
   // Logs the user out on every device. Their password stays the same.
   async endAllSessions(ctx: AuthedContext, id: string) {
     const user = await userOrThrow(ctx, id);
+    await assertCanManage(ctx, user);
     await prisma.$transaction(async (tx) => {
       await repo.revokeAllForUser(id, null, tx);
       await auditService.record(ctx, { action: 'logout', entity: 'user', entityId: id, summary: `Logged ${user.fullName} out everywhere` }, tx);
