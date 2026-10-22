@@ -19,6 +19,8 @@ export interface User {
   mustChangePassword: boolean;
   lastLoginAt: string | null;
   lockedUntil: string | null;
+  failedLoginCount: number;
+  passwordChangedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -52,10 +54,28 @@ export interface PermissionInfo {
   description: string;
 }
 
+export const USER_STATUSES = ["active", "locked", "password_pending", "deactivated"] as const;
+export type UserStatus = (typeof USER_STATUSES)[number];
+
 export interface UsersQuery {
   page: number;
   pageSize: number;
   search?: string;
   roleId?: string;
   isActive?: boolean;
+  status?: UserStatus;
 }
+
+// One login on one device (a refresh token family).
+export interface Session {
+  id: string;
+  startedAt: string;
+  lastActiveAt: string;
+  expiresAt: string;
+  ip: string | null;
+  userAgent: string | null;
+  current: boolean;
+}
+
+// Present only when the API generated the temporary password; it is shown once.
+export type WithTemporaryPassword<T> = T & { temporaryPassword?: string };

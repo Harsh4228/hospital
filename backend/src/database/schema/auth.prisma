@@ -1,0 +1,96 @@
+// auth: users, roles, permissions, sessions
+// Owned by the auth module. Only its repository queries these tables.
+
+// The permission catalog. Rows mirror PERMISSIONS in modules/auth/permissions.ts and are synced by the seed.
+model Permission {
+  key         String @id
+  module      String
+  description String
+
+  roles RolePermission[]
+
+  @@map("auth_permission")
+}
+
+model Role {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  hospitalId  String   @map("hospital_id") @db.Uuid
+  key         String
+  name        String
+  description String?
+  // System roles (Admin) cannot have their permissions edited.
+  isSystem    Boolean  @default(false) @map("is_system")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy   String?  @map("created_by") @db.Uuid
+  updatedBy   String?  @map("updated_by") @db.Uuid
+
+  permissions RolePermission[]
+  users       User[]
+
+  @@unique([hospitalId, key])
+  @@map("auth_role")
+}
+
+model RolePermission {
+  roleId        String   @map("role_id") @db.Uuid
+  permissionKey String   @map("permission_key")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy     String?  @map("created_by") @db.Uuid
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionKey], references: [key])
+
+  @@id([roleId, permissionKey])
+  @@map("auth_role_permission")
+}
+
+model User {
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  hospitalId         String    @map("hospital_id") @db.Uuid
+  branchId           String    @map("branch_id") @db.Uuid
+  // Stored lowercased.
+  email              String    @unique
+  fullName           String    @map("full_name")
+  phone              String?
+  roleId             String    @map("role_id") @db.Uuid
+  passwordHash       String    @map("password_hash")
+  mustChangePassword Boolean   @default(true) @map("must_change_password")
+  passwordChangedAt  DateTime? @map("password_changed_at") @db.Timestamptz(3)
+  failedLoginCount   Int       @default(0) @map("failed_login_count")
+  lockedUntil        DateTime? @map("locked_until") @db.Timestamptz(3)
+  lastLoginAt        DateTime? @map("last_login_at") @db.Timestamptz(3)
+  isActive           Boolean   @default(true) @map("is_active")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy          String?   @map("created_by") @db.Uuid
+  updatedBy          String?   @map("updated_by") @db.Uuid
+
+  role          Role           @relation(fields: [roleId], references: [id])
+  refreshTokens RefreshToken[]
+
+  @@index([hospitalId, roleId])
+  @@map("auth_user")
+}
+
+// One row per issued refresh token. Rotated on every refresh; a reused (revoked) token
+// revokes its whole family, which signals a stolen token.
+model RefreshToken {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  familyId  String    @map("family_id") @db.Uuid
+  // SHA-256 of the token; the raw token is never stored.
+  tokenHash String    @unique @map("token_hash")
+  // Absolute end of the session, inherited by every token in the family.
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+  ip        String?
+  userAgent String?   @map("user_agent")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("auth_refresh_token")
+}

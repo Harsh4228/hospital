@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
+import multer from 'multer';
 import { z } from 'zod';
 import { Prisma } from '../database/client.ts';
 import { AppError } from './errors.ts';
@@ -27,6 +28,16 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   // Malformed JSON body from express.json().
   if (err?.type === 'entity.parse.failed') {
     res.status(400).json({ code: 'BAD_REQUEST', message: 'Request body is not valid JSON.', details: null });
+    return;
+  }
+
+  if (err instanceof multer.MulterError) {
+    const tooLarge = err.code === 'LIMIT_FILE_SIZE';
+    res.status(tooLarge ? 413 : 400).json({
+      code: tooLarge ? 'FILE_TOO_LARGE' : 'BAD_UPLOAD',
+      message: tooLarge ? 'The file is too large. Upload a smaller file or scan at a lower resolution.' : 'Upload one file in the "file" field.',
+      details: null,
+    });
     return;
   }
 

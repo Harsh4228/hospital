@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { booleanQuery, paginationQuery } from '../../common/pagination.ts';
+import { optionalPhoneSchema } from '../../common/phone.ts';
 import { passwordPolicy } from './passwords.ts';
 
 const email = z
@@ -18,30 +19,38 @@ export const changePasswordBody = z.object({
   newPassword: passwordPolicy,
 });
 
+export const USER_STATUSES = ['active', 'locked', 'password_pending', 'deactivated'] as const;
+
 export const listUsersQuery = paginationQuery.extend({
   roleId: z.uuid().optional(),
   isActive: booleanQuery,
+  status: z.enum(USER_STATUSES).optional(),
 });
 
 export const createUserBody = z.object({
   email,
   fullName: z.string().trim().min(1).max(120),
-  phone: z.string().trim().max(20).nullish().transform((value) => value || null),
+  phone: optionalPhoneSchema,
   roleId: z.uuid(),
-  temporaryPassword: passwordPolicy,
+  // Left out: the API generates one and returns it once.
+  temporaryPassword: passwordPolicy.optional(),
 });
 
 export const updateUserBody = z.object({
   email: email.optional(),
   fullName: z.string().trim().min(1).max(120).optional(),
-  phone: z.string().trim().max(20).nullable().transform((value) => value || null).optional(),
+  phone: optionalPhoneSchema.optional(),
   roleId: z.uuid().optional(),
   isActive: z.boolean().optional(),
 });
 
 export const resetPasswordBody = z.object({
-  temporaryPassword: passwordPolicy,
+  // Left out: the API generates one and returns it once.
+  temporaryPassword: passwordPolicy.optional(),
 });
+
+export const sessionParams = z.object({ sessionId: z.uuid('Invalid session id') });
+export const userSessionParams = z.object({ id: z.uuid(), sessionId: z.uuid('Invalid session id') });
 
 export const updateRolePermissionsBody = z.object({
   permissions: z.array(z.string().max(64)).max(500),

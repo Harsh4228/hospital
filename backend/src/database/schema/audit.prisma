@@ -1,0 +1,28 @@
+// audit: append-only log of who read or changed what
+// Owned by the audit module. Only its repository queries these tables.
+
+model AuditLog {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  hospitalId String?  @map("hospital_id") @db.Uuid
+  branchId   String?  @map("branch_id") @db.Uuid
+  occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  userId     String?  @map("user_id") @db.Uuid
+  // The user's name when the action happened; the log never changes after it is written.
+  userName   String?  @map("user_name")
+  action     String
+  entity     String
+  entityId   String?  @map("entity_id")
+  patientId  String?  @map("patient_id") @db.Uuid
+  summary    String?
+  // { field: { from, to } } for updates; never contains password hashes or tokens.
+  changes    Json?
+  ip         String?
+  userAgent  String?  @map("user_agent")
+  requestId  String?  @map("request_id")
+
+  @@index([occurredAt])
+  @@index([entity, entityId])
+  @@index([userId, occurredAt])
+  @@index([patientId, occurredAt])
+  @@map("audit_log")
+}

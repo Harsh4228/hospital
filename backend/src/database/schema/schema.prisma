@@ -1,0 +1,15 @@
+// Hospita database schema.
+// One file per module (auth.prisma, settings.prisma, patients.prisma ...). Each module owns its
+// tables, named with the module prefix (auth_, settings_, patients_ ...).
+// Cross-module references are plain UUID columns, not Prisma relations: another module's data
+// is read through that module's exported service, never by joining its tables.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../generated"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}

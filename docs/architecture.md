@@ -5,10 +5,10 @@ How Hospita fits together. For the reasons behind each choice, see [decisions/](
 ## The big picture
 
 ```
-Browser ──► Next.js web app (frontend/, port 3000)
+Browser ──► Next.js web app (frontend/, port 3100)
               │  pages, forms, tables
               │  /api/* is forwarded unchanged ▼
-            Express API (backend/, port 4000)
+            Express API (backend/, port 4100)
               │  routes → controller → service → repository
               ▼
             PostgreSQL
@@ -27,8 +27,10 @@ Every hospital module has the same name on both sides:
 | auth | `frontend/features/auth` | `backend/src/modules/auth` | `auth_user`, `auth_role`, `auth_role_permission`, `auth_permission`, `auth_refresh_token` | 1 |
 | settings | `frontend/features/settings` | `backend/src/modules/settings` | `settings_hospital`, `settings_branch`, `settings_department`, `settings_tax`, `settings_service`, `settings_id_sequence` | 1 |
 | audit | `frontend/features/audit` | `backend/src/audit` | `audit_log` | 1 |
+| patients | `frontend/features/patients` | `backend/src/modules/patients` | `patients_patient`, `patients_allergy`, `patients_history_item`, `patients_vitals`, `patients_document` | 2 |
+| staff | `frontend/features/staff` | `backend/src/modules/staff` | `staff_member`, `staff_consultation_fee`, `staff_schedule`, `staff_leave` | 2 |
 
-Later modules (patients, staff, appointments, opd, billing, lab, pharmacy, beds, ipd, emergency, inventory, reports, notifications) follow the same pattern. The full map is in [features.md](features.md#module-map).
+Later modules (appointments, opd, billing, lab, pharmacy, beds, ipd, emergency, inventory, reports, notifications) follow the same pattern. The full map is in [features.md](features.md#module-map).
 
 ### Module boundaries
 
@@ -70,6 +72,17 @@ Responses:
 4. **Lockout**: 5 wrong passwords lock the account for 15 minutes. A per-IP limit also applies to the login endpoint.
 5. **Temporary passwords**: new accounts and admin resets must change the password before anything else works (`PASSWORD_CHANGE_REQUIRED`).
 6. **Inactivity**: the web app logs out after the hospital's idle limit (Hospital profile, default 15 minutes), with a one-minute warning. Activity in any tab counts.
+7. **Sessions**: each login on a device is a session (one refresh token family). The access token carries its session id, and the API refuses it as soon as the session ends. That happens at logout, "log out other devices" (My account), an admin's "log out" or "log out everywhere", a password change or reset, or deactivation.
+
+## User management
+
+- **Users** (`/settings/users`) are login accounts. **Staff** (`/staff`) are the people who work at the hospital. A staff member can have one login, and a login belongs to one staff member at most.
+- **Creating a login:** for staff, use **Create login** on their staff profile; it creates the account and links it in one step, with the name and phone from the profile. People who are not on the staff list (for example IT support) are added under Users.
+- **Temporary passwords** can be typed by the admin or generated (`Kx7m-Pq4t-Rz9w`). A generated one is shown once and never stored in clear. Either way, the user must choose their own at first login.
+- **The user page** (`/settings/users/[id]`) shows the account, its linked staff profile, the devices it is logged in on, and its recent audit activity. Actions: edit, reset password, unlock, deactivate or reactivate, log out on one device or everywhere.
+- **When someone leaves**, mark them inactive on their staff profile and tick "also deactivate their login". They are logged out at once, and all their records and history are kept.
+- **My account** (`/account`) lets every user see their details, change their password and theme, and log out their other devices.
+- **Permissions:** `users.read`, `users.create`, `users.update` (details, role, unlock), `users.deactivate`, `users.reset_password`, `users.sessions.manage` (see and end other users' sessions; Admin only by default).
 
 ## Permissions
 
@@ -95,6 +108,17 @@ MRNs, bill numbers, receipt numbers and similar come from `settings_id_sequence`
 - Admins can change the prefix, digits and year, and move the next number up (to continue from an old system), never down.
 - Yearly numbering resets on 1 January in the hospital's time zone.
 
+## Patient records
+
+- **Registration** gives the next MRN and checks for possible duplicates first: same ID proof, same phone number (last 10 digits), or same name with a similar age. If any are found, the API answers `409 POSSIBLE_DUPLICATES` with the matches and the reasons. Staff open the existing record, or confirm and register again with `confirmNotDuplicate: true`.
+- **ID proof numbers** are encrypted, and only the last 4 characters are ever returned ([decision 0007](decisions/0007-sensitive-fields-and-patient-files.md)).
+- **Phone numbers** are Indian numbers stored as digits only (`src/common/phone.ts`). A typed leading 0 is kept, because `080…` may be a landline. Numbers are compared by their last 10 digits.
+- **Allergies** have three states, and the patient banner always shows one: listed allergies, "No known allergies" (checked, none found), or "Allergies not recorded" (never asked). It is never blank.
+- **Medical history** is saved as whole lists. Items left out are soft-deleted, so what was once recorded stays in the database.
+- **Vitals** are never deleted. A wrong reading is marked "entered in error" and hidden.
+- **Documents** are PDF, JPEG or PNG files, checked by content, kept in file storage and opened only through the API.
+- **Audit:** every view of a patient record or document is a `read` entry with `patient_id` set. Changes record before and after values, with ID numbers masked.
+
 ## Data conventions
 
 | Rule | Why |
@@ -103,6 +127,7 @@ MRNs, bill numbers, receipt numbers and similar come from `settings_id_sequence`
 | `hospital_id` and `branch_id` on business tables | Multi-branch later without migrating old data |
 | Table names prefixed by module (`settings_tax`) | Clear ownership |
 | Money in integer minor units (`price_minor` in paise) | No rounding errors |
+| Sensitive identifiers encrypted, with a blind index for exact lookups | ID numbers are useless if the database leaks |
 | Tax rates in basis points (1800 = 18%) | Same |
 | Times in UTC (`timestamptz`), shown in the hospital's time zone | One source of truth |
 | Deactivate rather than delete; soft delete (`deleted_at`) for clinical and financial records | Never lose patient or money history |

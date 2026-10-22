@@ -1,71 +1,91 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
 import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input } from "@/shared/components/field";
-import { applyApiErrors } from "@/shared/lib/forms";
+import { ApiError } from "@/shared/lib/api-client";
 import { useResetPassword } from "../hooks/use-auth";
 import { resetPasswordSchema } from "../schemas/auth-schemas";
 import type { User } from "../types";
+import { TemporaryPasswordNotice } from "./temporary-password-notice";
 
+// Reset to a temporary password: generated (default) or typed by the admin.
 export function ResetPasswordDialog({ user, onClose }: { user: User | null; onClose: () => void }) {
   const resetPassword = useResetPassword();
-  const [formError, setFormError] = useState<string | null>(null);
-  const {
-    register,
-    handleSubmit,
-    setError,
-    reset,
-    formState: { errors },
-  } = useForm<{ temporaryPassword: string }>({ resolver: zodResolver(resetPasswordSchema) });
+  const [ownPassword, setOwnPassword] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const [generated, setGenerated] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
 
   const close = () => {
-    reset();
-    setFormError(null);
+    setOwnPassword("");
+    setProblem(null);
+    setGenerated(null);
+    setDone(false);
+    resetPassword.reset();
     onClose();
   };
 
-  const onSubmit = handleSubmit(({ temporaryPassword }) => {
+  const submit = () => {
     if (!user) return;
+    const parsed = resetPasswordSchema.safeParse({ temporaryPassword: ownPassword });
+    if (!parsed.success) return setProblem(parsed.error.issues[0]?.message ?? "Check the password.");
+    setProblem(null);
     resetPassword.mutate(
-      { id: user.id, temporaryPassword },
-      { onSuccess: close, onError: (error) => setFormError(applyApiErrors(error, setError, ["temporaryPassword"])) },
+      { id: user.id, temporaryPassword: ownPassword || undefined },
+      {
+        onSuccess: (result) => {
+          setGenerated(result.temporaryPassword ?? null);
+          setDone(true);
+        },
+        onError: (error) => setProblem(error instanceof ApiError ? error.message : "Not reset. Try again."),
+      },
     );
-  });
+  };
+
+  if (user && done) {
+    return (
+      <Dialog open onClose={close} title="Password reset" footer={<Button onClick={close}>Done</Button>}>
+        {generated ? (
+          <TemporaryPasswordNotice userName={user.fullName} password={generated} />
+        ) : (
+          <Alert tone="success" title={`Password reset for ${user.fullName}`}>
+            Give them the password you typed. They must choose their own when they log in.
+          </Alert>
+        )}
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog
       open={user !== null}
       onClose={close}
       title={`Reset password for ${user?.fullName ?? ""}`}
-      description="They will be logged out everywhere and must choose a new password at next login. This also unlocks a locked account."
+      description="They are logged out everywhere, a locked account is unlocked, and they must choose a new password at next login."
       footer={
         <>
           <Button variant="secondary" onClick={close}>
             Cancel
           </Button>
-          <Button type="submit" form="reset-password-form" disabled={resetPassword.isPending}>
+          <Button onClick={submit} disabled={resetPassword.isPending}>
             {resetPassword.isPending ? "Resetting…" : "Reset password"}
           </Button>
         </>
       }
     >
-      <form id="reset-password-form" onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
-        {formError && <Alert tone="critical" title="Not reset">{formError}</Alert>}
+      <div className="flex flex-col gap-4">
+        {problem && <Alert tone="critical" title="Not reset">{problem}</Alert>}
         <Field
-          label="Temporary password"
+          label="Temporary password (optional)"
           htmlFor="resetTemporaryPassword"
-          required
-          hint="At least 10 characters, with a letter and a number. Give it to the user in person."
-          error={errors.temporaryPassword?.message}
+          hint="Leave empty to generate one. At least 10 characters, with a letter and a number."
         >
-          <Input id="resetTemporaryPassword" type="text" autoComplete="off" className="max-w-72" invalid={!!errors.temporaryPassword} {...register("temporaryPassword")} />
+          <Input id="resetTemporaryPassword" type="text" autoComplete="off" className="max-w-72 font-mono" value={ownPassword} onChange={(e) => setOwnPassword(e.target.value)} />
         </Field>
-      </form>
+      </div>
     </Dialog>
   );
 }

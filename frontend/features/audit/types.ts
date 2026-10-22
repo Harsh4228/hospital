@@ -38,6 +38,7 @@ export interface AuditQuery {
   pageSize: number;
   search?: string;
   action?: AuditAction;
+  userId?: string;
   from?: string;
   to?: string;
 }

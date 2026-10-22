@@ -8,7 +8,7 @@ import { settingsService } from '../settings/index.ts';
 import { authRepository as repo } from './auth.repository.ts';
 import type { ChangePasswordInput, LoginInput } from './auth.schemas.ts';
 import { hashPassword, verifyPassword } from './passwords.ts';
-import { forgetUser } from './session-cache.ts';
+import { forgetSessions, forgetUser } from './session-cache.ts';
 import { hashToken, newRefreshToken, signAccessToken } from './tokens.ts';
 
 // Two tabs refreshing at the same moment both send the same token. A token reused within this
@@ -30,7 +30,7 @@ async function issueTokens(ctx: RequestContext, userId: string, familyId: string
     { userId, familyId, tokenHash: hashToken(refreshToken), expiresAt: sessionExpiresAt, ip: ctx.ip, userAgent: ctx.userAgent },
     db,
   );
-  return { accessToken: signAccessToken(userId), refreshToken, sessionExpiresAt };
+  return { accessToken: signAccessToken(userId, familyId), refreshToken, sessionExpiresAt };
 }
 
 export const authService = {
@@ -89,6 +89,7 @@ export const authService = {
       if (Date.now() - stored.revokedAt.getTime() > REFRESH_REUSE_GRACE_MS) {
         // An old token came back: assume it was stolen and end the whole session.
         await repo.revokeFamily(stored.familyId);
+        forgetSessions();
         await auditService.record(ctx, {
           action: 'logout',
           entity: 'user',
@@ -103,6 +104,7 @@ export const authService = {
     const user = await repo.findUserWithHash(stored.userId);
     if (!user || !user.isActive) {
       await repo.revokeFamily(stored.familyId);
+      forgetSessions();
       throw sessionExpired();
     }
 
@@ -117,6 +119,7 @@ export const authService = {
     const stored = await repo.findRefreshToken(hashToken(refreshToken));
     if (!stored) return;
     await repo.revokeFamily(stored.familyId);
+    forgetSessions();
     const user = await repo.findUserWithHash(stored.userId);
     await auditService.record(ctx, {
       action: 'logout',
@@ -161,5 +164,27 @@ export const authService = {
       await auditService.record(ctx, { action: 'password_change', entity: 'user', entityId: user.id, summary: 'Changed own password' }, tx);
     });
     forgetUser(user.id);
+    forgetSessions();
+  },
+
+  // ---- The logged-in user's own sessions ----
+
+  async mySessions(ctx: AuthedContext) {
+    const sessions = await repo.listActiveSessions(ctx.user.id);
+    return { data: sessions.map((s) => ({ ...s, current: s.id === ctx.sessionId })) };
+  },
+
+  async endMySession(ctx: AuthedContext, sessionId: string) {
+    const ended = await repo.revokeSession(ctx.user.id, sessionId);
+    if (!ended) throw new AppError(404, 'NOT_FOUND', 'Session not found.');
+    forgetSessions();
+    await auditService.record(ctx, { action: 'logout', entity: 'user', entityId: ctx.user.id, summary: 'Ended one of own sessions' });
+  },
+
+  // "Log out other devices": every session except the one making this request.
+  async endMyOtherSessions(ctx: AuthedContext) {
+    await repo.revokeAllForUser(ctx.user.id, ctx.sessionId, prisma);
+    forgetSessions();
+    await auditService.record(ctx, { action: 'logout', entity: 'user', entityId: ctx.user.id, summary: 'Logged out own other devices' });
   },
 };

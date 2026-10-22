@@ -12,10 +12,10 @@ The API must be running (see [../backend/README.md](../backend/README.md)).
 
 ```bash
 npm install
-npm run dev     # http://localhost:3000
+npm run dev     # http://localhost:3100
 ```
 
-The app forwards every `/api/*` request to the API at `API_URL` (default `http://localhost:4000`). To change it, copy `.env.example` to `.env.local`.
+The app forwards every `/api/*` request to the API at `API_URL` (default `http://localhost:4100`). To change it, copy `.env.example` to `.env.local`.
 
 ## Scripts
 
@@ -36,12 +36,17 @@ frontend/
 │   ├── (auth)/                  /login, /change-password
 │   └── (dashboard)/             Staff screens: session check + StaffShell layout
 │       ├── page.tsx             Home
+│       ├── patients/            /patients, /patients/new, /patients/[id], /patients/[id]/card
+│       ├── staff/               /staff, /staff/[id]
+│       ├── account/             /account (My account)
 │       └── settings/...         Hospital profile, departments, services, taxes,
-│                                ID formats, users, roles, audit log
+│                                ID formats, users (+ /settings/users/[id]), roles, audit log
 ├── features/
 │   ├── auth/                    Login, session, idle logout, users, roles
 │   ├── settings/                Hospital profile and master data
-│   └── audit/                   Audit log viewer
+│   ├── audit/                   Audit log viewer
+│   ├── patients/                Search, registration, profile, vitals, documents, patient card
+│   └── staff/                   Staff list, profiles, fees, schedule, leave
 ├── shared/
 │   ├── components/              Design-system components and the staff layout
 │   ├── hooks/                   usePermission, useDebouncedValue
@@ -76,6 +81,9 @@ Using `patients` as the example:
 - **Forms**: errors appear under each field. `applyApiErrors` puts the API's field errors in the right place.
 - **Lists**: always server-paginated and searched (`Pagination`, `SearchInput`, `useDebouncedValue`).
 - **Cache Components** is on: do not read `window`, `localStorage` or search params during render. Use `useSyncExternalStore` or an effect.
+- **Patient screens**: start with `PatientBanner` (`shared/components/patient-banner.tsx`); it is sticky and always shows the allergy state.
+- **Pages that combine features** pass one feature's component into another's slot, as `app/(dashboard)/settings/users/[id]/page.tsx` does with `linkedStaff` and `activity`. Features never import each other's components to build a page.
+- **Dynamic routes** (`[id]`): read `params` in an async component inside `<Suspense>`, as in `app/(dashboard)/patients/[id]/page.tsx`.
 - **Writing**: plain words; buttons are a verb plus an object ("Add department"); errors say what to do next.
 
 ## Package versions

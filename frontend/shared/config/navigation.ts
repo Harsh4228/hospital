@@ -1,4 +1,18 @@
-import { Building2, Hash, Home, Layers, Percent, ReceiptText, ScrollText, ShieldCheck, Users, type LucideIcon } from "lucide-react";
+import {
+  Building2,
+  Hash,
+  Home,
+  Layers,
+  Percent,
+  ReceiptText,
+  ScrollText,
+  ShieldCheck,
+  Stethoscope,
+  UserPlus,
+  Users,
+  UsersRound,
+  type LucideIcon,
+} from "lucide-react";
 
 export interface NavItem {
   href: string;
@@ -18,11 +32,19 @@ export interface NavGroup {
 export const NAVIGATION: NavGroup[] = [
   {
     label: "Today",
-    items: [{ href: "/", label: "Home", icon: Home }],
+    items: [
+      { href: "/", label: "Home", icon: Home },
+      { href: "/patients/new", label: "Register patient", icon: UserPlus, permission: "patients.create" },
+    ],
+  },
+  {
+    label: "Clinical",
+    items: [{ href: "/patients", label: "Patients", icon: UsersRound, permission: "patients.read" }],
   },
   {
     label: "Admin",
     items: [
+      { href: "/staff", label: "Staff", icon: Stethoscope, permission: "staff.read" },
       { href: "/settings/hospital", label: "Hospital profile", icon: Building2 },
       { href: "/settings/departments", label: "Departments", icon: Layers, permission: "settings.read" },
       { href: "/settings/services", label: "Services and prices", icon: ReceiptText, permission: "settings.read" },

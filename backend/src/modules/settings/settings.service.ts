@@ -112,6 +112,19 @@ export const settingsService = {
     });
   },
 
+  // For other modules: a department of the user's branch, or null.
+  async getDepartment(ctx: AuthedContext, id: string) {
+    return repo.findDepartment(ctx.user.branchId, id);
+  },
+
+  // For other modules: department names by id, to show next to their own records.
+  async departmentNames(ctx: AuthedContext, ids: string[]) {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return new Map<string, string>();
+    const rows = await repo.findDepartmentsByIds(ctx.user.branchId, unique);
+    return new Map(rows.map((d) => [d.id, d.name]));
+  },
+
   // ---- Taxes ----
 
   async listTaxes(ctx: AuthedContext, query: ListTaxesQuery) {

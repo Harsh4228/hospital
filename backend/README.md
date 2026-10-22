@@ -2,7 +2,7 @@
 
 The Express API behind Hospita. It runs TypeScript directly on Node 24 ([why](../docs/decisions/0004-typescript-runs-natively-on-node.md)) and stores data in PostgreSQL through Prisma 7.
 
-- API contract: [`openapi.yaml`](openapi.yaml), browsable at http://localhost:4000/api/docs while the API runs
+- API contract: [`openapi.yaml`](openapi.yaml), browsable at http://localhost:4100/api/docs while the API runs
 - How it works: [../docs/architecture.md](../docs/architecture.md)
 - Rules for new code: [../CLAUDE.md](../CLAUDE.md)
 
@@ -13,16 +13,16 @@ npm install            # also generates the Prisma client
 cp .env.example .env   # fill in DATABASE_URL, JWT_ACCESS_SECRET, SEED_ADMIN_*
 npm run db:deploy      # apply migrations
 npm run db:seed        # first hospital, branch, roles, permissions, ID formats, Admin user
-npm run dev            # http://localhost:4000, restarts on changes
+npm run dev            # http://localhost:4100, restarts on changes
 ```
 
-Check it is up: http://localhost:4000/api/health returns `{"status":"ok","database":"ok"}`.
+Check it is up: http://localhost:4100/api/health returns `{"status":"ok","database":"ok"}`.
 
 ## Scripts
 
 | Script | What it does |
 | --- | --- |
-| `npm run dev` | Start with `node --watch` |
+| `npm run dev` | Start, and restart on any change in `src/`, `.env` or `openapi.yaml` |
 | `npm start` | Start for production |
 | `npm test` | Unit and API tests (Vitest + Supertest) |
 | `npm run typecheck` | `tsc`, types only |
@@ -40,15 +40,19 @@ All are checked at startup by `src/config/env.ts`; the API refuses to start if o
 | --- | --- | --- |
 | `DATABASE_URL` | (required) | PostgreSQL connection string |
 | `JWT_ACCESS_SECRET` | (required) | Signs access tokens. At least 32 random characters |
-| `PORT` | `4000` | HTTP port |
+| `PORT` | `4100` | HTTP port |
 | `NODE_ENV` | `development` | `development`, `test` or `production` |
 | `LOG_LEVEL` | `info` | Pino log level |
-| `CORS_ORIGIN` | `http://localhost:3000` | Origin allowed to call the API directly |
+| `CORS_ORIGIN` | `http://localhost:3100` | Origin allowed to call the API directly |
 | `ACCESS_TOKEN_TTL_MINUTES` | `15` | Access token lifetime |
 | `REFRESH_TOKEN_TTL_HOURS` | `12` | Longest a session can last |
 | `COOKIE_SECURE` | `false` | `true` in production (HTTPS only cookies) |
 | `LOGIN_MAX_FAILED_ATTEMPTS` | `5` | Wrong passwords before lockout |
 | `LOGIN_LOCK_MINUTES` | `15` | Lockout length |
+| `FIELD_ENCRYPTION_KEY` | (required) | 32 random bytes, base64. Encrypts patient ID numbers. Back it up |
+| `STORAGE_DRIVER` | `local` | Where uploaded files go. Only `local` for now |
+| `STORAGE_LOCAL_DIR` | `uploads` | Folder for uploaded files (git-ignored). Back it up with the database |
+| `UPLOAD_MAX_MB` | `10` | Largest upload allowed |
 | `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | | First Admin, used by `db:seed` only when no Admin exists |
 | `SEED_HOSPITAL_NAME`, `SEED_COUNTRY`, `SEED_TIMEZONE`, `SEED_CURRENCY` | | Placeholders for the first hospital profile |
 
@@ -70,17 +74,22 @@ backend/
     │   ├── error-handler.ts   Turns every error into { code, message, details }
     │   ├── pagination.ts      page / pageSize / search, and the list response shape
     │   ├── request-context.ts req.ctx: request id, IP, logged-in user
+    │   ├── field-encryption.ts Encrypt sensitive fields; blind index for lookups
+    │   ├── file-storage.ts    Where uploaded files are kept; file type check
+    │   ├── phone.ts           Indian phone numbers: validate and normalize
     │   └── logger.ts          Pino, with secrets redacted
     ├── audit/                 Audit log: auditService.record(), diffChanges(), GET /audit-logs
     ├── database/
-    │   ├── schema.prisma      The database schema
+    │   ├── schema/            The database schema, one .prisma file per module
     │   ├── migrations/        Committed SQL migrations
     │   ├── seed.ts            System data
     │   ├── client.ts          The Prisma client and the Db type
     │   └── generated/         Generated Prisma client (not committed)
     ├── modules/
     │   ├── auth/              Login, sessions, users, roles, permissions
-    │   └── settings/          Hospital profile, departments, taxes, services, ID formats
+    │   ├── settings/          Hospital profile, departments, taxes, services, ID formats
+    │   ├── patients/          Registration, search, medical history, vitals, documents, timeline
+    │   └── staff/             Staff profiles, consultation fees, weekly schedule, leave
     └── test/                  Test helpers
 ```
 
@@ -90,8 +99,8 @@ Using `patients` as the example:
 
 1. **Scope**: check [docs/features.md](../docs/features.md) for what is v1.
 2. **Contract**: add the endpoints and schemas to `openapi.yaml`.
-3. **Tables**: add models to `src/database/schema.prisma`, mapped to `patients_*` tables, with `hospitalId`, `branchId`, `createdBy`, `updatedBy`, timestamps and, for clinical records, `deletedAt`. Run `npm run db:migrate -- --name patients`.
-4. **Permissions**: add keys such as `patients.read` and `patients.create` to `src/modules/auth/permissions.ts` and to the default role bundles, then run `npm run db:seed`.
+3. **Tables**: add a `src/database/schema/<module>.prisma` file with models mapped to `<module>_*` tables, with `hospitalId`, `branchId`, `createdBy`, `updatedBy`, timestamps and, for clinical records, `deletedAt`. Run `npm run db:migrate -- --name patients`.
+4. **Permissions**: add keys such as `opd.read` to `src/modules/auth/permissions.ts` and to the default role bundles, then run `npm run db:seed`. Existing roles receive a new permission if their default bundle includes it; an admin's own changes to roles are left alone.
 5. **Module folder** `src/modules/patients/`:
    - `patients.schemas.ts`: Zod schemas for body, query and params
    - `patients.repository.ts`: Prisma queries only; every method takes an optional `db: Db`

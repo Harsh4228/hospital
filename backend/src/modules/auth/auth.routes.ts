@@ -21,6 +21,9 @@ r.post('/auth/refresh', 'public', c.refresh);
 r.post('/auth/logout', 'public', c.logout);
 r.get('/auth/me', 'session', c.me);
 r.post('/auth/change-password', 'session', c.changePassword);
+r.get('/auth/sessions', 'authenticated', c.mySessions);
+r.post('/auth/sessions/end-others', 'authenticated', c.endMyOtherSessions);
+r.delete('/auth/sessions/:sessionId', 'authenticated', c.endMySession);
 
 r.get('/users', { permission: 'users.read' }, c.listUsers);
 r.post('/users', { permission: 'users.create' }, c.createUser);
@@ -28,6 +31,10 @@ r.get('/users/:id', { permission: 'users.read' }, c.getUser);
 // Activation changes also need users.deactivate; the service checks that.
 r.patch('/users/:id', { anyPermission: ['users.update', 'users.deactivate'] }, c.updateUser);
 r.post('/users/:id/reset-password', { permission: 'users.reset_password' }, c.resetPassword);
+r.post('/users/:id/unlock', { permission: 'users.update' }, c.unlockUser);
+r.get('/users/:id/sessions', { permission: 'users.sessions.manage' }, c.listUserSessions);
+r.post('/users/:id/sessions/end-all', { permission: 'users.sessions.manage' }, c.endAllUserSessions);
+r.delete('/users/:id/sessions/:sessionId', { permission: 'users.sessions.manage' }, c.endUserSession);
 
 r.get('/roles', { permission: 'roles.read' }, c.listRoles);
 r.get('/permissions', { permission: 'roles.read' }, c.listPermissions);

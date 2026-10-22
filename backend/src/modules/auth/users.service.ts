@@ -6,7 +6,8 @@ import { prisma, type Db } from '../../database/client.ts';
 import { authRepository as repo, type UserRecord } from './auth.repository.ts';
 import type { CreateUserInput, ListUsersQuery, UpdateUserInput } from './auth.schemas.ts';
 import { hashPassword } from './passwords.ts';
-import { forgetUser } from './session-cache.ts';
+import { forgetSessions, forgetUser } from './session-cache.ts';
+import { generateTemporaryPassword } from './tokens.ts';
 
 const USER_FIELDS = ['email', 'fullName', 'phone', 'roleId', 'isActive'] as const;
 
@@ -30,6 +31,11 @@ async function assertNotLastAdmin(user: UserRecord, db: Db) {
   }
 }
 
+// Runs fn in the caller's transaction, or in a new one.
+function inTransaction<T>(db: Db | undefined, fn: (tx: Db) => Promise<T>): Promise<T> {
+  return db ? fn(db) : prisma.$transaction((tx) => fn(tx));
+}
+
 export const usersService = {
   async list(ctx: AuthedContext, query: ListUsersQuery) {
     const { rows, total } = await repo.listUsers(ctx.user.hospitalId, query);
@@ -40,11 +46,23 @@ export const usersService = {
     return userOrThrow(ctx, id);
   },
 
-  async create(ctx: AuthedContext, input: CreateUserInput) {
-    const passwordHash = await hashPassword(input.temporaryPassword);
-    return prisma.$transaction(async (tx) => {
+  // For other modules: who recorded something, by user id (created_by / updated_by).
+  async names(ctx: AuthedContext, ids: (string | null)[]) {
+    const unique = [...new Set(ids.filter((id): id is string => id !== null))];
+    if (unique.length === 0) return new Map<string, string>();
+    const rows = await repo.findUserNames(ctx.user.hospitalId, unique);
+    return new Map(rows.map((u) => [u.id, u.fullName]));
+  },
+
+  // Creates a login account. Without a temporary password one is generated; it is returned once
+  // and never stored in clear. Pass a transaction to create the account as part of a larger change
+  // (the staff module does, to create and link in one step).
+  async create(ctx: AuthedContext, input: CreateUserInput, db?: Db) {
+    const temporaryPassword = input.temporaryPassword ?? generateTemporaryPassword();
+    const passwordHash = await hashPassword(temporaryPassword);
+    const user = await inTransaction(db, async (tx) => {
       const role = await roleOrThrow(ctx, input.roleId, tx);
-      const user = await repo.createUser(
+      const created = await repo.createUser(
         {
           hospitalId: ctx.user.hospitalId,
           branchId: ctx.user.branchId,
@@ -59,9 +77,10 @@ export const usersService = {
         },
         tx,
       );
-      await auditService.record(ctx, { action: 'create', entity: 'user', entityId: user.id, summary: `Created user ${user.fullName} as ${role.name}` }, tx);
-      return user;
+      await auditService.record(ctx, { action: 'create', entity: 'user', entityId: created.id, summary: `Created login for ${created.fullName} as ${role.name}` }, tx);
+      return created;
     });
+    return { ...user, ...(input.temporaryPassword ? {} : { temporaryPassword }) };
   },
 
   async update(ctx: AuthedContext, id: string, input: UpdateUserInput) {
@@ -91,13 +110,15 @@ export const usersService = {
       return after;
     });
     forgetUser(id);
+    forgetSessions();
     return result;
   },
 
-  // Sets a temporary password the user must change at next login. Also unlocks the account
-  // and logs the user out everywhere.
-  async resetPassword(ctx: AuthedContext, id: string, temporaryPassword: string) {
-    const passwordHash = await hashPassword(temporaryPassword);
+  // Sets a temporary password the user must change at next login, unlocks the account and logs
+  // the user out everywhere. Without a password one is generated and returned once.
+  async resetPassword(ctx: AuthedContext, id: string, temporaryPassword?: string) {
+    const password = temporaryPassword ?? generateTemporaryPassword();
+    const passwordHash = await hashPassword(password);
     await prisma.$transaction(async (tx) => {
       const user = await userOrThrow(ctx, id, tx);
       await repo.updateUser(
@@ -109,5 +130,46 @@ export const usersService = {
       await auditService.record(ctx, { action: 'password_reset', entity: 'user', entityId: id, summary: `Reset password for ${user.fullName}` }, tx);
     });
     forgetUser(id);
+    forgetSessions();
+    return temporaryPassword ? {} : { temporaryPassword: password };
+  },
+
+  // Clears a lockout after too many wrong passwords, keeping the current password.
+  async unlock(ctx: AuthedContext, id: string) {
+    return prisma.$transaction(async (tx) => {
+      const user = await userOrThrow(ctx, id, tx);
+      const after = await repo.updateUser(id, { failedLoginCount: 0, lockedUntil: null, updatedBy: ctx.user.id }, tx);
+      await auditService.record(ctx, { action: 'update', entity: 'user', entityId: id, summary: `Unlocked ${user.fullName}`, changes: { lockedUntil: { from: user.lockedUntil?.toISOString() ?? null, to: null } } }, tx);
+      return after;
+    });
+  },
+
+  // ---- Sessions (where the user is logged in) ----
+
+  async listSessions(ctx: AuthedContext, id: string) {
+    await userOrThrow(ctx, id);
+    const sessions = await repo.listActiveSessions(id);
+    return { data: sessions.map((s) => ({ ...s, current: s.id === ctx.sessionId })) };
+  },
+
+  async endSession(ctx: AuthedContext, id: string, sessionId: string) {
+    const user = await userOrThrow(ctx, id);
+    const ended = await prisma.$transaction(async (tx) => {
+      const done = await repo.revokeSession(id, sessionId, tx);
+      if (done) await auditService.record(ctx, { action: 'logout', entity: 'user', entityId: id, summary: `Ended a session of ${user.fullName}` }, tx);
+      return done;
+    });
+    if (!ended) throw notFound('Session');
+    forgetSessions();
+  },
+
+  // Logs the user out on every device. Their password stays the same.
+  async endAllSessions(ctx: AuthedContext, id: string) {
+    const user = await userOrThrow(ctx, id);
+    await prisma.$transaction(async (tx) => {
+      await repo.revokeAllForUser(id, null, tx);
+      await auditService.record(ctx, { action: 'logout', entity: 'user', entityId: id, summary: `Logged ${user.fullName} out everywhere` }, tx);
+    });
+    forgetSessions();
   },
 };

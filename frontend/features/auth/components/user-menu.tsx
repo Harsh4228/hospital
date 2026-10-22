@@ -1,6 +1,6 @@
 "use client";
 
-import { KeyRound, LogOut, Moon, Sun } from "lucide-react";
+import { CircleUser, KeyRound, LogOut, Moon, Sun } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -66,6 +66,9 @@ export function UserMenu() {
             {theme === "dark" ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}
             {theme === "dark" ? "Day theme" : "Night-shift theme"}
           </button>
+          <Link href="/account" role="menuitem" className={itemClass} onClick={() => setOpen(false)}>
+            <CircleUser size={18} aria-hidden /> My account
+          </Link>
           <Link href="/change-password" role="menuitem" className={itemClass} onClick={() => setOpen(false)}>
             <KeyRound size={18} aria-hidden /> Change password
           </Link>

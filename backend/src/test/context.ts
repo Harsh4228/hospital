@@ -9,6 +9,7 @@ export function makeCtx(permissions: string[] = [], overrides: Partial<AuthedCon
     requestId: 'test-request',
     ip: '127.0.0.1',
     userAgent: 'vitest',
+    sessionId: null,
     user: {
       id: ADMIN_ID,
       name: 'Test Admin',

@@ -1,0 +1,107 @@
+"use client";
+
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { patientsApi } from "../api/patients-api";
+import type { DocumentKind } from "../types";
+import type { MedicalHistoryValues, PatientDetailsValues, VitalsValues } from "../schemas/patient-schemas";
+
+export const patientKeys = {
+  all: ["patients"] as const,
+  search: (query: { page: number; pageSize: number; search?: string }) => ["patients", "search", query] as const,
+  detail: (id: string) => ["patients", id] as const,
+  vitals: (id: string, page: number) => ["patients", id, "vitals", page] as const,
+  allVitals: (id: string) => ["patients", id, "vitals"] as const,
+  documents: (id: string) => ["patients", id, "documents"] as const,
+  timeline: (id: string) => ["patients", id, "timeline"] as const,
+};
+
+export function usePatientSearch(query: { page: number; pageSize: number; search?: string }) {
+  return useQuery({ queryKey: patientKeys.search(query), queryFn: () => patientsApi.search(query), placeholderData: keepPreviousData });
+}
+
+export function usePatient(id: string) {
+  return useQuery({ queryKey: patientKeys.detail(id), queryFn: () => patientsApi.get(id) });
+}
+
+export function useRegisterPatient() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: patientsApi.register,
+    onSuccess: (patient) => {
+      queryClient.setQueryData(patientKeys.detail(patient.id), patient);
+      queryClient.invalidateQueries({ queryKey: ["patients", "search"] });
+    },
+  });
+}
+
+export function useUpdatePatient(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Partial<PatientDetailsValues>) => patientsApi.update(id, body),
+    onSuccess: (patient) => {
+      queryClient.setQueryData(patientKeys.detail(id), patient);
+      queryClient.invalidateQueries({ queryKey: ["patients", "search"] });
+    },
+  });
+}
+
+export function useUpdateMedicalHistory(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: MedicalHistoryValues) => patientsApi.updateMedicalHistory(id, body),
+    onSuccess: (patient) => queryClient.setQueryData(patientKeys.detail(id), patient),
+  });
+}
+
+export function useTimeline(id: string) {
+  return useQuery({ queryKey: patientKeys.timeline(id), queryFn: () => patientsApi.timeline(id) });
+}
+
+export function useVitals(id: string, page: number) {
+  return useQuery({ queryKey: patientKeys.vitals(id, page), queryFn: () => patientsApi.listVitals(id, { page, pageSize: 20 }), placeholderData: keepPreviousData });
+}
+
+function useInvalidatePatientRecords(id: string) {
+  const queryClient = useQueryClient();
+  return () => {
+    queryClient.invalidateQueries({ queryKey: patientKeys.allVitals(id) });
+    queryClient.invalidateQueries({ queryKey: patientKeys.detail(id) });
+    queryClient.invalidateQueries({ queryKey: patientKeys.timeline(id) });
+  };
+}
+
+export function useRecordVitals(id: string) {
+  const invalidate = useInvalidatePatientRecords(id);
+  return useMutation({ mutationFn: (body: VitalsValues) => patientsApi.recordVitals(id, body), onSuccess: invalidate });
+}
+
+export function useMarkVitalsEnteredInError(id: string) {
+  const invalidate = useInvalidatePatientRecords(id);
+  return useMutation({ mutationFn: (vitalsId: string) => patientsApi.markVitalsEnteredInError(id, vitalsId), onSuccess: invalidate });
+}
+
+export function useDocuments(id: string) {
+  return useQuery({ queryKey: patientKeys.documents(id), queryFn: () => patientsApi.listDocuments(id) });
+}
+
+export function useUploadDocument(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { kind: DocumentKind; title: string; file: File }) => patientsApi.uploadDocument(id, input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: patientKeys.documents(id) });
+      queryClient.invalidateQueries({ queryKey: patientKeys.timeline(id) });
+    },
+  });
+}
+
+export function useRemoveDocument(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (documentId: string) => patientsApi.removeDocument(id, documentId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: patientKeys.documents(id) });
+      queryClient.invalidateQueries({ queryKey: patientKeys.timeline(id) });
+    },
+  });
+}

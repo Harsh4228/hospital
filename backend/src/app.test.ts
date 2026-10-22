@@ -5,7 +5,13 @@ import { makeCtx } from './test/context.ts';
 import { mockDbModule } from './test/mock-db.ts';
 
 vi.mock('./database/client.ts', () => mockDbModule());
-vi.mock('./modules/auth/session-cache.ts', () => ({ loadSessionUser: vi.fn(), forgetUser: vi.fn(), forgetAllUsers: vi.fn() }));
+vi.mock('./modules/auth/session-cache.ts', () => ({
+  loadSessionUser: vi.fn(),
+  isSessionActive: vi.fn(async (sid: string) => sid !== 'ended-session'),
+  forgetUser: vi.fn(),
+  forgetAllUsers: vi.fn(),
+  forgetSessions: vi.fn(),
+}));
 vi.mock('./modules/settings/settings.service.ts', () => ({
   settingsService: { listTaxes: vi.fn(async () => ({ data: [] })), createTax: vi.fn() },
 }));
@@ -15,7 +21,7 @@ const { loadSessionUser } = await import('./modules/auth/session-cache.ts');
 const { signAccessToken } = await import('./modules/auth/tokens.ts');
 
 const app = createApp();
-const token = signAccessToken('u1');
+const token = signAccessToken('u1', 'live-session');
 
 function loginAs(permissions: string[], overrides = {}) {
   vi.mocked(loadSessionUser).mockResolvedValue(makeCtx(permissions, overrides).user);
@@ -57,6 +63,13 @@ describe('access control', () => {
     const res = await request(app).get('/api/v1/settings/taxes').set('Authorization', `Bearer ${token}`);
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('PASSWORD_CHANGE_REQUIRED');
+  });
+
+  it('refuses an access token whose session was ended', async () => {
+    loginAs(['settings.read']);
+    const ended = signAccessToken('u1', 'ended-session');
+    const res = await request(app).get('/api/v1/settings/taxes').set('Authorization', `Bearer ${ended}`);
+    expect(res.status).toBe(401);
   });
 
   it('reads the access token from the cookie too', async () => {

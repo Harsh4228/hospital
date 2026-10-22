@@ -12,7 +12,7 @@ It is built in phases. Each phase ends with something staff can use. See [Build 
 | API (`backend/`) | Express 5 on Node 24 (TypeScript runs natively, no build step), Zod validation |
 | Database | PostgreSQL, through Prisma 7 with versioned migrations |
 | Auth | JWT access token + rotating refresh token, in httpOnly cookies for the web app |
-| Contract | `backend/openapi.yaml`, browsable at http://localhost:4000/api/docs |
+| Contract | `backend/openapi.yaml`, browsable at http://localhost:4100/api/docs |
 
 The two apps share no code. They agree only on the HTTP API in `openapi.yaml`, and each validates its own data. Read [docs/architecture.md](docs/architecture.md) for how the pieces fit, and [docs/decisions/](docs/decisions/) for why.
 
@@ -27,7 +27,7 @@ hospital/
 │       ├── audit/      Audit log
 │       ├── common/     Router, validation, errors, pagination
 │       ├── config/     Environment variables, checked at startup
-│       └── database/   Prisma schema, migrations, seed
+│       └── database/   Prisma schema (one file per module), migrations, seed
 ├── frontend/           Next.js web app (see frontend/README.md)
 │   ├── app/            Routes only
 │   ├── features/       One folder per hospital module
@@ -57,7 +57,7 @@ npm install                # also generates the Prisma client
 cp .env.example .env       # then edit .env (see below)
 npm run db:deploy          # creates the tables
 npm run db:seed            # hospital, roles, permissions, ID formats, first Admin
-npm run dev                # http://localhost:4000
+npm run dev                # http://localhost:4100
 ```
 
 In `backend/.env` set at least:
@@ -65,17 +65,21 @@ In `backend/.env` set at least:
 - `DATABASE_URL`: your Postgres connection, e.g. `postgresql://postgres:<password>@localhost:5432/hospita`
 - `JWT_ACCESS_SECRET`: a long random string. Generate one with
   `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`
+- `FIELD_ENCRYPTION_KEY`: encrypts patient ID numbers. Generate one with
+  `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`, and back it up: without it, stored ID numbers cannot be read
 - `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`: the first Admin login (password: 10+ characters, with a letter and a number)
+
+The API runs on port **4100** and the web app on **3100**, so they do not clash with other projects on the common 3000 and 4000. To change them, set `PORT` in `backend/.env` and `API_URL` in `frontend/.env.local`.
 
 ### 3. Web app
 
 ```bash
 cd frontend
 npm install
-npm run dev                # http://localhost:3000
+npm run dev                # http://localhost:3100
 ```
 
-Open http://localhost:3000 and log in with the seeded Admin. You will be asked to change the password first. Then fill in **Hospital profile**, **Departments**, **Services and prices**, **Taxes** and **Users** under Admin in the sidebar.
+Open http://localhost:3100 and log in with the seeded Admin. You will be asked to change the password first. Then fill in **Hospital profile**, **Departments**, **Services and prices**, **Taxes** and **Users** under Admin in the sidebar.
 
 ## Everyday commands
 
@@ -98,15 +102,16 @@ The order comes from [docs/features.md](docs/features.md#build-order).
 
 | Phase | Scope | Status |
 | --- | --- | --- |
-| 1. Foundation | Login, roles and permissions, hospital settings, master data, audit log | Built; not yet run against a real database |
-| 2. Patients and staff | Registration and search, medical history, vitals, documents, staff profiles, doctor schedules | Next |
-| 3. OPD flow | Appointments and queue, consultation, e-prescription, OPD billing | |
+| 1. Foundation | Login, roles and permissions, hospital settings, master data, audit log | Done |
+| 2. Patients and staff | Registration and search, medical history, vitals, documents, patient card, staff profiles, fees, doctor schedules and leave | Done |
+| + User management | Logins created from staff profiles, user pages, sessions and "log out everywhere", unlock, generated temporary passwords, My account | Done |
+| 3. OPD flow | Appointments and queue, consultation, e-prescription, OPD billing | Next |
 | 4. Lab and pharmacy | Test orders and reports, medicine stock and dispensing | |
 | 5. IPD flow | Bed board, admission, rounds, nursing, discharge, final bill | |
 | 6. Store and reports | Inventory, daily reports, collections, occupancy | |
 | 7. Later additions | Insurance, OT and ICU, patient portal, HR, integrations, multi-branch | |
 
-Still open from Phase 1: print templates, logo upload, daily backups, background jobs (Redis), end-to-end browser tests.
+Still open: print templates, logo upload, daily backups, background jobs (Redis), end-to-end browser tests, merging duplicate patients (Later in the feature list).
 
 ## Open questions
 

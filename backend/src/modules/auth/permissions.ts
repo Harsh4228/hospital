@@ -1,17 +1,33 @@
 // The permission catalog. Each module adds its permissions here as it is built.
-// The seed syncs this list into auth_permission and gives the default roles their bundles.
+// The seed syncs this list into auth_permission and gives the default roles their bundles;
+// a permission new to the catalog is also granted to existing roles whose bundle includes it.
 export const PERMISSIONS = {
   'users.read': { module: 'auth', description: 'View staff login accounts' },
   'users.create': { module: 'auth', description: 'Create staff login accounts' },
   'users.update': { module: 'auth', description: 'Edit staff login accounts and change their role' },
   'users.deactivate': { module: 'auth', description: 'Deactivate and reactivate staff login accounts' },
-  'users.reset_password': { module: 'auth', description: "Set a temporary password for another user" },
+  'users.reset_password': { module: 'auth', description: 'Set a temporary password for another user' },
+  'users.sessions.manage': { module: 'auth', description: 'See where users are logged in and log them out' },
   'roles.read': { module: 'auth', description: 'View roles and their permissions' },
+
   'roles.update': { module: 'auth', description: 'Change which permissions a role has' },
   'settings.read': { module: 'settings', description: 'View master data: departments, services, taxes, ID formats' },
   'settings.hospital.update': { module: 'settings', description: 'Edit the hospital profile' },
   'settings.masters.manage': { module: 'settings', description: 'Create and edit departments, services, taxes and ID formats' },
+
   'audit.read': { module: 'audit', description: 'View the audit log' },
+
+  'patients.read': { module: 'patients', description: 'Search and view patient records, vitals and documents' },
+  'patients.create': { module: 'patients', description: 'Register new patients' },
+  'patients.update': { module: 'patients', description: 'Edit patient details: name, contact, address, ID proof' },
+  'patients.history.update': { module: 'patients', description: 'Record allergies, blood group, chronic conditions and past surgeries' },
+  'patients.vitals.record': { module: 'patients', description: 'Record vitals and mark a reading as entered in error' },
+  'patients.documents.upload': { module: 'patients', description: 'Upload patient documents' },
+  'patients.documents.delete': { module: 'patients', description: 'Remove patient documents uploaded by mistake' },
+  
+  'staff.read': { module: 'staff', description: 'View staff profiles, consultation fees and schedules' },
+  'staff.manage': { module: 'staff', description: 'Add and edit staff profiles and consultation fees' },
+  'staff.schedules.manage': { module: 'staff', description: 'Set doctor working hours, slots and leave' },
 } as const satisfies Record<string, { module: string; description: string }>;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -31,12 +47,32 @@ export const DEFAULT_ROLES: ReadonlyArray<{
   permissions: readonly Permission[];
 }> = [
   { key: 'admin', name: 'Admin', description: 'Full access, including users, roles and settings.', isSystem: true, permissions: ALL_PERMISSIONS },
-  { key: 'doctor', name: 'Doctor', description: 'Consultations, prescriptions, orders, rounds.', permissions: ['settings.read'] },
-  { key: 'nurse', name: 'Nurse', description: 'Vitals, nursing notes, medication charts.', permissions: ['settings.read'] },
-  { key: 'front_desk', name: 'Front desk', description: 'Registration, appointments, admissions.', permissions: ['settings.read'] },
-  { key: 'billing', name: 'Billing', description: 'Bills, payments, deposits, refunds.', permissions: ['settings.read'] },
-  { key: 'pharmacist', name: 'Pharmacist', description: 'Medicine stock, dispensing, counter sales.', permissions: ['settings.read'] },
-  { key: 'lab', name: 'Lab', description: 'Samples, results, reports.', permissions: ['settings.read'] },
+  {
+    key: 'doctor',
+    name: 'Doctor',
+    description: 'Consultations, prescriptions, orders, rounds.',
+    permissions: ['settings.read', 'patients.read', 'patients.history.update', 'patients.vitals.record', 'patients.documents.upload', 'staff.read'],
+  },
+  {
+    key: 'nurse',
+    name: 'Nurse',
+    description: 'Vitals, nursing notes, medication charts.',
+    permissions: ['settings.read', 'patients.read', 'patients.history.update', 'patients.vitals.record', 'staff.read'],
+  },
+  {
+    key: 'front_desk',
+    name: 'Front desk',
+    description: 'Registration, appointments, admissions.',
+    permissions: ['settings.read', 'patients.read', 'patients.create', 'patients.update', 'patients.documents.upload', 'staff.read'],
+  },
+  { key: 'billing', name: 'Billing', description: 'Bills, payments, deposits, refunds.', permissions: ['settings.read', 'patients.read', 'staff.read'] },
+  { key: 'pharmacist', name: 'Pharmacist', description: 'Medicine stock, dispensing, counter sales.', permissions: ['settings.read', 'patients.read'] },
+  { key: 'lab', name: 'Lab', description: 'Samples, results, reports.', permissions: ['settings.read', 'patients.read'] },
   { key: 'store', name: 'Store', description: 'Central store stock, indents, purchases.', permissions: ['settings.read'] },
-  { key: 'management', name: 'Management', description: 'Reports, dashboards and the audit log.', permissions: ['settings.read', 'users.read', 'roles.read', 'audit.read'] },
+  {
+    key: 'management',
+    name: 'Management',
+    description: 'Reports, dashboards and the audit log.',
+    permissions: ['settings.read', 'users.read', 'roles.read', 'audit.read', 'staff.read'],
+  },
 ];

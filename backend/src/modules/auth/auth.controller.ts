@@ -7,7 +7,9 @@ import {
   listUsersQuery,
   loginBody,
   resetPasswordBody,
+  sessionParams,
   updateRolePermissionsBody,
+  userSessionParams,
   updateUserBody,
 } from './auth.schemas.ts';
 import { authService } from './auth.service.ts';
@@ -72,8 +74,42 @@ export const authController = {
     res.json({ data: await usersService.update(authed(req.ctx), req.valid.params.id, req.valid.body) });
   }),
 
+  // Returns { temporaryPassword } only when the API generated it.
   resetPassword: validate({ params: idParams, body: resetPasswordBody }, async (req, res) => {
-    await usersService.resetPassword(authed(req.ctx), req.valid.params.id, req.valid.body.temporaryPassword);
+    res.json({ data: await usersService.resetPassword(authed(req.ctx), req.valid.params.id, req.valid.body.temporaryPassword) });
+  }),
+
+  unlockUser: validate({ params: idParams }, async (req, res) => {
+    res.json({ data: await usersService.unlock(authed(req.ctx), req.valid.params.id) });
+  }),
+
+  listUserSessions: validate({ params: idParams }, async (req, res) => {
+    res.json(await usersService.listSessions(authed(req.ctx), req.valid.params.id));
+  }),
+
+  endUserSession: validate({ params: userSessionParams }, async (req, res) => {
+    await usersService.endSession(authed(req.ctx), req.valid.params.id, req.valid.params.sessionId);
+    res.status(204).end();
+  }),
+
+  endAllUserSessions: validate({ params: idParams }, async (req, res) => {
+    await usersService.endAllSessions(authed(req.ctx), req.valid.params.id);
+    res.status(204).end();
+  }),
+
+  // ---- Own sessions ----
+
+  mySessions: validate({}, async (req, res) => {
+    res.json(await authService.mySessions(authed(req.ctx)));
+  }),
+
+  endMySession: validate({ params: sessionParams }, async (req, res) => {
+    await authService.endMySession(authed(req.ctx), req.valid.params.sessionId);
+    res.status(204).end();
+  }),
+
+  endMyOtherSessions: validate({}, async (req, res) => {
+    await authService.endMyOtherSessions(authed(req.ctx));
     res.status(204).end();
   }),
 

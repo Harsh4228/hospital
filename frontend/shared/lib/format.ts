@@ -43,3 +43,67 @@ export function initials(name: string) {
     .map((part) => part[0]!.toUpperCase())
     .join("");
 }
+
+// Age from a date of birth ("YYYY-MM-DD"): "42 y", "8 mo" under 2 years, "12 d" under a month.
+export function formatAge(dateOfBirth: string, today = new Date()) {
+  const dob = new Date(`${dateOfBirth}T00:00:00`);
+  let months = (today.getFullYear() - dob.getFullYear()) * 12 + (today.getMonth() - dob.getMonth());
+  if (today.getDate() < dob.getDate()) months -= 1;
+  if (months >= 24) return `${Math.floor(months / 12)} y`;
+  if (months >= 1) return `${months} mo`;
+  const days = Math.max(0, Math.floor((today.getTime() - dob.getTime()) / 86_400_000));
+  return `${days} d`;
+}
+
+// "9876543210" -> "98765 43210"; landlines and others are left as stored.
+export function formatPhone(phone: string | null | undefined) {
+  if (!phone) return "—";
+  return /^[6-9]\d{9}$/.test(phone) ? `${phone.slice(0, 5)} ${phone.slice(5)}` : phone;
+}
+
+export function formatFileSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+// "YYYY-MM-DD" in the given time zone (the hospital's), for date inputs and comparisons.
+export function todayIn(timeZone: string) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+
+// A date-only value ("YYYY-MM-DD") shown as "14 Mar 1984", without time zone shifts.
+export function formatDay(day: string | null | undefined) {
+  if (!day) return "—";
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
+}
+
+// "Chrome on Windows" from a browser's user-agent string, for session lists.
+export function describeDevice(userAgent: string | null | undefined) {
+  if (!userAgent) return "Unknown device";
+  const ua = userAgent;
+  const browser = /Edg\//.test(ua)
+    ? "Edge"
+    : /OPR\//.test(ua)
+      ? "Opera"
+      : /Firefox\//.test(ua)
+        ? "Firefox"
+        : /Chrome\//.test(ua)
+          ? "Chrome"
+          : /Safari\//.test(ua)
+            ? "Safari"
+            : null;
+  const os = /Android/.test(ua)
+    ? "Android"
+    : /iPhone|iPad/.test(ua)
+      ? "iPhone / iPad"
+      : /Windows/.test(ua)
+        ? "Windows"
+        : /Mac OS X/.test(ua)
+          ? "Mac"
+          : /Linux/.test(ua)
+            ? "Linux"
+            : null;
+  if (browser && os) return `${browser} on ${os}`;
+  return browser ?? os ?? ua.slice(0, 40);
+}

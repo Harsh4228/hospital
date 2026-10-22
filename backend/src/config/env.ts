@@ -9,11 +9,11 @@ const booleanString = z
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().positive().default(4000),
+  PORT: z.coerce.number().int().positive().default(4100),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   DATABASE_URL: z.string().url(),
   // Origin of the web app, for CORS. The web app normally calls the API through its own /api proxy.
-  CORS_ORIGIN: z.string().default('http://localhost:3000'),
+  CORS_ORIGIN: z.string().default('http://localhost:3100'),
   JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
   ACCESS_TOKEN_TTL_MINUTES: z.coerce.number().int().positive().default(15),
   // Absolute session length; staff log in again after this, whatever their activity.
@@ -21,6 +21,15 @@ const envSchema = z.object({
   COOKIE_SECURE: booleanString.default(false),
   LOGIN_MAX_FAILED_ATTEMPTS: z.coerce.number().int().positive().default(5),
   LOGIN_LOCK_MINUTES: z.coerce.number().int().positive().default(15),
+  // 32 random bytes, base64. Encrypts sensitive fields (patient ID numbers) in the database.
+  // Losing it makes those fields unreadable; changing it needs a re-encryption step.
+  FIELD_ENCRYPTION_KEY: z
+    .string()
+    .refine((value) => Buffer.from(value, 'base64').length === 32, 'FIELD_ENCRYPTION_KEY must be 32 bytes, base64-encoded'),
+  // Where uploaded files (patient documents) are kept. Only 'local' exists for now; S3/R2 later.
+  STORAGE_DRIVER: z.enum(['local']).default('local'),
+  STORAGE_LOCAL_DIR: z.string().default('uploads'),
+  UPLOAD_MAX_MB: z.coerce.number().positive().max(50).default(10),
 });
 
 export type Env = z.infer<typeof envSchema>;

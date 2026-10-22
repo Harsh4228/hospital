@@ -36,7 +36,9 @@ async function seedHospital() {
   return { hospital, branch };
 }
 
-async function seedPermissions() {
+// Returns the permissions that were not in the database before this run.
+async function seedPermissions(): Promise<Set<string>> {
+  const before = new Set((await prisma.permission.findMany({ select: { key: true } })).map((p) => p.key));
   for (const [key, { module, description }] of Object.entries(PERMISSIONS)) {
     await prisma.permission.upsert({ where: { key }, create: { key, module, description }, update: { module, description } });
   }
@@ -47,9 +49,12 @@ async function seedPermissions() {
     await prisma.permission.deleteMany({ where: { key: { in: keys } } });
     console.log(`Removed permissions no longer in the catalog: ${keys.join(', ')}`);
   }
+  const added = new Set(ALL_PERMISSIONS.filter((key) => !before.has(key)));
+  if (added.size > 0 && before.size > 0) console.log(`New permissions: ${[...added].join(', ')}`);
+  return added;
 }
 
-async function seedRoles(hospitalId: string) {
+async function seedRoles(hospitalId: string, newPermissions: Set<string>) {
   for (const role of DEFAULT_ROLES) {
     const existing = await prisma.role.findUnique({ where: { hospitalId_key: { hospitalId, key: role.key } } });
     if (!existing) {
@@ -64,12 +69,16 @@ async function seedRoles(hospitalId: string) {
         },
       });
       console.log(`Created role ${role.name}`);
-    } else if (existing.isSystem) {
-      // System roles always have every permission, including ones added since the last seed.
-      await prisma.rolePermission.createMany({
-        data: role.permissions.map((permissionKey) => ({ roleId: existing.id, permissionKey })),
+    } else {
+      // System roles always get every permission. Other roles get only permissions that are new
+      // to the catalog and in their default bundle, so an admin's own edits are never undone.
+      const grant = existing.isSystem ? role.permissions : role.permissions.filter((key) => newPermissions.has(key));
+      if (grant.length === 0) continue;
+      const { count } = await prisma.rolePermission.createMany({
+        data: grant.map((permissionKey) => ({ roleId: existing.id, permissionKey })),
         skipDuplicates: true,
       });
+      if (count > 0) console.log(`Gave ${role.name} ${count} new permission(s)`);
     }
   }
 }
@@ -113,8 +122,8 @@ async function seedAdmin(hospitalId: string, branchId: string) {
 
 async function main() {
   const { hospital, branch } = await seedHospital();
-  await seedPermissions();
-  await seedRoles(hospital.id);
+  const newPermissions = await seedPermissions();
+  await seedRoles(hospital.id, newPermissions);
   await seedIdSequences(hospital.id, branch.id);
   await seedAdmin(hospital.id, branch.id);
   console.log('Seed complete.');

@@ -18,6 +18,7 @@ vi.mock('./auth.repository.ts', () => ({
     revokeAllForUser: vi.fn(),
   },
 }));
+vi.mock('./session-cache.ts', () => ({ forgetUser: vi.fn(), forgetSessions: vi.fn() }));
 vi.mock('./passwords.ts', () => ({
   verifyPassword: vi.fn(),
   hashPassword: vi.fn(async () => 'new-hash'),
@@ -28,7 +29,7 @@ const { authRepository: repo } = await import('./auth.repository.ts');
 const { verifyPassword } = await import('./passwords.ts');
 const { auditService } = await import('../../audit/index.ts');
 
-const ctx = { requestId: 'r1', ip: '127.0.0.1', userAgent: 'vitest', user: null };
+const ctx = { requestId: 'r1', ip: '127.0.0.1', userAgent: 'vitest', user: null, sessionId: null };
 
 function user(overrides: Record<string, unknown> = {}) {
   return {

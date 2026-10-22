@@ -45,6 +45,10 @@ export const settingsRepository = {
     return { rows, total };
   },
 
+  async findDepartmentsByIds(branchId: string, ids: string[]) {
+    return prisma.department.findMany({ where: { branchId, id: { in: ids } }, select: { id: true, name: true, isActive: true } });
+  },
+
   async findDepartment(branchId: string, id: string, db: Db = prisma) {
     return db.department.findFirst({ where: { id, branchId } });
   },

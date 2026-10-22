@@ -1,0 +1,28 @@
+import multer from 'multer';
+import { env } from '../../config/env.ts';
+import { createRouter } from '../../common/router.ts';
+import { patientsController as c } from './patients.controller.ts';
+
+const r = createRouter();
+const read = { permission: 'patients.read' } as const;
+
+// Documents are held in memory only long enough to check their type and store them.
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: env.UPLOAD_MAX_MB * 1024 * 1024, files: 1 } });
+
+r.get('/patients', read, c.search);
+r.post('/patients', { permission: 'patients.create' }, c.register);
+r.get('/patients/:id', read, c.get);
+r.patch('/patients/:id', { permission: 'patients.update' }, c.update);
+r.put('/patients/:id/medical-history', { permission: 'patients.history.update' }, c.updateMedicalHistory);
+r.get('/patients/:id/timeline', read, c.timeline);
+
+r.get('/patients/:id/vitals', read, c.listVitals);
+r.post('/patients/:id/vitals', { permission: 'patients.vitals.record' }, c.recordVitals);
+r.post('/patients/:id/vitals/:vitalsId/entered-in-error', { permission: 'patients.vitals.record' }, c.markVitalsEnteredInError);
+
+r.get('/patients/:id/documents', read, c.listDocuments);
+r.post('/patients/:id/documents', { permission: 'patients.documents.upload' }, upload.single('file'), c.uploadDocument);
+r.get('/patients/:id/documents/:documentId/file', read, c.openDocument);
+r.delete('/patients/:id/documents/:documentId', { permission: 'patients.documents.delete' }, c.removeDocument);
+
+export const patientsRoutes = r.router;

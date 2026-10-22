@@ -1,0 +1,204 @@
+// patients: the patient record and everything recorded against it
+// Owned by the patients module. Only its repository queries these tables.
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+
+  @@map("patients_gender")
+}
+
+enum BloodGroup {
+  A_POS
+  A_NEG
+  B_POS
+  B_NEG
+  AB_POS
+  AB_NEG
+  O_POS
+  O_NEG
+
+  @@map("patients_blood_group")
+}
+
+enum IdProofType {
+  AADHAAR
+  PAN
+  VOTER_ID
+  PASSPORT
+  DRIVING_LICENCE
+  ABHA
+  OTHER
+
+  @@map("patients_id_proof_type")
+}
+
+model Patient {
+  id                       String       @id @default(uuid(7)) @db.Uuid
+  hospitalId               String       @map("hospital_id") @db.Uuid
+  branchId                 String       @map("branch_id") @db.Uuid
+  mrn                      String
+  firstName                String       @map("first_name")
+  lastName                 String?      @map("last_name")
+  // First + last name, kept for search and display.
+  fullName                 String       @map("full_name")
+  gender                   Gender
+  dateOfBirth              DateTime     @map("date_of_birth") @db.Date
+  // True when only the age was known; the date is then estimated from it.
+  dobIsEstimated           Boolean      @default(false) @map("dob_is_estimated")
+  phone                    String
+  alternatePhone           String?      @map("alternate_phone")
+  email                    String?
+  addressLine1             String?      @map("address_line1")
+  addressLine2             String?      @map("address_line2")
+  city                     String?
+  state                    String?
+  postalCode               String?      @map("postal_code")
+  idProofType              IdProofType? @map("id_proof_type")
+  // AES-256-GCM ciphertext of the ID number. Never returned by the API.
+  idProofNumberEncrypted   String?      @map("id_proof_number_encrypted")
+  idProofLast4             String?      @map("id_proof_last4")
+  // Keyed hash of type + number, to find duplicates without decrypting.
+  idProofHash              String?      @map("id_proof_hash")
+  emergencyContactName     String?      @map("emergency_contact_name")
+  emergencyContactRelation String?      @map("emergency_contact_relation")
+  emergencyContactPhone    String?      @map("emergency_contact_phone")
+  bloodGroup               BloodGroup?  @map("blood_group")
+  // True only when someone checked and found no allergies. False with no allergy rows means
+  // allergies have not been recorded yet.
+  noKnownAllergies         Boolean      @default(false) @map("no_known_allergies")
+  createdAt                DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy                String?      @map("created_by") @db.Uuid
+  updatedBy                String?      @map("updated_by") @db.Uuid
+  deletedAt                DateTime?    @map("deleted_at") @db.Timestamptz(3)
+
+  allergies    PatientAllergy[]
+  historyItems PatientHistoryItem[]
+  vitals       PatientVitals[]
+  documents    PatientDocument[]
+
+  @@unique([hospitalId, mrn])
+  @@index([hospitalId, phone])
+  @@index([hospitalId, idProofHash])
+  @@index([fullName(ops: raw("gin_trgm_ops"))], type: Gin, map: "patients_patient_full_name_trgm_idx")
+  @@map("patients_patient")
+}
+
+enum AllergySeverity {
+  MILD
+  MODERATE
+  SEVERE
+
+  @@map("patients_allergy_severity")
+}
+
+model PatientAllergy {
+  id         String          @id @default(uuid(7)) @db.Uuid
+  hospitalId String          @map("hospital_id") @db.Uuid
+  branchId   String          @map("branch_id") @db.Uuid
+  patientId  String          @map("patient_id") @db.Uuid
+  allergen   String
+  reaction   String?
+  severity   AllergySeverity
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy  String?         @map("created_by") @db.Uuid
+  updatedBy  String?         @map("updated_by") @db.Uuid
+  deletedAt  DateTime?       @map("deleted_at") @db.Timestamptz(3)
+
+  patient Patient @relation(fields: [patientId], references: [id])
+
+  @@index([patientId])
+  @@map("patients_allergy")
+}
+
+enum HistoryItemKind {
+  CHRONIC_CONDITION
+  PAST_SURGERY
+
+  @@map("patients_history_item_kind")
+}
+
+model PatientHistoryItem {
+  id          String          @id @default(uuid(7)) @db.Uuid
+  hospitalId  String          @map("hospital_id") @db.Uuid
+  branchId    String          @map("branch_id") @db.Uuid
+  patientId   String          @map("patient_id") @db.Uuid
+  kind        HistoryItemKind
+  description String
+  year        Int?
+  notes       String?
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy   String?         @map("created_by") @db.Uuid
+  updatedBy   String?         @map("updated_by") @db.Uuid
+  deletedAt   DateTime?       @map("deleted_at") @db.Timestamptz(3)
+
+  patient Patient @relation(fields: [patientId], references: [id])
+
+  @@index([patientId])
+  @@map("patients_history_item")
+}
+
+model PatientVitals {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  hospitalId      String    @map("hospital_id") @db.Uuid
+  branchId        String    @map("branch_id") @db.Uuid
+  patientId       String    @map("patient_id") @db.Uuid
+  recordedAt      DateTime  @map("recorded_at") @db.Timestamptz(3)
+  systolic        Int?
+  diastolic       Int?
+  pulse           Int?
+  respiratoryRate Int?      @map("respiratory_rate")
+  temperatureC    Decimal?  @map("temperature_c") @db.Decimal(4, 1)
+  spo2            Int?
+  weightKg        Decimal?  @map("weight_kg") @db.Decimal(5, 2)
+  heightCm        Decimal?  @map("height_cm") @db.Decimal(5, 1)
+  notes           String?
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy       String?   @map("created_by") @db.Uuid
+  updatedBy       String?   @map("updated_by") @db.Uuid
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  patient Patient @relation(fields: [patientId], references: [id])
+
+  @@index([patientId, recordedAt])
+  @@map("patients_vitals")
+}
+
+enum DocumentKind {
+  PREVIOUS_REPORT
+  SCAN
+  CONSENT_FORM
+  ID_PROOF
+  OTHER
+
+  @@map("patients_document_kind")
+}
+
+model PatientDocument {
+  id         String       @id @default(uuid(7)) @db.Uuid
+  hospitalId String       @map("hospital_id") @db.Uuid
+  branchId   String       @map("branch_id") @db.Uuid
+  patientId  String       @map("patient_id") @db.Uuid
+  kind       DocumentKind
+  title      String
+  fileName   String       @map("file_name")
+  mimeType   String       @map("mime_type")
+  sizeBytes  Int          @map("size_bytes")
+  // Where the file lives in file storage (local folder now, S3/R2 later).
+  storageKey String       @map("storage_key")
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy  String?      @map("created_by") @db.Uuid
+  updatedBy  String?      @map("updated_by") @db.Uuid
+  deletedAt  DateTime?    @map("deleted_at") @db.Timestamptz(3)
+
+  patient Patient @relation(fields: [patientId], references: [id])
+
+  @@index([patientId])
+  @@map("patients_document")
+}

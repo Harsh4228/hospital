@@ -18,6 +18,8 @@ export interface RequestContext {
   ip: string | null;
   userAgent: string | null;
   user: AuthUser | null;
+  // The login session (refresh token family) the access token belongs to.
+  sessionId: string | null;
 }
 
 // Passed to services for any action taken by a logged-in user.
@@ -46,6 +48,7 @@ export function requestContext(req: Request, res: Response, next: NextFunction) 
     ip: req.ip ?? null,
     userAgent: req.header('user-agent')?.slice(0, 512) ?? null,
     user: null,
+    sessionId: null,
   };
   next();
 }

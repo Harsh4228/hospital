@@ -24,6 +24,7 @@ Docs: `README.md` (setup, build status), `docs/architecture.md` (how it works), 
 - UI: Tailwind CSS with the design tokens in `app/globals.css` (`bg-surface`, `text-ink-muted`, `border-border-strong`...). Reuse `shared/components` (Button, Field, DataTable, Dialog, StatusPill, Alert, PageHeader, Pagination, StaffShell); no raw hex colors. shadcn/ui is not installed.
 - Talk to the API only through `shared/lib/api-client.ts` (`apiRequest`), from a feature's `api/` file. The browser calls this app's `/api/*`, which `next.config.ts` forwards to the backend, so auth cookies stay same-origin.
 - Page-level permission gate: wrap the page in `<RequirePermission permission="...">`. Add new sidebar links to `shared/config/navigation.ts` with their permission.
+- A page that needs several features composes them through props/slots (see `app/(dashboard)/settings/users/[id]/page.tsx`); features import each other only through `index.ts`, and never in a cycle.
 - `shared/` never imports from `features/` (lint enforced). Session info for shared code comes from `shared/lib/session-context.tsx`.
 - Cache Components is on: keep client-only reads (`window`, `localStorage`, search params) out of render; use `useSyncExternalStore` or effects.
 - Hide UI by permission with `usePermission(...)`; the API still enforces it.
@@ -47,6 +48,11 @@ Source of truth: https://claude.ai/artifact/6mmfQuzqXHvreG2QAyEyFt. A copy lives
 - Controllers wrap handlers in `validate({ body, query, params }, handler)` and read `req.valid`; services take `authed(req.ctx)` as the first argument.
 - Repositories take an optional `db: Db` so services can run them in `prisma.$transaction`. Changes are audited with `auditService.record(ctx, {...}, tx)` inside the same transaction; use `diffChanges` for updates.
 - Human-readable IDs (MRN, bill no.) come from `settingsService.nextId(ctx, key, tx)`, inside the saving transaction.
+- Schema: one file per module in `src/database/schema/<module>.prisma`. Cross-module references are plain UUID columns, never Prisma relations.
+- Reuse `src/common/`: `phone.ts` (Indian numbers; compare by last 10 digits), `field-encryption.ts` (encrypt sensitive values; `blindIndex` for exact lookups; never return or audit the clear value), `file-storage.ts` (store files by key; check type by content).
+- Other modules' data: `usersService.get/names` (auth), `settingsService.getDepartment/departmentNames/getHospitalSummary` (settings), `patientsService` (patients), `staffService` (staff).
+- Clinical records are never deleted: soft-delete, or mark "entered in error". Every read of a patient record is audited with `patientId`.
+- Ending sessions: after revoking refresh tokens, call `forgetSessions()` (auth `session-cache.ts`) so the access tokens stop working at once.
 - Layers: routes/controller -> service -> repository -> Prisma. Never skip a layer.
 - Controllers: HTTP only. Input validated by the `validate` middleware with the module's Zod schemas, permission checked by middleware, then one service call. No business logic.
 - Services: all business rules (e.g. "cannot discharge with unpaid bill"). Money and stock changes run in a transaction.
@@ -69,8 +75,8 @@ Source of truth: https://claude.ai/artifact/6mmfQuzqXHvreG2QAyEyFt. A copy lives
 - Structured logs with a request ID; a health-check endpoint.
 
 ## Commands
-- Backend (`backend/`): `npm run dev`, `npm test`, `npm run typecheck`, `npm run db:migrate` (new migration), `npm run db:deploy` (apply), `npm run db:seed`. API docs at http://localhost:4000/api/docs.
-- Frontend (`frontend/`): `npm run dev` (http://localhost:3000), `npm run lint`, `npx tsc --noEmit`, `npx next build`.
+- Backend (`backend/`): `npm run dev`, `npm test`, `npm run typecheck`, `npm run db:migrate` (new migration), `npm run db:deploy` (apply), `npm run db:seed`. API docs at http://localhost:4100/api/docs.
+- Frontend (`frontend/`): `npm run dev` (http://localhost:3100), `npm run lint`, `npx tsc --noEmit`, `npx next build`.
 
 ## Testing
 - Backend: Vitest + Supertest. Every service gets unit tests.

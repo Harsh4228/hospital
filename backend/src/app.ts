@@ -14,6 +14,8 @@ import { env } from './config/env.ts';
 import { prisma } from './database/client.ts';
 import { authenticate } from './modules/auth/index.ts';
 import { authRoutes } from './modules/auth/auth.routes.ts';
+import { patientsRoutes } from './modules/patients/patients.routes.ts';
+import { staffRoutes } from './modules/staff/staff.routes.ts';
 import { settingsRoutes } from './modules/settings/settings.routes.ts';
 
 const openApiPath = new URL('../openapi.yaml', import.meta.url);
@@ -52,6 +54,8 @@ export function createApp(): Express {
   v1.use(authRoutes);
   v1.use(settingsRoutes);
   v1.use(auditRoutes);
+  v1.use(patientsRoutes);
+  v1.use(staffRoutes);
   app.use('/api/v1', v1);
 
   app.use(notFoundHandler);

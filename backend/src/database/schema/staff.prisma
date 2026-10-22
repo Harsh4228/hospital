@@ -1,0 +1,119 @@
+// staff: doctors, nurses and other staff, their consultation fees and schedules
+// Owned by the staff module. Only its repository queries these tables.
+
+enum StaffType {
+  DOCTOR
+  NURSE
+  TECHNICIAN
+  PHARMACIST
+  ADMINISTRATIVE
+  OTHER
+
+  @@map("staff_type")
+}
+
+model StaffMember {
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  hospitalId         String    @map("hospital_id") @db.Uuid
+  branchId           String    @map("branch_id") @db.Uuid
+  // Employee number, if the hospital uses one.
+  staffCode          String?   @map("staff_code")
+  fullName           String    @map("full_name")
+  staffType          StaffType @map("staff_type")
+  designation        String?
+  // settings_department (owned by settings)
+  departmentId       String?   @map("department_id") @db.Uuid
+  specialty          String?
+  qualifications     String?
+  // Medical or nursing council registration number.
+  registrationNumber String?   @map("registration_number")
+  phone              String?
+  email              String?
+  // auth_user (owned by auth): the login account, if this person uses Hospita.
+  userId             String?   @unique @map("user_id") @db.Uuid
+  joinedOn           DateTime? @map("joined_on") @db.Date
+  isActive           Boolean   @default(true) @map("is_active")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy          String?   @map("created_by") @db.Uuid
+  updatedBy          String?   @map("updated_by") @db.Uuid
+
+  fees      StaffConsultationFee[]
+  schedules StaffSchedule[]
+  leaves    StaffLeave[]
+
+  @@unique([hospitalId, staffCode])
+  @@index([hospitalId, staffType])
+  @@map("staff_member")
+}
+
+enum VisitType {
+  NEW
+  FOLLOW_UP
+
+  @@map("staff_visit_type")
+}
+
+model StaffConsultationFee {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  hospitalId String    @map("hospital_id") @db.Uuid
+  branchId   String    @map("branch_id") @db.Uuid
+  staffId    String    @map("staff_id") @db.Uuid
+  visitType  VisitType @map("visit_type")
+  // Paise.
+  feeMinor   Int       @map("fee_minor")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy  String?   @map("created_by") @db.Uuid
+  updatedBy  String?   @map("updated_by") @db.Uuid
+
+  staff StaffMember @relation(fields: [staffId], references: [id])
+
+  @@unique([staffId, visitType])
+  @@map("staff_consultation_fee")
+}
+
+// One working session on a weekday, e.g. Monday 09:00-13:00 in 15-minute slots.
+model StaffSchedule {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  hospitalId  String   @map("hospital_id") @db.Uuid
+  branchId    String   @map("branch_id") @db.Uuid
+  staffId     String   @map("staff_id") @db.Uuid
+  // 0 = Sunday ... 6 = Saturday
+  dayOfWeek   Int      @map("day_of_week")
+  // Minutes after midnight, hospital local time.
+  startMinute Int      @map("start_minute")
+  endMinute   Int      @map("end_minute")
+  slotMinutes Int      @map("slot_minutes")
+  room        String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy   String?  @map("created_by") @db.Uuid
+  updatedBy   String?  @map("updated_by") @db.Uuid
+
+  staff StaffMember @relation(fields: [staffId], references: [id])
+
+  @@index([staffId, dayOfWeek])
+  @@map("staff_schedule")
+}
+
+model StaffLeave {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  hospitalId String    @map("hospital_id") @db.Uuid
+  branchId   String    @map("branch_id") @db.Uuid
+  staffId    String    @map("staff_id") @db.Uuid
+  startDate  DateTime  @map("start_date") @db.Date
+  endDate    DateTime  @map("end_date") @db.Date
+  reason     String?
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy  String?   @map("created_by") @db.Uuid
+  updatedBy  String?   @map("updated_by") @db.Uuid
+  // Cancelled leave keeps its row, for the record.
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  staff StaffMember @relation(fields: [staffId], references: [id])
+
+  @@index([staffId, startDate])
+  @@map("staff_leave")
+}

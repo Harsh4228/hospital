@@ -1,0 +1,200 @@
+import { z } from 'zod';
+import { paginationQuery } from '../../common/pagination.ts';
+import { optionalPhoneSchema, phoneSchema } from '../../common/phone.ts';
+import { ID_PROOF_TYPES, idProofProblem } from './id-proof.ts';
+
+export const GENDERS = ['MALE', 'FEMALE', 'OTHER'] as const;
+export const BLOOD_GROUPS = ['A_POS', 'A_NEG', 'B_POS', 'B_NEG', 'AB_POS', 'AB_NEG', 'O_POS', 'O_NEG'] as const;
+export const ALLERGY_SEVERITIES = ['MILD', 'MODERATE', 'SEVERE'] as const;
+export const DOCUMENT_KINDS = ['PREVIOUS_REPORT', 'SCAN', 'CONSENT_FORM', 'ID_PROOF', 'OTHER'] as const;
+
+const text = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullish()
+    .transform((value) => value || null);
+
+// "YYYY-MM-DD", a real date, not in the future, not before 1900.
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use the format YYYY-MM-DD')
+  .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().startsWith(value), 'Enter a real date')
+  .refine((value) => value >= '1900-01-01', 'Date is too far in the past')
+  .refine((value) => new Date(`${value}T00:00:00Z`) <= new Date(), 'Date cannot be in the future');
+
+const idProof = z
+  .object({ type: z.enum(ID_PROOF_TYPES), number: z.string().trim().min(1).max(40) })
+  .superRefine((value, ctx) => {
+    const problem = idProofProblem(value.type, value.number);
+    if (problem) ctx.addIssue({ code: 'custom', path: ['number'], message: problem });
+  });
+
+const emergencyContact = z.object({
+  name: z.string().trim().min(1).max(120),
+  relation: text(40),
+  phone: phoneSchema,
+});
+
+const demographics = {
+  firstName: z.string().trim().min(1, 'Enter the first name').max(60),
+  lastName: text(60),
+  gender: z.enum(GENDERS),
+  phone: phoneSchema,
+  alternatePhone: optionalPhoneSchema,
+  email: z
+    .email()
+    .max(160)
+    .nullish()
+    .transform((value) => value || null),
+  addressLine1: text(160),
+  addressLine2: text(160),
+  city: text(80),
+  state: text(80),
+  postalCode: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'PIN code is 6 digits')
+    .nullish()
+    .or(z.literal(''))
+    .transform((value) => value || null),
+  idProof: idProof.nullish().transform((value) => value ?? null),
+  emergencyContact: emergencyContact.nullish().transform((value) => value ?? null),
+};
+
+// Either the date of birth, or the age in years when the date is not known.
+const birth = {
+  dateOfBirth: isoDate.optional(),
+  ageYears: z.number().int().min(0).max(130).optional(),
+};
+
+export const registerPatientBody = z
+  .object({
+    ...demographics,
+    ...birth,
+    // Set after staff have seen the possible duplicates and confirmed this is a new patient.
+    confirmNotDuplicate: z.boolean().default(false),
+  })
+  .refine((v) => (v.dateOfBirth === undefined) !== (v.ageYears === undefined), {
+    message: 'Give either the date of birth or the age',
+    path: ['dateOfBirth'],
+  });
+
+export const updatePatientBody = z
+  .object({
+    firstName: demographics.firstName.optional(),
+    lastName: demographics.lastName.optional(),
+    gender: demographics.gender.optional(),
+    phone: demographics.phone.optional(),
+    alternatePhone: demographics.alternatePhone.optional(),
+    email: demographics.email.optional(),
+    addressLine1: demographics.addressLine1.optional(),
+    addressLine2: demographics.addressLine2.optional(),
+    city: demographics.city.optional(),
+    state: demographics.state.optional(),
+    postalCode: demographics.postalCode.optional(),
+    idProof: demographics.idProof.optional(),
+    emergencyContact: demographics.emergencyContact.optional(),
+    ...birth,
+  })
+  .refine((v) => v.dateOfBirth === undefined || v.ageYears === undefined, {
+    message: 'Give either the date of birth or the age, not both',
+    path: ['dateOfBirth'],
+  });
+
+export type RegisterPatientInput = z.infer<typeof registerPatientBody>;
+export type UpdatePatientInput = z.infer<typeof updatePatientBody>;
+
+export const searchPatientsQuery = paginationQuery;
+export type SearchPatientsQuery = z.infer<typeof searchPatientsQuery>;
+
+export const patientParams = z.object({ id: z.uuid('Invalid patient id') });
+
+// ---- Medical history -------------------------------------------------------
+
+const historyEntry = z.object({
+  id: z.uuid().optional(),
+  description: z.string().trim().min(1).max(200),
+  year: z.number().int().min(1900).max(new Date().getFullYear()).nullish().transform((v) => v ?? null),
+  notes: text(500),
+});
+
+export const medicalHistoryBody = z
+  .object({
+    bloodGroup: z.enum(BLOOD_GROUPS).nullable(),
+    noKnownAllergies: z.boolean(),
+    allergies: z
+      .array(
+        z.object({
+          id: z.uuid().optional(),
+          allergen: z.string().trim().min(1, 'Enter what the patient is allergic to').max(120),
+          reaction: text(200),
+          severity: z.enum(ALLERGY_SEVERITIES),
+        }),
+      )
+      .max(50),
+    conditions: z.array(historyEntry).max(50),
+    surgeries: z.array(historyEntry).max(50),
+  })
+  .refine((v) => !(v.noKnownAllergies && v.allergies.length > 0), {
+    message: 'Remove the allergies, or untick "No known allergies"',
+    path: ['noKnownAllergies'],
+  });
+
+export type MedicalHistoryInput = z.infer<typeof medicalHistoryBody>;
+
+// ---- Vitals ----------------------------------------------------------------
+
+const measure = (min: number, max: number, label: string) =>
+  z
+    .number()
+    .min(min, `${label} must be at least ${min}`)
+    .max(max, `${label} must be at most ${max}`)
+    .nullish()
+    .transform((v) => v ?? null);
+
+export const recordVitalsBody = z
+  .object({
+    recordedAt: z.coerce
+      .date()
+      .refine((d) => d.getTime() <= Date.now() + 5 * 60_000, 'Time cannot be in the future')
+      .optional(),
+    systolic: measure(40, 300, 'Systolic BP').pipe(z.number().int().nullable()),
+    diastolic: measure(20, 200, 'Diastolic BP').pipe(z.number().int().nullable()),
+    pulse: measure(20, 250, 'Pulse').pipe(z.number().int().nullable()),
+    respiratoryRate: measure(4, 80, 'Respiratory rate').pipe(z.number().int().nullable()),
+    temperatureC: measure(30, 45, 'Temperature'),
+    spo2: measure(50, 100, 'SpO2').pipe(z.number().int().nullable()),
+    weightKg: measure(0.3, 400, 'Weight'),
+    heightCm: measure(20, 250, 'Height'),
+    notes: text(500),
+  })
+  .refine((v) => (v.systolic === null) === (v.diastolic === null), {
+    message: 'Enter both systolic and diastolic BP',
+    path: ['systolic'],
+  })
+  .refine((v) => v.systolic === null || v.diastolic === null || v.diastolic < v.systolic, {
+    message: 'Diastolic must be lower than systolic',
+    path: ['diastolic'],
+  })
+  .refine(
+    (v) => [v.systolic, v.pulse, v.respiratoryRate, v.temperatureC, v.spo2, v.weightKg, v.heightCm].some((x) => x !== null),
+    { message: 'Enter at least one reading', path: ['pulse'] },
+  );
+
+export type RecordVitalsInput = z.infer<typeof recordVitalsBody>;
+
+export const vitalsParams = z.object({ id: z.uuid(), vitalsId: z.uuid() });
+export const listVitalsQuery = paginationQuery.pick({ page: true, pageSize: true });
+
+// ---- Documents -------------------------------------------------------------
+
+export const uploadDocumentBody = z.object({
+  kind: z.enum(DOCUMENT_KINDS),
+  title: z.string().trim().min(1, 'Enter a title').max(160),
+});
+
+export type UploadDocumentInput = z.infer<typeof uploadDocumentBody>;
+
+export const documentParams = z.object({ id: z.uuid(), documentId: z.uuid() });

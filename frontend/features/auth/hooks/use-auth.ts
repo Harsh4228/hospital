@@ -9,6 +9,9 @@ export const authKeys = {
   me: ["auth", "me"] as const,
   users: (query: UsersQuery) => ["auth", "users", query] as const,
   allUsers: ["auth", "users"] as const,
+  user: (id: string) => ["auth", "users", "detail", id] as const,
+  userSessions: (id: string) => ["auth", "users", "sessions", id] as const,
+  mySessions: ["auth", "my-sessions"] as const,
   roles: ["auth", "roles"] as const,
   permissions: ["auth", "permissions"] as const,
 };
@@ -42,8 +45,8 @@ export function useChangePassword() {
   });
 }
 
-export function useUsers(query: UsersQuery) {
-  return useQuery({ queryKey: authKeys.users(query), queryFn: () => authApi.listUsers(query), placeholderData: keepPreviousData });
+export function useUsers(query: UsersQuery, enabled = true) {
+  return useQuery({ queryKey: authKeys.users(query), queryFn: () => authApi.listUsers(query), placeholderData: keepPreviousData, enabled });
 }
 
 export function useCreateUser() {
@@ -68,9 +71,55 @@ export function useUpdateUser() {
 export function useResetPassword() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, temporaryPassword }: { id: string; temporaryPassword: string }) => authApi.resetPassword(id, temporaryPassword),
+    mutationFn: ({ id, temporaryPassword }: { id: string; temporaryPassword?: string }) => authApi.resetPassword(id, temporaryPassword),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: authKeys.allUsers }),
   });
+}
+
+export function useUser(id: string) {
+  return useQuery({ queryKey: authKeys.user(id), queryFn: () => authApi.getUser(id) });
+}
+
+export function useUnlockUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: authApi.unlockUser,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: authKeys.allUsers }),
+  });
+}
+
+export function useUserSessions(id: string, enabled = true) {
+  return useQuery({ queryKey: authKeys.userSessions(id), queryFn: () => authApi.userSessions(id), enabled });
+}
+
+export function useEndUserSession(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (sessionId: string) => authApi.endUserSession(id, sessionId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: authKeys.userSessions(id) }),
+  });
+}
+
+export function useEndAllUserSessions(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => authApi.endAllUserSessions(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: authKeys.userSessions(id) }),
+  });
+}
+
+export function useMySessions() {
+  return useQuery({ queryKey: authKeys.mySessions, queryFn: authApi.mySessions });
+}
+
+export function useEndMySession() {
+  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: authApi.endMySession, onSuccess: () => queryClient.invalidateQueries({ queryKey: authKeys.mySessions }) });
+}
+
+export function useEndMyOtherSessions() {
+  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: authApi.endMyOtherSessions, onSuccess: () => queryClient.invalidateQueries({ queryKey: authKeys.mySessions }) });
 }
 
 export function useRoles(enabled = true) {

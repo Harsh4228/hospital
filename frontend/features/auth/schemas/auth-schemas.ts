@@ -29,13 +29,14 @@ export const createUserSchema = z.object({
     .max(20)
     .transform((value) => value || null),
   roleId: z.string().min(1, "Choose a role"),
-  temporaryPassword: newPassword,
+  // Empty: the API generates one and shows it once.
+  temporaryPassword: newPassword.or(z.literal("")).transform((value) => value || undefined),
 });
 
 // Editing reuses the create form; the temporary password is ignored there.
 export const editUserSchema = createUserSchema.extend({ temporaryPassword: z.string() });
 
-export const resetPasswordSchema = z.object({ temporaryPassword: newPassword });
+export const resetPasswordSchema = z.object({ temporaryPassword: newPassword.or(z.literal("")) });
 
 export type LoginValues = z.infer<typeof loginSchema>;
 export type ChangePasswordValues = z.infer<typeof changePasswordSchema>;

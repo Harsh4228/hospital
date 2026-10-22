@@ -68,15 +68,27 @@ function buildUrl(path: string, query?: Query) {
 }
 
 async function send(path: string, { method = "GET", query, body }: RequestOptions) {
+  // FormData (file uploads) sets its own multipart Content-Type.
+  const isForm = body instanceof FormData;
   return fetch(buildUrl(path, query), {
     method,
     credentials: "same-origin",
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: body === undefined || isForm ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
   });
 }
 
 const AUTH_PATHS_WITHOUT_REFRESH = ["/auth/login", "/auth/refresh", "/auth/logout"];
+
+// Links that the browser opens directly (a document in a new tab) cannot refresh an expired
+// session themselves, so refresh it first if needed.
+export async function ensureSession() {
+  await apiRequest("/auth/me");
+}
+
+export function apiUrl(path: string) {
+  return `${API_BASE}${path}`;
+}
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   let res = await send(path, options);

@@ -10,13 +10,15 @@ vi.mock('./auth.repository.ts', () => ({
     findRole: vi.fn(),
     createUser: vi.fn(),
     updateUser: vi.fn(),
+    revokeSession: vi.fn(),
     countActiveUsersWithRole: vi.fn(),
     revokeAllForUser: vi.fn(),
   },
 }));
-vi.mock('./passwords.ts', () => ({ hashPassword: vi.fn(async () => 'hash') }));
+vi.mock('./passwords.ts', async () => ({ ...(await vi.importActual<object>('./passwords.ts')), hashPassword: vi.fn(async () => 'hash') }));
 
 const { usersService } = await import('./users.service.ts');
+const { passwordPolicy } = await import('./passwords.ts');
 const { authRepository: repo } = await import('./auth.repository.ts');
 
 const ADMIN_ROLE = { id: 'role-admin', isSystem: true, name: 'Admin', permissions: [] };
@@ -70,6 +72,39 @@ describe('usersService.update', () => {
   });
 });
 
+describe('usersService.resetPassword', () => {
+  it('generates a temporary password that meets the policy and returns it once', async () => {
+    vi.mocked(repo.findUser).mockResolvedValue(userRecord() as never);
+    const result = await usersService.resetPassword(makeCtx(['users.reset_password']), 'u2');
+    expect(passwordPolicy.safeParse(result.temporaryPassword).success).toBe(true);
+    expect(vi.mocked(repo.updateUser).mock.calls[0]![1]).toMatchObject({ mustChangePassword: true, lockedUntil: null });
+    expect(repo.revokeAllForUser).toHaveBeenCalledWith('u2', null, expect.anything());
+  });
+
+  it('does not echo a password the admin chose', async () => {
+    vi.mocked(repo.findUser).mockResolvedValue(userRecord() as never);
+    expect(await usersService.resetPassword(makeCtx(['users.reset_password']), 'u2', 'Chosen12345')).toEqual({});
+  });
+});
+
+describe('usersService.unlock', () => {
+  it('clears the lockout and keeps the password', async () => {
+    vi.mocked(repo.findUser).mockResolvedValue(userRecord({ lockedUntil: new Date(Date.now() + 60_000) }) as never);
+    await usersService.unlock(makeCtx(['users.update']), 'u2');
+    const data = vi.mocked(repo.updateUser).mock.calls[0]![1];
+    expect(data).toMatchObject({ failedLoginCount: 0, lockedUntil: null });
+    expect(data).not.toHaveProperty('passwordHash');
+  });
+});
+
+describe('usersService.endSession', () => {
+  it("says so when the session is not this user's", async () => {
+    vi.mocked(repo.findUser).mockResolvedValue(userRecord() as never);
+    vi.mocked(repo.revokeSession).mockResolvedValue(false);
+    await expect(usersService.endSession(makeCtx(['users.sessions.manage']), 'u2', 'other')).rejects.toMatchObject({ status: 404 });
+  });
+});
+
 describe('usersService.create', () => {
   it('creates the account with a temporary password that must be changed', async () => {
     vi.mocked(repo.createUser).mockImplementation(async (data) => ({ id: 'new', ...data }) as never);
@@ -83,5 +118,11 @@ describe('usersService.create', () => {
     });
 
     expect(vi.mocked(repo.createUser).mock.calls[0]![0]).toMatchObject({ passwordHash: 'hash', mustChangePassword: true, hospitalId: HOSPITAL_ID });
+  });
+
+  it('generates and returns a temporary password when none is given', async () => {
+    vi.mocked(repo.createUser).mockImplementation(async (data) => ({ id: 'new', ...data }) as never);
+    const user = await usersService.create(makeCtx(['users.create']), { email: 'x@hospita.local', fullName: 'X', phone: null, roleId: NURSE_ROLE.id });
+    expect(user.temporaryPassword).toMatch(/^[A-Za-z0-9]{4}-[A-Za-z0-9]{4}-[A-Za-z0-9]{4}$/);
   });
 });

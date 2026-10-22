@@ -14,11 +14,30 @@ const userSelect = {
   mustChangePassword: true,
   lastLoginAt: true,
   lockedUntil: true,
+  failedLoginCount: true,
+  passwordChangedAt: true,
   createdAt: true,
   updatedAt: true,
   roleId: true,
   role: { select: { id: true, key: true, name: true } },
 } satisfies Prisma.UserSelect;
+
+// The account states the users list can filter on.
+function statusWhere(status: ListUsersQuery['status']): Prisma.UserWhereInput {
+  const now = new Date();
+  switch (status) {
+    case 'active':
+      return { isActive: true, mustChangePassword: false, OR: [{ lockedUntil: null }, { lockedUntil: { lte: now } }] };
+    case 'locked':
+      return { isActive: true, lockedUntil: { gt: now } };
+    case 'password_pending':
+      return { isActive: true, mustChangePassword: true };
+    case 'deactivated':
+      return { isActive: false };
+    default:
+      return {};
+  }
+}
 
 export const authRepository = {
   // ---- Users ----
@@ -57,6 +76,7 @@ export const authRepository = {
       hospitalId,
       roleId: query.roleId,
       isActive: query.isActive,
+      ...statusWhere(query.status),
       ...(query.search
         ? {
             OR: [
@@ -80,6 +100,10 @@ export const authRepository = {
 
   async updateUser(id: string, data: Prisma.UserUncheckedUpdateInput, db: Db = prisma) {
     return db.user.update({ where: { id }, data, select: userSelect });
+  },
+
+  async findUserNames(hospitalId: string, ids: string[]) {
+    return prisma.user.findMany({ where: { hospitalId, id: { in: ids } }, select: { id: true, fullName: true } });
   },
 
   async countActiveUsersWithRole(roleId: string, db: Db = prisma) {
@@ -120,6 +144,42 @@ export const authRepository = {
 
   async findRefreshToken(tokenHash: string) {
     return prisma.refreshToken.findUnique({ where: { tokenHash } });
+  },
+
+  // ---- Sessions (one refresh token family = one login on one device) ----
+
+  async isSessionActive(familyId: string) {
+    const token = await prisma.refreshToken.findFirst({ where: { familyId, revokedAt: null, expiresAt: { gt: new Date() } }, select: { id: true } });
+    return token !== null;
+  },
+
+  // The user's live sessions: the current token of each family, and when the family started.
+  async listActiveSessions(userId: string) {
+    const current = await prisma.refreshToken.findMany({
+      where: { userId, revokedAt: null, expiresAt: { gt: new Date() } },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (current.length === 0) return [];
+    const starts = await prisma.refreshToken.groupBy({
+      by: ['familyId'],
+      where: { familyId: { in: current.map((t) => t.familyId) } },
+      _min: { createdAt: true },
+    });
+    const startedAt = new Map(starts.map((g) => [g.familyId, g._min.createdAt]));
+    return current.map((t) => ({
+      id: t.familyId,
+      startedAt: startedAt.get(t.familyId) ?? t.createdAt,
+      lastActiveAt: t.createdAt,
+      expiresAt: t.expiresAt,
+      ip: t.ip,
+      userAgent: t.userAgent,
+    }));
+  },
+
+  // Ends one session of this user. Returns false if it was not theirs or already over.
+  async revokeSession(userId: string, familyId: string, db: Db = prisma) {
+    const { count } = await db.refreshToken.updateMany({ where: { userId, familyId, revokedAt: null }, data: { revokedAt: new Date() } });
+    return count > 0;
   },
 
   // Returns false when another request revoked it first.
