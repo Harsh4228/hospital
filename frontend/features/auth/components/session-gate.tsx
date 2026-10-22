@@ -26,7 +26,8 @@ export function SessionGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // Logging out clears the session hint cookie, so /login does not bounce back here.
-    if (expired) logout.mutate(undefined, { onSettled: () => router.replace("/login?reason=expired") });
+    const reason = me.error instanceof ApiError && me.error.code === "SESSION_IDLE" ? "idle" : "expired";
+    if (expired) logout.mutate(undefined, { onSettled: () => router.replace(`/login?reason=${reason}`) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [expired]);
 

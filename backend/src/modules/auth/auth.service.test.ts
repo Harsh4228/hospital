@@ -29,6 +29,7 @@ const { authService } = await import('./auth.service.ts');
 const { authRepository: repo } = await import('./auth.repository.ts');
 const { verifyPassword } = await import('./passwords.ts');
 const { auditService } = await import('../../audit/index.ts');
+const { settingsService } = await import('../settings/index.ts');
 
 const ctx = { requestId: 'r1', ip: '127.0.0.1', userAgent: 'vitest', user: null, sessionId: null };
 
@@ -52,6 +53,7 @@ function user(overrides: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
+  vi.mocked(settingsService.getHospitalSummary).mockResolvedValue({ sessionIdleMinutes: 30 } as never);
   vi.mocked(repo.updateUser).mockResolvedValue({} as never);
   vi.mocked(repo.createRefreshToken).mockResolvedValue({} as never);
 });
@@ -128,6 +130,7 @@ describe('authService.refresh', () => {
     userId: 'u1',
     familyId: 'f1',
     expiresAt: new Date(Date.now() + 3_600_000),
+    createdAt: new Date(),
     revokedAt: null,
     ...overrides,
   });
@@ -142,6 +145,16 @@ describe('authService.refresh', () => {
     expect(repo.revokeRefreshToken).toHaveBeenCalledWith('t1', expect.anything());
     expect(session.sessionExpiresAt).toEqual(token.expiresAt);
     expect(vi.mocked(repo.createRefreshToken).mock.calls[0]![0]).toMatchObject({ familyId: 'f1', expiresAt: token.expiresAt });
+  });
+
+  it('ends a session idle for longer than the hospital allows', async () => {
+    vi.mocked(repo.findRefreshToken).mockResolvedValue(stored({ createdAt: new Date(Date.now() - 50 * 60_000) }) as never);
+    vi.mocked(repo.findUserWithHash).mockResolvedValue(user() as never);
+    vi.mocked(settingsService.getHospitalSummary).mockResolvedValue({ sessionIdleMinutes: 30 } as never);
+
+    await expect(authService.refresh(ctx, 'raw-token')).rejects.toMatchObject({ code: 'SESSION_IDLE' });
+    expect(repo.revokeFamily).toHaveBeenCalledWith('f1');
+    expect(repo.createRefreshToken).not.toHaveBeenCalled();
   });
 
   it('ends the whole session when an old token is reused', async () => {

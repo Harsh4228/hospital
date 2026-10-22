@@ -114,6 +114,24 @@ export const authService = {
       throw sessionExpired();
     }
 
+    // The web app logs out an idle screen itself; this catches the cases it cannot, such as a
+    // closed laptop reopened hours later or a copied cookie. The last refresh was at most one
+    // access-token lifetime before the user's last request.
+    const { sessionIdleMinutes } = await settingsService.getHospitalSummary(user.hospitalId);
+    const lastActive = stored.createdAt.getTime() + env.ACCESS_TOKEN_TTL_MINUTES * 60_000;
+    if (Date.now() - lastActive > sessionIdleMinutes * 60_000) {
+      await repo.revokeFamily(stored.familyId);
+      forgetSessions();
+      await auditService.record(ctx, {
+        action: 'logout',
+        entity: 'user',
+        entityId: user.id,
+        summary: `Session ended after more than ${sessionIdleMinutes} minutes idle`,
+        actor: { id: user.id, name: user.fullName, hospitalId: user.hospitalId, branchId: user.branchId },
+      });
+      throw unauthorized('You were logged out after a period of inactivity.', 'SESSION_IDLE');
+    }
+
     return prisma.$transaction(async (tx) => {
       if (!stored.revokedAt) await repo.revokeRefreshToken(stored.id, tx);
       return issueTokens(ctx, stored.userId, stored.familyId, stored.expiresAt, tx);

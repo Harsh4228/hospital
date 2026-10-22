@@ -46,12 +46,14 @@ interface RequestOptions {
 const API_BASE = "/api/v1";
 
 // Several requests can hit an expired access token at once; they share one refresh.
-let refreshing: Promise<boolean> | null = null;
+// Resolves to null when it worked, or the API's reason when it did not (e.g. SESSION_IDLE).
+let refreshing: Promise<ApiErrorBody | null> | null = null;
 
-function refreshSession(): Promise<boolean> {
+function refreshSession(): Promise<ApiErrorBody | null> {
+  const fallback: ApiErrorBody = { code: "SESSION_EXPIRED", message: "Your session has ended. Log in again.", details: null };
   refreshing ??= fetch(`${API_BASE}/auth/refresh`, { method: "POST", credentials: "same-origin" })
-    .then((res) => res.ok)
-    .catch(() => false)
+    .then(async (res) => (res.ok ? null : ((await res.json().catch(() => null)) as ApiErrorBody | null) ?? fallback))
+    .catch(() => fallback)
     .finally(() => {
       refreshing = null;
     });
@@ -93,7 +95,9 @@ export function apiUrl(path: string) {
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   let res = await send(path, options);
 
-  if (res.status === 401 && !AUTH_PATHS_WITHOUT_REFRESH.includes(path) && (await refreshSession())) {
+  if (res.status === 401 && !AUTH_PATHS_WITHOUT_REFRESH.includes(path)) {
+    const refreshFailure = await refreshSession();
+    if (refreshFailure) throw new ApiError(401, refreshFailure);
     res = await send(path, options);
   }
 

@@ -71,7 +71,7 @@ Responses:
 3. **Stolen token detection**: a refresh token that is reused after rotation ends its whole session. A reuse within 30 seconds is treated as two tabs refreshing together, not theft.
 4. **Lockout**: 5 wrong passwords lock the account for 15 minutes. A per-IP limit also applies to the login endpoint.
 5. **Temporary passwords**: new accounts and admin resets must change the password before anything else works (`PASSWORD_CHANGE_REQUIRED`).
-6. **Inactivity**: the web app logs out after the hospital's idle limit (Hospital profile, default 15 minutes), with a one-minute warning. Activity in any tab counts.
+6. **Inactivity**: the web app logs out after the hospital's idle limit (Hospital profile, default 15 minutes), with a one-minute warning. Activity in any tab counts. The API enforces it too: a refresh after more than the idle limit without requests ends the whole session (`SESSION_IDLE`), which covers a laptop closed and reopened later or a copied cookie. Temporary passwords stop working after 72 hours (`TEMPORARY_PASSWORD_TTL_HOURS`).
 7. **Sessions**: each login on a device is a session (one refresh token family). The access token carries its session id, and the API refuses it as soon as the session ends. That happens at logout, "log out other devices" (My account), an admin's "log out" or "log out everywhere", a password change or reset, or deactivation.
 
 ## User management

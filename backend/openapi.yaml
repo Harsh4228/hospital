@@ -85,7 +85,7 @@ paths:
                 properties:
                   data: { $ref: '#/components/schemas/Session' }
         '401':
-          description: SESSION_EXPIRED. Cookies are cleared.
+          description: SESSION_EXPIRED, or SESSION_IDLE when no request came for longer than the hospital's sessionIdleMinutes (the whole session ends). Cookies are cleared.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
