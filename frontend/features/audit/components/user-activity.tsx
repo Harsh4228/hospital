@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Card } from "@/shared/components/card";
 import { formatDateTime } from "@/shared/lib/format";
+import { SkeletonList } from "@/shared/components/skeleton";
 import { useSessionInfo } from "@/shared/lib/session-context";
 import { useAuditLogs } from "../hooks/use-audit-logs";
 
@@ -14,7 +15,7 @@ export function UserActivity({ userId }: { userId: string }) {
   return (
     <Card title="Recent activity" description="What this user did most recently, from the audit log.">
       {logs.isPending ? (
-        <p className="text-ink-muted">Loading…</p>
+        <SkeletonList rows={4} label="Loading activity…" />
       ) : logs.isError ? (
         <p className="text-critical">{logs.error.message}</p>
       ) : logs.data.data.length === 0 ? (

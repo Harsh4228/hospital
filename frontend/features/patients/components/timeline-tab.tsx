@@ -3,6 +3,7 @@
 import { Activity, FileText, UserPlus } from "lucide-react";
 import { Alert } from "@/shared/components/alert";
 import { formatDateTime } from "@/shared/lib/format";
+import { SkeletonList } from "@/shared/components/skeleton";
 import { useSessionInfo } from "@/shared/lib/session-context";
 import { useTimeline } from "../hooks/use-patients";
 import type { TimelineEvent } from "../types";
@@ -13,7 +14,7 @@ export function TimelineTab({ patientId }: { patientId: string }) {
   const { hospital } = useSessionInfo();
   const timeline = useTimeline(patientId);
 
-  if (timeline.isPending) return <p className="text-ink-muted">Loading…</p>;
+  if (timeline.isPending) return <SkeletonList rows={4} label="Loading timeline…" />;
   if (timeline.isError) return <Alert tone="critical" title="Timeline could not load">{timeline.error.message}</Alert>;
 
   return (

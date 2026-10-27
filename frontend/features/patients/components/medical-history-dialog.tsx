@@ -9,6 +9,7 @@ import { Button } from "@/shared/components/button";
 import { Dialog } from "@/shared/components/dialog";
 import { Checkbox, Field, Input, Select } from "@/shared/components/field";
 import { applyApiErrors } from "@/shared/lib/forms";
+import { toast } from "@/shared/lib/toast";
 import { useUpdateMedicalHistory } from "../hooks/use-patients";
 import { ALLERGY_KIND_LABELS, BLOOD_GROUP_LABELS, SEVERITY_LABELS } from "../labels";
 import { historyFormToBody, medicalHistorySchema, patientToHistoryForm, type MedicalHistoryForm } from "../schemas/patient-schemas";
@@ -81,7 +82,10 @@ export function MedicalHistoryDialog({ patient, open, onClose }: { patient: Pati
   const onSubmit = handleSubmit((values) => {
     setFormError(null);
     update.mutate({ ...historyFormToBody(values), version: patient.version }, {
-      onSuccess: onClose,
+      onSuccess: () => {
+        onClose();
+        toast("Medical history saved");
+      },
       onError: (error) => setFormError(applyApiErrors(error, setError, ["bloodGroup", "noKnownAllergies"])),
     });
   });

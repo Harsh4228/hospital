@@ -4,6 +4,7 @@ import { Laptop, Smartphone } from "lucide-react";
 import { Button } from "@/shared/components/button";
 import { StatusPill } from "@/shared/components/status-pill";
 import { describeDevice, formatDateTime } from "@/shared/lib/format";
+import { SkeletonList } from "@/shared/components/skeleton";
 import { useSessionInfo } from "@/shared/lib/session-context";
 import type { Session } from "../types";
 
@@ -18,7 +19,7 @@ interface SessionsListProps {
 // Where an account is logged in: one row per device, newest activity first.
 export function SessionsList({ sessions, loading, onEnd, ending, emptyMessage }: SessionsListProps) {
   const { hospital } = useSessionInfo();
-  if (loading) return <p className="text-ink-muted">Loading…</p>;
+  if (loading) return <SkeletonList rows={3} label="Loading sessions…" />;
   if (!sessions || sessions.length === 0) return <p className="text-ink-muted">{emptyMessage}</p>;
 
   return (

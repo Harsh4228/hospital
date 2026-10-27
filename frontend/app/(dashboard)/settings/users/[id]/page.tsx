@@ -4,6 +4,7 @@ import { UserActivity } from "@/features/audit";
 import { UserDetailPage } from "@/features/auth";
 import { LinkedStaffCard } from "@/features/staff";
 import { RequirePermission } from "@/shared/components/require-permission";
+import { PageSkeleton } from "@/shared/components/skeleton";
 
 export const metadata: Metadata = { title: "User" };
 
@@ -27,7 +28,7 @@ async function Detail({ params }: { params: PageProps<"/settings/users/[id]">["p
 export default function Page({ params }: PageProps<"/settings/users/[id]">) {
   return (
     <RequirePermission permission="users.read">
-      <Suspense fallback={<p className="text-ink-muted">Loading…</p>}>
+      <Suspense fallback={<PageSkeleton />}>
         <Detail params={params} />
       </Suspense>
     </RequirePermission>

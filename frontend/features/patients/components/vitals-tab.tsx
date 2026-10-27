@@ -7,11 +7,13 @@ import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input } from "@/shared/components/field";
+import { HealingLoader } from "@/shared/components/healing-loader";
 import { Pagination } from "@/shared/components/pagination";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { formatDateTime } from "@/shared/lib/format";
 import { applyApiErrors } from "@/shared/lib/forms";
 import { useSessionInfo } from "@/shared/lib/session-context";
+import { toast } from "@/shared/lib/toast";
 import { useMarkVitalsEnteredInError, useRecordVitals, useVitals } from "../hooks/use-patients";
 import { emptyVitals, vitalsFormToBody, vitalsSchema, type VitalsForm } from "../schemas/patient-schemas";
 import type { Vitals, VitalsFlag } from "../types";
@@ -65,7 +67,10 @@ function RecordVitalsDialog({ patientId, open, onClose }: { patientId: string; o
   const onSubmit = handleSubmit((values) => {
     setFormError(null);
     record.mutate(vitalsFormToBody(values), {
-      onSuccess: close,
+      onSuccess: () => {
+        close();
+        toast("Vitals saved");
+      },
       onError: (error) => setFormError(applyApiErrors(error, setError, FIELDS.map((f) => f.name))),
     });
   });
@@ -137,8 +142,8 @@ export function VitalsTab({ patientId }: { patientId: string }) {
           <tbody className="font-mono">
             {vitals.isPending ? (
               <tr>
-                <td colSpan={10} className="p-6 text-center font-sans text-ink-muted">
-                  Loading…
+                <td colSpan={10} className="p-6 text-center font-sans">
+                  <HealingLoader size="sm" label="Loading vitals…" />
                 </td>
               </tr>
             ) : vitals.data?.data.length === 0 ? (
@@ -200,7 +205,7 @@ export function VitalsTab({ patientId }: { patientId: string }) {
             <Button
               variant="danger"
               disabled={markError.isPending}
-              onClick={() => voiding && markError.mutate(voiding.id, { onSuccess: () => setVoiding(null) })}
+              onClick={() => voiding && markError.mutate(voiding.id, { onSuccess: () => { setVoiding(null); toast("Reading marked as entered in error"); } })}
             >
               Mark as entered in error
             </Button>

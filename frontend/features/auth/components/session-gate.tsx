@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, type ReactNode } from "react";
 import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
+import { HealingLoader } from "@/shared/components/healing-loader";
 import { ApiError } from "@/shared/lib/api-client";
 import { SessionContext, type SessionInfo } from "@/shared/lib/session-context";
 import { useLogout, useMe } from "../hooks/use-auth";
@@ -64,7 +65,11 @@ export function SessionGate({ children }: { children: ReactNode }) {
     );
   }
 
-  if (!session || mustChangePassword) return <FullScreenMessage>Loading…</FullScreenMessage>;
+  if (!session || mustChangePassword) return (
+      <FullScreenMessage>
+        <HealingLoader size="lg" />
+      </FullScreenMessage>
+    );
 
   return (
     <SessionContext value={session}>

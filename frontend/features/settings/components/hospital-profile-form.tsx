@@ -9,6 +9,7 @@ import { Field, Input, Select } from "@/shared/components/field";
 import { PageHeader } from "@/shared/components/page-header";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { applyApiErrors } from "@/shared/lib/forms";
+import { ContentSkeleton } from "@/shared/components/skeleton";
 import { formatDateTime } from "@/shared/lib/format";
 import { useHospital, useUpdateHospital } from "../hooks/use-settings";
 import { hospitalSchema, type HospitalFormInput, type HospitalValues } from "../schemas/settings-schemas";
@@ -185,7 +186,7 @@ export function HospitalProfilePage() {
       />
       {!canEdit && <Alert tone="info" title="View only">Only an admin can change the hospital profile.</Alert>}
       {hospital.isError && <Alert tone="critical" title="Hospital profile could not load">{hospital.error.message}</Alert>}
-      {hospital.isPending && <p className="text-ink-muted">Loading…</p>}
+      {hospital.isPending && <ContentSkeleton />}
       {hospital.data && <HospitalForm hospital={hospital.data} canEdit={canEdit} />}
     </>
   );

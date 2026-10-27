@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PatientProfilePage } from "@/features/patients";
 import { RequirePermission } from "@/shared/components/require-permission";
+import { PageSkeleton } from "@/shared/components/skeleton";
 
 export const metadata: Metadata = { title: "Patient" };
 
@@ -14,7 +15,7 @@ async function Profile({ params }: { params: PageProps<"/patients/[id]">["params
 export default function Page({ params }: PageProps<"/patients/[id]">) {
   return (
     <RequirePermission permission="patients.read">
-      <Suspense fallback={<p className="text-ink-muted">Loading…</p>}>
+      <Suspense fallback={<PageSkeleton variant="patient" />}>
         <Profile params={params} />
       </Suspense>
     </RequirePermission>

@@ -8,6 +8,7 @@ import { Button } from "@/shared/components/button";
 import { Dialog } from "@/shared/components/dialog";
 import { ApiError } from "@/shared/lib/api-client";
 import { applyApiErrors } from "@/shared/lib/forms";
+import { toast } from "@/shared/lib/toast";
 import { useUpdatePatient } from "../hooks/use-patients";
 import { emptyPatientDetails, formToPatientBody, patientDetailsSchema, patientToForm, type PatientDetailsForm } from "../schemas/patient-schemas";
 import type { Patient } from "../types";
@@ -33,7 +34,10 @@ export function EditPatientDialog({ patient, open, onClose }: { patient: Patient
     }
     setFormError(null);
     update.mutate({ ...formToPatientBody(values, patient), version: patient.version }, {
-      onSuccess: onClose,
+      onSuccess: () => {
+        onClose();
+        toast("Patient details saved");
+      },
       onError: (error) => {
         if (error instanceof ApiError && error.fieldErrors()["idProof.number"]) setError("idProofNumber", { message: error.fieldErrors()["idProof.number"] });
         setFormError(applyApiErrors(error, setError, FORM_FIELDS));

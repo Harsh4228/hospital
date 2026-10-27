@@ -4,47 +4,27 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useUpdateUser } from "@/features/auth";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
+import { Card } from "@/shared/components/card";
+import { DetailList, DetailRow } from "@/shared/components/detail-list";
 import { Dialog } from "@/shared/components/dialog";
 import { Checkbox, Field, Input, Select } from "@/shared/components/field";
+import { PageSkeleton } from "@/shared/components/skeleton";
 import { StatusPill } from "@/shared/components/status-pill";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { ApiError } from "@/shared/lib/api-client";
 import { formatDay, formatMoney, formatPhone, minorToInput, parseMoneyToMinor, todayIn } from "@/shared/lib/format";
 import { applyApiErrors } from "@/shared/lib/forms";
 import { useSessionInfo } from "@/shared/lib/session-context";
+import { toast } from "@/shared/lib/toast";
 import { useAddLeave, useCancelLeave, useSetFees, useSetSchedule, useStaffMember, useUpdateStaff } from "../hooks/use-staff";
 import { scheduleSchema, type ScheduleForm } from "../schemas/staff-schemas";
 import { DAY_NAMES, STAFF_TYPE_LABELS, VISIT_TYPE_LABELS, VISIT_TYPES, type StaffProfile, type VisitType } from "../types";
 import { CreateLoginDialog } from "./create-login-dialog";
 import { StaffFormDialog } from "./staff-form-dialog";
-
-function Card({ title, description, action, children }: { title: string; description?: string; action?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-4 rounded-md border border-border bg-surface p-4 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 className="text-section-title">{title}</h2>
-          {description && <p className="text-label text-ink-muted">{description}</p>}
-        </div>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="grid grid-cols-[160px_1fr] gap-2 border-b border-border py-2 last:border-b-0">
-      <dt className="text-label text-ink-muted">{label}</dt>
-      <dd>{children || <span className="text-ink-muted">—</span>}</dd>
-    </div>
-  );
-}
 
 // ---- Consultation fees --------------------------------------------------------
 
@@ -70,7 +50,7 @@ function FeesCard({ staff, canEdit }: { staff: StaffProfile; canEdit: boolean })
       if (minor === null) return setProblem(`${VISIT_TYPE_LABELS[t]}: enter an amount like 500 or 500.50`);
       fees.push({ visitType: t, feeMinor: minor });
     }
-    setFees.mutate({ fees, version: staff.version }, { onSuccess: () => setEditing(false), onError: (e) => setProblem(e instanceof ApiError ? e.message : "Not saved.") });
+    setFees.mutate({ fees, version: staff.version }, { onSuccess: () => { setEditing(false); toast("Fees saved"); }, onError: (e) => setProblem(e instanceof ApiError ? e.message : "Not saved.") });
   };
 
   return (
@@ -106,13 +86,13 @@ function FeesCard({ staff, canEdit }: { staff: StaffProfile; canEdit: boolean })
           </div>
         </div>
       ) : (
-        <dl>
+        <DetailList>
           {VISIT_TYPES.map((t) => (
-            <Row key={t} label={VISIT_TYPE_LABELS[t]}>
+            <DetailRow key={t} label={VISIT_TYPE_LABELS[t]}>
               {current(t) !== undefined && <span className="font-mono">{formatMoney(current(t)!, hospital.currency)}</span>}
-            </Row>
+            </DetailRow>
           ))}
-        </dl>
+        </DetailList>
       )}
     </Card>
   );
@@ -144,7 +124,7 @@ function ScheduleCard({ staff, canEdit }: { staff: StaffProfile; canEdit: boolea
         sessions: v.sessions.map((s) => ({ dayOfWeek: Number(s.dayOfWeek), startTime: s.startTime, endTime: s.endTime, slotMinutes: Number(s.slotMinutes), room: s.room.trim() || null })),
         version: staff.version,
       },
-      { onSuccess: () => setEditing(false), onError: (e) => setFormError(applyApiErrors(e, setError, [])) },
+      { onSuccess: () => { setEditing(false); toast("Schedule saved"); }, onError: (e) => setFormError(applyApiErrors(e, setError, [])) },
     );
   });
 
@@ -221,11 +201,11 @@ function ScheduleCard({ staff, canEdit }: { staff: StaffProfile; canEdit: boolea
       ) : staff.schedule.length === 0 ? (
         <p className="text-ink-muted">No schedule set.</p>
       ) : (
-        <dl>
+        <DetailList>
           {byDay
             .filter((d) => d.sessions.length > 0)
             .map((d) => (
-              <Row key={d.name} label={d.name}>
+              <DetailRow key={d.name} label={d.name}>
                 <ul className="flex flex-col gap-1">
                   {d.sessions.map((s) => (
                     <li key={s.id}>
@@ -239,9 +219,9 @@ function ScheduleCard({ staff, canEdit }: { staff: StaffProfile; canEdit: boolea
                     </li>
                   ))}
                 </ul>
-              </Row>
+              </DetailRow>
             ))}
-        </dl>
+        </DetailList>
       )}
     </Card>
   );
@@ -267,6 +247,7 @@ function LeaveCard({ staff, canEdit }: { staff: StaffProfile; canEdit: boolean }
         onSuccess: () => {
           setAdding(false);
           setForm({ startDate: "", endDate: "", reason: "" });
+          toast("Leave added");
         },
         onError: (e) => setProblem(e instanceof ApiError ? e.message : "Not saved."),
       },
@@ -408,7 +389,7 @@ export function StaffProfilePage({ staffId }: { staffId: string }) {
   const [changingStatus, setChangingStatus] = useState(false);
   const [creatingLogin, setCreatingLogin] = useState(false);
 
-  if (staff.isPending) return <p className="text-ink-muted">Loading…</p>;
+  if (staff.isPending) return <PageSkeleton />;
   if (staff.isError) {
     const missing = staff.error instanceof ApiError && staff.error.status === 404;
     return <Alert tone={missing ? "warning" : "critical"} title={missing ? "Staff member not found" : "Could not load"}>{staff.error.message}</Alert>;
@@ -445,16 +426,16 @@ export function StaffProfilePage({ staffId }: { staffId: string }) {
 
       <div className="grid gap-4 xl:grid-cols-2">
         <Card title="Profile">
-          <dl>
-            <Row label="Employee number">{s.staffCode && <span className="font-mono">{s.staffCode}</span>}</Row>
-            <Row label="Designation">{s.designation}</Row>
-            <Row label="Qualifications">{s.qualifications}</Row>
-            <Row label="Council reg. no.">{s.registrationNumber && <span className="font-mono">{s.registrationNumber}</span>}</Row>
-            <Row label="ABDM HPR ID">{s.hprId && <span className="font-mono">{s.hprId.replace(/^(\d{2})(\d{4})(\d{4})(\d{4})$/, "$1-$2-$3-$4")}</span>}</Row>
-            <Row label="Phone">{s.phone && <span className="font-mono">{formatPhone(s.phone)}</span>}</Row>
-            <Row label="Email">{s.email}</Row>
-            <Row label="Joined on">{s.joinedOn && formatDay(s.joinedOn)}</Row>
-            <Row label="Login account">
+          <DetailList>
+            <DetailRow label="Employee number">{s.staffCode && <span className="font-mono">{s.staffCode}</span>}</DetailRow>
+            <DetailRow label="Designation">{s.designation}</DetailRow>
+            <DetailRow label="Qualifications">{s.qualifications}</DetailRow>
+            <DetailRow label="Council reg. no.">{s.registrationNumber && <span className="font-mono">{s.registrationNumber}</span>}</DetailRow>
+            <DetailRow label="ABDM HPR ID">{s.hprId && <span className="font-mono">{s.hprId.replace(/^(\d{2})(\d{4})(\d{4})(\d{4})$/, "$1-$2-$3-$4")}</span>}</DetailRow>
+            <DetailRow label="Phone">{s.phone && <span className="font-mono">{formatPhone(s.phone)}</span>}</DetailRow>
+            <DetailRow label="Email">{s.email}</DetailRow>
+            <DetailRow label="Joined on">{s.joinedOn && formatDay(s.joinedOn)}</DetailRow>
+            <DetailRow label="Login account">
               {s.user ? (
                 <span className="flex flex-wrap items-center gap-2">
                   {canSeeUsers ? (
@@ -474,8 +455,8 @@ export function StaffProfilePage({ staffId }: { staffId: string }) {
               ) : (
                 <span className="text-ink-muted">No login</span>
               )}
-            </Row>
-          </dl>
+            </DetailRow>
+          </DetailList>
         </Card>
         {isDoctor ? (
           <FeesCard staff={s} canEdit={canManage} />

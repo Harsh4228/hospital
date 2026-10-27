@@ -10,6 +10,7 @@ import { Dialog } from "@/shared/components/dialog";
 import { Checkbox, Field, Input } from "@/shared/components/field";
 import { applyApiErrors } from "@/shared/lib/forms";
 import { useSessionInfo } from "@/shared/lib/session-context";
+import { toast } from "@/shared/lib/toast";
 import { useCreateUser, useRoles, useUpdateUser } from "../hooks/use-auth";
 import { createUserSchema, editUserSchema, type CreateUserValues, type UserFormInput } from "../schemas/auth-schemas";
 import type { User } from "../types";
@@ -69,7 +70,7 @@ export function UserFormDialog({ user, open, onClose }: UserFormDialogProps) {
     const onError = (error: unknown) => setFormError(applyApiErrors(error, setError, FIELDS));
     if (isEdit) {
       const { fullName, email, phone, roleIds } = values;
-      updateUser.mutate({ id: user.id, values: { fullName, email, phone, roleIds }, version: user.version }, { onSuccess: close, onError });
+      updateUser.mutate({ id: user.id, values: { fullName, email, phone, roleIds }, version: user.version }, { onSuccess: () => { close(); toast("User saved"); }, onError });
     } else {
       createUser.mutate(values, {
         onSuccess: (newUser) => {

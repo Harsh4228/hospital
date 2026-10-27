@@ -12,6 +12,7 @@ import { Dialog } from "@/shared/components/dialog";
 import { Field, Input, Select } from "@/shared/components/field";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { applyApiErrors } from "@/shared/lib/forms";
+import { toast } from "@/shared/lib/toast";
 import { useCreateStaff, useUpdateStaff } from "../hooks/use-staff";
 import { emptyStaff, formToStaffBody, staffSchema, staffToForm, type StaffForm } from "../schemas/staff-schemas";
 import { STAFF_TYPE_LABELS, STAFF_TYPES, type StaffProfile } from "../types";
@@ -41,8 +42,8 @@ export function StaffFormDialog({ staff, open, onClose }: { staff: StaffProfile 
     setFormError(null);
     const onError = (error: unknown) => setFormError(applyApiErrors(error, setError, FIELDS));
     const body = formToStaffBody(values);
-    if (staff) update.mutate({ ...body, version: staff.version }, { onSuccess: onClose, onError });
-    else create.mutate(body, { onSuccess: (created) => router.push(`/staff/${created.id}`), onError });
+    if (staff) update.mutate({ ...body, version: staff.version }, { onSuccess: () => { onClose(); toast("Staff details saved"); }, onError });
+    else create.mutate(body, { onSuccess: (created) => { toast("Staff member added"); router.push(`/staff/${created.id}`); }, onError });
   });
 
   return (

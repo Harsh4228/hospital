@@ -6,6 +6,7 @@ import { useState, useSyncExternalStore } from "react";
 import { Alert } from "@/shared/components/alert";
 import { buttonClass } from "@/shared/components/button";
 import { PatientBanner } from "@/shared/components/patient-banner";
+import { PageSkeleton } from "@/shared/components/skeleton";
 import { Tabs } from "@/shared/components/tabs";
 import { ApiError } from "@/shared/lib/api-client";
 import { usePatient } from "../hooks/use-patients";
@@ -26,7 +27,7 @@ export function PatientProfilePage({ patientId }: { patientId: string }) {
   const [tab, setTab] = useState<TabKey>("overview");
   const registered = useSyncExternalStore(noSubscribe, justRegistered, () => false);
 
-  if (patient.isPending) return <p className="text-ink-muted">Loading…</p>;
+  if (patient.isPending) return <PageSkeleton variant="patient" />;
   if (patient.isError) {
     const missing = patient.error instanceof ApiError && patient.error.status === 404;
     return (

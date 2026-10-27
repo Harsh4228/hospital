@@ -8,6 +8,7 @@ import { PageHeader } from "@/shared/components/page-header";
 import { StatusPill } from "@/shared/components/status-pill";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { ApiError } from "@/shared/lib/api-client";
+import { ContentSkeleton } from "@/shared/components/skeleton";
 import { useSessionInfo } from "@/shared/lib/session-context";
 import { usePermissionCatalog, useRoles, useUpdateRolePermissions } from "../hooks/use-auth";
 import type { PermissionInfo, Role } from "../types";
@@ -108,7 +109,7 @@ export function RolesPage() {
       <PageHeader title="Roles and permissions" description="What each role can see and do" />
       {(roles.isError || catalog.isError) && <Alert tone="critical" title="Roles could not load">Refresh the page to try again.</Alert>}
       {roles.isPending || catalog.isPending ? (
-        <p className="text-ink-muted">Loading…</p>
+        <ContentSkeleton />
       ) : (
         <div className="grid gap-4 lg:grid-cols-[240px_1fr]">
           <nav aria-label="Roles" className="flex flex-col gap-0.5 self-start rounded-md border border-border bg-surface p-2">

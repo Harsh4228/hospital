@@ -7,6 +7,7 @@ import { Alert } from "@/shared/components/alert";
 import { Button, buttonClass } from "@/shared/components/button";
 import { Card } from "@/shared/components/card";
 import { PageHeader } from "@/shared/components/page-header";
+import { PageSkeleton } from "@/shared/components/skeleton";
 import { formatDateTime, formatPhone } from "@/shared/lib/format";
 import { useSessionInfo } from "@/shared/lib/session-context";
 import { applyTheme, useTheme } from "@/shared/lib/theme";
@@ -33,7 +34,7 @@ export function MyAccountPage() {
   const theme = useTheme();
   const [endedOthers, setEndedOthers] = useState(false);
 
-  if (!me.data) return <p className="text-ink-muted">Loading…</p>;
+  if (!me.data) return <PageSkeleton />;
   const u = me.data.user;
   const others = sessions.data?.filter((s) => !s.current).length ?? 0;
 
