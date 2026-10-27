@@ -1,0 +1,438 @@
+// Styles for HealingLoader (healing-loader.tsx). Scoped to this component by CSS Modules.
+// Colours are the design tokens from app/globals.css, so the scene follows the night-shift theme.
+
+// ---- Timing ------------------------------------------------------------------------------
+
+$ease-soft: cubic-bezier(0.45, 0.05, 0.25, 1);
+$beat: 1.2s; // one heartbeat
+$breath: 4s; // one slow breath
+$drip: 1.4s; // one drop of the IV
+$rise: 3.2s; // one heart or plus drifting up
+
+// An endless animation that stops when the user has turned animations off.
+@mixin loop($name, $duration, $timing: $ease-soft, $delay: 0s) {
+  animation: $name $duration $timing $delay infinite both;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+// Shared stroke style for the line drawings.
+@mixin line($color: var(--border-strong), $width: 2) {
+  fill: none;
+  stroke: $color;
+  stroke-width: $width;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+// ---- Layout --------------------------------------------------------------------------------
+
+.loader {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--ink-muted);
+}
+
+.scene {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.sm {
+  width: 140px;
+}
+
+.md {
+  width: 200px;
+}
+
+.lg {
+  width: 300px;
+
+  .label {
+    font-size: 15px;
+    line-height: 22px;
+  }
+}
+
+.label {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  text-align: center;
+}
+
+// ---- Heart monitor --------------------------------------------------------------------------
+
+.monitorScreen {
+  fill: var(--surface);
+  stroke: var(--border-strong);
+  stroke-width: 2;
+}
+
+.ecg {
+  @include line(var(--primary), 2.2);
+  stroke-dasharray: 100;
+  @include loop(trace, $beat * 2, linear);
+}
+
+.bpm {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  fill: var(--ink-muted);
+}
+
+.monitorHeart {
+  fill: var(--primary);
+  transform-box: fill-box;
+  transform-origin: center;
+  @include loop(beat, $beat);
+}
+
+// ---- IV drip ------------------------------------------------------------------------------
+
+.pole {
+  @include line(var(--border-strong), 2.5);
+}
+
+.bag {
+  fill: var(--info-soft);
+  stroke: var(--info);
+  stroke-width: 1.5;
+}
+
+.fluid {
+  fill: var(--info);
+  opacity: 0.35;
+  transform-box: fill-box;
+  transform-origin: bottom;
+  @include loop(drain, $drip * 6);
+}
+
+.chamber {
+  fill: var(--surface);
+  stroke: var(--info);
+  stroke-width: 1.2;
+}
+
+.drop {
+  fill: var(--info);
+  @include loop(fall, $drip, ease-in);
+}
+
+.tube {
+  @include line(var(--info), 1.5);
+  stroke-dasharray: 3 4;
+  @include loop(flow, $drip, linear);
+}
+
+// ---- Bed ------------------------------------------------------------------------------------
+
+.frame {
+  fill: var(--border-strong);
+}
+
+.wheel {
+  fill: var(--surface);
+  stroke: var(--border-strong);
+  stroke-width: 2;
+}
+
+.floor {
+  @include line(var(--border), 2);
+}
+
+// ---- Patient --------------------------------------------------------------------------------
+
+.pillow {
+  fill: var(--surface);
+  stroke: var(--border);
+  stroke-width: 1.5;
+}
+
+.head {
+  fill: var(--primary-soft);
+  stroke: var(--primary);
+  stroke-width: 1.5;
+}
+
+.eyes,
+.smile {
+  @include line(var(--primary), 1.3);
+}
+
+.blanket {
+  fill: var(--primary);
+  transform-box: fill-box;
+  transform-origin: bottom;
+  @include loop(breathe, $breath);
+}
+
+.blanketFold {
+  @include line(var(--on-primary), 1.3);
+  opacity: 0.5;
+}
+
+// ---- Nurse ------------------------------------------------------------------------------------
+
+$shift: 3.6s; // the nurse shifting her weight
+$write: 0.9s; // one stroke of the pen
+$glance: 6s; // looking up at the monitor now and then
+
+.nurse {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  @include loop(sway, $shift);
+}
+
+.scrubs {
+  fill: var(--info-soft);
+  stroke: var(--info);
+  stroke-width: 1.5;
+}
+
+.collar {
+  @include line(var(--info), 1.3);
+}
+
+.nurseHead {
+  transform-box: fill-box;
+  transform-origin: 50% 90%;
+  @include loop(glance, $glance);
+}
+
+.nurseFace {
+  fill: var(--surface);
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+}
+
+.cap {
+  fill: var(--surface);
+  stroke: var(--info);
+  stroke-width: 1.3;
+}
+
+.capCross {
+  fill: var(--primary);
+}
+
+.nurseEye {
+  fill: var(--ink);
+  transform-box: fill-box;
+  transform-origin: center;
+  @include loop(blink, $glance, linear);
+}
+
+.nurseSmile {
+  @include line(var(--ink-muted), 1.1);
+}
+
+.clipboard {
+  fill: var(--surface);
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+}
+
+.clip {
+  fill: var(--border-strong);
+}
+
+// The notes write themselves line by line, then the page clears and she starts again.
+.notes {
+  @include line(var(--ink-muted), 1.2);
+  stroke-dasharray: 100;
+  @include loop(write-notes, $write * 6, linear);
+}
+
+.pen {
+  @include loop(scribble, $write, ease-in-out);
+}
+
+.arm {
+  @include line(var(--info), 3.5);
+}
+
+.penLine {
+  @include line(var(--ink), 1.6);
+}
+
+// ---- Healing hearts and plus signs --------------------------------------------------------
+
+.heart {
+  fill: var(--success);
+}
+
+.plus {
+  fill: var(--primary);
+}
+
+.heart,
+.plus {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+
+  @media (prefers-reduced-motion: reduce) {
+    opacity: 0.8;
+  }
+}
+
+// Four floaters, each starting a little later so they rise one after another.
+@for $i from 1 through 4 {
+  .float#{$i} {
+    @include loop(rise, $rise, ease-out, ($i - 1) * $rise * 0.25);
+  }
+}
+
+// ---- Keyframes --------------------------------------------------------------------------
+
+@keyframes trace {
+  from {
+    stroke-dashoffset: 100;
+  }
+  55% {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+
+@keyframes beat {
+  0%,
+  45%,
+  100% {
+    transform: scale(1);
+  }
+  15% {
+    transform: scale(1.35);
+  }
+  30% {
+    transform: scale(1.12);
+  }
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(1.12);
+  }
+}
+
+@keyframes fall {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(7px);
+    opacity: 0;
+  }
+}
+
+@keyframes drain {
+  from {
+    transform: scaleY(1);
+  }
+  to {
+    transform: scaleY(0.55);
+  }
+}
+
+@keyframes flow {
+  to {
+    stroke-dashoffset: -14;
+  }
+}
+
+@keyframes sway {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-1.2px) rotate(-1.2deg);
+  }
+}
+
+// Mostly looking at the clipboard; a quick look up at the monitor, then back.
+@keyframes glance {
+  0%,
+  55%,
+  100% {
+    transform: rotate(0deg);
+  }
+  65%,
+  80% {
+    transform: rotate(-9deg) translate(1px, -1px);
+  }
+}
+
+@keyframes blink {
+  0%,
+  44%,
+  48%,
+  100% {
+    transform: scaleY(1);
+  }
+  46% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes scribble {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(1.6px, 0.6px);
+  }
+  50% {
+    transform: translate(3px, -0.4px);
+  }
+  75% {
+    transform: translate(1.4px, 0.8px);
+  }
+}
+
+@keyframes write-notes {
+  from {
+    stroke-dashoffset: 100;
+  }
+  80% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  95%,
+  to {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes rise {
+  0% {
+    transform: translateY(6px) scale(0.6);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-22px) scale(1.15);
+    opacity: 0;
+  }
+}

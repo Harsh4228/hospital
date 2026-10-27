@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 
 interface DialogProps {
   open: boolean;
@@ -16,6 +16,8 @@ interface DialogProps {
 // from the browser. Closes itself when its route is hidden (Cache Components keep routes mounted).
 export function Dialog({ open, onClose, title, description, children, footer }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  // Unique per dialog: a page can hold several (edit details and edit history on one tab).
+  const titleId = useId();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -31,14 +33,14 @@ export function Dialog({ open, onClose, title, description, children, footer }: 
     <dialog
       ref={ref}
       onClose={onClose}
-      aria-labelledby="dialog-title"
+      aria-labelledby={titleId}
       className="m-auto w-[min(560px,calc(100vw-32px))] rounded-md border border-border bg-surface p-0 text-ink shadow-overlay backdrop:bg-ink/40"
     >
       {open && (
         <div className="flex max-h-[calc(100vh-64px)] flex-col">
           <header className="flex items-start gap-4 border-b border-border px-6 py-4">
             <div className="flex-1">
-              <h2 id="dialog-title" className="text-section-title">
+              <h2 id={titleId} className="text-section-title">
                 {title}
               </h2>
               {description && <p className="text-label text-ink-muted">{description}</p>}
