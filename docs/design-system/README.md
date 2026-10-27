@@ -16,6 +16,7 @@ Decided after the copy was taken; the source artifact has not been updated yet:
 - **Sidebar groups**: Home, then Patients, Staff and access, Hospital setup, instead of Today / Clinical / Admin. Labels fit on one line.
 - **Focus**: text fields show a 2px `primary` edge while typing; the yellow `focus` ring with the ink outline stays for keyboard focus on buttons, links, tabs and checkboxes.
 - **Top bar**: frosted glass (`surface` at 75% with blur) instead of solid `surface`, so it is a floating element.
+- **Icons**: Lucide (`lucide-react`), as the copy recommends.
 - **Motion and loading**: content rises in, the theme change flows across the screen, and loading shows skeletons with the HealingLoader. All of it is off under reduced motion.
 
-Not every component exists in the web app yet. PatientBanner, PatientSite and TriageChip will be built with the modules that need them (patients, the patient portal, emergency).
+Not every component exists in the web app yet. PatientSite and TriageChip will be built with the modules that need them (the patient portal, emergency). The others, PatientBanner included, are in `frontend/shared/components/`.

@@ -11,7 +11,7 @@ The staff web app for Hospital, built with Next.js 16 (App Router), React 19, Ta
 The API must be running (see [../backend/README.md](../backend/README.md)).
 
 ```bash
-npm ci            # exact versions from package-lock.json
+npm ci          # exact versions from package-lock.json
 npm run dev     # http://localhost:3100
 ```
 
@@ -25,17 +25,18 @@ The app forwards every `/api/*` request to the API at `API_URL` (default `http:/
 | `npm run build` / `npm start` | Production build and server |
 | `npm run lint` | ESLint, including the feature-boundary rules |
 | `npx tsc --noEmit` | Type check |
+| `npm run gen:api` | Regenerate `shared/api/openapi.d.ts` from `backend/openapi.yaml`; each feature's `contract-check.ts` then fails `tsc` if its types drifted |
 
 ## Folder structure
 
 ```
 frontend/
 ├── app/                         Routes only
-│   ├── layout.tsx               Fonts, theme, TanStack Query provider
+│   ├── layout.tsx               Fonts, theme, TanStack Query provider, toasts
 │   ├── globals.css              Design tokens (light and night-shift themes)
 │   ├── (auth)/                  /login, /change-password
 │   └── (dashboard)/             Staff screens: session check + StaffShell layout
-│       ├── page.tsx             Home
+│       ├── page.tsx             Home: welcome, live counts, recent patients, module directory
 │       ├── patients/            /patients, /patients/new, /patients/[id], /patients/[id]/card
 │       ├── staff/               /staff, /staff/[id]
 │       ├── account/             /account (My account)

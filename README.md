@@ -1,6 +1,6 @@
 # Hospital
 
-Hospital is a hospital management system for a small to mid-size hospital: patient registration, appointments, OPD, IPD, wards and beds, pharmacy, lab, billing, inventory and reports, behind one staff login with role-based access and a full audit trail.
+Hospital is the management system for a small to mid-size hospital: patient registration, appointments, OPD, IPD, wards and beds, pharmacy, lab, billing, inventory and reports, behind one staff login with role-based access and a full audit trail.
 
 It is built in phases. Each phase ends with something staff can use. See [Build status](#build-status).
 
@@ -63,12 +63,16 @@ npm run dev                # http://localhost:4100
 
 In `backend/.env` set at least:
 
-- `DATABASE_URL`: your Postgres connection, e.g. `postgresql://postgres:<password>@localhost:5432/hospital`
+- `MIGRATION_DATABASE_URL`: the database owner, used only to create tables and the app login. Locally that is usually `postgres`: `postgresql://postgres:<your postgres password>@localhost:5432/hospital`
+- `APP_DB_ROLE` and `APP_DB_PASSWORD`: the restricted login the API runs as, created by `npm run db:app-role`. The name must be lower case (default `hospital_app`); the password needs at least 16 characters
+- `DATABASE_URL`: that same login: `postgresql://hospital_app:<APP_DB_PASSWORD>@localhost:5432/hospital`. The login name and password must match the two lines above
 - `JWT_ACCESS_SECRET`: a long random string. Generate one with
   `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`
 - `FIELD_ENCRYPTION_KEY`: encrypts patient ID numbers. Generate one with
   `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`, and back it up: without it, stored ID numbers cannot be read
 - `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`: the first Admin login (password: 10+ characters, with a letter and a number)
+
+Use the same database name in both URLs, letter for letter: PostgreSQL treats `Hospital` and `hospital` as two different databases. If a password contains `@`, `#`, `%` or `/`, write it URL-encoded (`@` as `%40`).
 
 The API runs on port **4100** and the web app on **3100**, so they do not clash with other projects on the common 3000 and 4000. To change them, set `PORT` in `backend/.env` and `API_URL` in `frontend/.env.local`.
 
@@ -113,7 +117,7 @@ The `migrate` service applies migrations, creates the restricted `hospital_app` 
 | backend | `npm test` | Unit tests and the route and permission matrix (Vitest, no database) |
 | backend | `npm run test:api` | Contract and concurrency tests against a running API on a test database |
 | backend | `npm run typecheck` | TypeScript check |
-| backend | `npm run db:migrate` | Create a migration after changing `schema.prisma` |
+| backend | `npm run db:migrate` | Create a migration after changing a schema file in `src/database/schema/` |
 | backend | `npm run db:deploy` | Apply migrations |
 | backend | `npm run db:app-role` | Create or update the API's restricted database login (run after the first deploy) |
 | backend | `npm run db:seed` | Sync permissions and roles; safe to re-run |
@@ -123,7 +127,7 @@ The `migrate` service applies migrations, creates the restricted `hospital_app` 
 | frontend | `npx next build` | Production build |
 | frontend | `npm run gen:api` | Regenerate types from `backend/openapi.yaml` (checked by `tsc`) |
 
-CI (`.github/workflows/ci.yml`) runs all of this on every push, plus a migration drift check, the API tests against PostgreSQL, and the Docker image builds.
+CI (`.github/workflows/ci.yml`) runs these checks on every push to `main` and every pull request, plus a migration drift check and the API tests against PostgreSQL. The Docker image builds run on version tags or by hand (see below).
 
 ## GitHub and CI
 

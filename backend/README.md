@@ -10,7 +10,7 @@ The Express API behind Hospital. It runs TypeScript directly on Node 24 ([why](.
 
 ```bash
 npm ci                 # also generates the Prisma client
-cp .env.example .env   # fill in DATABASE_URL, JWT_ACCESS_SECRET, SEED_ADMIN_*
+cp .env.example .env   # fill in the database URLs, APP_DB_PASSWORD, secrets, SEED_ADMIN_* (see below)
 npm run db:deploy      # apply migrations, as the owner (MIGRATION_DATABASE_URL)
 npm run db:app-role    # create the restricted login the API runs as (DATABASE_URL)
 npm run db:seed        # first hospital, branch, roles, permissions, ID formats, Admin user
@@ -25,7 +25,9 @@ Check it is up: http://localhost:4100/api/health returns `{"status":"ok","databa
 | --- | --- |
 | `npm run dev` | Start, and restart on any change in `src/`, `.env` or `openapi.yaml` |
 | `npm start` | Start for production |
-| `npm test` | Unit and API tests (Vitest + Supertest) |
+| `npm test` | Unit tests and the route and permission matrix (Vitest + Supertest, no database) |
+| `npm run test:watch` | The same, re-running on every change |
+| `npm run test:api` | Contract and concurrency tests against a running API on a test database (see Tests) |
 | `npm run typecheck` | `tsc`, types only |
 | `npm run db:generate` | Regenerate the Prisma client after editing the schema |
 | `npm run db:migrate` | Create and apply a new migration (development) |
@@ -36,13 +38,13 @@ Check it is up: http://localhost:4100/api/health returns `{"status":"ok","databa
 
 ## Environment variables
 
-All are checked at startup by `src/config/env.ts`; the API refuses to start if one is missing or invalid. `.env.example` lists them all.
+The API checks its own variables at startup (`src/config/env.ts`) and refuses to start if one is missing or invalid. `MIGRATION_DATABASE_URL`, `APP_DB_*` and `SEED_*` are read only by the `db:` scripts. `.env.example` lists them all.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `DATABASE_URL` | (required) | PostgreSQL connection the API runs as: the restricted `hospital_app` login in production |
 | `MIGRATION_DATABASE_URL` | `DATABASE_URL` | The database owner, for migrations and `db:app-role` |
-| `APP_DB_ROLE`, `APP_DB_PASSWORD` | `hospital_app` | The login `db:app-role` creates or updates |
+| `APP_DB_ROLE`, `APP_DB_PASSWORD` | `hospital_app`, (required) | The login `db:app-role` creates or updates. Lower-case name; password at least 16 characters. Must match the login in `DATABASE_URL` |
 | `TEMPORARY_PASSWORD_TTL_HOURS` | 72 | A temporary password stops working after this |
 | `JWT_ACCESS_SECRET` | (required) | Signs access tokens. At least 32 random characters |
 | `PORT` | `4100` | HTTP port |
@@ -81,6 +83,8 @@ backend/
     │   ├── request-context.ts req.ctx: request id, IP, logged-in user
     │   ├── field-encryption.ts Encrypt sensitive fields; blind index for lookups
     │   ├── file-storage.ts    Where uploaded files are kept; file type check
+    │   ├── idempotency.ts     Idempotency-Key handling for create requests (applied by the router)
+    │   ├── optimistic-lock.ts assertVersion, versionWhere, bumpVersion for editable records
     │   ├── phone.ts           Indian phone numbers: validate and normalize
     │   └── logger.ts          Pino, with secrets redacted
     ├── audit/                 Audit log: auditService.record(), diffChanges(), GET /audit-logs
@@ -96,7 +100,7 @@ backend/
     │   ├── settings/          Hospital profile, departments, taxes, services, ID formats
     │   ├── patients/          Registration, search, medical history, vitals, documents, timeline
     │   └── staff/             Staff profiles, consultation fees, weekly schedule, leave
-    └── test/                  Test helpers
+    └── test/                  Test helpers: mocked database, request context, OpenAPI contract check
 ```
 
 ## Adding a module
