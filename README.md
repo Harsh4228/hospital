@@ -125,6 +125,14 @@ The `migrate` service applies migrations, creates the restricted `hospital_app` 
 
 CI (`.github/workflows/ci.yml`) runs all of this on every push, plus a migration drift check, the API tests against PostgreSQL, and the Docker image builds.
 
+## GitHub and CI
+
+The project uses only free GitHub features. `.github/workflows/ci.yml` lints, typechecks and tests both apps on every push to `main` and every pull request:
+
+- Standard `ubuntu-latest` runners only. No larger, macOS or Windows runners (they cost money or use minutes at 2 to 10 times the rate), no paid Marketplace actions, no paid services.
+- A private repository gets 2,000 free Actions minutes a month. To stay inside them, changes to docs alone do not run CI, each job stops after 15 to 20 minutes, and the Docker image build runs only on a version tag (`v1.2.0`) or when started by hand (Actions tab > CI > Run workflow).
+- In the account's Billing settings, keep the Actions budget (spending limit) at $0: when the free minutes run out, CI pauses until next month instead of charging. A job that fails with a message about payments or the spending limit means the account has a billing problem (for example an expired card for another product, or used-up minutes), not that the code is broken.
+
 ## Build status
 
 The order comes from [docs/features.md](docs/features.md#build-order).

@@ -78,6 +78,9 @@ Source of truth: https://claude.ai/artifact/6mmfQuzqXHvreG2QAyEyFt. A copy lives
 - Encrypt sensitive fields (ID numbers) at rest. No secrets in code; update `.env.example` when adding config.
 - Structured logs with a request ID; a health-check endpoint. Logs never contain patient data: no query strings, headers or bodies (see `common/logger.ts`). Never log a patient object or a search term.
 
+## GitHub
+- Free features only: standard `ubuntu-latest` runners, official or free actions, no paid services, Marketplace apps or larger runners. Keep CI within the free minutes (docs-only changes skip CI, every job has `timeout-minutes`, heavy jobs run on tags or by hand).
+
 ## Commands
 - Install with `npm ci` in each app (never `npm install`, which can rewrite the lockfile under personal npm settings).
 - Backend (`backend/`): `npm run dev`, `npm test`, `npm run typecheck`, `npm run db:migrate` (new migration), `npm run db:deploy` (apply), `npm run db:seed`. API docs at http://localhost:4100/api/docs.
