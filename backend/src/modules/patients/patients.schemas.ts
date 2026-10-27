@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { version } from '../../common/optimistic-lock.ts';
-import { paginationQuery } from '../../common/pagination.ts';
+import { paginationQuery, sortQuery } from '../../common/pagination.ts';
 import { optionalPhoneSchema, phoneSchema } from '../../common/phone.ts';
 import { ID_PROOF_TYPES, idProofProblem } from './id-proof.ts';
 
@@ -112,7 +112,9 @@ export const updatePatientBody = z
 export type RegisterPatientInput = z.infer<typeof registerPatientBody>;
 export type UpdatePatientInput = z.infer<typeof updatePatientBody>;
 
-export const searchPatientsQuery = paginationQuery;
+export const searchPatientsQuery = paginationQuery.extend({
+  sort: sortQuery(['fullName', 'mrn', 'createdAt']),
+});
 export type SearchPatientsQuery = z.infer<typeof searchPatientsQuery>;
 
 export const patientParams = z.object({ id: z.uuid('Invalid patient id') });

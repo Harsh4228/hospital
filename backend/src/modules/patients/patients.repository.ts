@@ -1,6 +1,7 @@
-import { skipTake } from '../../common/pagination.ts';
+import { orderByFor, skipTake } from '../../common/pagination.ts';
 import { bumpVersion, versionWhere } from '../../common/optimistic-lock.ts';
 import { prisma, type Db, type Prisma } from '../../database/client.ts';
+import type { SearchPatientsQuery } from './patients.schemas.ts';
 
 const active = { deletedAt: null } as const;
 
@@ -29,7 +30,7 @@ export type PatientProfileRow = Prisma.PatientGetPayload<{ include: typeof profi
 export const patientsRepository = {
   // ---- Patients ----
 
-  async search(hospitalId: string, query: { search?: string; page: number; pageSize: number }) {
+  async search(hospitalId: string, query: SearchPatientsQuery) {
     const term = query.search;
     const digits = term?.replace(/\D/g, '') ?? '';
     const where: Prisma.PatientWhereInput = { hospitalId, ...active };
@@ -43,7 +44,17 @@ export const patientsRepository = {
       where.OR = or;
     }
     const [rows, total] = await prisma.$transaction([
-      prisma.patient.findMany({ where, select: summarySelect, orderBy: term ? { fullName: 'asc' } : { createdAt: 'desc' }, ...skipTake(query) }),
+      prisma.patient.findMany({
+        where,
+        select: summarySelect,
+        orderBy: orderByFor<string, Prisma.PatientOrderByWithRelationInput>(
+          query.sort,
+          { fullName: (d) => ({ fullName: d }), mrn: (d) => ({ mrn: d }), createdAt: (d) => ({ createdAt: d }) },
+          // Searching: by name. Browsing: newest registrations first.
+          [term ? { fullName: 'asc' } : { createdAt: 'desc' }],
+        ),
+        ...skipTake(query),
+      }),
       prisma.patient.count({ where }),
     ]);
     return { rows, total };

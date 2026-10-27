@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { paginationQuery } from '../common/pagination.ts';
+import { paginationQuery, sortQuery } from '../common/pagination.ts';
 
 export const AUDIT_ACTIONS = [
   'read',
@@ -26,6 +26,7 @@ export const auditLogQuery = paginationQuery.extend({
   patientId: z.uuid().optional(),
   from: z.coerce.date().optional(),
   to: z.coerce.date().optional(),
+  sort: sortQuery(['occurredAt']),
 });
 
 export type AuditLogQuery = z.infer<typeof auditLogQuery>;

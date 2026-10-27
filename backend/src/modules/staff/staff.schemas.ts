@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { version } from '../../common/optimistic-lock.ts';
-import { booleanQuery, paginationQuery } from '../../common/pagination.ts';
+import { booleanQuery, paginationQuery, sortQuery } from '../../common/pagination.ts';
 import { optionalPhoneSchema } from '../../common/phone.ts';
 
 export const STAFF_TYPES = ['DOCTOR', 'NURSE', 'TECHNICIAN', 'PHARMACIST', 'ADMINISTRATIVE', 'OTHER'] as const;
@@ -34,6 +34,7 @@ export const listStaffQuery = paginationQuery.extend({
   isActive: booleanQuery,
   // The staff member who uses this login account.
   userId: z.uuid().optional(),
+  sort: sortQuery(['fullName', 'staffCode', 'staffType']),
 });
 
 // A login account for a staff member: name and phone come from the profile.

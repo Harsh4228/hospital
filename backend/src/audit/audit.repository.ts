@@ -1,5 +1,5 @@
 import { prisma, type Db, type Prisma } from '../database/client.ts';
-import { skipTake } from '../common/pagination.ts';
+import { orderByFor, skipTake } from '../common/pagination.ts';
 import type { AuditLogQuery } from './audit.schemas.ts';
 
 export const auditRepository = {
@@ -26,7 +26,13 @@ export const auditRepository = {
         : {}),
     };
     const [rows, total] = await prisma.$transaction([
-      prisma.auditLog.findMany({ where, orderBy: { occurredAt: 'desc' }, ...skipTake(query) }),
+      prisma.auditLog.findMany({
+        where,
+        orderBy: orderByFor<string, Prisma.AuditLogOrderByWithRelationInput>(query.sort, { occurredAt: (d) => ({ occurredAt: d }) }, [
+          { occurredAt: 'desc' },
+        ]),
+        ...skipTake(query),
+      }),
       prisma.auditLog.count({ where }),
     ]);
     return { rows, total };

@@ -1,6 +1,6 @@
 import { bumpVersion, versionWhere } from '../../common/optimistic-lock.ts';
 import { prisma, type Db, type Prisma } from '../../database/client.ts';
-import { skipTake } from '../../common/pagination.ts';
+import { orderByFor, skipTake } from '../../common/pagination.ts';
 import type { ListUsersQuery } from './auth.schemas.ts';
 import { temporaryPasswordExpiresAt } from './passwords.ts';
 
@@ -101,7 +101,20 @@ export const authRepository = {
         : {}),
     };
     const [rows, total] = await prisma.$transaction([
-      prisma.user.findMany({ where, select: userSelect, orderBy: { fullName: 'asc' }, ...skipTake(query) }),
+      prisma.user.findMany({
+        where,
+        select: userSelect,
+        orderBy: orderByFor<string, Prisma.UserOrderByWithRelationInput>(
+          query.sort,
+          {
+            fullName: (d) => ({ fullName: d }),
+            email: (d) => ({ email: d }),
+            lastLoginAt: (d) => ({ lastLoginAt: { sort: d, nulls: 'last' } }),
+          },
+          [{ fullName: 'asc' }],
+        ),
+        ...skipTake(query),
+      }),
       prisma.user.count({ where }),
     ]);
     return { rows: rows.map(toUser), total };

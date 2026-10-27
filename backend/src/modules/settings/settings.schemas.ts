@@ -12,7 +12,7 @@ function isTimeZone(tz: string) {
     return false;
   }
 }
-import { booleanQuery, paginationQuery } from '../../common/pagination.ts';
+import { booleanQuery, paginationQuery, sortQuery } from '../../common/pagination.ts';
 
 const code = z
   .string()
@@ -71,6 +71,7 @@ export const DEPARTMENT_KINDS = ['CLINICAL', 'DIAGNOSTIC', 'SUPPORT', 'ADMINISTR
 export const listDepartmentsQuery = paginationQuery.extend({
   kind: z.enum(DEPARTMENT_KINDS).optional(),
   isActive: booleanQuery,
+  sort: sortQuery(['name', 'code', 'kind']),
 });
 
 export const createDepartmentBody = z.object({
@@ -115,6 +116,7 @@ export const listServicesQuery = paginationQuery.extend({
   category: z.enum(SERVICE_CATEGORIES).optional(),
   departmentId: z.uuid().optional(),
   isActive: booleanQuery,
+  sort: sortQuery(['name', 'code', 'price']),
 });
 
 export const createServiceBody = z.object({

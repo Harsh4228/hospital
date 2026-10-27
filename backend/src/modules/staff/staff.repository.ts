@@ -1,4 +1,4 @@
-import { skipTake } from '../../common/pagination.ts';
+import { orderByFor, skipTake } from '../../common/pagination.ts';
 import { bumpVersion, versionWhere } from '../../common/optimistic-lock.ts';
 import { prisma, type Db, type Prisma } from '../../database/client.ts';
 import type { ListStaffQuery } from './staff.schemas.ts';
@@ -23,7 +23,19 @@ export const staffRepository = {
         : {}),
     };
     const [rows, total] = await prisma.$transaction([
-      prisma.staffMember.findMany({ where, orderBy: { fullName: 'asc' }, ...skipTake(query) }),
+      prisma.staffMember.findMany({
+        where,
+        orderBy: orderByFor<string, Prisma.StaffMemberOrderByWithRelationInput>(
+          query.sort,
+          {
+            fullName: (d) => ({ fullName: d }),
+            staffCode: (d) => ({ staffCode: { sort: d, nulls: 'last' } }),
+            staffType: (d) => ({ staffType: d }),
+          },
+          [{ fullName: 'asc' }],
+        ),
+        ...skipTake(query),
+      }),
       prisma.staffMember.count({ where }),
     ]);
     return { rows, total };

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { version } from '../../common/optimistic-lock.ts';
-import { booleanQuery, paginationQuery } from '../../common/pagination.ts';
+import { booleanQuery, paginationQuery, sortQuery } from '../../common/pagination.ts';
 import { optionalPhoneSchema } from '../../common/phone.ts';
 import { passwordPolicy } from './passwords.ts';
 
@@ -33,6 +33,7 @@ export const listUsersQuery = paginationQuery.extend({
   roleId: z.uuid().optional(),
   isActive: booleanQuery,
   status: z.enum(USER_STATUSES).optional(),
+  sort: sortQuery(['fullName', 'email', 'lastLoginAt']),
 });
 
 export const createUserBody = z.object({

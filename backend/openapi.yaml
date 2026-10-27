@@ -187,6 +187,7 @@ paths:
         - $ref: '#/components/parameters/page'
         - $ref: '#/components/parameters/pageSize'
         - $ref: '#/components/parameters/search'
+        - { name: sort, in: query, description: "Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order.", schema: { type: string, enum: [ fullName, -fullName, email, -email, lastLoginAt, -lastLoginAt ] } }
         - { name: roleId, in: query, schema: { type: string, format: uuid } }
         - { name: isActive, in: query, schema: { type: string, enum: [ 'true', 'false' ] } }
         - name: status
@@ -582,6 +583,7 @@ paths:
         - $ref: '#/components/parameters/page'
         - $ref: '#/components/parameters/pageSize'
         - $ref: '#/components/parameters/search'
+        - { name: sort, in: query, description: "Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order.", schema: { type: string, enum: [ name, -name, code, -code, kind, -kind ] } }
         - { name: kind, in: query, schema: { $ref: '#/components/schemas/DepartmentKind' } }
         - { name: isActive, in: query, schema: { type: string, enum: [ 'true', 'false' ] } }
       responses:
@@ -731,6 +733,7 @@ paths:
         - $ref: '#/components/parameters/page'
         - $ref: '#/components/parameters/pageSize'
         - $ref: '#/components/parameters/search'
+        - { name: sort, in: query, description: "Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order.", schema: { type: string, enum: [ name, -name, code, -code, price, -price ] } }
         - { name: category, in: query, schema: { $ref: '#/components/schemas/ServiceCategory' } }
         - { name: departmentId, in: query, schema: { type: string, format: uuid } }
         - { name: isActive, in: query, schema: { type: string, enum: [ 'true', 'false' ] } }
@@ -885,6 +888,7 @@ paths:
         - $ref: '#/components/parameters/page'
         - $ref: '#/components/parameters/pageSize'
         - $ref: '#/components/parameters/search'
+        - { name: sort, in: query, description: "Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order.", schema: { type: string, enum: [ occurredAt, -occurredAt ] } }
         - { name: userId, in: query, schema: { type: string, format: uuid } }
         - { name: action, in: query, schema: { $ref: '#/components/schemas/AuditAction' } }
         - { name: entity, in: query, schema: { type: string, example: user } }
@@ -913,6 +917,7 @@ paths:
         - $ref: '#/components/parameters/page'
         - $ref: '#/components/parameters/pageSize'
         - $ref: '#/components/parameters/search'
+        - { name: sort, in: query, description: "Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order.", schema: { type: string, enum: [ fullName, -fullName, mrn, -mrn, createdAt, -createdAt ] } }
       responses:
         '200':
           description: OK
@@ -1219,6 +1224,7 @@ paths:
         - $ref: '#/components/parameters/page'
         - $ref: '#/components/parameters/pageSize'
         - $ref: '#/components/parameters/search'
+        - { name: sort, in: query, description: "Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order.", schema: { type: string, enum: [ fullName, -fullName, staffCode, -staffCode, staffType, -staffType ] } }
         - { name: staffType, in: query, schema: { $ref: '#/components/schemas/StaffType' } }
         - { name: departmentId, in: query, schema: { type: string, format: uuid } }
         - { name: isActive, in: query, schema: { type: string, enum: [ 'true', 'false' ] } }

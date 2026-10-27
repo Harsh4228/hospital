@@ -1,7 +1,7 @@
 import { bumpVersion, versionWhere } from '../../common/optimistic-lock.ts';
 import type { ResetRule } from './id-formats.ts';
 import { prisma, type Db, type Prisma } from '../../database/client.ts';
-import { skipTake } from '../../common/pagination.ts';
+import { orderByFor, skipTake } from '../../common/pagination.ts';
 import type { ListDepartmentsQuery, ListServicesQuery, ListTaxesQuery } from './settings.schemas.ts';
 
 const serviceInclude = {
@@ -41,7 +41,15 @@ export const settingsRepository = {
         : {}),
     };
     const [rows, total] = await prisma.$transaction([
-      prisma.department.findMany({ where, orderBy: { name: 'asc' }, ...skipTake(query) }),
+      prisma.department.findMany({
+        where,
+        orderBy: orderByFor<string, Prisma.DepartmentOrderByWithRelationInput>(
+          query.sort,
+          { name: (d) => ({ name: d }), code: (d) => ({ code: d }), kind: (d) => ({ kind: d }) },
+          [{ name: 'asc' }],
+        ),
+        ...skipTake(query),
+      }),
       prisma.department.count({ where }),
     ]);
     return { rows, total };
@@ -102,7 +110,16 @@ export const settingsRepository = {
         : {}),
     };
     const [rows, total] = await prisma.$transaction([
-      prisma.serviceItem.findMany({ where, include: serviceInclude, orderBy: { name: 'asc' }, ...skipTake(query) }),
+      prisma.serviceItem.findMany({
+        where,
+        include: serviceInclude,
+        orderBy: orderByFor<string, Prisma.ServiceItemOrderByWithRelationInput>(
+          query.sort,
+          { name: (d) => ({ name: d }), code: (d) => ({ code: d }), price: (d) => ({ priceMinor: d }) },
+          [{ name: 'asc' }],
+        ),
+        ...skipTake(query),
+      }),
       prisma.serviceItem.count({ where }),
     ]);
     return { rows, total };

@@ -367,6 +367,8 @@ export interface paths {
                     page?: components["parameters"]["page"];
                     pageSize?: components["parameters"]["pageSize"];
                     search?: components["parameters"]["search"];
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "fullName" | "-fullName" | "email" | "-email" | "lastLoginAt" | "-lastLoginAt";
                     roleId?: string;
                     isActive?: "true" | "false";
                     status?: "active" | "locked" | "password_pending" | "deactivated";
@@ -1036,6 +1038,8 @@ export interface paths {
                     page?: components["parameters"]["page"];
                     pageSize?: components["parameters"]["pageSize"];
                     search?: components["parameters"]["search"];
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "name" | "-name" | "code" | "-code" | "kind" | "-kind";
                     kind?: components["schemas"]["DepartmentKind"];
                     isActive?: "true" | "false";
                 };
@@ -1311,6 +1315,8 @@ export interface paths {
                     page?: components["parameters"]["page"];
                     pageSize?: components["parameters"]["pageSize"];
                     search?: components["parameters"]["search"];
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "name" | "-name" | "code" | "-code" | "price" | "-price";
                     category?: components["schemas"]["ServiceCategory"];
                     departmentId?: string;
                     isActive?: "true" | "false";
@@ -1585,6 +1591,8 @@ export interface paths {
                     page?: components["parameters"]["page"];
                     pageSize?: components["parameters"]["pageSize"];
                     search?: components["parameters"]["search"];
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "occurredAt" | "-occurredAt";
                     userId?: string;
                     action?: components["schemas"]["AuditAction"];
                     entity?: string;
@@ -1638,6 +1646,8 @@ export interface paths {
                     page?: components["parameters"]["page"];
                     pageSize?: components["parameters"]["pageSize"];
                     search?: components["parameters"]["search"];
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "fullName" | "-fullName" | "mrn" | "-mrn" | "createdAt" | "-createdAt";
                 };
                 header?: never;
                 path?: never;
@@ -2247,6 +2257,8 @@ export interface paths {
                     page?: components["parameters"]["page"];
                     pageSize?: components["parameters"]["pageSize"];
                     search?: components["parameters"]["search"];
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "fullName" | "-fullName" | "staffCode" | "-staffCode" | "staffType" | "-staffType";
                     staffType?: components["schemas"]["StaffType"];
                     departmentId?: string;
                     isActive?: "true" | "false";
