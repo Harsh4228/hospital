@@ -56,8 +56,9 @@ errors at any step → error handler → { code, message, details }
 Responses:
 
 - One record: `{ "data": { ... } }`
-- A list: `{ "data": [ ... ], "meta": { "page", "pageSize", "total" } }`. Lists that can grow are always paginated and searched on the server.
+- A list: `{ "data": [ ... ], "meta": { "page", "pageSize", "total" } }`. Lists that can grow are always paginated, searched and sorted on the server. `?sort=fullName` sorts A to Z and `?sort=-fullName` Z to A; each list allows only the columns it names (`sortQuery` in `common/pagination.ts`), and a sort always ends with the id so no row repeats across pages.
 - An error: `{ "code": "VALIDATION_ERROR", "message": "Some fields are missing or invalid.", "details": [ { "path", "message" } ] }`. `message` is written to be shown to staff.
+- The database is unreachable or not set up: `503 DATABASE_UNAVAILABLE`. The log gets one line saying how to fix it (`database/connection-problem.ts`), never the password or a stack trace.
 
 ## Authentication
 
@@ -159,9 +160,10 @@ frontend/
 │   ├── types.ts          Response types, matching openapi.yaml
 │   └── index.ts          The only file other code may import
 ├── shared/               Used by several features, owned by none (cannot import features)
-│   ├── components/       Button, Field, DataTable, Dialog, StatusPill, StaffShell, ...
-│   ├── hooks/            usePermission, useDebouncedValue
-│   ├── lib/              api-client, format, forms, session-context, theme
+│   ├── components/       Button, Field, DataTable, Dialog, StatusPill, StaffShell, HealingLoader,
+│   │                     skeletons, Toaster, ... (catalogue: shared/components/README.md)
+│   ├── hooks/            usePermission, useDebouncedValue, useListState, useIdempotencyKey
+│   ├── lib/              api-client, format, forms, session-context, theme, toast
 │   └── config/           navigation (sidebar links and their permissions)
 ├── providers/            TanStack Query client
 └── proxy.ts              Redirects to /login when there is no session
@@ -170,3 +172,11 @@ frontend/
 ESLint enforces the boundaries: no imports of another feature's internal files, and nothing in `shared/` imports from `features/`.
 
 The look follows the Hospital design system ([design-system/](design-system/)). Its tokens are CSS variables in `frontend/app/globals.css`, including the night-shift dark theme.
+
+How screens behave, the same everywhere:
+
+- **Lists**: `useListState` (page, search, filters, sort) plus the shared `DataTable`, configured by props: sortable columns, row actions, clickable rows, toolbar, pagination, loading, errors.
+- **Loading**: grey skeletons in the shape of the content, with `HealingLoader` (Hospital's own animation, a nurse by a patient's bed). Never the bare word "Loading".
+- **Feedback**: a short toast after a save; errors stay inline next to the form.
+- **Motion**: pages, tabs and new table rows rise in; the theme change flows across the screen. Everything stays still when the user's system asks for reduced motion.
+- **Styling**: Tailwind with the tokens; Sass only as a `.module.scss` for complex animation ([decision 0012](decisions/0012-scss-modules-for-animated-components.md)).

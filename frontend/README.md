@@ -11,7 +11,7 @@ The staff web app for Hospital, built with Next.js 16 (App Router), React 19, Ta
 The API must be running (see [../backend/README.md](../backend/README.md)).
 
 ```bash
-npm install
+npm ci            # exact versions from package-lock.json
 npm run dev     # http://localhost:3100
 ```
 
@@ -48,9 +48,10 @@ frontend/
 │   ├── patients/                Search, registration, profile, vitals, documents, patient card
 │   └── staff/                   Staff list, profiles, fees, schedule, leave
 ├── shared/
-│   ├── components/              Design-system components and the staff layout
-│   ├── hooks/                   usePermission, useDebouncedValue
-│   ├── lib/                     api-client, format, forms, session-context, theme
+│   ├── components/              Design-system components, the staff layout, DataTable, HealingLoader,
+│   │                            skeletons, toasts (catalogue: shared/components/README.md)
+│   ├── hooks/                   usePermission, useDebouncedValue, useListState, useIdempotencyKey
+│   ├── lib/                     api-client, format, forms, session-context, theme, toast
 │   └── config/navigation.ts     Sidebar links and the permission each needs
 ├── providers/                   TanStack Query client
 ├── proxy.ts                     Sends logged-out visitors to /login
@@ -65,10 +66,10 @@ Using `patients` as the example:
 2. API calls in `features/patients/api/patients-api.ts`, using `apiRequest` from `@/shared/lib/api-client`.
 3. TanStack Query hooks in `features/patients/hooks/`. Components get server data only through these hooks.
 4. Form schemas in `features/patients/schemas/`, used with React Hook Form and `zodResolver`.
-5. Components in `features/patients/components/`, built from `shared/components`.
+5. Components in `features/patients/components/`, built from `shared/components`. A list page is `useListState` + `DataTable`; loading states use the skeletons; saves end with `toast(...)`.
 6. Export what pages need from `features/patients/index.ts`.
 7. A thin page in `app/(dashboard)/patients/page.tsx`, wrapped in `<RequirePermission permission="patients.read">`.
-8. A sidebar link in `shared/config/navigation.ts`, with its permission.
+8. A sidebar link in `shared/config/navigation.ts`, in the group it belongs to, with its permission and a one-line `description` (shown on the home page).
 9. Check: `npm run lint`, `npx tsc --noEmit`, `npx next build`.
 
 ## Conventions
@@ -79,7 +80,11 @@ Using `patients` as the example:
 - **Numbers**: MRNs, bill numbers, times, money and clinical values use `font-mono`. Money comes from the API in paise; show it with `formatMoney` and parse input with `parseMoneyToMinor`.
 - **Dates**: `formatDate` / `formatDateTime` with the hospital's time zone from `useSessionInfo()`. Format: `21 Oct 2026 09:41`.
 - **Forms**: errors appear under each field. `applyApiErrors` puts the API's field errors in the right place.
-- **Lists**: always server-paginated and searched (`Pagination`, `SearchInput`, `useDebouncedValue`).
+- **Feedback after an action**: a short success (saved, uploaded, added) calls `toast("Vitals saved")` from `shared/lib/toast.ts`. Use a success `Alert` instead when the change has effects staff should know about elsewhere. Errors stay inline as an `Alert` next to the form, never in a toast.
+- **Lists**: always server-paginated, searched and sorted. A list page is `useListState` + `DataTable` with props for everything (toolbar, sort, actions, rowHref, pagination, loading, busy, error); see the example at the top of `shared/components/data-table.tsx`. A sortable column names the API's sort key (`sortKey`); the API accepts `?sort=name` / `?sort=-name` for the columns its list allows.
+- **Loading**: never the bare word "Loading". Detail pages show `PageSkeleton` (`variant="patient"` on patient screens), sections under a visible header `ContentSkeleton`, lists `SkeletonList`, tables their placeholder rows. These carry `HealingLoader`, Hospital's own loading animation.
+- **Components**: every shared component, and where to change colours, links, the loader and animations, is listed in [shared/components/README.md](shared/components/README.md).
+- **SCSS**: only a `.module.scss` next to a component with complex animation, such as `HealingLoader` (decision [0012](../docs/decisions/0012-scss-modules-for-animated-components.md)). Everything else is Tailwind.
 - **Cache Components** is on: do not read `window`, `localStorage` or search params during render. Use `useSyncExternalStore` or an effect.
 - **Patient screens**: start with `PatientBanner` (`shared/components/patient-banner.tsx`); it is sticky and always shows the allergy state.
 - **Pages that combine features** pass one feature's component into another's slot, as `app/(dashboard)/settings/users/[id]/page.tsx` does with `linkedStaff` and `activity`. Features never import each other's components to build a page.

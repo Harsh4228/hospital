@@ -21,14 +21,16 @@ Docs: `README.md` (setup, build status), `docs/architecture.md` (how it works), 
 - Server data only via TanStack Query hooks in `features/<module>/hooks`. No raw fetch in components.
 - Forms: React Hook Form + a Zod schema in `features/<module>/schemas`.
 - API response types live in `features/<module>/types.ts`, written to match `backend/openapi.yaml`.
-- UI: Tailwind CSS with the design tokens in `app/globals.css` (`bg-surface`, `text-ink-muted`, `border-border-strong`...). Reuse `shared/components` (Button, Field, DataTable, Dialog, StatusPill, Alert, PageHeader, Pagination, StaffShell); no raw hex colors. shadcn/ui is not installed.
+- UI: Tailwind CSS with the design tokens in `app/globals.css` (`bg-surface`, `text-ink-muted`, `border-border-strong`...). Reuse `shared/components` (catalogue in `shared/components/README.md`); no raw hex colors. shadcn/ui is not installed.
+- SCSS only as a `.module.scss` next to a component with complex animation or illustration (decision 0012, e.g. `HealingLoader`); tokens as `var(--...)`, animations off under reduced motion.
+- Loading: `PageSkeleton`/`ContentSkeleton`/`SkeletonList` and DataTable placeholder rows, never the bare word "Loading". Short success feedback: `toast()` from `shared/lib/toast.ts`.
 - Talk to the API only through `shared/lib/api-client.ts` (`apiRequest`), from a feature's `api/` file. The browser calls this app's `/api/*`, which `next.config.ts` forwards to the backend, so auth cookies stay same-origin.
 - Page-level permission gate: wrap the page in `<RequirePermission permission="...">`. Add new sidebar links to `shared/config/navigation.ts` with their permission.
 - A page that needs several features composes them through props/slots (see `app/(dashboard)/settings/users/[id]/page.tsx`); features import each other only through `index.ts`, and never in a cycle.
 - `shared/` never imports from `features/` (lint enforced). Session info for shared code comes from `shared/lib/session-context.tsx`.
 - Cache Components is on: keep client-only reads (`window`, `localStorage`, search params) out of render; use `useSyncExternalStore` or effects.
 - Hide UI by permission with `usePermission(...)`; the API still enforces it.
-- Lists are server-paginated and server-searched.
+- Lists are server-paginated, server-searched and server-sorted (`?sort=field` / `-field`, allowed columns per list via `sortQuery` in `common/pagination.ts`). Every table is the shared `DataTable`, configured by props, with `useListState`.
 
 ### UI design (Hospital design system)
 Source of truth: https://claude.ai/artifact/6mmfQuzqXHvreG2QAyEyFt. A copy lives in `docs/design-system/project/`; read its `README.md`, `tokens.json`, `components/bundle.css` and the component READMEs before building UI.
@@ -36,7 +38,7 @@ Source of truth: https://claude.ai/artifact/6mmfQuzqXHvreG2QAyEyFt. A copy lives
 - Calm by default: `ink` on `surface`/`ground`, one brand teal `primary`. `critical` red only for things that can hurt a patient or lose money. Never rely on color alone; every status has a word.
 - Borders, not shadows. `shadow-overlay` only for dialogs, menus, toasts.
 - Fonts via `next/font/google`: IBM Plex Sans (UI), IBM Plex Mono (MRNs, bill numbers, bed codes, times, vitals, lab values), Source Serif 4 (patient site headlines only).
-- Staff app: 15px body, 4px spacing grid, top bar 52px, sidebar 208px grouped by Today / Clinical / Admin, showing only modules the role can open.
+- Staff app: 15px body, 4px spacing grid, top bar 52px, sidebar 208px: Home, then groups by what staff are doing (Patients, Staff and access, Hospital setup; see `shared/config/navigation.ts`), showing only modules the role can open. Labels fit on one line.
 - Reuse the system's components (StaffShell, PatientBanner, DataTable, StatusPill, StatCard, Field, Button, Alert, TriageChip) and their state-to-tone mapping. Every patient screen has the sticky PatientBanner with allergies always shown.
 - Icons: Lucide (`lucide-react`), 20px, always with a text label in nav. No emoji.
 - Writing: plain words, buttons are verb + object, dates `21 Oct 2026`, staff times 24h `09:41`.
@@ -77,6 +79,7 @@ Source of truth: https://claude.ai/artifact/6mmfQuzqXHvreG2QAyEyFt. A copy lives
 - Structured logs with a request ID; a health-check endpoint. Logs never contain patient data: no query strings, headers or bodies (see `common/logger.ts`). Never log a patient object or a search term.
 
 ## Commands
+- Install with `npm ci` in each app (never `npm install`, which can rewrite the lockfile under personal npm settings).
 - Backend (`backend/`): `npm run dev`, `npm test`, `npm run typecheck`, `npm run db:migrate` (new migration), `npm run db:deploy` (apply), `npm run db:seed`. API docs at http://localhost:4100/api/docs.
 - Frontend (`frontend/`): `npm run dev` (http://localhost:3100), `npm run lint`, `npx tsc --noEmit`, `npx next build`, `npm run gen:api` (types from `openapi.yaml`).
 - Backend API tests: `npm run test:api` with `API_URL`, `ADMIN_PASSWORD` set, against a test database.

@@ -9,7 +9,7 @@ The Express API behind Hospital. It runs TypeScript directly on Node 24 ([why](.
 ## Run it
 
 ```bash
-npm install            # also generates the Prisma client
+npm ci                 # also generates the Prisma client
 cp .env.example .env   # fill in DATABASE_URL, JWT_ACCESS_SECRET, SEED_ADMIN_*
 npm run db:deploy      # apply migrations, as the owner (MIGRATION_DATABASE_URL)
 npm run db:app-role    # create the restricted login the API runs as (DATABASE_URL)
@@ -77,7 +77,7 @@ backend/
     │   ├── validate.ts        validate({ body, query, params }, handler)
     │   ├── errors.ts          AppError and helpers (notFound, conflict, businessRule ...)
     │   ├── error-handler.ts   Turns every error into { code, message, details }
-    │   ├── pagination.ts      page / pageSize / search, and the list response shape
+    │   ├── pagination.ts      page / pageSize / search, sortQuery + orderByFor for ?sort=, the list response shape
     │   ├── request-context.ts req.ctx: request id, IP, logged-in user
     │   ├── field-encryption.ts Encrypt sensitive fields; blind index for lookups
     │   ├── file-storage.ts    Where uploaded files are kept; file type check
@@ -89,6 +89,7 @@ backend/
     │   ├── migrations/        Committed SQL migrations
     │   ├── seed.ts            System data
     │   ├── client.ts          The Prisma client and the Db type
+    │   ├── connection-problem.ts  One-line, password-free explanation of "cannot use the database" errors
     │   └── generated/         Generated Prisma client (not committed)
     ├── modules/
     │   ├── auth/              Login, sessions, users, roles, permissions
@@ -124,6 +125,7 @@ Using `patients` as the example:
 - Record numbers (MRN, bill number) come from `settingsService.nextId(ctx, key, tx)`, inside the saving transaction.
 - Never select or log `password_hash` or tokens. The logger already redacts auth headers, cookies and password fields.
 - Patient reads must be audited too (`action: 'read'`, with `patientId`).
+- A list endpoint extends `paginationQuery` with `sort: sortQuery(['name', 'code'])` (only columns staff need, ideally indexed), orders with `orderByFor(query.sort, { name: (d) => ({ name: d }), ... }, [usual order])`, and documents the `sort` enum in `openapi.yaml`. Nullable columns sort with `{ sort: d, nulls: 'last' }`.
 - An editable record gets a `version Int @default(1)` column. Its update schema includes `version`, the service calls `assertVersion`, and the repository updates with `where: { id, ...versionWhere(v) }` and `data: { ...bumpVersion }`. See `src/common/optimistic-lock.ts`.
 
 ## Tests

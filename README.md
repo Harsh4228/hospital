@@ -8,7 +8,7 @@ It is built in phases. Each phase ends with something staff can use. See [Build 
 
 | Part | Technology |
 | --- | --- |
-| Web app (`frontend/`) | Next.js 16 (App Router), React 19, Tailwind CSS 4, TanStack Query, React Hook Form + Zod |
+| Web app (`frontend/`) | Next.js 16 (App Router), React 19, Tailwind CSS 4 (Sass only for animated components), TanStack Query, React Hook Form + Zod |
 | API (`backend/`) | Express 5 on Node 24 (TypeScript runs natively, no build step), Zod validation |
 | Database | PostgreSQL, through Prisma 7 with versioned migrations |
 | Auth | JWT access token + rotating refresh token, in httpOnly cookies for the web app |
@@ -53,7 +53,7 @@ hospital/
 
 ```bash
 cd backend
-npm install                # also generates the Prisma client
+npm ci                     # also generates the Prisma client
 cp .env.example .env       # then edit .env (see below)
 npm run db:deploy          # creates the tables (as the owner, MIGRATION_DATABASE_URL)
 npm run db:app-role        # creates the restricted login the API uses (DATABASE_URL)
@@ -76,11 +76,25 @@ The API runs on port **4100** and the web app on **3100**, so they do not clash 
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev                # http://localhost:3100
 ```
 
-Open http://localhost:3100 and log in with the seeded Admin. You will be asked to change the password first. Then fill in **Hospital profile**, **Departments**, **Services and prices**, **Taxes** and **Users** under Admin in the sidebar.
+Open http://localhost:3100 and log in with the seeded Admin. You will be asked to change the password first. Then fill in **Hospital profile**, **Departments**, **Services and prices** and **Taxes** under *Hospital setup* in the sidebar, and **Staff** and **Users** under *Staff and access*.
+
+`npm ci` installs exactly the versions in `package-lock.json`. Use it rather than `npm install`, which can rewrite the lockfile under some personal npm settings (for example `legacy-peer-deps=true`).
+
+### Troubleshooting
+
+The API checks the database when it starts and logs either `Database connected` or one line saying what to fix:
+
+| Log line starts with | Fix |
+| --- | --- |
+| `Database login failed for "hospital_app"` | The password in `DATABASE_URL` is wrong, or the login was never created: run `npm run db:app-role`. |
+| `Cannot reach PostgreSQL` | Start PostgreSQL, or fix the host and port in `DATABASE_URL`. |
+| `Database "..." does not exist` / `tables are missing` | Run `npm run db:deploy`. |
+
+While the database is unavailable, the API answers `503 DATABASE_UNAVAILABLE`; it recovers on its own once the database is fixed.
 
 ### Or run everything with Docker
 
@@ -121,6 +135,7 @@ The order comes from [docs/features.md](docs/features.md#build-order).
 | 2. Patients and staff | Registration and search, medical history, vitals, documents, patient card, staff profiles, fees, doctor schedules and leave | Done |
 | + User management | Logins created from staff profiles, user pages, sessions and "log out everywhere", unlock, generated temporary passwords, My account | Done |
 | + Hardening | Several roles per user, no privilege escalation, last-Admin lock, temporary passwords expire, server-side idle logout, restricted database login and append-only audit log, optimistic locking, idempotent creates, financial-year numbering, patient model gaps, ABDM registry IDs, contract tests, Docker and CI | Done |
+| + Staff app UI | Home page hub with live counts, glass top bar and regrouped sidebar, HealingLoader and skeleton loading, toasts after saves, one DataTable for every list with server-side sorting, flowing night-shift theme change | Done |
 | 3. OPD flow | Appointments and queue, consultation, e-prescription, OPD billing | Next |
 | 4. Lab and pharmacy | Test orders and reports, medicine stock and dispensing | |
 | 5. IPD flow | Bed board, admission, rounds, nursing, discharge, final bill | |
