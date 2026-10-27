@@ -15,6 +15,7 @@ Short records of the big choices: what was decided, why, and what it costs. Add 
 | [0009](0009-restricted-database-login.md) | The API runs as a restricted database login; the audit log is append-only | Accepted |
 | [0010](0010-hosting-in-india.md) | Hosting in an Indian cloud region (DPDP Act), one branch at go-live; the go-live checklist | Accepted |
 | [0011](0011-audit-log-archiving.md) | Audit log: one append-only table now, monthly archiving to object storage later | Accepted |
+| [0012](0012-scss-modules-for-animated-components.md) | SCSS modules for animated components (HealingLoader); Tailwind for everything else | Accepted |
 
 Template:
 
