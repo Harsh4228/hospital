@@ -34,6 +34,8 @@ export interface AuditLog {
 }
 
 export interface AuditQuery {
+  // API sort: "occurredAt" (oldest first) or "-occurredAt" (newest first, the default).
+  sort?: string;
   page: number;
   pageSize: number;
   search?: string;

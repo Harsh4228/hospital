@@ -10,14 +10,14 @@ import { DataTable, type Column } from "@/shared/components/data-table";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input, Select } from "@/shared/components/field";
 import { PageHeader } from "@/shared/components/page-header";
-import { Pagination } from "@/shared/components/pagination";
 import { SearchInput } from "@/shared/components/search-input";
 import { StatusPill } from "@/shared/components/status-pill";
-import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { usePermission } from "@/shared/hooks/use-permission";
+import { useListState } from "@/shared/hooks/use-list-state";
 import { applyApiErrors } from "@/shared/lib/forms";
 import { formatMoney, formatRate, minorToInput } from "@/shared/lib/format";
 import { useSessionInfo } from "@/shared/lib/session-context";
+import { toast } from "@/shared/lib/toast";
 import { useActiveDepartments, useSaveService, useServices, useTaxes } from "../hooks/use-settings";
 import { serviceSchema, type ServiceFormInput, type ServiceValues } from "../schemas/settings-schemas";
 import { SERVICE_CATEGORIES, SERVICE_CATEGORY_LABELS, type Service, type ServiceCategory } from "../types";
@@ -49,7 +49,10 @@ function ServiceDialog({ service, open, onClose }: { service: Service | null; op
     save.mutate(
       { id: service?.id, body: { ...rest, priceMinor: price }, version: service?.version },
       {
-        onSuccess: onClose,
+        onSuccess: () => {
+          onClose();
+          toast(service ? "Service saved" : "Service added");
+        },
         onError: (error) => setFormError(applyApiErrors(error, setError, ["code", "name", "category", "departmentId", "taxId"])),
       },
     );
@@ -131,11 +134,8 @@ function ServiceDialog({ service, open, onClose }: { service: Service | null; op
 export function ServicesPage() {
   const { hospital } = useSessionInfo();
   const canManage = usePermission("settings.masters.manage");
-  const [search, setSearch] = useState("");
-  const [category, setCategory] = useState<ServiceCategory | "">("");
-  const [page, setPage] = useState(1);
-  const debouncedSearch = useDebouncedValue(search);
-  const services = useServices({ page, pageSize: 25, search: debouncedSearch || undefined, category: category || undefined });
+  const list = useListState({ filters: { category: "" } });
+  const services = useServices({ ...list.query, category: (list.filters.category as ServiceCategory) || undefined });
   const save = useSaveService();
   const [editing, setEditing] = useState<Service | null | undefined>(undefined);
 
@@ -143,6 +143,7 @@ export function ServicesPage() {
     {
       key: "name",
       header: "Service",
+      sortKey: "name",
       cell: (s) => (
         <div>
           <div className="font-semibold">{s.name}</div>
@@ -152,28 +153,9 @@ export function ServicesPage() {
     },
     { key: "category", header: "Category", cell: (s) => SERVICE_CATEGORY_LABELS[s.category] },
     { key: "department", header: "Department", cell: (s) => s.department?.name ?? <span className="text-ink-muted">—</span> },
-    { key: "price", header: "Price", numeric: true, cell: (s) => formatMoney(s.priceMinor, hospital.currency) },
+    { key: "price", header: "Price", numeric: true, sortKey: "price", cell: (s) => formatMoney(s.priceMinor, hospital.currency) },
     { key: "tax", header: "Tax", cell: (s) => (s.tax ? formatRate(s.tax.rateBasisPoints) : <span className="text-ink-muted">None</span>) },
     { key: "status", header: "Status", cell: (s) => (s.isActive ? <StatusPill tone="success">Active</StatusPill> : <StatusPill tone="neutral">Inactive</StatusPill>) },
-    ...(canManage
-      ? [
-          {
-            key: "actions",
-            header: <span className="sr-only">Actions</span>,
-            className: "whitespace-nowrap text-right",
-            cell: (s: Service) => (
-              <div className="flex justify-end gap-1">
-                <Button variant="ghost" size="sm" onClick={() => setEditing(s)}>
-                  Edit
-                </Button>
-                <Button variant="ghost" size="sm" disabled={save.isPending} onClick={() => save.mutate({ id: s.id, body: { isActive: !s.isActive }, version: s.version })}>
-                  {s.isActive ? "Deactivate" : "Reactivate"}
-                </Button>
-              </div>
-            ),
-          },
-        ]
-      : []),
   ];
 
   return (
@@ -189,43 +171,46 @@ export function ServicesPage() {
           )
         }
       />
-      <div className="flex flex-wrap items-center gap-2">
-        <SearchInput
-          label="Search services"
-          placeholder="Search by name or code"
-          value={search}
-          onChange={(value) => {
-            setSearch(value);
-            setPage(1);
-          }}
-        />
-        <Select
-          aria-label="Filter by category"
-          className="max-w-48"
-          value={category}
-          onChange={(e) => {
-            setCategory(e.target.value as ServiceCategory | "");
-            setPage(1);
-          }}
-        >
-          <option value="">All categories</option>
-          {SERVICE_CATEGORIES.map((c) => (
-            <option key={c} value={c}>
-              {SERVICE_CATEGORY_LABELS[c]}
-            </option>
-          ))}
-        </Select>
-      </div>
-      {services.isError && <Alert tone="critical" title="Services could not load">{services.error.message}</Alert>}
       <DataTable
         caption="Services"
         columns={columns}
         rows={services.data?.data}
         rowKey={(s) => s.id}
         loading={services.isPending}
-        emptyMessage={debouncedSearch || category ? "No services match these filters." : "No services yet. Add consultations, procedures and other charges."}
+        busy={services.isPlaceholderData}
+        error={services.error?.message}
+        sort={list.sort}
+        onSortChange={list.setSort}
+        pagination={services.data && { ...services.data.meta, onPageChange: list.setPage }}
+        emptyMessage={list.debouncedSearch || list.filters.category ? "No services match these filters." : "No services yet. Add consultations, procedures and other charges."}
+        actions={
+          canManage
+            ? (s) => (
+                <div className="flex justify-end gap-1">
+                  <Button variant="ghost" size="sm" onClick={() => setEditing(s)}>
+                    Edit
+                  </Button>
+                  <Button variant="ghost" size="sm" disabled={save.isPending} onClick={() => save.mutate({ id: s.id, body: { isActive: !s.isActive }, version: s.version })}>
+                    {s.isActive ? "Deactivate" : "Reactivate"}
+                  </Button>
+                </div>
+              )
+            : undefined
+        }
+        toolbar={
+          <>
+            <SearchInput label="Search services" placeholder="Search by name or code" value={list.search} onChange={list.setSearch} />
+            <Select aria-label="Filter by category" className="max-w-48" value={list.filters.category} onChange={(e) => list.setFilter("category", e.target.value)}>
+              <option value="">All categories</option>
+              {SERVICE_CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {SERVICE_CATEGORY_LABELS[c]}
+                </option>
+              ))}
+            </Select>
+          </>
+        }
       />
-      {services.data && <Pagination {...services.data.meta} onPageChange={setPage} />}
       <ServiceDialog service={editing ?? null} open={editing !== undefined} onClose={() => setEditing(undefined)} />
     </>
   );

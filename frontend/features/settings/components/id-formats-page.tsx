@@ -12,6 +12,7 @@ import { PageHeader } from "@/shared/components/page-header";
 import { StatusPill } from "@/shared/components/status-pill";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { applyApiErrors } from "@/shared/lib/forms";
+import { toast } from "@/shared/lib/toast";
 import { useIdFormats, useUpdateIdFormat } from "../hooks/use-settings";
 import { idFormatSchema, type IdFormatFormInput, type IdFormatValues } from "../schemas/settings-schemas";
 import { ID_RESET_RULE_LABELS, ID_RESET_RULES, type IdFormat, type IdResetRule } from "../types";
@@ -71,7 +72,7 @@ function IdFormatDialog({ format, onClose }: { format: IdFormat; onClose: () => 
     if (values.nextValue !== format.nextValue) body.nextValue = values.nextValue;
     update.mutate(
       { key: format.key, body, version: format.version },
-      { onSuccess: onClose, onError: (error) => setFormError(applyApiErrors(error, setError, ["prefix", "padding", "nextValue", "resetRule"])) },
+      { onSuccess: () => { onClose(); toast("ID format saved"); }, onError: (error) => setFormError(applyApiErrors(error, setError, ["prefix", "padding", "nextValue", "resetRule"])) },
     );
   });
 
@@ -148,7 +149,7 @@ export function IdFormatsPage() {
   const [editing, setEditing] = useState<IdFormat | null>(null);
 
   const columns: Column<IdFormat>[] = [
-    { key: "label", header: "Record", cell: (f) => <span className="font-semibold">{f.label}</span> },
+    { key: "label", header: "Record", sortKey: "label", sortValue: (f) => f.label, cell: (f) => <span className="font-semibold">{f.label}</span> },
     { key: "next", header: "Next ID", cell: (f) => <span className="font-mono">{f.nextId}</span> },
     {
       key: "rules",

@@ -115,11 +115,15 @@ export interface ListQuery {
 
 export interface DepartmentsQuery extends ListQuery {
   kind?: DepartmentKind;
+  // API sort: "name", "-name", "code", "kind" ...
+  sort?: string;
 }
 
 export interface ServicesQuery extends ListQuery {
   category?: ServiceCategory;
   departmentId?: string;
+  // API sort: "name", "code", "price", each with a leading - for descending.
+  sort?: string;
 }
 
 export const ID_RESET_RULES = ["NEVER", "CALENDAR_YEAR", "FINANCIAL_YEAR"] as const;

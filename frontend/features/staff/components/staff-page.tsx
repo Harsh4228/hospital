@@ -3,16 +3,14 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
 import { DataTable, type Column } from "@/shared/components/data-table";
 import { Select } from "@/shared/components/field";
 import { PageHeader } from "@/shared/components/page-header";
-import { Pagination } from "@/shared/components/pagination";
 import { SearchInput } from "@/shared/components/search-input";
 import { StatusPill } from "@/shared/components/status-pill";
-import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { usePermission } from "@/shared/hooks/use-permission";
+import { useListState } from "@/shared/hooks/use-list-state";
 import { formatPhone } from "@/shared/lib/format";
 import { useStaffList } from "../hooks/use-staff";
 import { STAFF_TYPE_LABELS, STAFF_TYPES, type StaffMember, type StaffType } from "../types";
@@ -20,17 +18,12 @@ import { StaffFormDialog } from "./staff-form-dialog";
 
 export function StaffPage() {
   const canManage = usePermission("staff.manage");
-  const [search, setSearch] = useState("");
-  const [staffType, setStaffType] = useState<StaffType | "">("");
-  const [status, setStatus] = useState<"true" | "false" | "">("true");
-  const [page, setPage] = useState(1);
   const [adding, setAdding] = useState(false);
-  const debounced = useDebouncedValue(search.trim());
+  const list = useListState({ filters: { staffType: "", status: "true" } });
+  const { staffType, status } = list.filters;
   const staff = useStaffList({
-    page,
-    pageSize: 25,
-    search: debounced || undefined,
-    staffType: staffType || undefined,
+    ...list.query,
+    staffType: (staffType as StaffType) || undefined,
     isActive: status === "" ? undefined : status === "true",
   });
 
@@ -38,6 +31,7 @@ export function StaffPage() {
     {
       key: "name",
       header: "Name",
+      sortKey: "fullName",
       cell: (s) => (
         <div>
           <Link href={`/staff/${s.id}`} className="font-semibold text-ink hover:text-primary hover:underline">
@@ -47,7 +41,7 @@ export function StaffPage() {
         </div>
       ),
     },
-    { key: "type", header: "Type", cell: (s) => STAFF_TYPE_LABELS[s.staffType] },
+    { key: "type", header: "Type", sortKey: "staffType", cell: (s) => STAFF_TYPE_LABELS[s.staffType] },
     { key: "dept", header: "Department", cell: (s) => s.department?.name ?? <span className="text-ink-muted">—</span> },
     { key: "specialty", header: "Specialty", cell: (s) => s.specialty ?? <span className="text-ink-muted">—</span> },
     { key: "phone", header: "Phone", cell: (s) => <span className="font-mono">{s.phone ? formatPhone(s.phone) : "—"}</span> },
@@ -68,56 +62,38 @@ export function StaffPage() {
           )
         }
       />
-      <div className="flex flex-wrap items-center gap-2">
-        <SearchInput
-          label="Search staff"
-          placeholder="Name, employee number, specialty or phone"
-          value={search}
-          onChange={(v) => {
-            setSearch(v);
-            setPage(1);
-          }}
-        />
-        <Select
-          aria-label="Filter by type"
-          className="max-w-48"
-          value={staffType}
-          onChange={(e) => {
-            setStaffType(e.target.value as StaffType | "");
-            setPage(1);
-          }}
-        >
-          <option value="">All types</option>
-          {STAFF_TYPES.map((t) => (
-            <option key={t} value={t}>
-              {STAFF_TYPE_LABELS[t]}
-            </option>
-          ))}
-        </Select>
-        <Select
-          aria-label="Filter by status"
-          className="max-w-40"
-          value={status}
-          onChange={(e) => {
-            setStatus(e.target.value as typeof status);
-            setPage(1);
-          }}
-        >
-          <option value="true">Active</option>
-          <option value="false">Inactive</option>
-          <option value="">All</option>
-        </Select>
-      </div>
-      {staff.isError && <Alert tone="critical" title="Staff could not load">{staff.error.message}</Alert>}
       <DataTable
         caption="Staff"
         columns={columns}
         rows={staff.data?.data}
         rowKey={(s) => s.id}
+        rowHref={(s) => `/staff/${s.id}`}
         loading={staff.isPending}
-        emptyMessage={debounced || staffType ? "No staff match these filters." : "No staff added yet."}
+        busy={staff.isPlaceholderData}
+        error={staff.error?.message}
+        sort={list.sort}
+        onSortChange={list.setSort}
+        pagination={staff.data && { ...staff.data.meta, onPageChange: list.setPage }}
+        emptyMessage={list.debouncedSearch || staffType ? "No staff match these filters." : "No staff added yet."}
+        toolbar={
+          <>
+            <SearchInput label="Search staff" placeholder="Name, employee number, specialty or phone" value={list.search} onChange={list.setSearch} />
+            <Select aria-label="Filter by type" className="max-w-48" value={staffType} onChange={(e) => list.setFilter("staffType", e.target.value)}>
+              <option value="">All types</option>
+              {STAFF_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {STAFF_TYPE_LABELS[t]}
+                </option>
+              ))}
+            </Select>
+            <Select aria-label="Filter by status" className="max-w-40" value={status} onChange={(e) => list.setFilter("status", e.target.value)}>
+              <option value="true">Active</option>
+              <option value="false">Inactive</option>
+              <option value="">All</option>
+            </Select>
+          </>
+        }
       />
-      {staff.data && <Pagination {...staff.data.meta} onPageChange={setPage} />}
       {canManage && <StaffFormDialog staff={null} open={adding} onClose={() => setAdding(false)} />}
     </>
   );

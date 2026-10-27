@@ -11,6 +11,7 @@ import { usePermission } from "@/shared/hooks/use-permission";
 import { ApiError, ensureSession } from "@/shared/lib/api-client";
 import { formatDateTime, formatFileSize } from "@/shared/lib/format";
 import { useSessionInfo } from "@/shared/lib/session-context";
+import { toast } from "@/shared/lib/toast";
 import { patientsApi } from "../api/patients-api";
 import { useDocuments, useRemoveDocument, useUploadDocument } from "../hooks/use-patients";
 import { DOCUMENT_KIND_LABELS } from "../labels";
@@ -40,7 +41,7 @@ function UploadDialog({ patientId, open, onClose }: { patientId: string; open: b
     if (!title.trim()) return setProblem("Enter a title, for example “CBC report, March 2024”.");
     if (file.size > MAX_MB * 1024 * 1024) return setProblem(`The file is larger than ${MAX_MB} MB. Scan at a lower resolution.`);
     setProblem(null);
-    upload.mutate({ kind, title: title.trim(), file }, { onSuccess: close });
+    upload.mutate({ kind, title: title.trim(), file }, { onSuccess: () => { close(); toast("Document uploaded"); } });
   };
 
   const error = problem ?? (upload.error instanceof ApiError ? upload.error.message : upload.error ? "Upload failed. Try again." : null);
@@ -115,6 +116,8 @@ export function DocumentsTab({ patientId }: { patientId: string }) {
     {
       key: "title",
       header: "Document",
+      sortKey: "title",
+      sortValue: (d) => d.title,
       cell: (d) => (
         <button type="button" onClick={() => open(d)} className="flex items-center gap-2 text-left font-semibold text-primary hover:underline">
           {d.mimeType === "application/pdf" ? <FileText size={18} aria-hidden /> : <ImageIcon size={18} aria-hidden />}
@@ -122,9 +125,9 @@ export function DocumentsTab({ patientId }: { patientId: string }) {
         </button>
       ),
     },
-    { key: "kind", header: "Type", cell: (d) => DOCUMENT_KIND_LABELS[d.kind] },
-    { key: "size", header: "Size", numeric: true, cell: (d) => formatFileSize(d.sizeBytes) },
-    { key: "added", header: "Added", cell: (d) => <span className="font-mono text-label">{formatDateTime(d.createdAt, hospital.timezone)}</span> },
+    { key: "kind", header: "Type", sortKey: "kind", sortValue: (d) => DOCUMENT_KIND_LABELS[d.kind], cell: (d) => DOCUMENT_KIND_LABELS[d.kind] },
+    { key: "size", header: "Size", numeric: true, sortKey: "size", sortValue: (d) => d.sizeBytes, cell: (d) => formatFileSize(d.sizeBytes) },
+    { key: "added", header: "Added", sortKey: "added", sortValue: (d) => d.createdAt, cell: (d) => <span className="font-mono text-label">{formatDateTime(d.createdAt, hospital.timezone)}</span> },
     { key: "by", header: "By", cell: (d) => d.uploadedBy?.name ?? "—" },
     ...(canRemove
       ? [
@@ -164,7 +167,7 @@ export function DocumentsTab({ patientId }: { patientId: string }) {
             <Button variant="secondary" onClick={() => setRemoving(null)}>
               Cancel
             </Button>
-            <Button variant="danger" disabled={remove.isPending} onClick={() => removing && remove.mutate(removing.id, { onSuccess: () => setRemoving(null) })}>
+            <Button variant="danger" disabled={remove.isPending} onClick={() => removing && remove.mutate(removing.id, { onSuccess: () => { setRemoving(null); toast("Document removed"); } })}>
               Remove document
             </Button>
           </>

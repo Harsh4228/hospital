@@ -14,6 +14,7 @@ import { StatusPill } from "@/shared/components/status-pill";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { applyApiErrors } from "@/shared/lib/forms";
 import { formatRate } from "@/shared/lib/format";
+import { toast } from "@/shared/lib/toast";
 import { useSaveTax, useTaxes } from "../hooks/use-settings";
 import { taxSchema, type TaxFormInput, type TaxValues } from "../schemas/settings-schemas";
 import type { Tax } from "../types";
@@ -36,7 +37,10 @@ function TaxDialog({ tax, open, onClose }: { tax: Tax | null; open: boolean; onC
     save.mutate(
       { id: tax?.id, body: { name, rateBasisPoints: rate }, version: tax?.version },
       {
-        onSuccess: onClose,
+        onSuccess: () => {
+          onClose();
+          toast(tax ? "Tax saved" : "Tax added");
+        },
         onError: (error) => {
           const message = applyApiErrors(error, setError, ["name"]);
           setFormError(message);
@@ -82,8 +86,8 @@ export function TaxesPage() {
   const [editing, setEditing] = useState<Tax | null | undefined>(undefined);
 
   const columns: Column<Tax>[] = [
-    { key: "name", header: "Name", cell: (t) => <span className="font-semibold">{t.name}</span> },
-    { key: "rate", header: "Rate", numeric: true, cell: (t) => formatRate(t.rateBasisPoints) },
+    { key: "name", header: "Name", sortKey: "name", sortValue: (t) => t.name, cell: (t) => <span className="font-semibold">{t.name}</span> },
+    { key: "rate", header: "Rate", numeric: true, sortKey: "rate", sortValue: (t) => t.rateBasisPoints, cell: (t) => formatRate(t.rateBasisPoints) },
     { key: "status", header: "Status", cell: (t) => (t.isActive ? <StatusPill tone="success">Active</StatusPill> : <StatusPill tone="neutral">Inactive</StatusPill>) },
     ...(canManage
       ? [

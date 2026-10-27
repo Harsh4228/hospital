@@ -5,7 +5,7 @@ import type { MedicalHistoryValues, PatientDetailsValues, VitalsValues } from ".
 const unwrap = <T,>(res: { data: T }) => res.data;
 
 export const patientsApi = {
-  search: (query: { page: number; pageSize: number; search?: string }) => apiRequest<Page<PatientSummary>>("/patients", { query }),
+  search: (query: { page: number; pageSize: number; search?: string; sort?: string }) => apiRequest<Page<PatientSummary>>("/patients", { query }),
   register: (body: PatientDetailsValues & { confirmNotDuplicate?: boolean }, idempotencyKey?: string) =>
     apiRequest<{ data: Patient }>("/patients", { method: "POST", body, idempotencyKey }).then(unwrap),
   get: (id: string) => apiRequest<{ data: Patient }>(`/patients/${id}`).then(unwrap),

@@ -8,7 +8,7 @@ import type { MedicalHistoryValues, PatientDetailsValues, VitalsValues } from ".
 
 export const patientKeys = {
   all: ["patients"] as const,
-  search: (query: { page: number; pageSize: number; search?: string }) => ["patients", "search", query] as const,
+  search: (query: { page: number; pageSize: number; search?: string; sort?: string }) => ["patients", "search", query] as const,
   detail: (id: string) => ["patients", id] as const,
   vitals: (id: string, page: number) => ["patients", id, "vitals", page] as const,
   allVitals: (id: string) => ["patients", id, "vitals"] as const,
@@ -16,7 +16,7 @@ export const patientKeys = {
   timeline: (id: string) => ["patients", id, "timeline"] as const,
 };
 
-export function usePatientSearch(query: { page: number; pageSize: number; search?: string }) {
+export function usePatientSearch(query: { page: number; pageSize: number; search?: string; sort?: string }) {
   return useQuery({ queryKey: patientKeys.search(query), queryFn: () => patientsApi.search(query), placeholderData: keepPreviousData });
 }
 

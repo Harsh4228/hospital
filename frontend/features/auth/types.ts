@@ -72,6 +72,8 @@ export interface UsersQuery {
   roleId?: string;
   isActive?: boolean;
   status?: UserStatus;
+  // API sort: "fullName", "email", "lastLoginAt", each with a leading - for descending.
+  sort?: string;
 }
 
 // One login on one device (a refresh token family).

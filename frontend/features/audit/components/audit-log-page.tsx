@@ -1,14 +1,11 @@
 "use client";
 
-import { useState } from "react";
-import { Alert } from "@/shared/components/alert";
 import { DataTable, type Column } from "@/shared/components/data-table";
 import { Field, Input, Select } from "@/shared/components/field";
 import { PageHeader } from "@/shared/components/page-header";
-import { Pagination } from "@/shared/components/pagination";
 import { SearchInput } from "@/shared/components/search-input";
 import { StatusPill, type Tone } from "@/shared/components/status-pill";
-import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
+import { useListState } from "@/shared/hooks/use-list-state";
 import { formatDateTime } from "@/shared/lib/format";
 import { useSessionInfo } from "@/shared/lib/session-context";
 import { useAuditLogs } from "../hooks/use-audit-logs";
@@ -76,30 +73,17 @@ function dayAfter(date: string) {
 
 export function AuditLogPage() {
   const { hospital } = useSessionInfo();
-  const [search, setSearch] = useState("");
-  const [action, setAction] = useState<AuditAction | "">("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [page, setPage] = useState(1);
-  const debouncedSearch = useDebouncedValue(search);
-  const logs = useAuditLogs({
-    page,
-    pageSize: 50,
-    search: debouncedSearch || undefined,
-    action: action || undefined,
-    from: dayStart(from),
-    to: dayAfter(to),
-  });
-
-  const filter =
-    <T,>(set: (value: T) => void) =>
-    (value: T) => {
-      set(value);
-      setPage(1);
-    };
+  const list = useListState({ pageSize: 50, filters: { action: "", from: "", to: "" } });
+  const { action, from, to } = list.filters;
+  const logs = useAuditLogs({ ...list.query, action: (action as AuditAction) || undefined, from: dayStart(from), to: dayAfter(to) });
 
   const columns: Column<AuditLog>[] = [
-    { key: "when", header: "When", cell: (l) => <span className="font-mono text-label whitespace-nowrap">{formatDateTime(l.occurredAt, hospital.timezone)}</span> },
+    {
+      key: "when",
+      header: "When",
+      sortKey: "occurredAt",
+      cell: (l) => <span className="font-mono text-label whitespace-nowrap">{formatDateTime(l.occurredAt, hospital.timezone)}</span>,
+    },
     { key: "who", header: "Who", cell: (l) => l.userName ?? <span className="text-ink-muted">Unknown</span> },
     { key: "action", header: "Action", cell: (l) => <StatusPill tone={ACTION_TONES[l.action] ?? "neutral"}>{ACTION_LABELS[l.action] ?? l.action}</StatusPill> },
     {
@@ -118,26 +102,38 @@ export function AuditLogPage() {
   return (
     <>
       <PageHeader title="Audit log" description="Who viewed or changed what, and when. Entries cannot be edited or deleted." />
-      <div className="flex flex-wrap items-end gap-3">
-        <SearchInput label="Search the audit log" placeholder="Search by person or description" value={search} onChange={filter(setSearch)} />
-        <Select aria-label="Filter by action" className="max-w-52" value={action} onChange={(e) => filter(setAction)(e.target.value as AuditAction | "")}>
-          <option value="">All actions</option>
-          {AUDIT_ACTIONS.map((a) => (
-            <option key={a} value={a}>
-              {ACTION_LABELS[a]}
-            </option>
-          ))}
-        </Select>
-        <Field label="From" htmlFor="audit-from">
-          <Input id="audit-from" type="date" className="w-44" value={from} onChange={(e) => filter(setFrom)(e.target.value)} />
-        </Field>
-        <Field label="To" htmlFor="audit-to">
-          <Input id="audit-to" type="date" className="w-44" value={to} onChange={(e) => filter(setTo)(e.target.value)} />
-        </Field>
-      </div>
-      {logs.isError && <Alert tone="critical" title="Audit log could not load">{logs.error.message}</Alert>}
-      <DataTable caption="Audit log" columns={columns} rows={logs.data?.data} rowKey={(l) => l.id} loading={logs.isPending} emptyMessage="No entries match these filters." />
-      {logs.data && <Pagination {...logs.data.meta} onPageChange={setPage} />}
+      <DataTable
+        caption="Audit log"
+        columns={columns}
+        rows={logs.data?.data}
+        rowKey={(l) => l.id}
+        loading={logs.isPending}
+        busy={logs.isPlaceholderData}
+        error={logs.error?.message}
+        sort={list.sort}
+        onSortChange={list.setSort}
+        pagination={logs.data && { ...logs.data.meta, onPageChange: list.setPage }}
+        emptyMessage="No entries match these filters."
+        toolbar={
+          <>
+            <SearchInput label="Search the audit log" placeholder="Search by person or description" value={list.search} onChange={list.setSearch} />
+            <Select aria-label="Filter by action" className="max-w-52" value={action} onChange={(e) => list.setFilter("action", e.target.value)}>
+              <option value="">All actions</option>
+              {AUDIT_ACTIONS.map((a) => (
+                <option key={a} value={a}>
+                  {ACTION_LABELS[a]}
+                </option>
+              ))}
+            </Select>
+            <Field label="From" htmlFor="audit-from">
+              <Input id="audit-from" type="date" className="w-44" value={from} onChange={(e) => list.setFilter("from", e.target.value)} />
+            </Field>
+            <Field label="To" htmlFor="audit-to">
+              <Input id="audit-to" type="date" className="w-44" value={to} onChange={(e) => list.setFilter("to", e.target.value)} />
+            </Field>
+          </>
+        }
+      />
     </>
   );
 }

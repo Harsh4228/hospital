@@ -3,23 +3,19 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
 import { DataTable, type Column } from "@/shared/components/data-table";
 import { Select } from "@/shared/components/field";
 import { PageHeader } from "@/shared/components/page-header";
-import { Pagination } from "@/shared/components/pagination";
 import { SearchInput } from "@/shared/components/search-input";
-import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { usePermission } from "@/shared/hooks/use-permission";
+import { useListState } from "@/shared/hooks/use-list-state";
 import { formatDateTime, formatPhone } from "@/shared/lib/format";
 import { useSessionInfo } from "@/shared/lib/session-context";
 import { useRoles, useUsers } from "../hooks/use-auth";
 import { roleNames, type User, type UserStatus as Status } from "../types";
 import { UserFormDialog } from "./user-form-dialog";
 import { UserStatus } from "./user-status";
-
-const PAGE_SIZE = 25;
 
 const STATUS_FILTERS: { value: Status | ""; label: string }[] = [
   { value: "", label: "All accounts" },
@@ -33,28 +29,16 @@ const STATUS_FILTERS: { value: Status | ""; label: string }[] = [
 export function UsersPage() {
   const { hospital } = useSessionInfo();
   const canCreate = usePermission("users.create");
-
-  const [search, setSearch] = useState("");
-  const [roleId, setRoleId] = useState("");
-  const [status, setStatus] = useState<Status | "">("");
-  const [page, setPage] = useState(1);
   const [adding, setAdding] = useState(false);
-  const debouncedSearch = useDebouncedValue(search);
-
-  const users = useUsers({ page, pageSize: PAGE_SIZE, search: debouncedSearch || undefined, roleId: roleId || undefined, status: status || undefined });
+  const list = useListState({ filters: { roleId: "", status: "" } });
+  const users = useUsers({ ...list.query, roleId: list.filters.roleId || undefined, status: (list.filters.status as Status) || undefined });
   const roles = useRoles();
-
-  const filter =
-    <T,>(set: (value: T) => void) =>
-    (value: T) => {
-      set(value);
-      setPage(1);
-    };
 
   const columns: Column<User>[] = [
     {
       key: "name",
       header: "Name",
+      sortKey: "fullName",
       cell: (u) => (
         <div>
           <Link href={`/settings/users/${u.id}`} className="font-semibold text-ink hover:text-primary hover:underline">
@@ -70,6 +54,7 @@ export function UsersPage() {
     {
       key: "lastLogin",
       header: "Last login",
+      sortKey: "lastLoginAt",
       cell: (u) => (u.lastLoginAt ? <span className="font-mono text-label">{formatDateTime(u.lastLoginAt, hospital.timezone)}</span> : <span className="text-ink-muted">Never</span>),
     },
   ];
@@ -87,30 +72,40 @@ export function UsersPage() {
           )
         }
       />
-
-      <div className="flex flex-wrap items-center gap-2">
-        <SearchInput label="Search users" placeholder="Search by name, email or phone" value={search} onChange={filter(setSearch)} />
-        <Select aria-label="Filter by role" className="max-w-48" value={roleId} onChange={(e) => filter(setRoleId)(e.target.value)}>
-          <option value="">All roles</option>
-          {roles.data?.map((role) => (
-            <option key={role.id} value={role.id}>
-              {role.name}
-            </option>
-          ))}
-        </Select>
-        <Select aria-label="Filter by status" className="max-w-52" value={status} onChange={(e) => filter(setStatus)(e.target.value as Status | "")}>
-          {STATUS_FILTERS.map((s) => (
-            <option key={s.value} value={s.value}>
-              {s.label}
-            </option>
-          ))}
-        </Select>
-      </div>
-
-      {users.isError && <Alert tone="critical" title="Users could not load">{users.error.message}</Alert>}
-      <DataTable caption="Users" columns={columns} rows={users.data?.data} rowKey={(u) => u.id} loading={users.isPending} emptyMessage="No users match these filters." />
-      {users.data && <Pagination {...users.data.meta} onPageChange={setPage} />}
-
+      <DataTable
+        caption="Users"
+        columns={columns}
+        rows={users.data?.data}
+        rowKey={(u) => u.id}
+        rowHref={(u) => `/settings/users/${u.id}`}
+        loading={users.isPending}
+        busy={users.isPlaceholderData}
+        error={users.error?.message}
+        sort={list.sort}
+        onSortChange={list.setSort}
+        pagination={users.data && { ...users.data.meta, onPageChange: list.setPage }}
+        emptyMessage="No users match these filters."
+        toolbar={
+          <>
+            <SearchInput label="Search users" placeholder="Search by name, email or phone" value={list.search} onChange={list.setSearch} />
+            <Select aria-label="Filter by role" className="max-w-48" value={list.filters.roleId} onChange={(e) => list.setFilter("roleId", e.target.value)}>
+              <option value="">All roles</option>
+              {roles.data?.map((role) => (
+                <option key={role.id} value={role.id}>
+                  {role.name}
+                </option>
+              ))}
+            </Select>
+            <Select aria-label="Filter by status" className="max-w-52" value={list.filters.status} onChange={(e) => list.setFilter("status", e.target.value)}>
+              {STATUS_FILTERS.map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.label}
+                </option>
+              ))}
+            </Select>
+          </>
+        }
+      />
       {canCreate && <UserFormDialog user={null} open={adding} onClose={() => setAdding(false)} />}
     </>
   );

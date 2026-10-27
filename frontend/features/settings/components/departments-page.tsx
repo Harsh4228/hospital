@@ -10,12 +10,12 @@ import { DataTable, type Column } from "@/shared/components/data-table";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input, Select } from "@/shared/components/field";
 import { PageHeader } from "@/shared/components/page-header";
-import { Pagination } from "@/shared/components/pagination";
 import { SearchInput } from "@/shared/components/search-input";
 import { StatusPill } from "@/shared/components/status-pill";
-import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { usePermission } from "@/shared/hooks/use-permission";
+import { useListState } from "@/shared/hooks/use-list-state";
 import { applyApiErrors } from "@/shared/lib/forms";
+import { toast } from "@/shared/lib/toast";
 import { useDepartments, useSaveDepartment } from "../hooks/use-settings";
 import { departmentSchema, type DepartmentFormInput, type DepartmentValues } from "../schemas/settings-schemas";
 import { DEPARTMENT_KIND_LABELS, DEPARTMENT_KINDS, type Department, type DepartmentKind } from "../types";
@@ -37,7 +37,7 @@ function DepartmentDialog({ department, open, onClose }: { department: Departmen
     setFormError(null);
     save.mutate(
       { id: department?.id, body, version: department?.version },
-      { onSuccess: onClose, onError: (error) => setFormError(applyApiErrors(error, setError, ["code", "name", "kind"])) },
+      { onSuccess: () => { onClose(); toast(department ? "Department saved" : "Department added"); }, onError: (error) => setFormError(applyApiErrors(error, setError, ["code", "name", "kind"])) },
     );
   });
 
@@ -82,38 +82,16 @@ function DepartmentDialog({ department, open, onClose }: { department: Departmen
 
 export function DepartmentsPage() {
   const canManage = usePermission("settings.masters.manage");
-  const [search, setSearch] = useState("");
-  const [kind, setKind] = useState<DepartmentKind | "">("");
-  const [page, setPage] = useState(1);
-  const debouncedSearch = useDebouncedValue(search);
-  const departments = useDepartments({ page, pageSize: 25, search: debouncedSearch || undefined, kind: kind || undefined });
+  const list = useListState({ filters: { kind: "" } });
+  const departments = useDepartments({ ...list.query, kind: (list.filters.kind as DepartmentKind) || undefined });
   const save = useSaveDepartment();
   const [editing, setEditing] = useState<Department | null | undefined>(undefined);
 
   const columns: Column<Department>[] = [
-    { key: "name", header: "Name", cell: (d) => <span className="font-semibold">{d.name}</span> },
-    { key: "code", header: "Code", cell: (d) => <span className="font-mono">{d.code}</span> },
-    { key: "kind", header: "Type", cell: (d) => DEPARTMENT_KIND_LABELS[d.kind] },
+    { key: "name", header: "Name", sortKey: "name", cell: (d) => <span className="font-semibold">{d.name}</span> },
+    { key: "code", header: "Code", sortKey: "code", cell: (d) => <span className="font-mono">{d.code}</span> },
+    { key: "kind", header: "Type", sortKey: "kind", cell: (d) => DEPARTMENT_KIND_LABELS[d.kind] },
     { key: "status", header: "Status", cell: (d) => (d.isActive ? <StatusPill tone="success">Active</StatusPill> : <StatusPill tone="neutral">Inactive</StatusPill>) },
-    ...(canManage
-      ? [
-          {
-            key: "actions",
-            header: <span className="sr-only">Actions</span>,
-            className: "whitespace-nowrap text-right",
-            cell: (d: Department) => (
-              <div className="flex justify-end gap-1">
-                <Button variant="ghost" size="sm" onClick={() => setEditing(d)}>
-                  Edit
-                </Button>
-                <Button variant="ghost" size="sm" disabled={save.isPending} onClick={() => save.mutate({ id: d.id, body: { isActive: !d.isActive }, version: d.version })}>
-                  {d.isActive ? "Deactivate" : "Reactivate"}
-                </Button>
-              </div>
-            ),
-          },
-        ]
-      : []),
   ];
 
   return (
@@ -129,44 +107,47 @@ export function DepartmentsPage() {
           )
         }
       />
-      <div className="flex flex-wrap items-center gap-2">
-        <SearchInput
-          label="Search departments"
-          placeholder="Search by name or code"
-          value={search}
-          onChange={(value) => {
-            setSearch(value);
-            setPage(1);
-          }}
-        />
-        <Select
-          aria-label="Filter by type"
-          className="max-w-48"
-          value={kind}
-          onChange={(e) => {
-            setKind(e.target.value as DepartmentKind | "");
-            setPage(1);
-          }}
-        >
-          <option value="">All types</option>
-          {DEPARTMENT_KINDS.map((k) => (
-            <option key={k} value={k}>
-              {DEPARTMENT_KIND_LABELS[k]}
-            </option>
-          ))}
-        </Select>
-      </div>
       {save.isError && editing === undefined && <Alert tone="critical" title="Not changed">{save.error.message}</Alert>}
-      {departments.isError && <Alert tone="critical" title="Departments could not load">{departments.error.message}</Alert>}
       <DataTable
         caption="Departments"
         columns={columns}
         rows={departments.data?.data}
         rowKey={(d) => d.id}
         loading={departments.isPending}
-        emptyMessage={debouncedSearch || kind ? "No departments match these filters." : "No departments yet. Add the first one."}
+        busy={departments.isPlaceholderData}
+        error={departments.error?.message}
+        sort={list.sort}
+        onSortChange={list.setSort}
+        pagination={departments.data && { ...departments.data.meta, onPageChange: list.setPage }}
+        emptyMessage={list.debouncedSearch || list.filters.kind ? "No departments match these filters." : "No departments yet. Add the first one."}
+        actions={
+          canManage
+            ? (d) => (
+                <div className="flex justify-end gap-1">
+                  <Button variant="ghost" size="sm" onClick={() => setEditing(d)}>
+                    Edit
+                  </Button>
+                  <Button variant="ghost" size="sm" disabled={save.isPending} onClick={() => save.mutate({ id: d.id, body: { isActive: !d.isActive }, version: d.version })}>
+                    {d.isActive ? "Deactivate" : "Reactivate"}
+                  </Button>
+                </div>
+              )
+            : undefined
+        }
+        toolbar={
+          <>
+            <SearchInput label="Search departments" placeholder="Search by name or code" value={list.search} onChange={list.setSearch} />
+            <Select aria-label="Filter by type" className="max-w-48" value={list.filters.kind} onChange={(e) => list.setFilter("kind", e.target.value)}>
+              <option value="">All types</option>
+              {DEPARTMENT_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {DEPARTMENT_KIND_LABELS[k]}
+                </option>
+              ))}
+            </Select>
+          </>
+        }
       />
-      {departments.data && <Pagination {...departments.data.meta} onPageChange={setPage} />}
       <DepartmentDialog department={editing ?? null} open={editing !== undefined} onClose={() => setEditing(undefined)} />
     </>
   );

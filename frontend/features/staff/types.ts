@@ -64,4 +64,6 @@ export interface StaffQuery {
   staffType?: StaffType;
   isActive?: boolean;
   userId?: string;
+  // API sort: "fullName", "-fullName", "staffCode", "staffType" ...
+  sort?: string;
 }
