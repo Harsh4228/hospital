@@ -18,41 +18,50 @@ export interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
+  // One line on the home page saying what staff do there.
+  description: string;
   // Shown only to roles with this permission. Omit for everyone.
   permission?: string;
 }
 
 export interface NavGroup {
-  label: string;
+  // Heading above the links; omit for the top group (Home).
+  label?: string;
   items: NavItem[];
 }
 
-// Sidebar groups follow the design system: by when staff use them (Today, Clinical, Admin).
-// Each module adds its links here as it is built.
+// Sidebar groups, by what staff are doing: Home on its own at the top, then patients, the
+// people who work here and their access, and the hospital's setup. Each module adds its links
+// to the group it belongs to as it is built (OPD and billing will join "Patients" or a new
+// "Today" group). The home page's "Go to" list uses the same groups and descriptions.
 export const NAVIGATION: NavGroup[] = [
   {
-    label: "Today",
+    items: [{ href: "/", label: "Home", icon: Home, description: "Today at a glance" }],
+  },
+  {
+    label: "Patients",
     items: [
-      { href: "/", label: "Home", icon: Home },
-      { href: "/patients/new", label: "Register patient", icon: UserPlus, permission: "patients.create" },
+      { href: "/patients", label: "Patients", icon: UsersRound, description: "Find a patient, see history, vitals and documents", permission: "patients.read" },
+      { href: "/patients/new", label: "Register patient", icon: UserPlus, description: "Give a new patient an MRN and card", permission: "patients.create" },
     ],
   },
   {
-    label: "Clinical",
-    items: [{ href: "/patients", label: "Patients", icon: UsersRound, permission: "patients.read" }],
+    label: "Staff and access",
+    items: [
+      { href: "/staff", label: "Staff", icon: Stethoscope, description: "Doctors, nurses, schedules, fees and leave", permission: "staff.read" },
+      { href: "/settings/users", label: "Users", icon: Users, description: "Logins, roles and sessions", permission: "users.read" },
+      { href: "/settings/roles", label: "Roles", icon: ShieldCheck, description: "What each role can see and do", permission: "roles.read" },
+      { href: "/settings/audit-log", label: "Audit log", icon: ScrollText, description: "Who did what, and when", permission: "audit.read" },
+    ],
   },
   {
-    label: "Admin",
+    label: "Hospital setup",
     items: [
-      { href: "/staff", label: "Staff", icon: Stethoscope, permission: "staff.read" },
-      { href: "/settings/hospital", label: "Hospital profile", icon: Building2 },
-      { href: "/settings/departments", label: "Departments", icon: Layers, permission: "settings.read" },
-      { href: "/settings/services", label: "Services and prices", icon: ReceiptText, permission: "settings.read" },
-      { href: "/settings/taxes", label: "Taxes", icon: Percent, permission: "settings.read" },
-      { href: "/settings/id-formats", label: "ID formats", icon: Hash, permission: "settings.read" },
-      { href: "/settings/users", label: "Users", icon: Users, permission: "users.read" },
-      { href: "/settings/roles", label: "Roles and permissions", icon: ShieldCheck, permission: "roles.read" },
-      { href: "/settings/audit-log", label: "Audit log", icon: ScrollText, permission: "audit.read" },
+      { href: "/settings/hospital", label: "Hospital profile", icon: Building2, description: "Name, address and registration details on prints" },
+      { href: "/settings/departments", label: "Departments", icon: Layers, description: "Clinical and support departments", permission: "settings.read" },
+      { href: "/settings/services", label: "Services and prices", icon: ReceiptText, description: "What the hospital charges for, and how much", permission: "settings.read" },
+      { href: "/settings/taxes", label: "Taxes", icon: Percent, description: "GST and other rates on bills", permission: "settings.read" },
+      { href: "/settings/id-formats", label: "ID formats", icon: Hash, description: "How MRNs and bill numbers are made", permission: "settings.read" },
     ],
   },
 ];

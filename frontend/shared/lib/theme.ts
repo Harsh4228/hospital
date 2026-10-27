@@ -21,7 +21,7 @@ export function useTheme(): Theme {
   return useSyncExternalStore(subscribe, readTheme, () => "light");
 }
 
-export function applyTheme(theme: Theme) {
+function setTheme(theme: Theme) {
   document.documentElement.dataset.theme = theme;
   try {
     localStorage.setItem(STORAGE_KEY, theme);
@@ -29,4 +29,19 @@ export function applyTheme(theme: Theme) {
     // Private mode: the choice lasts for this page only.
   }
   window.dispatchEvent(new Event(CHANGE_EVENT));
+}
+
+// The new theme flows over the old one like water behind a wavy front: night pours down from
+// the top, day rises from the bottom (the wave is drawn in globals.css). Browsers without view
+// transitions, and users who turned animations off, get the change at once.
+export function applyTheme(theme: Theme) {
+  const root = document.documentElement;
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!document.startViewTransition || reduceMotion) {
+    setTheme(theme);
+    return;
+  }
+  root.dataset.themeFlow = theme === "dark" ? "down" : "up";
+  const transition = document.startViewTransition(() => setTheme(theme));
+  void transition.finished.finally(() => delete root.dataset.themeFlow);
 }

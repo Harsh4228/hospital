@@ -52,7 +52,13 @@ export function Tabs<K extends string>({ label, tabs, active, onChange }: TabsPr
           );
         })}
       </div>
-      <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-tab-${current.key}`}>
+      <div
+        key={current.key}
+        id={`${id}-panel`}
+        role="tabpanel"
+        aria-labelledby={`${id}-tab-${current.key}`}
+        className="motion-safe:animate-[rise-in_220ms_cubic-bezier(0.2,0.8,0.2,1)]"
+      >
         {current.content}
       </div>
     </div>
