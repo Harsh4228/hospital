@@ -4,5 +4,6 @@ export { DepartmentsPage } from "./components/departments-page";
 export { ServicesPage } from "./components/services-page";
 export { TaxesPage } from "./components/taxes-page";
 export { IdFormatsPage } from "./components/id-formats-page";
+export { DepartmentCountStat } from "./components/department-count-stat";
 export { useActiveDepartments, useTaxes, useHospital } from "./hooks/use-settings";
 export type { Department, Hospital, Service, Tax } from "./types";
