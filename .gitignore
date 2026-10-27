@@ -36,3 +36,6 @@ desktop.ini
 *.sql.gz
 *.dump
 backups/
+
+# IntelliJ IDEA
+.idea
