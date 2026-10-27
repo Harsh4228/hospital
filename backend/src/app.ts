@@ -8,7 +8,7 @@ import swaggerUi from 'swagger-ui-express';
 import { parse as parseYaml } from 'yaml';
 import { auditRoutes } from './audit/audit.routes.ts';
 import { errorHandler, notFoundHandler } from './common/error-handler.ts';
-import { logger, requestLogSerializers } from './common/logger.ts';
+import { logger, requestErrorObject, requestLogSerializers } from './common/logger.ts';
 import { requestContext } from './common/request-context.ts';
 import { env } from './config/env.ts';
 import { prisma } from './database/client.ts';
@@ -30,7 +30,7 @@ export function createApp(): Express {
   app.use(helmet());
   app.use(cors({ origin: env.CORS_ORIGIN, credentials: true }));
   app.use(requestContext);
-  app.use(pinoHttp({ logger, genReqId: (req) => (req as express.Request).ctx.requestId, serializers: requestLogSerializers }));
+  app.use(pinoHttp({ logger, genReqId: (req) => (req as express.Request).ctx.requestId, serializers: requestLogSerializers, customErrorObject: requestErrorObject }));
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
 

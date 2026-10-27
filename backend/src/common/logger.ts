@@ -35,3 +35,18 @@ export const requestLogSerializers = {
   }),
   res: (res: { statusCode?: number }) => ({ statusCode: res.statusCode }),
 };
+
+// pino-http attaches a made-up Error("failed with status code 500") to every 5xx request line.
+// The error handler has already logged the real error under the same request id, so the
+// request line keeps only method, path, status and timing. A real error pino-http caught
+// itself (a broken response stream) is kept.
+export function requestErrorObject(
+  _req: unknown,
+  res: { statusCode: number },
+  error: Error,
+  value: Record<string, unknown>,
+): Record<string, unknown> {
+  if (error.message !== `failed with status code ${res.statusCode}`) return value;
+  const { err: _synthetic, ...rest } = value;
+  return rest;
+}

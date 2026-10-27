@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { requestLogSerializers } from './logger.ts';
+import { requestErrorObject, requestLogSerializers } from './logger.ts';
 
 describe('request log lines', () => {
   it('keep the path but drop the query string, which can hold names and phone numbers', () => {
@@ -17,5 +17,18 @@ describe('request log lines', () => {
 
   it('keep only the status of a response', () => {
     expect(requestLogSerializers.res({ statusCode: 200, ...({ headers: { 'set-cookie': 'x' } } as object) })).toEqual({ statusCode: 200 });
+  });
+});
+
+describe('failed request lines', () => {
+  it('drop the made-up error pino-http adds to every 5xx, which the error handler already logged', () => {
+    const value = { res: { statusCode: 500 }, err: new Error('failed with status code 500'), responseTime: 12 };
+    expect(requestErrorObject({}, { statusCode: 500 }, value.err, value)).toEqual({ res: { statusCode: 500 }, responseTime: 12 });
+  });
+
+  it('keep a real error', () => {
+    const err = new Error('socket hang up');
+    const value = { res: { statusCode: 500 }, err, responseTime: 12 };
+    expect(requestErrorObject({}, { statusCode: 500 }, err, value)).toBe(value);
   });
 });

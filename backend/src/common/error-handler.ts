@@ -2,6 +2,7 @@ import type { ErrorRequestHandler, RequestHandler } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
 import { Prisma } from '../database/client.ts';
+import { describeConnectionProblem } from '../database/connection-problem.ts';
 import { AppError } from './errors.ts';
 import { logger } from './logger.ts';
 
@@ -56,6 +57,18 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
       code: 'STALE_RECORD',
       message: 'Someone else changed or removed this record while you were editing. Reload to see the latest.',
       details: null,
+    });
+    return;
+  }
+
+  // The database is down or not set up: one line saying how to fix it, not a stack trace.
+  const connectionProblem = describeConnectionProblem(err);
+  if (connectionProblem) {
+    logger.error({ requestId: req.ctx?.requestId }, connectionProblem);
+    res.status(503).json({
+      code: 'DATABASE_UNAVAILABLE',
+      message: 'Hospital cannot reach its database right now. Try again in a minute, and contact IT if it keeps happening.',
+      details: { requestId: req.ctx?.requestId ?? null },
     });
     return;
   }
