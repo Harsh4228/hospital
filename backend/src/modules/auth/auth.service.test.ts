@@ -38,7 +38,7 @@ function user(overrides: Record<string, unknown> = {}) {
     id: 'u1',
     hospitalId: 'h1',
     branchId: 'b1',
-    email: 'nurse@hospita.local',
+    email: 'nurse@hospital.local',
     fullName: 'Priya Nair',
     passwordHash: 'hash',
     failedLoginCount: 0,
@@ -72,7 +72,7 @@ describe('authService.login', () => {
     vi.mocked(repo.findUserForLogin).mockResolvedValue(user({ failedLoginCount: 4 }) as never);
     vi.mocked(verifyPassword).mockResolvedValue(false);
 
-    await expect(authService.login(ctx, { email: 'nurse@hospita.local', password: 'wrong' })).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
+    await expect(authService.login(ctx, { email: 'nurse@hospital.local', password: 'wrong' })).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
     const update = vi.mocked(repo.updateUser).mock.calls[0]![1];
     expect(update.failedLoginCount).toBe(0);
     expect(update.lockedUntil).toBeInstanceOf(Date);
@@ -82,7 +82,7 @@ describe('authService.login', () => {
     vi.mocked(repo.findUserForLogin).mockResolvedValue(user({ lockedUntil: new Date(Date.now() + 60_000) }) as never);
     vi.mocked(verifyPassword).mockResolvedValue(true);
 
-    await expect(authService.login(ctx, { email: 'nurse@hospita.local', password: 'right' })).rejects.toMatchObject({ code: 'ACCOUNT_LOCKED' });
+    await expect(authService.login(ctx, { email: 'nurse@hospital.local', password: 'right' })).rejects.toMatchObject({ code: 'ACCOUNT_LOCKED' });
     expect(repo.createRefreshToken).not.toHaveBeenCalled();
   });
 
@@ -90,7 +90,7 @@ describe('authService.login', () => {
     vi.mocked(repo.findUserForLogin).mockResolvedValue(user({ isActive: false }) as never);
     vi.mocked(verifyPassword).mockResolvedValue(true);
 
-    await expect(authService.login(ctx, { email: 'nurse@hospita.local', password: 'right' })).rejects.toMatchObject({ code: 'ACCOUNT_DISABLED' });
+    await expect(authService.login(ctx, { email: 'nurse@hospital.local', password: 'right' })).rejects.toMatchObject({ code: 'ACCOUNT_DISABLED' });
   });
 
   it('refuses a temporary password older than the limit', async () => {
@@ -98,21 +98,21 @@ describe('authService.login', () => {
     vi.mocked(repo.findUserForLogin).mockResolvedValue(user({ mustChangePassword: true, passwordChangedAt: issued }) as never);
     vi.mocked(verifyPassword).mockResolvedValue(true);
 
-    await expect(authService.login(ctx, { email: 'nurse@hospita.local', password: 'right' })).rejects.toMatchObject({ code: 'TEMPORARY_PASSWORD_EXPIRED' });
+    await expect(authService.login(ctx, { email: 'nurse@hospital.local', password: 'right' })).rejects.toMatchObject({ code: 'TEMPORARY_PASSWORD_EXPIRED' });
     expect(repo.createRefreshToken).not.toHaveBeenCalled();
   });
 
   it('accepts a fresh temporary password', async () => {
     vi.mocked(repo.findUserForLogin).mockResolvedValue(user({ mustChangePassword: true, passwordChangedAt: new Date() }) as never);
     vi.mocked(verifyPassword).mockResolvedValue(true);
-    await expect(authService.login(ctx, { email: 'nurse@hospita.local', password: 'right' })).resolves.toMatchObject({ userId: 'u1' });
+    await expect(authService.login(ctx, { email: 'nurse@hospital.local', password: 'right' })).resolves.toMatchObject({ userId: 'u1' });
   });
 
   it('issues tokens, resets the failure count and audits the login', async () => {
     vi.mocked(repo.findUserForLogin).mockResolvedValue(user({ failedLoginCount: 2 }) as never);
     vi.mocked(verifyPassword).mockResolvedValue(true);
 
-    const session = await authService.login(ctx, { email: 'nurse@hospita.local', password: 'right' });
+    const session = await authService.login(ctx, { email: 'nurse@hospital.local', password: 'right' });
 
     expect(session.accessToken).toEqual(expect.any(String));
     expect(session.refreshToken).toEqual(expect.any(String));

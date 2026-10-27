@@ -1,7 +1,7 @@
 {
-  "name": "hospita-api",
+  "name": "hospital-api",
   "version": "1.0.0",
-  "description": "Hospita hospital management system: Express API",
+  "description": "Hospital hospital management system: Express API",
   "type": "module",
   "scripts": {
     "dev": "node --watch-path=src --watch-path=.env --watch-path=openapi.yaml --watch-preserve-output src/server.ts",

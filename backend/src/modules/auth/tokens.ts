@@ -2,6 +2,8 @@ import { createHash, randomBytes, randomInt } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { env } from '../../config/env.ts';
 
+// Stamped into every access token. It keeps the product's former name (Hospita) on purpose:
+// changing it would log every user out.
 const ISSUER = 'hospita-api';
 
 // The access token names the user and the session (the refresh token family) it belongs to,

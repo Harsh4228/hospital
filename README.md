@@ -1,6 +1,6 @@
-# Hospita
+# Hospital
 
-Hospita is a hospital management system for a small to mid-size hospital: patient registration, appointments, OPD, IPD, wards and beds, pharmacy, lab, billing, inventory and reports, behind one staff login with role-based access and a full audit trail.
+Hospital is a hospital management system for a small to mid-size hospital: patient registration, appointments, OPD, IPD, wards and beds, pharmacy, lab, billing, inventory and reports, behind one staff login with role-based access and a full audit trail.
 
 It is built in phases. Each phase ends with something staff can use. See [Build status](#build-status).
 
@@ -37,7 +37,7 @@ hospital/
 │   ├── features.md         Feature list: what is v1 and what comes later
 │   ├── architecture.md     How the system works
 │   ├── decisions/          Short records of the big choices
-│   └── design-system/      Copy of the Hospita design system
+│   └── design-system/      Copy of the Hospital design system
 └── CLAUDE.md           Rules for Claude Code when working in this repo
 ```
 
@@ -63,7 +63,7 @@ npm run dev                # http://localhost:4100
 
 In `backend/.env` set at least:
 
-- `DATABASE_URL`: your Postgres connection, e.g. `postgresql://postgres:<password>@localhost:5432/hospita`
+- `DATABASE_URL`: your Postgres connection, e.g. `postgresql://postgres:<password>@localhost:5432/hospital`
 - `JWT_ACCESS_SECRET`: a long random string. Generate one with
   `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`
 - `FIELD_ENCRYPTION_KEY`: encrypts patient ID numbers. Generate one with
@@ -89,7 +89,7 @@ cp .env.example .env       # set the passwords and secrets
 docker compose up --build  # PostgreSQL, migrations and seed, API, web app on http://localhost:3100
 ```
 
-The `migrate` service applies migrations, creates the restricted `hospita_app` login and seeds, then exits; the API starts after it. Uploaded files and the database live in Docker volumes.
+The `migrate` service applies migrations, creates the restricted `hospital_app` login and seeds, then exits; the API starts after it. Uploaded files and the database live in Docker volumes.
 
 ## Everyday commands
 

@@ -9,7 +9,7 @@ export default function HomePage() {
   return (
     <>
       <Greeting />
-      <Alert tone="info" title="Hospita is being set up">
+      <Alert tone="info" title="Hospital is being set up">
         Patients, appointments, OPD and billing arrive in the next phases. For now, admins can fill in the hospital profile,
         departments, services, taxes and staff accounts.
       </Alert>

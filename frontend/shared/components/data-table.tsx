@@ -18,7 +18,7 @@ interface DataTableProps<T> {
   caption?: string;
 }
 
-// Hospita DataTable: sunken header, hairline rows, no zebra, scrolls inside its own box.
+// Hospital DataTable: sunken header, hairline rows, no zebra, scrolls inside its own box.
 export function DataTable<T>({ columns, rows, rowKey, loading, emptyMessage = "Nothing to show.", caption }: DataTableProps<T>) {
   const message = loading ? "Loading…" : rows?.length === 0 ? emptyMessage : null;
   return (

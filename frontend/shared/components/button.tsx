@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes } from "react";
 
-// Hospita Button. One primary per view; label is a verb plus an object ("Add department").
+// Hospital Button. One primary per view; label is a verb plus an object ("Add department").
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
 const variants: Record<ButtonVariant, string> = {

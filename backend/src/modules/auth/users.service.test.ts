@@ -126,7 +126,7 @@ describe('privilege escalation', () => {
 
   it('cannot create a user with a role above the actor', async () => {
     await expect(
-      usersService.create(manager, { email: 'x@hospita.local', fullName: 'X', phone: null, roleIds: [ADMIN_ROLE.id], temporaryPassword: 'TempPass2026' }),
+      usersService.create(manager, { email: 'x@hospital.local', fullName: 'X', phone: null, roleIds: [ADMIN_ROLE.id], temporaryPassword: 'TempPass2026' }),
     ).rejects.toMatchObject({ code: 'PRIVILEGE_ESCALATION' });
   });
 
@@ -179,7 +179,7 @@ describe('usersService.create', () => {
     vi.mocked(repo.createUser).mockImplementation(async (data) => ({ id: 'new', ...data, roles: [NURSE_ROLE] }) as never);
 
     await usersService.create(makeCtx(['users.create']), {
-      email: 'new@hospita.local',
+      email: 'new@hospital.local',
       fullName: 'New Nurse',
       phone: null,
       roleIds: [NURSE_ROLE.id],
@@ -191,7 +191,7 @@ describe('usersService.create', () => {
 
   it('generates and returns a temporary password when none is given', async () => {
     vi.mocked(repo.createUser).mockImplementation(async (data) => ({ id: 'new', ...data, roles: [NURSE_ROLE] }) as never);
-    const user = await usersService.create(makeCtx(['users.create']), { email: 'x@hospita.local', fullName: 'X', phone: null, roleIds: [NURSE_ROLE.id] });
+    const user = await usersService.create(makeCtx(['users.create']), { email: 'x@hospital.local', fullName: 'X', phone: null, roleIds: [NURSE_ROLE.id] });
     expect(user.temporaryPassword).toMatch(/^[A-Za-z0-9]{4}-[A-Za-z0-9]{4}-[A-Za-z0-9]{4}$/);
   });
 });

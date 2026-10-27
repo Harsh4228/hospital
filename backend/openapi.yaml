@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
-  title: Hospita API
+  title: Hospital API
   version: 1.0.0
   description: |
-    The contract between the Hospita web app and the API. The web app writes its own types to match this file.
+    The contract between the Hospital web app and the API. The web app writes its own types to match this file.
 
     **Auth.** The web app logs in with `POST /auth/login`; the API sets httpOnly cookies (`hs_access`, `hs_refresh`)
     and the browser sends them on every call. Other clients send `Authorization: Bearer <accessToken>` and refresh

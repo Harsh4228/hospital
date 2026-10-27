@@ -1,6 +1,6 @@
 import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 
-// Hospita Field: label above, input, then a hint or an error. Labels never sit inside inputs.
+// Hospital Field: label above, input, then a hint or an error. Labels never sit inside inputs.
 interface FieldProps {
   label: string;
   htmlFor: string;

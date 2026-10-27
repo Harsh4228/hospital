@@ -1,4 +1,4 @@
-// Hospita database schema.
+// Hospital database schema.
 // One file per module (auth.prisma, settings.prisma, patients.prisma ...). Each module owns its
 // tables, named with the module prefix (auth_, settings_, patients_ ...).
 // Cross-module references are plain UUID columns, not Prisma relations: another module's data

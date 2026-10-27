@@ -14,7 +14,7 @@ function Logo() {
         <span className="absolute top-[5px] left-[9px] h-3 w-1 bg-on-primary" />
         <span className="absolute top-[9px] left-[5px] h-1 w-3 bg-on-primary" />
       </span>
-      Hospita
+      Hospital
     </Link>
   );
 }

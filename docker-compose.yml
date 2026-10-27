@@ -1,4 +1,4 @@
-# Hospita on one machine: PostgreSQL, the API and the web app.
+# Hospital on one machine: PostgreSQL, the API and the web app.
 #   cp .env.example .env    # then set the passwords and secrets
 #   docker compose up --build
 # Web app: http://localhost:3100. The API is reached only through the web app's /api.
@@ -6,7 +6,7 @@
 # For a real deployment, use managed PostgreSQL with backups in an Indian region (decision 0010)
 # and HTTPS in front of the web app (COOKIE_SECURE=true).
 
-name: hospita
+name: hospital
 
 x-api-env: &api-env
   NODE_ENV: production
@@ -21,14 +21,14 @@ services:
   db:
     image: postgres:18
     environment:
-      POSTGRES_DB: hospita
-      POSTGRES_USER: hospita_owner
+      POSTGRES_DB: hospital
+      POSTGRES_USER: hospital_owner
       POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:?set DB_OWNER_PASSWORD in .env}
       TZ: UTC
     volumes:
       - db-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U hospita_owner -d hospita"]
+      test: ["CMD-SHELL", "pg_isready -U hospital_owner -d hospital"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -40,11 +40,11 @@ services:
       db: { condition: service_healthy }
     environment:
       <<: *api-env
-      DATABASE_URL: postgresql://hospita_owner:${DB_OWNER_PASSWORD}@db:5432/hospita
-      MIGRATION_DATABASE_URL: postgresql://hospita_owner:${DB_OWNER_PASSWORD}@db:5432/hospita
-      APP_DB_ROLE: hospita_app
+      DATABASE_URL: postgresql://hospital_owner:${DB_OWNER_PASSWORD}@db:5432/hospital
+      MIGRATION_DATABASE_URL: postgresql://hospital_owner:${DB_OWNER_PASSWORD}@db:5432/hospital
+      APP_DB_ROLE: hospital_app
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}
-      SEED_HOSPITAL_NAME: ${SEED_HOSPITAL_NAME:-Hospita Hospital}
+      SEED_HOSPITAL_NAME: ${SEED_HOSPITAL_NAME:-City Hospital}
       SEED_COUNTRY: IN
       SEED_TIMEZONE: Asia/Kolkata
       SEED_CURRENCY: INR
@@ -59,7 +59,7 @@ services:
     environment:
       <<: *api-env
       # The API runs as the restricted login (decision 0009).
-      DATABASE_URL: postgresql://hospita_app:${APP_DB_PASSWORD}@db:5432/hospita
+      DATABASE_URL: postgresql://hospital_app:${APP_DB_PASSWORD}@db:5432/hospital
     volumes:
       - uploads:/app/uploads
     restart: unless-stopped

@@ -6,7 +6,7 @@ import { THEME_STORAGE_KEY as STORAGE_KEY } from "./theme-boot";
 // Night-shift dark theme: a per-user choice kept in this browser, applied as data-theme on <html>.
 export type Theme = "light" | "dark";
 
-const CHANGE_EVENT = "hospita-theme-change";
+const CHANGE_EVENT = "hospital-theme-change";
 
 function readTheme(): Theme {
   return document.documentElement.dataset.theme === "dark" ? "dark" : "light";

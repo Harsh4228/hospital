@@ -8,7 +8,7 @@ Decision 0007 stores every ID proof number encrypted. UIDAI rules restrict which
 
 ## Decision
 
-- For Aadhaar, Hospita keeps only:
+- For Aadhaar, Hospital keeps only:
   - the last 4 digits (`id_proof_last4`), for display
   - a keyed hash of the full number (`id_proof_hash`), for duplicate checks
 - The full number is never stored, not even encrypted. `id_proof_number_encrypted` stays empty for Aadhaar, and a migration (`20261022190000_aadhaar_not_stored`) cleared any existing values.

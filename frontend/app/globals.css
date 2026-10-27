@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * Hospita design tokens. Source of truth: docs/design-system/project/tokens.json
+ * Hospital design tokens. Source of truth: docs/design-system/project/tokens.json
  * (https://claude.ai/artifact/6mmfQuzqXHvreG2QAyEyFt). Use the Tailwind names below
  * (bg-surface, text-ink-muted, border-border-strong ...), never raw hex in components.
  */

@@ -6,7 +6,7 @@ import { Button } from "@/shared/components/button";
 import { Dialog } from "@/shared/components/dialog";
 import { useLogout } from "../hooks/use-auth";
 
-const ACTIVITY_KEY = "hospita-last-activity";
+const ACTIVITY_KEY = "hospital-last-activity";
 const WARN_BEFORE_MS = 60_000;
 const ACTIVITY_EVENTS = ["pointerdown", "keydown", "scroll", "touchstart", "mousemove"] as const;
 

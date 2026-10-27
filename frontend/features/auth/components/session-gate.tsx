@@ -53,7 +53,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
     return (
       <FullScreenMessage>
         <div className="flex max-w-md flex-col gap-4">
-          <Alert tone="critical" title="Hospita could not load">
+          <Alert tone="critical" title="Hospital could not load">
             {me.error instanceof ApiError ? me.error.message : "The server could not be reached."}
           </Alert>
           <Button variant="secondary" onClick={() => me.refetch()}>

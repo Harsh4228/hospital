@@ -31,7 +31,7 @@ model StaffMember {
   hprId              String?   @map("hpr_id")
   phone              String?
   email              String?
-  // auth_user (owned by auth): the login account, if this person uses Hospita.
+  // auth_user (owned by auth): the login account, if this person uses Hospital.
   userId             String?   @unique @map("user_id") @db.Uuid
   joinedOn           DateTime? @map("joined_on") @db.Date
   isActive           Boolean   @default(true) @map("is_active")

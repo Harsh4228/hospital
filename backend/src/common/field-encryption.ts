@@ -7,6 +7,8 @@ import { env } from '../config/env.ts';
 const VERSION = 'v1';
 const masterKey = Buffer.from(env.FIELD_ENCRYPTION_KEY, 'base64');
 // Separate keys derived from the one secret, so the search hash never reuses the encryption key.
+// The labels keep the product's former name (Hospita) on purpose: they are part of the key, so
+// changing them would make every stored ID number unreadable and break exact lookups.
 const encryptionKey = Buffer.from(hkdfSync('sha256', masterKey, Buffer.alloc(0), 'hospita:field-encryption', 32));
 const hashKey = Buffer.from(hkdfSync('sha256', masterKey, Buffer.alloc(0), 'hospita:blind-index', 32));
 

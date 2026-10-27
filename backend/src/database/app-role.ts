@@ -3,7 +3,7 @@
 // log. Run as the database owner after `db:deploy`: `npm run db:app-role`.
 //
 //   MIGRATION_DATABASE_URL  the owner (falls back to DATABASE_URL)
-//   APP_DB_ROLE             login name, default hospita_app
+//   APP_DB_ROLE             login name, default hospital_app
 //   APP_DB_PASSWORD         its password (at least 16 characters)
 //
 // Then point DATABASE_URL at that login. Tables added by later migrations are granted
@@ -12,7 +12,7 @@ import 'dotenv/config';
 import pg from 'pg';
 
 const ownerUrl = process.env['MIGRATION_DATABASE_URL'] || process.env['DATABASE_URL'];
-const role = process.env['APP_DB_ROLE'] ?? 'hospita_app';
+const role = process.env['APP_DB_ROLE'] ?? 'hospital_app';
 const password = process.env['APP_DB_PASSWORD'];
 
 if (!ownerUrl) throw new Error('Set MIGRATION_DATABASE_URL (or DATABASE_URL) to the database owner.');

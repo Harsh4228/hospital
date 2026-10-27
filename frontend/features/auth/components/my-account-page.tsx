@@ -23,7 +23,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-// Every user's own page: who they are in Hospita, their password, and where they are logged in.
+// Every user's own page: who they are in Hospital, their password, and where they are logged in.
 export function MyAccountPage() {
   const { hospital } = useSessionInfo();
   const me = useMe();

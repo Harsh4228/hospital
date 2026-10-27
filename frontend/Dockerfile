@@ -1,5 +1,5 @@
-# Hospita web app: the Next.js standalone server.
-#   docker build --build-arg API_URL=http://api:4100 -t hospita-web frontend
+# Hospital web app: the Next.js standalone server.
+#   docker build --build-arg API_URL=http://api:4100 -t hospital-web frontend
 # API_URL is where this app forwards /api/* (the Express API); it is fixed at build time.
 
 FROM node:24-slim AS deps

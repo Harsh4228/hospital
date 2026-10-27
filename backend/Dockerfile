@@ -1,5 +1,5 @@
-# Hospita API. TypeScript runs directly on Node 24, so there is no build step.
-#   docker build -t hospita-api backend
+# Hospital API. TypeScript runs directly on Node 24, so there is no build step.
+#   docker build -t hospital-api backend
 # Two targets: `runtime` (the API, production dependencies only) and `migrate` (also has the
 # Prisma CLI, for db:deploy, db:app-role and db:seed). docker-compose.yml uses both.
 

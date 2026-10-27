@@ -4,7 +4,7 @@ Date: 2026-10-23 · Status: Accepted
 
 ## Context
 
-Hospita holds health records of patients in India. The Digital Personal Data Protection Act, 2023 (DPDP Act) and its rules govern this data: consent, purpose limits, security safeguards, breach notice, and possible limits on transfers abroad. Health data is also what patients and regulators care most about. The first hospital has one branch, though every table already carries `branch_id`.
+Hospital holds health records of patients in India. The Digital Personal Data Protection Act, 2023 (DPDP Act) and its rules govern this data: consent, purpose limits, security safeguards, breach notice, and possible limits on transfers abroad. Health data is also what patients and regulators care most about. The first hospital has one branch, though every table already carries `branch_id`.
 
 ## Decision
 
@@ -32,5 +32,5 @@ These are known gaps, tracked here so none is forgotten:
 ## Consequences
 
 - Hosting outside India, or a global CDN that caches API responses, is ruled out for patient data.
-- An Indian region can cost a little more and has fewer managed services than the largest regions; nothing Hospita uses is missing.
+- An Indian region can cost a little more and has fewer managed services than the largest regions; nothing Hospital uses is missing.
 - Adding a branch later is a product change (screens, permissions per branch), not a data migration.

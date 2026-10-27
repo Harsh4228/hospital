@@ -4,7 +4,7 @@ Date: 2026-10-21 · Status: Accepted
 
 ## Context
 
-Hospita has about 15 modules (patients, OPD, billing, pharmacy, ...) built by one small team. Billing and stock need strong transactions across tables. Some modules, such as pharmacy or billing, may one day need to scale or deploy on their own.
+Hospital has about 15 modules (patients, OPD, billing, pharmacy, ...) built by one small team. Billing and stock need strong transactions across tables. Some modules, such as pharmacy or billing, may one day need to scale or deploy on their own.
 
 ## Decision
 

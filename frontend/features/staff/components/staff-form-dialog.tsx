@@ -118,7 +118,7 @@ export function StaffFormDialog({ staff, open, onClose }: { staff: StaffProfile 
           <Input type="email" {...field("email")} />
         </Field>
         {canSeeUsers && (
-          <Field label="Login account (optional)" htmlFor="st-userId" hint="Link the account this person uses to log in to Hospita." error={errors.userId?.message} className="sm:col-span-2">
+          <Field label="Login account (optional)" htmlFor="st-userId" hint="Link the account this person uses to log in to Hospital." error={errors.userId?.message} className="sm:col-span-2">
             <Select {...field("userId")}>
               <option value="">No login</option>
               {users.data?.data.map((u) => (

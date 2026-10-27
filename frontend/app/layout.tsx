@@ -17,7 +17,7 @@ const plexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Hospita", template: "%s · Hospita" },
+  title: { default: "Hospital", template: "%s · Hospital" },
   description: "Hospital management system",
 };
 

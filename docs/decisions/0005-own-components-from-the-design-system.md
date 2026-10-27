@@ -1,10 +1,10 @@
-# 0005. UI components built from the Hospita design system
+# 0005. UI components built from the Hospital design system
 
 Date: 2026-10-21 · Status: Accepted
 
 ## Context
 
-The first architecture guide named shadcn/ui. Since then the Hospita design system ([design-system/](../design-system/)) defines the exact components, tokens and states for clinical screens: calm colours, borders not shadows, IBM Plex type, a night-shift theme and a fixed tone for each status.
+The first architecture guide named shadcn/ui. Since then the Hospital design system ([design-system/](../design-system/)) defines the exact components, tokens and states for clinical screens: calm colours, borders not shadows, IBM Plex type, a night-shift theme and a fixed tone for each status.
 
 ## Decision
 

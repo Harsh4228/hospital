@@ -12,7 +12,7 @@ const server = createApp().listen(env.PORT, (error?: Error) => {
     );
     process.exit(1);
   }
-  logger.info(`Hospita API listening on http://localhost:${env.PORT} (docs at /api/docs)`);
+  logger.info(`Hospital API listening on http://localhost:${env.PORT} (docs at /api/docs)`);
 });
 
 // Also runs on every dev restart (`npm run dev` sends SIGTERM), so it must free the port fast:

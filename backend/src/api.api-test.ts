@@ -1,14 +1,14 @@
 // End-to-end API tests against a running API and a real database: every response is checked
 // against openapi.yaml, and the rules that only show under concurrency are exercised for real.
 //
-//   API_URL=http://localhost:4100 ADMIN_EMAIL=admin@hospita.local ADMIN_PASSWORD=... npm run test:api
+//   API_URL=http://localhost:4100 ADMIN_EMAIL=admin@hospital.local ADMIN_PASSWORD=... npm run test:api
 //
 // It creates users, patients and departments, so point it at a test database, never production.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { assertMatchesContract } from './test/contract.ts';
 
 const API = process.env['API_URL'] ?? 'http://localhost:4100';
-const ADMIN_EMAIL = process.env['ADMIN_EMAIL'] ?? 'admin@hospita.local';
+const ADMIN_EMAIL = process.env['ADMIN_EMAIL'] ?? 'admin@hospital.local';
 const ADMIN_PASSWORD = process.env['ADMIN_PASSWORD'];
 
 interface Res {
@@ -58,7 +58,7 @@ beforeAll(async () => {
 });
 
 async function newUser(roleKeys: string[], label: string) {
-  const email = `${label}${stamp}${Math.floor(Math.random() * 1000)}@hospita.test`;
+  const email = `${label}${stamp}${Math.floor(Math.random() * 1000)}@hospital.test`;
   const r = await admin('POST', '/users', {
     body: { email, fullName: `${label} ${stamp}`, phone: null, roleIds: roleKeys.map((k) => roles.find((x) => x.key === k)!.id), temporaryPassword: 'TempPass2026' },
   });

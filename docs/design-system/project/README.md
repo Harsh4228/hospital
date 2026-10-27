@@ -1,6 +1,6 @@
-# Hospita
+# Hospital
 
-Hospita is the design system for the Hospita hospital management system: the staff app (OPD, IPD, wards, pharmacy, lab, billing, store, reports) and the patient-facing website and portal. It is built for people who are busy, interrupted and sometimes tired, so every rule favours clarity over decoration.
+Hospital is the design system for the Hospital hospital management system: the staff app (OPD, IPD, wards, pharmacy, lab, billing, store, reports) and the patient-facing website and portal. It is built for people who are busy, interrupted and sometimes tired, so every rule favours clarity over decoration.
 
 ## Principles
 

@@ -338,7 +338,7 @@ function LeaveCard({ staff, canEdit }: { staff: StaffProfile; canEdit: boolean }
 
 // ---- Page ---------------------------------------------------------------------
 
-// Marking staff inactive can also deactivate their login, so they cannot keep using Hospita.
+// Marking staff inactive can also deactivate their login, so they cannot keep using Hospital.
 function StatusDialog({ staff, open, onClose }: { staff: StaffProfile; open: boolean; onClose: () => void }) {
   const update = useUpdateStaff(staff.id);
   const updateUser = useUpdateUser();
@@ -439,7 +439,7 @@ export function StaffProfilePage({ staffId }: { staffId: string }) {
       </div>
       {s.isActive && s.user && !s.user.isActive && (
         <Alert tone="warning" title="Their login is deactivated">
-          {s.fullName} is active staff but cannot log in. Reactivate the login from their account page if they still need Hospita.
+          {s.fullName} is active staff but cannot log in. Reactivate the login from their account page if they still need Hospital.
         </Alert>
       )}
 

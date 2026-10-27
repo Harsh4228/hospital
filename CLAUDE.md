@@ -1,4 +1,4 @@
-# Hospita: hospital management system
+# Hospital: hospital management system
 
 One repo, two independent apps: `frontend/` (Next.js App Router) and `backend/` (Express.js, a modular monolith). TypeScript on both sides. PostgreSQL via Prisma, Redis + BullMQ for jobs.
 
@@ -30,7 +30,7 @@ Docs: `README.md` (setup, build status), `docs/architecture.md` (how it works), 
 - Hide UI by permission with `usePermission(...)`; the API still enforces it.
 - Lists are server-paginated and server-searched.
 
-### UI design (Hospita design system)
+### UI design (Hospital design system)
 Source of truth: https://claude.ai/artifact/6mmfQuzqXHvreG2QAyEyFt. A copy lives in `docs/design-system/project/`; read its `README.md`, `tokens.json`, `components/bundle.css` and the component READMEs before building UI.
 - Tokens are CSS custom properties in `frontend/app/globals.css`, mapped into Tailwind's theme. Dark theme ("night shift") switches with `data-theme="dark"` on `<html>`, as a user setting.
 - Calm by default: `ink` on `surface`/`ground`, one brand teal `primary`. `critical` red only for things that can hurt a patient or lose money. Never rely on color alone; every status has a word.

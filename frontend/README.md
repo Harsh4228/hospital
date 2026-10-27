@@ -1,6 +1,6 @@
-# Hospita web app
+# Hospital web app
 
-The staff web app for Hospita, built with Next.js 16 (App Router), React 19, Tailwind CSS 4, TanStack Query and React Hook Form + Zod. It follows the Hospita design system ([../docs/design-system/](../docs/design-system/)).
+The staff web app for Hospital, built with Next.js 16 (App Router), React 19, Tailwind CSS 4, TanStack Query and React Hook Form + Zod. It follows the Hospital design system ([../docs/design-system/](../docs/design-system/)).
 
 - How it works: [../docs/architecture.md](../docs/architecture.md#web-app-structure)
 - Rules for new code: [../CLAUDE.md](../CLAUDE.md)

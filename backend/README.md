@@ -1,6 +1,6 @@
-# Hospita API
+# Hospital API
 
-The Express API behind Hospita. It runs TypeScript directly on Node 24 ([why](../docs/decisions/0004-typescript-runs-natively-on-node.md)) and stores data in PostgreSQL through Prisma 7.
+The Express API behind Hospital. It runs TypeScript directly on Node 24 ([why](../docs/decisions/0004-typescript-runs-natively-on-node.md)) and stores data in PostgreSQL through Prisma 7.
 
 - API contract: [`openapi.yaml`](openapi.yaml), browsable at http://localhost:4100/api/docs while the API runs
 - How it works: [../docs/architecture.md](../docs/architecture.md)
@@ -40,9 +40,9 @@ All are checked at startup by `src/config/env.ts`; the API refuses to start if o
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `DATABASE_URL` | (required) | PostgreSQL connection the API runs as: the restricted `hospita_app` login in production |
+| `DATABASE_URL` | (required) | PostgreSQL connection the API runs as: the restricted `hospital_app` login in production |
 | `MIGRATION_DATABASE_URL` | `DATABASE_URL` | The database owner, for migrations and `db:app-role` |
-| `APP_DB_ROLE`, `APP_DB_PASSWORD` | `hospita_app` | The login `db:app-role` creates or updates |
+| `APP_DB_ROLE`, `APP_DB_PASSWORD` | `hospital_app` | The login `db:app-role` creates or updates |
 | `TEMPORARY_PASSWORD_TTL_HOURS` | 72 | A temporary password stops working after this |
 | `JWT_ACCESS_SECRET` | (required) | Signs access tokens. At least 32 random characters |
 | `PORT` | `4100` | HTTP port |

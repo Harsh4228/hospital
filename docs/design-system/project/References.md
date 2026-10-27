@@ -1,6 +1,6 @@
 # Research and references
 
-These are the real, professionally designed healthcare products studied on 21 Oct 2026, and what Hospita takes from each.
+These are the real, professionally designed healthcare products studied on 21 Oct 2026, and what Hospital takes from each.
 
 | Source | What we took |
 | --- | --- |

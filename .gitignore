@@ -1,4 +1,4 @@
-# Hospita repository root. Each app also has its own .gitignore (backend/, frontend/).
+# Hospital repository root. Each app also has its own .gitignore (backend/, frontend/).
 
 # Dependencies (any folder)
 node_modules/

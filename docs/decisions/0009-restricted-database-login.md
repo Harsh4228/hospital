@@ -8,11 +8,11 @@ The API connected as the database owner. Anyone who got its connection string (a
 
 ## Decision
 
-- The API connects as `hospita_app` (`DATABASE_URL`). `npm run db:app-role` creates it and grants:
+- The API connects as `hospital_app` (`DATABASE_URL`). `npm run db:app-role` creates it and grants:
   - read, insert, update and delete on rows
   - on `audit_log`, only read and insert
   - no schema changes, and no access to `_prisma_migrations`
-- Migrations and `db:app-role` run as the owner (`MIGRATION_DATABASE_URL`). Default privileges grant new tables to `hospita_app` automatically.
+- Migrations and `db:app-role` run as the owner (`MIGRATION_DATABASE_URL`). Default privileges grant new tables to `hospital_app` automatically.
 - Independently of logins, a trigger (`20261023120000_audit_log_append_only`) rejects UPDATE, DELETE and TRUNCATE on `audit_log`, even for the owner. The future monthly archiving job switches it off for its own transaction only, with `SET LOCAL hospita.audit_archive = 'on'`.
 
 ## Consequences

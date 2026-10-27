@@ -21,20 +21,20 @@ jobs:
       postgres:
         image: postgres:18
         env:
-          POSTGRES_DB: hospita_test
+          POSTGRES_DB: hospital_test
           POSTGRES_USER: owner
           POSTGRES_PASSWORD: owner-password
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U owner -d hospita_test"
+          --health-cmd "pg_isready -U owner -d hospital_test"
           --health-interval 5s --health-timeout 5s --health-retries 20
     env:
-      MIGRATION_DATABASE_URL: postgresql://owner:owner-password@localhost:5432/hospita_test
-      DATABASE_URL: postgresql://hospita_app:ci-app-password-123@localhost:5432/hospita_test
+      MIGRATION_DATABASE_URL: postgresql://owner:owner-password@localhost:5432/hospital_test
+      DATABASE_URL: postgresql://hospital_app:ci-app-password-123@localhost:5432/hospital_test
       APP_DB_PASSWORD: ci-app-password-123
       JWT_ACCESS_SECRET: ci-jwt-secret-that-is-long-enough-for-the-check
       FIELD_ENCRYPTION_KEY: BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=
-      SEED_ADMIN_EMAIL: admin@hospita.test
+      SEED_ADMIN_EMAIL: admin@hospital.test
       SEED_ADMIN_PASSWORD: CiAdminPass2026
       SEED_TIMEZONE: Asia/Kolkata
       NODE_ENV: test
@@ -63,7 +63,7 @@ jobs:
         run: npm run test:api
         env:
           API_URL: http://localhost:4100
-          ADMIN_EMAIL: admin@hospita.test
+          ADMIN_EMAIL: admin@hospital.test
           ADMIN_PASSWORD: CiAdminPass2026
       - name: API log
         if: failure()
@@ -94,8 +94,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build the API image
-        run: docker build --target runtime -t hospita-api backend
+        run: docker build --target runtime -t hospital-api backend
       - name: Build the migrate image
-        run: docker build --target migrate -t hospita-migrate backend
+        run: docker build --target migrate -t hospital-migrate backend
       - name: Build the web image
-        run: docker build --build-arg API_URL=http://api:4100 -t hospita-web frontend
+        run: docker build --build-arg API_URL=http://api:4100 -t hospital-web frontend

@@ -18,7 +18,7 @@ async function seedHospital() {
   // Placeholders until an admin fills in the real profile in Settings.
   const hospital = await prisma.hospital.create({
     data: {
-      name: process.env.SEED_HOSPITAL_NAME ?? 'Hospita Hospital',
+      name: process.env.SEED_HOSPITAL_NAME ?? 'City Hospital',
       addressLine1: 'Update in Settings',
       city: 'Update in Settings',
       state: 'Update in Settings',

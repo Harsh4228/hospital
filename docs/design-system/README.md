@@ -1,6 +1,6 @@
-# Hospita design system (copy)
+# Hospital design system (copy)
 
-This folder is a read-only copy of the Hospita design system, taken on 21 Oct 2026 so it is available offline and in code review.
+This folder is a read-only copy of the Hospital design system, taken on 21 Oct 2026 so it is available offline and in code review.
 
 - **Source of truth:** https://claude.ai/artifact/6mmfQuzqXHvreG2QAyEyFt. If the two differ, the source wins; refresh this copy.
 - **Start with** [`project/README.md`](project/README.md): principles, colour, type, spacing, writing, icons.

@@ -8,7 +8,7 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
             <span className="absolute top-[6px] left-[11.5px] h-4 w-[5px] bg-on-primary" />
             <span className="absolute top-[11.5px] left-[6px] h-[5px] w-4 bg-on-primary" />
           </span>
-          Hospita
+          Hospital
         </div>
         {children}
       </div>

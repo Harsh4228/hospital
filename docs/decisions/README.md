@@ -8,7 +8,7 @@ Short records of the big choices: what was decided, why, and what it costs. Add 
 | [0002](0002-no-shared-code-between-apps.md) | The web app and the API share no code; the contract is OpenAPI | Accepted |
 | [0003](0003-auth-with-cookie-jwt-and-rotating-refresh.md) | JWT access tokens and rotating refresh tokens in httpOnly cookies | Accepted |
 | [0004](0004-typescript-runs-natively-on-node.md) | The API runs TypeScript directly on Node 24, with no build step | Accepted |
-| [0005](0005-own-components-from-the-design-system.md) | UI components built from the Hospita design system, not shadcn/ui | Accepted |
+| [0005](0005-own-components-from-the-design-system.md) | UI components built from the Hospital design system, not shadcn/ui | Accepted |
 | [0006](0006-frontend-tooling-versions.md) | Frontend stays on TypeScript 5 and ESLint 9 until Next.js lint supports newer | Accepted |
 | [0007](0007-sensitive-fields-and-patient-files.md) | ID numbers encrypted with a blind index; patient files behind a storage interface | Accepted |
 | [0008](0008-aadhaar-numbers-are-not-stored.md) | Aadhaar: only the last 4 digits and a keyed hash are kept | Accepted |

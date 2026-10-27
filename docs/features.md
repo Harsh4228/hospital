@@ -1,4 +1,4 @@
-# Hospita feature list
+# Hospital feature list
 
 v1 (the first version) needs about 12 modules to run a small to mid-size hospital day to day: patients, appointments, staff, OPD, IPD, wards and beds, pharmacy, lab, billing, basic inventory, reports, and roles and access.
 
