@@ -8,6 +8,17 @@ r.get('/inventory/items', read, c.listItems);
 r.post('/inventory/items', { permission: 'inventory.items.manage' }, c.createItem);
 r.get('/inventory/items/:id', read, c.getItem);
 r.patch('/inventory/items/:id', { permission: 'inventory.items.manage' }, c.updateItem);
+r.post('/inventory/items/:id/adjustments', { permission: 'inventory.stock.adjust' }, c.adjustStock);
+r.post('/inventory/items/:id/write-off-expired', { permission: 'inventory.stock.adjust' }, c.writeOffExpired);
+// Soft delete: the remaining stock is written off and the history kept.
+r.post('/inventory/items/:id/remove', { permission: 'inventory.items.manage' }, c.removeItem);
+
+r.get('/inventory/overview', read, c.getOverview);
+r.get('/inventory/batches', read, c.listBatches);
+
+r.get('/inventory/locations', read, c.listLocations);
+r.post('/inventory/locations', { permission: 'inventory.items.manage' }, c.createLocation);
+r.patch('/inventory/locations/:id', { permission: 'inventory.items.manage' }, c.updateLocation);
 
 r.get('/inventory/suppliers', read, c.listSuppliers);
 r.post('/inventory/suppliers', { permission: 'inventory.suppliers.manage' }, c.createSupplier);

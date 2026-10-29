@@ -30,7 +30,8 @@ export const PERMISSIONS = {
   'staff.schedules.manage': { module: 'staff', description: 'Set doctor working hours, slots and leave' },
 
   'inventory.read': { module: 'inventory', description: 'View store items, stock, suppliers, goods received and indents' },
-  'inventory.items.manage': { module: 'inventory', description: 'Add and edit store items and their reorder levels' },
+  'inventory.items.manage': { module: 'inventory', description: 'Add, edit and remove store items, reorder levels and storage locations' },
+  'inventory.stock.adjust': { module: 'inventory', description: 'Add, remove or correct stock by hand (counts, damage, expiry), with a reason' },
   'inventory.suppliers.manage': { module: 'inventory', description: 'Add and edit suppliers' },
   'inventory.purchases.create': { module: 'inventory', description: 'Record goods received from suppliers into store stock' },
   'inventory.indents.create': { module: 'inventory', description: 'Raise indents for a department, and cancel their own' },
@@ -83,6 +84,7 @@ export const DEFAULT_ROLES: ReadonlyArray<{
       'settings.read',
       'inventory.read',
       'inventory.items.manage',
+      'inventory.stock.adjust',
       'inventory.suppliers.manage',
       'inventory.purchases.create',
       'inventory.indents.create',

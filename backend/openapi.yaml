@@ -1525,6 +1525,7 @@ paths:
         - { name: category, in: query, schema: { $ref: '#/components/schemas/InventoryCategory' } }
         - { name: isActive, in: query, schema: { type: string, enum: [ 'true', 'false' ] } }
         - { name: lowStock, in: query, schema: { type: string, enum: [ 'true', 'false' ] } }
+        - { name: locationId, in: query, schema: { type: string, format: uuid } }
       responses:
         '200':
           description: OK
@@ -1597,6 +1598,216 @@ paths:
                 type: object
                 properties:
                   data: { $ref: '#/components/schemas/InventoryItem' }
+        '409':
+          description: 'STALE_RECORD: someone saved this record after you loaded it (details.currentVersion). Reload and try again.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /inventory/items/{id}/adjustments:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Inventory ]
+      summary: Add, remove or correct stock by hand, with a reason
+      description: 'Permission: inventory.stock.adjust. kind ADD makes a new batch; REMOVE takes from a batch or first-expiry-first; COUNT records what is on the shelf (for a batch or the whole item) and books the difference. Each becomes a numbered adjustment (ADJ-...).'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdjustStockInput' }
+      responses:
+        '201':
+          description: Adjusted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/InventoryItemDetail' }
+        '422':
+          description: 'INACTIVE_ITEM, EXPIRED_BATCH, INVALID_LOCATION, INSUFFICIENT_STOCK or NO_CHANGE'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+
+  /inventory/items/{id}/write-off-expired:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Inventory ]
+      summary: Write off every expired batch of an item in one adjustment
+      description: 'Permission: inventory.stock.adjust'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: { type: string, nullable: true }
+      responses:
+        '201':
+          description: Written off
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/InventoryItemDetail' }
+        '422':
+          description: 'NOTHING_EXPIRED'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+
+  /inventory/items/{id}/remove:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Inventory ]
+      summary: Remove an item from the store
+      description: 'Permission: inventory.items.manage. What is left is written off (an adjustment) and the item leaves every list; its history is kept.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Versioned'
+                - type: object
+                  properties:
+                    note: { type: string, nullable: true }
+      responses:
+        '204':
+          description: Removed
+        '409':
+          description: 'STALE_RECORD: someone saved this record after you loaded it (details.currentVersion). Reload and try again.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: 'ITEM_ON_OPEN_INDENT'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+
+  /inventory/overview:
+    get:
+      tags: [ Inventory ]
+      summary: The store at a glance
+      description: 'Permission: inventory.read. Totals and value at cost by category, counts to act on, what needs ordering (with a suggested quantity and estimated cost), and batches expired or expiring within 30 days.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/StockOverview' }
+
+  /inventory/batches:
+    get:
+      tags: [ Inventory ]
+      summary: Every batch with stock left, across all items
+      description: 'Permission: inventory.read. expiry=expired, soon (within 30 days) or ok.'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+        - { name: sort, in: query, description: "Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order.", schema: { type: string, enum: [ expiryDate, -expiryDate, quantity, -quantity, receivedAt, -receivedAt, itemName, -itemName ] } }
+        - { name: locationId, in: query, schema: { type: string, format: uuid } }
+        - { name: category, in: query, schema: { $ref: '#/components/schemas/InventoryCategory' } }
+        - { name: expiry, in: query, schema: { type: string, enum: [ expired, soon, ok ] } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/StoreBatch' } }
+
+  /inventory/locations:
+    get:
+      tags: [ Inventory ]
+      summary: Storage locations with what each holds
+      description: 'Permission: inventory.read'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+        - { name: sort, in: query, description: "Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order.", schema: { type: string, enum: [ name, -name, code, -code ] } }
+        - { name: isActive, in: query, schema: { type: string, enum: [ 'true', 'false' ] } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/StorageLocation' } }
+    post:
+      tags: [ Inventory ]
+      summary: Add a storage location
+      description: 'Permission: inventory.items.manage. 409 CONFLICT if the code is already used.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StorageLocationInput' }
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/StorageLocation' }
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+
+  /inventory/locations/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    patch:
+      tags: [ Inventory ]
+      summary: Edit or (de)activate a storage location
+      description: 'Permission: inventory.items.manage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/StorageLocationInput'
+                - type: object
+                  properties:
+                    isActive: { type: boolean }
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/StorageLocation' }
         '409':
           description: 'STALE_RECORD: someone saved this record after you loaded it (details.currentVersion). Reload and try again.'
           content:
@@ -2768,6 +2979,9 @@ components:
         category: { $ref: '#/components/schemas/InventoryCategory' }
         unit: { type: string, maxLength: 30, example: pack }
         reorderLevel: { type: integer, minimum: 0, description: 'At or below this the item is low stock; 0 means no alert' }
+        reorderQuantity: { type: integer, minimum: 0, description: 'Usually ordered at a time; 0 suggests topping up to twice the reorder level' }
+        locationId: { type: string, format: uuid, nullable: true, description: Where it is usually kept }
+        preferredSupplierId: { type: string, format: uuid, nullable: true }
     InventoryItem:
       type: object
       properties:
@@ -2777,8 +2991,11 @@ components:
         category: { $ref: '#/components/schemas/InventoryCategory' }
         unit: { type: string }
         reorderLevel: { type: integer }
+        reorderQuantity: { type: integer }
         quantityOnHand: { type: integer }
         lowStock: { type: boolean }
+        location: { type: object, nullable: true, properties: { id: { type: string, format: uuid }, name: { type: string } } }
+        preferredSupplier: { type: object, nullable: true, properties: { id: { type: string, format: uuid }, name: { type: string } } }
         isActive: { type: boolean }
         version: { type: integer }
         createdAt: { type: string, format: date-time }
@@ -2798,6 +3015,8 @@ components:
                   batchNumber: { type: string, nullable: true }
                   expiryDate: { type: string, format: date, nullable: true }
                   quantity: { type: integer }
+                  unitCostMinor: { type: integer, description: Paise per unit }
+                  location: { type: object, nullable: true, properties: { id: { type: string, format: uuid }, name: { type: string } } }
                   receivedAt: { type: string, format: date-time }
             movements:
               type: array
@@ -2806,11 +3025,13 @@ components:
                 type: object
                 properties:
                   id: { type: string, format: uuid }
-                  type: { type: string, enum: [ RECEIPT, ISSUE ] }
-                  quantity: { type: integer, description: Positive for receipts, negative for issues }
+                  type: { type: string, enum: [ RECEIPT, ISSUE, ADJUSTMENT ] }
+                  quantity: { type: integer, description: Positive when stock came in, negative when it went out }
                   balanceAfter: { type: integer }
                   referenceId: { type: string, format: uuid }
                   referenceNumber: { type: string, example: IND-26-27-00012 }
+                  reason: { allOf: [ { $ref: '#/components/schemas/AdjustmentReason' } ], nullable: true, description: For adjustments }
+                  note: { type: string, nullable: true }
                   department: { type: object, properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } }, nullable: true }
                   by: { type: object, properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } }, nullable: true }
                   at: { type: string, format: date-time }
@@ -2825,6 +3046,12 @@ components:
         email: { type: string, format: email, nullable: true }
         gstin: { type: string, nullable: true, example: 27AAPFU0939F1ZV }
         address: { type: string, nullable: true }
+        city: { type: string, nullable: true }
+        state: { type: string, nullable: true }
+        postalCode: { type: string, nullable: true }
+        paymentTermsDays: { type: integer, nullable: true, description: Days the hospital has to pay }
+        leadTimeDays: { type: integer, nullable: true, description: Days a delivery usually takes }
+        notes: { type: string, nullable: true }
     Supplier:
       type: object
       properties:
@@ -2835,6 +3062,12 @@ components:
         email: { type: string, nullable: true }
         gstin: { type: string, nullable: true }
         address: { type: string, nullable: true }
+        city: { type: string, nullable: true }
+        state: { type: string, nullable: true }
+        postalCode: { type: string, nullable: true }
+        paymentTermsDays: { type: integer, nullable: true, description: Days the hospital has to pay }
+        leadTimeDays: { type: integer, nullable: true, description: Days a delivery usually takes }
+        notes: { type: string, nullable: true }
         isActive: { type: boolean }
         version: { type: integer }
         createdAt: { type: string, format: date-time }
@@ -2860,6 +3093,7 @@ components:
               expiryDate: { type: string, format: date, nullable: true }
               quantity: { type: integer, minimum: 1 }
               unitCostMinor: { type: integer, minimum: 0, description: Paise per unit }
+              locationId: { type: string, format: uuid, nullable: true, description: "Where this batch is put; the item's usual place when empty" }
     PurchaseSummary:
       type: object
       properties:
@@ -2975,3 +3209,125 @@ components:
               quantityRequested: { type: integer }
               quantityIssued: { type: integer }
               quantityRemaining: { type: integer }
+
+    AdjustmentReason: { type: string, enum: [ OPENING_STOCK, FOUND, RETURNED, DAMAGED, EXPIRED, LOST, USED_NOT_RECORDED, COUNT_CORRECTION, ITEM_REMOVED, OTHER ] }
+    AdjustStockInput:
+      description: 'One of: ADD (reason OPENING_STOCK, FOUND, RETURNED or OTHER), REMOVE (DAMAGED, EXPIRED, LOST, USED_NOT_RECORDED or OTHER), COUNT.'
+      oneOf:
+        - type: object
+          required: [ kind, reason, quantity ]
+          properties:
+            kind: { type: string, enum: [ ADD ] }
+            reason: { type: string, enum: [ OPENING_STOCK, FOUND, RETURNED, OTHER ] }
+            quantity: { type: integer, minimum: 1 }
+            batchNumber: { type: string, nullable: true }
+            expiryDate: { type: string, format: date, nullable: true }
+            unitCostMinor: { type: integer, minimum: 0 }
+            locationId: { type: string, format: uuid, nullable: true }
+            note: { type: string, nullable: true }
+        - type: object
+          required: [ kind, reason, quantity ]
+          properties:
+            kind: { type: string, enum: [ REMOVE ] }
+            reason: { type: string, enum: [ DAMAGED, EXPIRED, LOST, USED_NOT_RECORDED, OTHER ] }
+            quantity: { type: integer, minimum: 1 }
+            batchId: { type: string, format: uuid, nullable: true, description: Without it, from the batches that expire first }
+            note: { type: string, nullable: true }
+        - type: object
+          required: [ kind, countedQuantity ]
+          properties:
+            kind: { type: string, enum: [ COUNT ] }
+            countedQuantity: { type: integer, minimum: 0, description: What is on the shelf now }
+            batchId: { type: string, format: uuid, nullable: true, description: Without it, the count is for the whole item }
+            note: { type: string, nullable: true }
+
+    StoreBatch:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        item:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            code: { type: string }
+            name: { type: string }
+            unit: { type: string }
+            quantityOnHand: { type: integer }
+            category: { $ref: '#/components/schemas/InventoryCategory' }
+        batchNumber: { type: string, nullable: true }
+        expiryDate: { type: string, format: date, nullable: true }
+        quantity: { type: integer }
+        unitCostMinor: { type: integer }
+        valueMinor: { type: integer, description: quantity x unit cost, in paise }
+        location: { type: object, nullable: true, properties: { id: { type: string, format: uuid }, name: { type: string } } }
+        receivedAt: { type: string, format: date-time }
+
+    StorageLocationInput:
+      type: object
+      required: [ code, name ]
+      properties:
+        code: { type: string, maxLength: 20, example: MAIN-R1 }
+        name: { type: string, maxLength: 120, example: 'Main store, rack 1' }
+        description: { type: string, nullable: true }
+    StorageLocation:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        isActive: { type: boolean }
+        version: { type: integer }
+        batches: { type: integer, description: Batches with stock kept here }
+        units: { type: integer }
+        valueMinor: { type: integer, description: Paise at cost }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    StockOverview:
+      type: object
+      properties:
+        totals:
+          type: object
+          properties:
+            items: { type: integer }
+            units: { type: integer }
+            valueMinor: { type: integer }
+        byCategory:
+          type: array
+          items:
+            type: object
+            properties:
+              category: { $ref: '#/components/schemas/InventoryCategory' }
+              items: { type: integer }
+              units: { type: integer }
+              valueMinor: { type: integer }
+        outOfStock: { type: integer }
+        needToOrder: { type: integer }
+        expired: { type: integer, description: Batches past expiry still in stock }
+        expiringSoon: { type: integer, description: Batches expiring within 30 days }
+        reorder:
+          type: array
+          description: Items at or below their reorder level, emptiest first (up to 50)
+          items:
+            type: object
+            properties:
+              item: { $ref: '#/components/schemas/InventoryItemRef' }
+              reorderLevel: { type: integer }
+              suggestedQuantity: { type: integer }
+              preferredSupplier: { type: object, nullable: true, properties: { id: { type: string, format: uuid }, name: { type: string } } }
+              lastUnitCostMinor: { type: integer, nullable: true }
+              estimatedCostMinor: { type: integer, nullable: true }
+        expiring:
+          type: array
+          description: Batches expired or expiring within 30 days, earliest first (up to 50)
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              item: { $ref: '#/components/schemas/InventoryItemRef' }
+              batchNumber: { type: string, nullable: true }
+              expiryDate: { type: string, format: date, nullable: true }
+              quantity: { type: integer }
+              valueMinor: { type: integer }
+              location: { type: object, nullable: true, properties: { id: { type: string, format: uuid }, name: { type: string } } }

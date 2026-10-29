@@ -4,6 +4,9 @@ import { booleanQuery, paginationQuery, sortQuery } from '../../common/paginatio
 
 export const INVENTORY_CATEGORIES = ['CONSUMABLE', 'SURGICAL_INSTRUMENT', 'LINEN', 'EQUIPMENT', 'OTHER'] as const;
 export const INDENT_STATUSES = ['REQUESTED', 'PARTLY_ISSUED', 'ISSUED', 'CANCELLED'] as const;
+export const ADD_REASONS = ['OPENING_STOCK', 'FOUND', 'RETURNED', 'OTHER'] as const;
+export const REMOVE_REASONS = ['DAMAGED', 'EXPIRED', 'LOST', 'USED_NOT_RECORDED', 'OTHER'] as const;
+export const EXPIRY_FILTERS = ['expired', 'soon', 'ok'] as const;
 
 const code = z
   .string()
@@ -24,6 +27,9 @@ const day = z.iso.date('Enter a date as YYYY-MM-DD');
 // Whole units: a box, a piece, a pair. Large enough for a year of gauze, small enough to catch a typo.
 const quantity = z.number().int('Enter a whole number').positive('Enter a quantity above 0').max(1_000_000);
 const id = z.uuid();
+const optionalId = id.nullish().transform((value) => value ?? null);
+const days = z.number().int().min(0).max(365).nullish().transform((value) => value ?? null);
+const cost = z.number().int().min(0).max(100_000_000);
 
 export const idParams = z.object({ id });
 
@@ -35,6 +41,10 @@ export const createItemBody = z.object({
   category: z.enum(INVENTORY_CATEGORIES),
   unit: z.string().trim().min(1).max(30),
   reorderLevel: z.number().int().min(0).max(1_000_000).default(0),
+  // Usually ordered at a time; 0 lets the reorder list suggest topping up to twice the level.
+  reorderQuantity: z.number().int().min(0).max(1_000_000).default(0),
+  locationId: optionalId,
+  preferredSupplierId: optionalId,
 });
 
 export const updateItemBody = createItemBody.partial().extend({ isActive: z.boolean().optional(), version });
@@ -44,7 +54,66 @@ export const listItemsQuery = paginationQuery.extend({
   isActive: booleanQuery,
   // Only items at or below their reorder level (reorder level above 0).
   lowStock: booleanQuery,
+  locationId: id.optional(),
   sort: sortQuery(['name', 'code', 'category', 'quantityOnHand']),
+});
+
+// ---- Stock adjustments ------------------------------------------------------------------------
+
+const note = optionalText(500);
+
+// One request per change: add a new batch, take some out, or correct a count. Every one gets a
+// numbered adjustment (ADJ-...) and a reason.
+export const adjustStockBody = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('ADD'),
+    reason: z.enum(ADD_REASONS),
+    quantity,
+    batchNumber: optionalText(40),
+    expiryDate: day.nullish().transform((value) => value ?? null),
+    unitCostMinor: cost.default(0),
+    locationId: optionalId,
+    note,
+  }),
+  z.object({
+    kind: z.literal('REMOVE'),
+    reason: z.enum(REMOVE_REASONS),
+    quantity,
+    // From this batch; without it, from the batches that expire first.
+    batchId: optionalId,
+    note,
+  }),
+  z.object({
+    kind: z.literal('COUNT'),
+    // What is physically there now, for this batch, or for the whole item without a batch.
+    countedQuantity: z.number().int().min(0).max(1_000_000),
+    batchId: optionalId,
+    note,
+  }),
+]);
+
+export const writeOffExpiredBody = z.object({ note });
+export const removeItemBody = z.object({ version, note });
+
+// ---- Batches and locations -------------------------------------------------------------------
+
+export const listBatchesQuery = paginationQuery.extend({
+  locationId: id.optional(),
+  category: z.enum(INVENTORY_CATEGORIES).optional(),
+  // expired; soon: expires within 30 days; ok: later or no expiry.
+  expiry: z.enum(EXPIRY_FILTERS).optional(),
+  sort: sortQuery(['expiryDate', 'quantity', 'receivedAt', 'itemName']),
+});
+
+export const createLocationBody = z.object({
+  code,
+  name,
+  description: optionalText(200),
+});
+export const updateLocationBody = createLocationBody.partial().extend({ isActive: z.boolean().optional(), version });
+export const listLocationsQuery = paginationQuery.extend({
+  isActive: booleanQuery,
+  sort: sortQuery(['name', 'code']),
 });
 
 // ---- Suppliers --------------------------------------------------------------------------------
@@ -62,6 +131,12 @@ export const createSupplierBody = z.object({
     .nullish()
     .transform((value) => value || null),
   address: optionalText(300),
+  city: optionalText(80),
+  state: optionalText(80),
+  postalCode: optionalText(12),
+  paymentTermsDays: days,
+  leadTimeDays: days,
+  notes: optionalText(500),
 });
 
 export const updateSupplierBody = createSupplierBody.partial().extend({ isActive: z.boolean().optional(), version });
@@ -86,7 +161,9 @@ export const createPurchaseBody = z.object({
         expiryDate: day.nullish().transform((value) => value ?? null),
         quantity,
         // Paise per unit, as on the supplier's invoice.
-        unitCostMinor: z.number().int().min(0).max(100_000_000),
+        unitCostMinor: cost,
+        // Where this batch is put; the item's usual place when empty.
+        locationId: optionalId,
       }),
     )
     .min(1, 'Add at least one item')
@@ -138,3 +215,8 @@ export type ListPurchasesQuery = z.infer<typeof listPurchasesQuery>;
 export type CreateIndentInput = z.infer<typeof createIndentBody>;
 export type IssueIndentInput = z.infer<typeof issueIndentBody>;
 export type ListIndentsQuery = z.infer<typeof listIndentsQuery>;
+export type AdjustStockInput = z.infer<typeof adjustStockBody>;
+export type ListBatchesQuery = z.infer<typeof listBatchesQuery>;
+export type CreateLocationInput = z.infer<typeof createLocationBody>;
+export type UpdateLocationInput = z.infer<typeof updateLocationBody>;
+export type ListLocationsQuery = z.infer<typeof listLocationsQuery>;

@@ -12,13 +12,25 @@ vi.mock('../settings/index.ts', () => ({
     getDepartment: vi.fn(),
     departmentNames: vi.fn(async () => new Map()),
     getHospitalSummary: vi.fn(async () => ({ timezone: 'Asia/Kolkata' })),
-    nextId: vi.fn(async (_ctx: unknown, key: string) => (key === 'inventory_purchase' ? 'GRN-26-27-00001' : 'IND-26-27-00001')),
+    nextId: vi.fn(async (_ctx: unknown, key: string) =>
+      key === 'inventory_purchase' ? 'GRN-26-27-00001' : key === 'inventory_indent' ? 'IND-26-27-00001' : 'ADJ-26-27-00001',
+    ),
   },
 }));
 vi.mock('../auth/index.ts', () => ({ usersService: { names: vi.fn(async () => new Map()) } }));
 vi.mock('./inventory.repository.ts', () => ({
   inventoryRepository: {
     findItem: vi.fn(),
+    findBatch: vi.fn(),
+    takeFromBatchIfEnough: vi.fn(),
+    addToBatch: vi.fn(),
+    expiredBatches: vi.fn(),
+    countOpenIndentLines: vi.fn(async () => 0),
+    updateItem: vi.fn(),
+    createAdjustment: vi.fn(async () => ({ id: 'adj-1' })),
+    recentMovements: vi.fn(async () => []),
+    findAdjustments: vi.fn(async () => []),
+    findLocation: vi.fn(),
     findItemsByIds: vi.fn(),
     findSupplier: vi.fn(),
     createPurchase: vi.fn(async () => ({ id: 'purchase-1' })),
@@ -35,7 +47,7 @@ vi.mock('./inventory.repository.ts', () => ({
   },
 }));
 
-const { inventoryService, allocateFirstExpiry } = await import('./inventory.service.ts');
+const { inventoryService, allocateFirstExpiry, suggestOrderQuantity } = await import('./inventory.service.ts');
 const { inventoryRepository: repo } = await import('./inventory.repository.ts');
 
 const store = makeCtx(['inventory.read', 'inventory.purchases.create', 'inventory.indents.issue']);
@@ -75,7 +87,7 @@ describe('inventoryService.createPurchase', () => {
     supplierInvoiceNumber: 'INV-77',
     invoiceDate: null,
     note: null,
-    lines: [{ itemId: gauze.id, batchNumber: 'B12', expiryDate: '2099-01-31', quantity: 20, unitCostMinor: 4500 }],
+    lines: [{ itemId: gauze.id, batchNumber: 'B12', expiryDate: '2099-01-31', quantity: 20, unitCostMinor: 4500, locationId: null }],
   };
 
   beforeEach(() => {
@@ -172,5 +184,93 @@ describe('inventoryService.cancelIndent', () => {
     vi.mocked(repo.findIndent).mockResolvedValue(indent({ requestedBy: 'nurse-1' }) as never);
     const otherNurse = makeCtx(['inventory.indents.create'], { id: 'nurse-2' });
     await expect(inventoryService.cancelIndent(otherNurse, 'indent-1', { version: 3 })).rejects.toMatchObject({ status: 403 });
+  });
+});
+
+describe('suggestOrderQuantity', () => {
+  it('uses the usual order quantity when there is one', () => {
+    expect(suggestOrderQuantity({ reorderLevel: 10, reorderQuantity: 50, quantityOnHand: 3 })).toBe(50);
+  });
+
+  it('otherwise tops up to twice the reorder level', () => {
+    expect(suggestOrderQuantity({ reorderLevel: 10, reorderQuantity: 0, quantityOnHand: 3 })).toBe(17);
+  });
+});
+
+describe('inventoryService.adjustStock', () => {
+  const adjuster = makeCtx(['inventory.stock.adjust']);
+  const item = { ...gauze, quantityOnHand: 10, locationId: 'loc-main', location: null, preferredSupplier: null, batches: [] };
+
+  beforeEach(() => {
+    vi.mocked(repo.findItem).mockResolvedValue(item as never);
+    vi.mocked(repo.batchesInStock).mockResolvedValue([] as never);
+  });
+
+  it("adds a new batch at the item's usual place, with an ADJ record and its reason", async () => {
+    vi.mocked(repo.addStock).mockResolvedValue(15);
+    await inventoryService.adjustStock(adjuster, gauze.id, {
+      kind: 'ADD', reason: 'OPENING_STOCK', quantity: 5, batchNumber: 'OPEN-1', expiryDate: null, unitCostMinor: 1200, locationId: null, note: null,
+    });
+    expect(vi.mocked(repo.createBatch).mock.calls[0]![0]).toMatchObject({ quantity: 5, unitCostMinor: 1200, locationId: 'loc-main' });
+    expect(vi.mocked(repo.createAdjustment).mock.calls[0]![0]).toMatchObject({ kind: 'ADD', reason: 'OPENING_STOCK', quantityChange: 5, adjustmentNumber: 'ADJ-26-27-00001' });
+    expect(vi.mocked(repo.createMovement).mock.calls[0]![0]).toMatchObject({ type: 'ADJUSTMENT', quantity: 5, balanceAfter: 15 });
+  });
+
+  it('removes from the chosen batch and refuses more than it holds', async () => {
+    vi.mocked(repo.takeStock).mockResolvedValue(7);
+    vi.mocked(repo.findBatch).mockResolvedValue({ id: 'b1', quantity: 2 } as never);
+    vi.mocked(repo.takeFromBatchIfEnough).mockResolvedValue(false);
+    await expect(
+      inventoryService.adjustStock(adjuster, gauze.id, { kind: 'REMOVE', reason: 'DAMAGED', quantity: 3, batchId: 'b1', note: null }),
+    ).rejects.toMatchObject({ code: 'INSUFFICIENT_STOCK' });
+  });
+
+  it('corrects a short count by taking the difference out', async () => {
+    vi.mocked(repo.takeStock).mockResolvedValue(8);
+    vi.mocked(repo.batchesInStock).mockResolvedValue([{ id: 'b1', quantity: 10 }] as never);
+    await inventoryService.adjustStock(adjuster, gauze.id, { kind: 'COUNT', countedQuantity: 8, batchId: null, note: null });
+    expect(repo.takeStock).toHaveBeenCalledWith(gauze.id, 2, expect.anything());
+    expect(vi.mocked(repo.createAdjustment).mock.calls[0]![0]).toMatchObject({ kind: 'COUNT', reason: 'COUNT_CORRECTION', quantityChange: -2 });
+  });
+
+  it('corrects a higher count by adding a batch for the difference', async () => {
+    vi.mocked(repo.addStock).mockResolvedValue(13);
+    await inventoryService.adjustStock(adjuster, gauze.id, { kind: 'COUNT', countedQuantity: 13, batchId: null, note: null });
+    expect(vi.mocked(repo.createBatch).mock.calls[0]![0]).toMatchObject({ quantity: 3 });
+    expect(vi.mocked(repo.createAdjustment).mock.calls[0]![0]).toMatchObject({ quantityChange: 3 });
+  });
+
+  it('says there is nothing to correct when the count matches', async () => {
+    await expect(inventoryService.adjustStock(adjuster, gauze.id, { kind: 'COUNT', countedQuantity: 10, batchId: null, note: null })).rejects.toMatchObject({
+      code: 'NO_CHANGE',
+    });
+  });
+
+  it('writes off every expired batch in one adjustment', async () => {
+    vi.mocked(repo.expiredBatches).mockResolvedValue([{ id: 'old-1', quantity: 2 }, { id: 'old-2', quantity: 1 }] as never);
+    vi.mocked(repo.takeStock).mockResolvedValue(7);
+    await inventoryService.writeOffExpired(adjuster, gauze.id, { note: null });
+    expect(repo.takeStock).toHaveBeenCalledWith(gauze.id, 3, expect.anything());
+    expect(vi.mocked(repo.createAdjustment).mock.calls[0]![0]).toMatchObject({ kind: 'WRITE_OFF_EXPIRED', reason: 'EXPIRED', quantityChange: -3 });
+  });
+});
+
+describe('inventoryService.removeItem', () => {
+  const manager = makeCtx(['inventory.items.manage']);
+
+  it('refuses while the item is on an open indent', async () => {
+    vi.mocked(repo.findItem).mockResolvedValue({ ...gauze, version: 2 } as never);
+    vi.mocked(repo.countOpenIndentLines).mockResolvedValue(1);
+    await expect(inventoryService.removeItem(manager, gauze.id, { version: 2, note: null })).rejects.toMatchObject({ code: 'ITEM_ON_OPEN_INDENT' });
+  });
+
+  it('writes off what is left and keeps the item as removed', async () => {
+    vi.mocked(repo.findItem).mockResolvedValue({ ...gauze, quantityOnHand: 4, version: 2 } as never);
+    vi.mocked(repo.countOpenIndentLines).mockResolvedValue(0);
+    vi.mocked(repo.batchesInStock).mockResolvedValue([{ id: 'b1', quantity: 4 }] as never);
+    vi.mocked(repo.takeStock).mockResolvedValue(0);
+    await inventoryService.removeItem(manager, gauze.id, { version: 2, note: 'No longer stocked' });
+    expect(vi.mocked(repo.createAdjustment).mock.calls[0]![0]).toMatchObject({ kind: 'ITEM_REMOVED', quantityChange: -4 });
+    expect(vi.mocked(repo.updateItem).mock.calls[0]![1]).toMatchObject({ isActive: false, deletedAt: expect.any(Date) });
   });
 });
