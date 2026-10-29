@@ -1,6 +1,7 @@
 "use client";
 
 import { Layers } from "lucide-react";
+import { CountUp } from "@/shared/components/count-up";
 import { StatCard } from "@/shared/components/stat-card";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { useDepartments } from "../hooks/use-settings";
@@ -14,7 +15,7 @@ function DepartmentCount() {
       icon={Layers}
       href="/settings/departments"
       loading={departments.isPending}
-      value={departments.data?.meta.total.toLocaleString("en-IN") ?? "—"}
+      value={departments.data ? <CountUp value={departments.data.meta.total} /> : "—"}
       meta="Active in this branch"
     />
   );

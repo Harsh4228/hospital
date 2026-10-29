@@ -13,7 +13,7 @@ export interface Toast {
   message: string;
 }
 
-const VISIBLE_MS = 5000;
+export const TOAST_VISIBLE_MS = 5000;
 const MAX_TOASTS = 3;
 
 let toasts: Toast[] = [];
@@ -33,7 +33,7 @@ export function toast(message: string, tone: ToastTone = "success") {
   const id = nextId++;
   toasts = [...toasts, { id, tone, message }].slice(-MAX_TOASTS);
   emit();
-  setTimeout(() => dismissToast(id), VISIBLE_MS);
+  setTimeout(() => dismissToast(id), TOAST_VISIBLE_MS);
 }
 
 function subscribe(listener: () => void) {

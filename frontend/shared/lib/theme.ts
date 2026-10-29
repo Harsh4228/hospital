@@ -1,7 +1,9 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { prefersReducedMotion } from "./motion";
 import { THEME_STORAGE_KEY as STORAGE_KEY } from "./theme-boot";
+import { playThemeTransition } from "./theme-transition";
 
 // Night-shift dark theme: a per-user choice kept in this browser, applied as data-theme on <html>.
 export type Theme = "light" | "dark";
@@ -31,17 +33,12 @@ function setTheme(theme: Theme) {
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
-// The new theme flows over the old one like water behind a wavy front: night pours down from
-// the top, day rises from the bottom (the wave is drawn in globals.css). Browsers without view
-// transitions, and users who turned animations off, get the change at once.
+// The new theme floods the screen as a liquid and drains away (theme-transition.ts, GSAP).
+// Users who turned animations off get the change at once.
 export function applyTheme(theme: Theme) {
-  const root = document.documentElement;
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!document.startViewTransition || reduceMotion) {
+  if (prefersReducedMotion()) {
     setTheme(theme);
     return;
   }
-  root.dataset.themeFlow = theme === "dark" ? "down" : "up";
-  const transition = document.startViewTransition(() => setTheme(theme));
-  void transition.finished.finally(() => delete root.dataset.themeFlow);
+  playThemeTransition(theme, () => setTheme(theme));
 }

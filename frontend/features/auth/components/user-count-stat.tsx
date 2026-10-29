@@ -1,6 +1,7 @@
 "use client";
 
 import { Users } from "lucide-react";
+import { CountUp } from "@/shared/components/count-up";
 import { StatCard } from "@/shared/components/stat-card";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { useUsers } from "../hooks/use-auth";
@@ -14,7 +15,7 @@ function UserCount() {
       icon={Users}
       href="/settings/users"
       loading={users.isPending}
-      value={users.data?.meta.total.toLocaleString("en-IN") ?? "—"}
+      value={users.data ? <CountUp value={users.data.meta.total} /> : "—"}
       meta="Active logins"
     />
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { Stethoscope } from "lucide-react";
+import { CountUp } from "@/shared/components/count-up";
 import { StatCard } from "@/shared/components/stat-card";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { useStaffList } from "../hooks/use-staff";
@@ -14,7 +15,7 @@ function StaffCount() {
       icon={Stethoscope}
       href="/staff"
       loading={staff.isPending}
-      value={staff.data?.meta.total.toLocaleString("en-IN") ?? "—"}
+      value={staff.data ? <CountUp value={staff.data.meta.total} /> : "—"}
       meta="Doctors, nurses and others"
     />
   );

@@ -2,10 +2,13 @@
 
 import { useIsFetching, useIsMutating } from "@tanstack/react-query";
 import { Menu, X } from "lucide-react";
+import { animate, stagger } from "motion";
+import { LayoutGroup, motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { NAVIGATION } from "@/shared/config/navigation";
+import { EASE_OUT, prefersReducedMotion, SPRING } from "@/shared/lib/motion";
 import { useSessionInfo } from "@/shared/lib/session-context";
 
 // True while anything loads or saves, after a short delay so quick requests do not flicker.
@@ -23,12 +26,16 @@ function useBusy(delayMs = 150) {
   return working && waitedLongEnough;
 }
 
-// While the app loads or saves, the cross in the logo beats like a heart and a short ECG trace
-// runs beside it. Without motion (reduced-motion setting) the trace just shows, still.
+// The logo is alive: the cross beats like a heart and an ECG trace runs beside it, all the time.
+// While the app loads or saves, both speed up (and screen readers hear "Loading"). Under reduced
+// motion the trace shows still.
 function Logo({ busy }: { busy: boolean }) {
   return (
-    <Link href="/" className="flex items-center gap-2 font-semibold text-primary">
-      <span aria-hidden className={`relative size-[22px] rounded-sm bg-primary ${busy ? "motion-safe:animate-[heartbeat_1.1s_ease-in-out_infinite]" : ""}`}>
+    <Link href="/dashboard" className="flex items-center gap-2 font-semibold text-primary">
+      <span
+        aria-hidden
+        className={`relative size-[22px] rounded-sm bg-primary ${busy ? "motion-safe:animate-[heartbeat_0.7s_ease-in-out_infinite]" : "motion-safe:animate-[heartbeat_1.6s_ease-in-out_infinite]"}`}
+      >
         <span className="absolute top-[5px] left-[9px] h-3 w-1 bg-on-primary" />
         <span className="absolute top-[9px] left-[5px] h-1 w-3 bg-on-primary" />
       </span>
@@ -36,7 +43,7 @@ function Logo({ busy }: { busy: boolean }) {
       <svg
         aria-hidden
         viewBox="0 0 56 16"
-        className={`h-4 w-14 transition-opacity duration-200 ${busy ? "opacity-100" : "opacity-0"}`}
+        className={`h-4 w-14 transition-opacity duration-300 ${busy ? "opacity-100" : "opacity-70"}`}
         fill="none"
         stroke="currentColor"
         strokeWidth={1.75}
@@ -46,7 +53,7 @@ function Logo({ busy }: { busy: boolean }) {
         <path
           d="M0 8h14l3-5 4 11 4-13 4 15 3-8h24"
           pathLength={100}
-          className="[stroke-dasharray:100] motion-safe:animate-[ecg_1.4s_linear_infinite]"
+          className={`[stroke-dasharray:100] ${busy ? "motion-safe:animate-[ecg_0.9s_linear_infinite]" : "motion-safe:animate-[ecg_2.2s_linear_infinite]"}`}
         />
       </svg>
       <span role="status" className="sr-only">
@@ -57,7 +64,7 @@ function Logo({ busy }: { busy: boolean }) {
 }
 
 function matches(pathname: string, href: string) {
-  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+  return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 // The most specific matching link is active: on /patients/new that is "Register patient", not "Patients".
@@ -67,7 +74,7 @@ function activeHref(pathname: string) {
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 }
 
-function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+function Sidebar({ id, onNavigate }: { id: string; onNavigate?: () => void }) {
   const pathname = usePathname();
   const { permissions } = useSessionInfo();
   const current = activeHref(pathname);
@@ -77,6 +84,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   })).filter((group) => group.items.length > 0);
 
   return (
+    <LayoutGroup id={id}>
     <nav aria-label="Main" className="flex flex-col gap-1 px-2 py-3">
       {groups.map((group, index) => (
         <div key={group.label ?? "top"} className={`flex flex-col gap-0.5 ${index > 0 ? "mt-2 border-t border-border pt-3" : ""}`}>
@@ -91,19 +99,25 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                 onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
                 title={item.description}
-                className={`relative flex min-h-9 items-center gap-2.5 rounded-sm px-3 text-[14px] transition-colors ${
-                  active ? "bg-primary-soft font-semibold text-primary" : "text-ink hover:bg-surface hover:text-primary"
+                className={`group relative flex min-h-9 items-center gap-2.5 rounded-sm px-3 text-[14px] transition-colors ${
+                  active ? "font-semibold text-primary" : "text-ink hover:bg-surface hover:text-primary"
                 }`}
               >
-                {active && <span aria-hidden className="absolute inset-y-1.5 left-0 w-[3px] rounded-r-sm bg-primary" />}
-                <Icon size={20} strokeWidth={1.75} aria-hidden className="shrink-0" />
-                <span className="truncate">{item.label}</span>
+                {/* The highlight glides from the old page's link to the new one. */}
+                {active && (
+                  <motion.span layoutId="sidebar-active" transition={SPRING} aria-hidden className="absolute inset-0 rounded-sm bg-primary-soft">
+                    <span className="absolute inset-y-1.5 left-0 w-[3px] rounded-r-sm bg-primary" />
+                  </motion.span>
+                )}
+                <Icon size={20} strokeWidth={1.75} aria-hidden className="relative shrink-0 transition-transform group-hover:scale-110" />
+                <span className="relative truncate">{item.label}</span>
               </Link>
             );
           })}
         </div>
       ))}
     </nav>
+    </LayoutGroup>
   );
 }
 
@@ -115,17 +129,26 @@ export function StaffShell({ userMenu, children }: { userMenu: ReactNode; childr
   const pathname = usePathname();
   const mainRef = useRef<HTMLElement>(null);
 
-  // Each new page rises into place. Animated in place rather than by remounting, because
-  // Cache Components keep visited pages mounted with their state.
+  // Each new page arrives as a cascade: its sections rise out of a soft blur one after another.
+  // Animated in place rather than by remounting, because Cache Components keep visited pages
+  // mounted with their state.
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    mainRef.current?.animate(
-      [
-        { opacity: 0, transform: "translateY(12px)" },
-        { opacity: 1, transform: "none" },
-      ],
-      { duration: 240, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+    const main = mainRef.current;
+    if (!main || prefersReducedMotion()) return;
+    const sections = Array.from(main.children) as HTMLElement[];
+    const controls = animate(
+      sections,
+      { opacity: [0, 1], y: [18, 0], filter: ["blur(6px)", "blur(0px)"] },
+      { duration: 0.45, ease: EASE_OUT, delay: stagger(0.06) },
     );
+    // A leftover filter or transform, even "blur(0px)", breaks sticky and fixed positioning
+    // inside the section (the patient banner), so clear both once the cascade ends.
+    const clear = () => sections.forEach((el) => Object.assign(el.style, { filter: "", transform: "", opacity: "" }));
+    void controls.then(clear);
+    return () => {
+      controls.stop();
+      clear();
+    };
   }, [pathname]);
 
   return (
@@ -153,7 +176,7 @@ export function StaffShell({ userMenu, children }: { userMenu: ReactNode; childr
 
       <aside className="hidden border-r border-border bg-surface-sunken lg:block print:hidden">
         <div className="sticky top-[52px] max-h-[calc(100vh-52px)] overflow-y-auto">
-          <Sidebar />
+          <Sidebar id="sidebar-desktop" />
         </div>
       </aside>
 
@@ -161,7 +184,7 @@ export function StaffShell({ userMenu, children }: { userMenu: ReactNode; childr
         <div className="fixed inset-0 top-[52px] z-10 lg:hidden">
           <button type="button" aria-label="Close menu" className="absolute inset-0 bg-ink/40" onClick={() => setMenuOpen(false)} />
           <aside className="relative h-full w-[260px] overflow-y-auto border-r border-border bg-surface-sunken">
-            <Sidebar onNavigate={() => setMenuOpen(false)} />
+            <Sidebar id="sidebar-menu" onNavigate={() => setMenuOpen(false)} />
           </aside>
         </div>
       )}

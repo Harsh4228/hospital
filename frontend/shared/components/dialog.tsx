@@ -1,7 +1,9 @@
 "use client";
 
 import { X } from "lucide-react";
+import { animate } from "motion";
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { prefersReducedMotion, SPRING_SOFT } from "@/shared/lib/motion";
 
 interface DialogProps {
   open: boolean;
@@ -22,7 +24,11 @@ export function Dialog({ open, onClose, title, description, children, footer }: 
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
+    if (open && !dialog.open) {
+      dialog.showModal();
+      // Pops open with a small spring; the backdrop fades in (globals.css).
+      if (!prefersReducedMotion()) animate(dialog, { opacity: [0, 1], scale: [0.94, 1], y: [14, 0] }, SPRING_SOFT);
+    }
     if (!open && dialog.open) dialog.close();
     return () => {
       if (dialog.open) dialog.close();

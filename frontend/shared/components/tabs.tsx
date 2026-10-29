@@ -1,6 +1,8 @@
 "use client";
 
-import { useId, type KeyboardEvent, type ReactNode } from "react";
+import { LayoutGroup, motion } from "motion/react";
+import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { EASE_OUT, SPRING } from "@/shared/lib/motion";
 
 export interface TabItem<K extends string> {
   key: K;
@@ -16,51 +18,65 @@ interface TabsProps<K extends string> {
 }
 
 // Accessible tabs (arrow keys move between them). Only the active panel is rendered.
+// The underline glides to the chosen tab, and the panel slides in from the side you moved to.
 export function Tabs<K extends string>({ label, tabs, active, onChange }: TabsProps<K>) {
   const id = useId();
+  // 1: moved right, -1: moved left. Set by our own handlers, the only way the tab changes here.
+  const [direction, setDirection] = useState(1);
+  const index = Math.max(0, tabs.findIndex((t) => t.key === active));
+  const current = tabs[index]!;
+
+  const select = (key: K) => {
+    setDirection(tabs.findIndex((t) => t.key === key) >= index ? 1 : -1);
+    onChange(key);
+  };
+
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    const index = tabs.findIndex((t) => t.key === active);
     const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
     if (!step) return;
     event.preventDefault();
     const next = tabs[(index + step + tabs.length) % tabs.length]!;
-    onChange(next.key);
+    select(next.key);
     document.getElementById(`${id}-tab-${next.key}`)?.focus();
   };
-  const current = tabs.find((t) => t.key === active) ?? tabs[0]!;
 
   return (
     <div className="flex flex-col gap-4">
-      <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto border-b border-border">
-        {tabs.map((tab) => {
-          const selected = tab.key === current.key;
-          return (
-            <button
-              key={tab.key}
-              id={`${id}-tab-${tab.key}`}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              aria-controls={`${id}-panel`}
-              tabIndex={selected ? 0 : -1}
-              onKeyDown={onKeyDown}
-              onClick={() => onChange(tab.key)}
-              className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-[14px] ${selected ? "border-primary font-semibold text-primary" : "border-transparent text-ink-muted hover:text-ink"}`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
-      <div
+      <LayoutGroup id={id}>
+        <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto border-b border-border">
+          {tabs.map((tab) => {
+            const selected = tab.key === current.key;
+            return (
+              <button
+                key={tab.key}
+                id={`${id}-tab-${tab.key}`}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                aria-controls={`${id}-panel`}
+                tabIndex={selected ? 0 : -1}
+                onKeyDown={onKeyDown}
+                onClick={() => select(tab.key)}
+                className={`relative whitespace-nowrap px-3 py-2 text-[14px] transition-colors ${selected ? "font-semibold text-primary" : "text-ink-muted hover:text-ink"}`}
+              >
+                {tab.label}
+                {selected && <motion.span layoutId="tab-underline" transition={SPRING} aria-hidden className="absolute inset-x-0 -bottom-px h-0.5 rounded-pill bg-primary" />}
+              </button>
+            );
+          })}
+        </div>
+      </LayoutGroup>
+      <motion.div
         key={current.key}
         id={`${id}-panel`}
         role="tabpanel"
         aria-labelledby={`${id}-tab-${current.key}`}
-        className="motion-safe:animate-[rise-in_220ms_cubic-bezier(0.2,0.8,0.2,1)]"
+        initial={{ opacity: 0, x: direction * 24 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ duration: 0.3, ease: EASE_OUT }}
       >
         {current.content}
-      </div>
+      </motion.div>
     </div>
   );
 }

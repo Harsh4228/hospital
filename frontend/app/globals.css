@@ -5,7 +5,10 @@
  * (https://claude.ai/artifact/6mmfQuzqXHvreG2QAyEyFt). Use the Tailwind names below
  * (bg-surface, text-ink-muted, border-border-strong ...), never raw hex in components.
  */
-:root {
+/* Tokens also apply to any element with data-theme-scope, so the theme-change overlay
+   (shared/lib/theme-transition.ts) can paint the new theme before the page switches. */
+:root,
+[data-theme-scope="light"] {
   --ground: #f1f4f5;
   --surface: #ffffff;
   --surface-sunken: #e7ecee;
@@ -36,7 +39,8 @@
 }
 
 /* Night-shift theme: a per-user setting, applied as data-theme="dark" on <html>. */
-:root[data-theme="dark"] {
+:root[data-theme="dark"],
+[data-theme-scope="dark"] {
   --ground: #0e171b;
   --surface: #152126;
   --surface-sunken: #0a1215;
@@ -90,6 +94,7 @@
 
   --font-sans: var(--font-plex-sans), system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, Menlo, Consolas, monospace;
+  --font-serif: var(--font-source-serif), Georgia, "Times New Roman", serif;
 
   --radius-sm: 4px;
   --radius-md: 8px;
@@ -197,10 +202,16 @@
     }
   }
 
-  @keyframes toast-in {
+  /* Dialog backdrops fade in instead of appearing at once. */
+  @media (prefers-reduced-motion: no-preference) {
+    dialog[open]::backdrop {
+      animation: backdrop-in 200ms ease-out;
+    }
+  }
+
+  @keyframes backdrop-in {
     from {
       opacity: 0;
-      transform: translateY(8px);
     }
   }
 
@@ -218,55 +229,5 @@
   }
   50% {
     background-position: 170% 0;
-  }
-}
-
-/*
- * Theme change (shared/lib/theme.ts): the browser snapshots the old page, applies the new theme,
- * and reveals it through a mask with a wavy front that sweeps across the screen like water. The
- * mask tile repeats sideways and drifts as it moves, so the crests roll while the water flows.
- * Night ("down") pours from the top; day ("up") rises from the bottom.
- */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-
-html[data-theme-flow] ::view-transition-new(root) {
-  mask-repeat: repeat-x;
-  mask-size: 100vw 250vh;
-  animation-duration: 1100ms;
-  animation-timing-function: cubic-bezier(0.45, 0.05, 0.25, 1);
-  animation-fill-mode: both;
-}
-
-html[data-theme-flow="down"] ::view-transition-new(root) {
-  mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 250' preserveAspectRatio='none'><path d='M0 0H200V155C187.5 147 162.5 147 150 155S112.5 163 100 155S62.5 147 50 155S12.5 163 0 155Z'/></svg>");
-  animation-name: theme-flow-down;
-}
-
-html[data-theme-flow="up"] ::view-transition-new(root) {
-  mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 250' preserveAspectRatio='none'><path d='M0 250H200V95C187.5 103 162.5 103 150 95S112.5 87 100 95S62.5 103 50 95S12.5 87 0 95Z'/></svg>");
-  animation-name: theme-flow-up;
-}
-
-/* The wave front starts just off-screen and ends just past the far edge, so the old theme is
-   never cut off before the new one covers it. */
-@keyframes theme-flow-down {
-  from {
-    mask-position: 0 -165vh;
-  }
-  to {
-    mask-position: 100vw 0;
-  }
-}
-
-@keyframes theme-flow-up {
-  from {
-    mask-position: 0 15vh;
-  }
-  to {
-    mask-position: -100vw -105vh;
   }
 }
