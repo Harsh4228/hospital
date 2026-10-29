@@ -14,6 +14,7 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "node src/database/seed.ts",
+    "db:seed:demo": "node src/database/seed-demo.ts",
     "db:app-role": "node src/database/app-role.ts",
     "db:studio": "prisma studio",
     "postinstall": "prisma generate"
