@@ -211,10 +211,13 @@ Covers consumables, surgical items, linen, and equipment held outside the pharma
 | Indent from departments and issue from store (part issues, cancel) | v1 (built) | Store keeper, nurses |
 | Supplier list and purchase entry (goods received notes) | v1 (built) | Store keeper |
 | Reorder level alerts (low-stock filter and staff home card) | v1 (built) | Store keeper |
+| Store overview: stock value by category, what to order (suggested quantity, preferred supplier, estimated cost), expired and expiring batches | v1 (built) | Store keeper, management |
+| Storage locations (rooms, racks) per batch, and a list of every batch by expiry and location | v1 (built) | Store keeper |
+| Stock adjustments: add, remove and count corrections with a reason, write off expired batches, remove an item (history kept) | v1 (built) | Store keeper |
 | Purchase orders with approval workflow | Later | Purchase, admin |
 | Sub-stores per department | Later | Store keeper |
 | Equipment / asset register and maintenance schedule | Later | Biomedical |
-| Stock audit and adjustments | Later | Store keeper |
+| Scheduled stock-take sheets (count lists by location, approval of large differences) | Later | Store keeper |
 
 ## 12. Reports and dashboards (`reports`)
 

@@ -178,7 +178,7 @@ The order comes from [docs/features.md](docs/features.md#build-order).
 | + User management | Logins created from staff profiles, user pages, sessions and "log out everywhere", unlock, generated temporary passwords, My account | Done |
 | + Hardening | Several roles per user, no privilege escalation, last-Admin lock, temporary passwords expire, server-side idle logout, restricted database login and append-only audit log, optimistic locking, idempotent creates, financial-year numbering, patient model gaps, ABDM registry IDs, contract tests, Docker and CI | Done |
 | + Public website | Front page at `/` (hospital details, emergency number, departments, directions, staff login) from a public API endpoint; animated with Framer Motion and GSAP; a "page not found" screen | Done |
-| + Store (inventory) | Items incl. surgical instruments, stock by batch with expiry, suppliers, goods received, department indents issued first-expiry-first, low-stock alerts, a full stock ledger | Done |
+| + Store (inventory) | Items incl. surgical instruments, stock by batch with expiry, suppliers, goods received, department indents issued first-expiry-first, low-stock alerts, a full stock ledger; store overview (what to order, what is expiring), storage locations, stock adjustments and write-offs | Done |
 | + Staff app UI | Home page hub with live counts, glass top bar and regrouped sidebar, HealingLoader and skeleton loading, toasts after saves, one DataTable for every list with server-side sorting, flowing night-shift theme change | Done |
 | 3. OPD flow | Appointments and queue, consultation, e-prescription, OPD billing | Next |
 | 4. Lab and pharmacy | Test orders and reports, medicine stock and dispensing | |

@@ -17,6 +17,8 @@ Short records of the big choices: what was decided, why, and what it costs. Add 
 | [0011](0011-audit-log-archiving.md) | Audit log: one append-only table now, monthly archiving to object storage later | Accepted |
 | [0012](0012-scss-modules-for-animated-components.md) | SCSS modules for animated components (HealingLoader); Tailwind for everything else | Accepted |
 | [0013](0013-motion-and-gsap-for-animation.md) | Framer Motion for UI motion, GSAP for timelines; everything off under reduced motion | Accepted |
+| [0014](0014-multi-tenant-by-hospital.md) | One database for many hospitals: every row carries `hospital_id`, every query is scoped by it | Accepted |
+| [0015](0015-frontend-tests-with-vitest.md) | Frontend tests with Vitest, Testing Library and jsdom, next to the code they test | Accepted |
 
 Template:
 

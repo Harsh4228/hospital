@@ -128,7 +128,7 @@ backend/
     │   ├── settings/          Hospital profile (and its public view, GET /public/hospital), departments, taxes, services, ID formats
     │   ├── patients/          Registration, search, medical history, vitals, documents, timeline
     │   ├── staff/             Staff profiles, consultation fees, weekly schedule, leave
-    │   └── inventory/         Central store: items, batches, suppliers, goods received, indents, stock ledger
+    │   └── inventory/         Central store: items, batches, locations, suppliers, goods received, indents, adjustments, stock ledger, overview
     └── test/                  Test helpers: mocked database, request context, OpenAPI contract check
 ```
 

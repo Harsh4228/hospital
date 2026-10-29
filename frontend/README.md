@@ -32,6 +32,7 @@ The app forwards every `/api/*` request to the API at `API_URL` (default `http:/
 | `npm run dev` | Development server on port 3100 (files in `.next/dev`, so a production build can run beside it) |
 | `npm run build` / `npm start` | Production build and server |
 | `npm run lint` | ESLint, including the feature-boundary rules |
+| `npm test` | Vitest: schemas, hooks and components in jsdom (`npm run test:watch` while working) |
 | `npx tsc --noEmit` | Type check (run `npx next typegen` first if route types are stale) |
 | `npm run gen:api` | Regenerate `shared/api/openapi.d.ts` from `backend/openapi.yaml`; each feature's `contract-check.ts` then fails `tsc` if its types drifted |
 
@@ -49,7 +50,7 @@ frontend/
 │       ├── dashboard/           /dashboard: staff home (welcome, live counts, recent patients, Go to)
 │       ├── patients/            /patients, /patients/new, /patients/[id], /patients/[id]/card
 │       ├── staff/               /staff, /staff/[id]
-│       ├── inventory/           /inventory (stock), items/[id], indents (+ [id]), purchases (+ new, [id]), suppliers
+│       ├── inventory/           /inventory (overview), items (+ [id]), batches, locations, indents (+ [id]), purchases (+ new, [id]), suppliers
 │       ├── account/             /account (My account)
 │       └── settings/...         Hospital profile, departments, services, taxes,
 │                                ID formats, users (+ /settings/users/[id]), roles, audit log
@@ -74,7 +75,7 @@ frontend/
 └── next.config.ts               /api/* rewrite, Cache Components
 ```
 
-Features today: `auth` (login, session, idle logout, users, roles), `settings` (hospital profile, master data, the public website), `audit` (audit log viewer), `patients` (search, registration, profile, vitals, documents, patient card), `staff` (staff list, profiles, fees, schedule, leave), `inventory` (stock, items, suppliers, goods received, indents).
+Features today: `auth` (login, session, idle logout, users, roles), `settings` (hospital profile, master data, the public website), `audit` (audit log viewer), `patients` (search, registration, profile, vitals, documents, patient card), `staff` (staff list, profiles, fees, schedule, leave), `inventory` (store overview, items, batches, locations, stock adjustments, suppliers, goods received, indents).
 
 ## Routes
 
@@ -179,7 +180,8 @@ Using `patients` as the example (the backend endpoints and `openapi.yaml` come f
 6. Export what pages need from `features/patients/index.ts`.
 7. A thin page in `app/(dashboard)/patients/page.tsx`, wrapped in `<RequirePermission permission="patients.read">`.
 8. A sidebar link in `shared/config/navigation.ts`, in the group it belongs to, with its permission and a one-line `description` (shown on the staff home).
-9. Run the [checks](#checks-before-you-finish).
+9. Tests next to the code: `schemas/*.test.ts` for every rule and transform, and `components/*.test.tsx` for screens that change stock, money or clinical data. Render with `renderWithApp` from `@/shared/test/render` (query cache + session with the permissions you list), replace the API with `vi.spyOn(patientsApi, "...")`, and keep fixtures in `features/patients/test-fixtures.ts`. See `features/inventory` for examples ([decision 0015](../docs/decisions/0015-frontend-tests-with-vitest.md)).
+10. Run the [checks](#checks-before-you-finish).
 
 ## Recipes
 
@@ -218,6 +220,7 @@ Using `patients` as the example (the backend endpoints and `openapi.yaml` come f
 ```bash
 npm run lint          # boundaries, hooks rules, accessibility
 npx tsc --noEmit      # types, including every feature's contract-check against openapi.yaml
+npm test              # Vitest: schemas, hooks, components
 npx next build        # catches server/client and Cache Components mistakes the dev server forgives
 ```
 
