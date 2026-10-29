@@ -3,12 +3,14 @@ import {
   Building2,
   CalendarClock,
   ClipboardList,
+  FilePlus2,
   Hash,
   Home,
   Layers,
   LayoutGrid,
   PackageCheck,
   Percent,
+  Receipt,
   ReceiptText,
   ScrollText,
   ShieldCheck,
@@ -17,6 +19,7 @@ import {
   UserPlus,
   Users,
   UsersRound,
+  Wallet,
   Warehouse,
   type LucideIcon,
 } from "lucide-react";
@@ -50,6 +53,14 @@ export const NAVIGATION: NavGroup[] = [
     items: [
       { href: "/patients", label: "Patients", icon: UsersRound, description: "Find a patient, see history, vitals and documents", permission: "patients.read" },
       { href: "/patients/new", label: "Register patient", icon: UserPlus, description: "Give a new patient an MRN and card", permission: "patients.create" },
+    ],
+  },
+  {
+    label: "Billing",
+    items: [
+      { href: "/billing", label: "Bills", icon: Receipt, description: "Patient bills, what is paid and what is due", permission: "billing.read" },
+      { href: "/billing/new", label: "New bill", icon: FilePlus2, description: "Bill a patient for services from the service master", permission: "billing.bills.create" },
+      { href: "/billing/payments", label: "Receipts", icon: Wallet, description: "Payments, deposits, refunds and the day's collection", permission: "billing.read" },
     ],
   },
   {

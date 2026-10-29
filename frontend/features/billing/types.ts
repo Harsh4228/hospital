@@ -1,0 +1,162 @@
+// Response types of the billing module, written to match backend/openapi.yaml
+// (contract-check.ts fails tsc when they drift).
+import type { Tone } from "@/shared/components/status-pill";
+
+export const BILL_STATUSES = ["DRAFT", "FINAL", "CANCELLED"] as const;
+export type BillStatus = (typeof BILL_STATUSES)[number];
+
+// Design system tones: still open = info, done = success, inactive = neutral. "Due" is shown
+// separately, as warning, because it needs someone to act.
+export const BILL_STATUS: Record<BillStatus, { label: string; tone: Tone }> = {
+  DRAFT: { label: "Draft", tone: "info" },
+  FINAL: { label: "Final", tone: "success" },
+  CANCELLED: { label: "Cancelled", tone: "neutral" },
+};
+
+export const PAYMENT_KINDS = ["PAYMENT", "DEPOSIT", "REFUND"] as const;
+export type PaymentKind = (typeof PAYMENT_KINDS)[number];
+export const PAYMENT_KIND_LABELS: Record<PaymentKind, string> = { PAYMENT: "Payment", DEPOSIT: "Deposit", REFUND: "Refund" };
+
+// ADVANCE moves money between a bill and the patient's deposit; it is not a way to pay in.
+export const MONEY_MODES = ["CASH", "CARD", "UPI", "BANK_TRANSFER"] as const;
+export const PAYMENT_MODES = [...MONEY_MODES, "ADVANCE"] as const;
+export type PaymentMode = (typeof PAYMENT_MODES)[number];
+export const PAYMENT_MODE_LABELS: Record<PaymentMode, string> = {
+  CASH: "Cash",
+  CARD: "Card",
+  UPI: "UPI",
+  BANK_TRANSFER: "Bank transfer",
+  ADVANCE: "From deposit",
+};
+
+export const SERVICE_CATEGORIES = ["CONSULTATION", "PROCEDURE", "ROOM", "LAB_TEST", "IMAGING", "NURSING", "OTHER"] as const;
+export type ServiceCategory = (typeof SERVICE_CATEGORIES)[number];
+export const SERVICE_CATEGORY_LABELS: Record<ServiceCategory, string> = {
+  CONSULTATION: "Consultation",
+  PROCEDURE: "Procedure",
+  ROOM: "Room",
+  LAB_TEST: "Lab test",
+  IMAGING: "Imaging",
+  NURSING: "Nursing",
+  OTHER: "Other",
+};
+
+type Person = { id: string; name: string | null };
+
+export interface PatientRef {
+  id: string;
+  mrn: string;
+  fullName: string;
+}
+
+export interface BillItem {
+  id: string;
+  serviceId: string | null;
+  code: string;
+  name: string;
+  category: ServiceCategory;
+  quantity: number;
+  unitPriceMinor: number;
+  discountMinor: number;
+  taxName: string | null;
+  taxRateBasisPoints: number;
+  taxMinor: number;
+  totalMinor: number;
+}
+
+export interface BillSummary {
+  id: string;
+  billNumber: string | null;
+  status: BillStatus;
+  patient: PatientRef;
+  subtotalMinor: number;
+  discountMinor: number;
+  taxMinor: number;
+  totalMinor: number;
+  paidMinor: number;
+  dueMinor: number;
+  itemCount: number;
+  createdAt: string;
+  finalisedAt: string | null;
+  version: number;
+}
+
+export interface Payment {
+  id: string;
+  receiptNumber: string;
+  kind: PaymentKind;
+  mode: PaymentMode;
+  amountMinor: number;
+  reference: string | null;
+  note: string | null;
+  patient: PatientRef;
+  bill: { id: string; billNumber: string | null } | null;
+  receivedAt: string;
+  receivedBy: Person | null;
+}
+
+export interface BillDetail extends BillSummary {
+  note: string | null;
+  discountReason: string | null;
+  discountApprovedBy: Person | null;
+  createdBy: Person | null;
+  finalisedBy: Person | null;
+  cancelledAt: string | null;
+  cancelledBy: Person | null;
+  cancelReason: string | null;
+  items: BillItem[];
+  payments: Payment[];
+}
+
+export interface PatientAccount {
+  billedMinor: number;
+  paidMinor: number;
+  dueMinor: number;
+  depositBalanceMinor: number;
+  draftBills: number;
+  unpaidBills: number;
+  lastPaymentAt: string | null;
+}
+
+export interface ServiceUsed {
+  id: string;
+  bill: { id: string; billNumber: string | null; status: BillStatus };
+  code: string;
+  name: string;
+  category: ServiceCategory;
+  quantity: number;
+  totalMinor: number;
+  at: string;
+}
+
+export interface Collections {
+  date: string;
+  byMode: { mode: PaymentMode; receivedMinor: number; refundedMinor: number; netMinor: number; count: number }[];
+  receivedMinor: number;
+  refundedMinor: number;
+  netMinor: number;
+}
+
+interface ListQuery {
+  page: number;
+  pageSize: number;
+  search?: string;
+  sort?: string;
+}
+
+export interface BillsQuery extends ListQuery {
+  patientId?: string;
+  status?: BillStatus;
+  unpaid?: boolean;
+  from?: string;
+  to?: string;
+}
+
+export interface PaymentsQuery extends ListQuery {
+  patientId?: string;
+  billId?: string;
+  kind?: PaymentKind;
+  mode?: PaymentMode;
+  from?: string;
+  to?: string;
+}

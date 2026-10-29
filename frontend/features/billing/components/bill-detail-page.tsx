@@ -1,0 +1,244 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { BadgeCheck, Ban, Printer, Undo2, Wallet } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import type { z } from "zod";
+import { Alert } from "@/shared/components/alert";
+import { Button } from "@/shared/components/button";
+import { Card } from "@/shared/components/card";
+import { DataTable, type Column } from "@/shared/components/data-table";
+import { Dialog } from "@/shared/components/dialog";
+import { Field, Input } from "@/shared/components/field";
+import { PageHeader } from "@/shared/components/page-header";
+import { PageSkeleton } from "@/shared/components/skeleton";
+import { StatusPill } from "@/shared/components/status-pill";
+import { useMinimumLoading } from "@/shared/hooks/use-minimum-loading";
+import { usePermission } from "@/shared/hooks/use-permission";
+import { ApiError } from "@/shared/lib/api-client";
+import { formatDateTime, formatMoney, formatRate } from "@/shared/lib/format";
+import { useSessionInfo } from "@/shared/lib/session-context";
+import { toast } from "@/shared/lib/toast";
+import { useBill, useCancelBill, useFinaliseBill, usePatientAccount, useUpdateBill } from "../hooks/use-billing";
+import { cancelSchema } from "../schemas/billing-schemas";
+import { BILL_STATUS, type BillDetail, type BillItem } from "../types";
+import { BillEditor, linesOf } from "./bill-editor";
+import { BillTotals } from "./bill-totals";
+import { PaymentDialog, type PaymentTarget } from "./payment-dialog";
+import { PaymentsTable } from "./payments-table";
+
+function CancelDialog({ bill, open, onClose }: { bill: BillDetail; open: boolean; onClose: () => void }) {
+  const cancel = useCancelBill(bill.id);
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<z.input<typeof cancelSchema>, unknown, z.output<typeof cancelSchema>>({ resolver: zodResolver(cancelSchema), defaultValues: { reason: "" } });
+  const onSubmit = handleSubmit(({ reason }) =>
+    cancel.mutate(
+      { version: bill.version, reason },
+      {
+        onSuccess: () => {
+          onClose();
+          toast(bill.billNumber ? `${bill.billNumber} cancelled` : "Draft bill cancelled");
+        },
+      },
+    ),
+  );
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={bill.billNumber ? `Cancel ${bill.billNumber}?` : "Cancel this draft?"}
+      description="The bill is kept, marked cancelled with your reason. It can no longer take payments."
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Keep the bill
+          </Button>
+          <Button variant="danger" type="submit" form="cancel-form" disabled={cancel.isPending}>
+            Cancel bill
+          </Button>
+        </>
+      }
+    >
+      <form id="cancel-form" onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
+        {cancel.error && (
+          <Alert tone="critical" title="Not cancelled">
+            {cancel.error.message}
+          </Alert>
+        )}
+        <Field label="Reason" htmlFor="cancel-reason" required error={errors.reason?.message}>
+          <Input id="cancel-reason" invalid={!!errors.reason} {...register("reason")} />
+        </Field>
+      </form>
+    </Dialog>
+  );
+}
+
+function DraftBill({ bill }: { bill: BillDetail }) {
+  const update = useUpdateBill(bill.id);
+  const finalise = useFinaliseBill(bill.id);
+  const canApprove = usePermission("billing.discount.approve");
+  const needsApproval = bill.discountMinor > 0 && !canApprove;
+  return (
+    <>
+      {finalise.error && (
+        <Alert tone="critical" title="Not finalised">
+          {finalise.error.message}
+        </Alert>
+      )}
+      {needsApproval && (
+        <Alert tone="warning" title="Discount needs approval">
+          This bill has a discount. Someone who approves discounts must finalise it.
+        </Alert>
+      )}
+      <BillEditor
+        key={bill.version}
+        initial={{ lines: linesOf(bill), discountReason: bill.discountReason, note: bill.note }}
+        submitLabel="Save changes"
+        submitting={update.isPending}
+        onSubmit={(body, { onError }) => update.mutate({ ...body, version: bill.version }, { onSuccess: () => toast("Draft bill saved"), onError })}
+        extraActions={
+          <Button
+            variant="secondary"
+            disabled={finalise.isPending || needsApproval || bill.items.length === 0}
+            onClick={() => finalise.mutate(bill.version, { onSuccess: (b) => toast(`${b.billNumber} finalised`) })}
+          >
+            <BadgeCheck size={18} aria-hidden /> Finalise bill
+          </Button>
+        }
+      />
+    </>
+  );
+}
+
+function BillLines({ bill }: { bill: BillDetail }) {
+  const { hospital } = useSessionInfo();
+  const columns: Column<BillItem>[] = [
+    {
+      key: "service",
+      header: "Service",
+      cell: (i) => (
+        <span>
+          {i.name} <span className="font-mono text-caption text-ink-muted">{i.code}</span>
+        </span>
+      ),
+    },
+    { key: "qty", header: "Qty", numeric: true, cell: (i) => i.quantity },
+    { key: "price", header: "Price", numeric: true, cell: (i) => formatMoney(i.unitPriceMinor, hospital.currency) },
+    { key: "discount", header: "Discount", numeric: true, cell: (i) => (i.discountMinor > 0 ? formatMoney(i.discountMinor, hospital.currency) : "—") },
+    { key: "tax", header: "Tax", numeric: true, cell: (i) => (i.taxMinor > 0 ? `${formatMoney(i.taxMinor, hospital.currency)} (${formatRate(i.taxRateBasisPoints)})` : "—") },
+    { key: "total", header: "Amount", numeric: true, cell: (i) => formatMoney(i.totalMinor, hospital.currency) },
+  ];
+  const final = bill.status === "FINAL";
+  return (
+    <Card title="Services">
+      <div className="flex flex-col gap-4">
+        <DataTable caption="Services on the bill" columns={columns} rows={bill.items} rowKey={(i) => i.id} />
+        <div className="flex flex-wrap justify-between gap-4">
+          <div className="text-label text-ink-muted">
+            {bill.discountReason && (
+              <p>
+                Discount: {bill.discountReason}
+                {bill.discountApprovedBy?.name ? `, approved by ${bill.discountApprovedBy.name}` : ""}
+              </p>
+            )}
+            {bill.note && <p>Note: {bill.note}</p>}
+          </div>
+          <BillTotals totals={{ ...bill, paidMinor: final ? bill.paidMinor : undefined, dueMinor: final ? bill.dueMinor : undefined }} />
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+export function BillDetailPage({ billId }: { billId: string }) {
+  const { hospital } = useSessionInfo();
+  const bill = useBill(billId);
+  const showLoading = useMinimumLoading(bill.isPending);
+  const canMake = usePermission("billing.bills.create");
+  const canTake = usePermission("billing.payments.record");
+  const canRefund = usePermission("billing.refunds.create");
+  const canCancelFinal = usePermission("billing.bills.cancel");
+  const [paying, setPaying] = useState<PaymentTarget | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const account = usePatientAccount(bill.data?.patient.id ?? "", bill.data?.status === "FINAL");
+
+  if (showLoading || bill.isPending) return <PageSkeleton />;
+  if (bill.isError) {
+    const missing = bill.error instanceof ApiError && bill.error.status === 404;
+    return (
+      <Alert tone={missing ? "warning" : "critical"} title={missing ? "Bill not found" : "Bill could not load"}>
+        {missing ? "Go back to Bills and search again." : bill.error.message}
+      </Alert>
+    );
+  }
+
+  const b = bill.data;
+  const status = BILL_STATUS[b.status];
+  const target = (kind: PaymentTarget["kind"]): PaymentTarget => ({
+    kind,
+    patientId: b.patient.id,
+    bill: { id: b.id, billNumber: b.billNumber, dueMinor: b.dueMinor, paidMinor: b.paidMinor },
+    depositBalanceMinor: account.data?.depositBalanceMinor ?? 0,
+  });
+  const canCancel = b.status === "DRAFT" ? canMake : b.status === "FINAL" && canCancelFinal && b.paidMinor === 0;
+
+  return (
+    <>
+      <PageHeader
+        title={b.billNumber ?? "Draft bill"}
+        description={`${b.patient.fullName} · ${b.patient.mrn} · started ${formatDateTime(b.createdAt, hospital.timezone)}`}
+        actions={
+          <>
+            {b.status === "FINAL" && canTake && b.dueMinor > 0 && (
+              <Button onClick={() => setPaying(target("PAYMENT"))}>
+                <Wallet size={18} aria-hidden /> Take payment
+              </Button>
+            )}
+            {b.status === "FINAL" && canRefund && b.paidMinor > 0 && (
+              <Button variant="secondary" onClick={() => setPaying(target("REFUND"))}>
+                <Undo2 size={18} aria-hidden /> Refund
+              </Button>
+            )}
+            {b.status === "FINAL" && (
+              <Button variant="secondary" onClick={() => window.print()}>
+                <Printer size={18} aria-hidden /> Print bill
+              </Button>
+            )}
+            {canCancel && (
+              <Button variant="ghost" onClick={() => setCancelling(true)}>
+                <Ban size={18} aria-hidden /> Cancel bill
+              </Button>
+            )}
+          </>
+        }
+      />
+      <p className="flex flex-wrap items-center gap-2">
+        <StatusPill tone={status.tone}>{status.label}</StatusPill>
+        {b.status === "FINAL" && b.dueMinor > 0 && <StatusPill tone="warning">{formatMoney(b.dueMinor, hospital.currency)} due</StatusPill>}
+        {b.status === "FINAL" && b.dueMinor === 0 && <StatusPill tone="success">Paid in full</StatusPill>}
+        <Link href={`/patients/${b.patient.id}`} className="text-primary hover:underline">
+          Open patient record
+        </Link>
+      </p>
+      {b.status === "CANCELLED" && (
+        <Alert tone="info" title="Cancelled">
+          {b.cancelledBy?.name ? `By ${b.cancelledBy.name}` : "Cancelled"}
+          {b.cancelledAt ? ` on ${formatDateTime(b.cancelledAt, hospital.timezone)}` : ""}: {b.cancelReason}
+        </Alert>
+      )}
+      {b.status === "DRAFT" && canMake ? <DraftBill bill={b} /> : <BillLines bill={b} />}
+      {b.status !== "DRAFT" && (
+        <Card title="Receipts" description="Payments and refunds on this bill. Receipts are never edited; a mistake is put right with a refund.">
+          <PaymentsTable caption="Receipts on this bill" payments={b.payments} />
+        </Card>
+      )}
+      <PaymentDialog target={paying} onClose={() => setPaying(null)} />
+      <CancelDialog bill={b} open={cancelling} onClose={() => setCancelling(false)} />
+    </>
+  );
+}

@@ -3890,6 +3890,508 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/billing/bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bills, newest first
+         * @description Permission: billing.read. Filtering by patientId is audited as a read of that patient's record.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    /** @description Bill number */
+                    search?: string;
+                    /** @description Column to sort by, with a leading - for newest or largest first. */
+                    sort?: "createdAt" | "-createdAt" | "billNumber" | "-billNumber" | "totalMinor" | "-totalMinor";
+                    patientId?: string;
+                    status?: components["schemas"]["BillStatus"];
+                    /** @description Only final bills with a balance due */
+                    unpaid?: "true" | "false";
+                    /** @description Created on or after this day (hospital time zone) */
+                    from?: string;
+                    /** @description Created on or before this day (hospital time zone) */
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data?: components["schemas"]["BillSummary"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Start a bill (draft) from the service master
+         * @description Permission: billing.bills.create. Prices and tax rates are copied from the service master now; later price changes do not touch this bill. 422 INVALID_SERVICE, DISCOUNT_TOO_LARGE, DISCOUNT_REASON_REQUIRED.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BillInput"];
+                };
+            };
+            responses: {
+                /** @description Draft saved */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["BillDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/bills/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * A bill with its lines and payments
+         * @description Permission: billing.read. Audited as a read of the patient's record.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["BillDetail"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit a draft bill
+         * @description Permission: billing.bills.create. Only drafts can change (422 BILL_NOT_DRAFT). Sending items replaces every line.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        note?: string | null;
+                        discountReason?: string | null;
+                        items?: components["schemas"]["BillItemInput"][];
+                    } & components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["BillDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/billing/bills/{id}/finalise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finalise a draft bill and give it its bill number
+         * @description Permission: billing.bills.create. A bill with a discount also needs billing.discount.approve (403 DISCOUNT_APPROVAL_REQUIRED); the approver is recorded. The bill can then take payments and no longer changes. 422 BILL_NOT_DRAFT.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description Finalised */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["BillDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/bills/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a bill
+         * @description Permission: billing.bills.create for a draft; billing.bills.cancel for a final bill (403 otherwise). A final bill must be fully refunded first (422 BILL_HAS_PAYMENTS). Cancelled bills are kept with the reason.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason: string;
+                    } & components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description Cancelled */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["BillDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Receipts (payments, deposits and refunds), newest first
+         * @description Permission: billing.read
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    /** @description Receipt number */
+                    search?: string;
+                    /** @description Column to sort by, with a leading - for newest or largest first. */
+                    sort?: "receivedAt" | "-receivedAt" | "amountMinor" | "-amountMinor";
+                    patientId?: string;
+                    billId?: string;
+                    kind?: components["schemas"]["PaymentKind"];
+                    mode?: components["schemas"]["PaymentMode"];
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data?: components["schemas"]["Payment"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Take a payment or an advance deposit, or give a refund
+         * @description Permission: billing.payments.record; a REFUND needs billing.refunds.create.
+         *     - PAYMENT settles a final bill (billId required), up to its balance due (422 AMOUNT_OVER_BALANCE). Mode ADVANCE pays from the patient's deposit (422 NOT_ENOUGH_DEPOSIT).
+         *     - DEPOSIT is an advance with no bill. Mode ADVANCE is not allowed.
+         *     - REFUND gives money back: against a bill up to what was paid on it, or without a bill from the deposit balance. Mode ADVANCE puts a bill refund back into the deposit.
+         *     Every receipt gets a receipt number. 422 BILL_NOT_FINAL, INVALID_PAYMENT.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PaymentInput"];
+                };
+            };
+            responses: {
+                /** @description Recorded */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["Payment"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/patients/{patientId}/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A patient's account at a glance
+         * @description Permission: billing.read. Audited as a read of the patient's record.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    patientId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PatientAccount"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/patients/{patientId}/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Every service billed to a patient, newest first
+         * @description Permission: billing.read. Lines of draft and final bills; cancelled bills are left out. Audited as a read of the patient's record.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                };
+                header?: never;
+                path: {
+                    patientId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data?: components["schemas"]["ServiceUsed"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Money received and refunded on one day, by payment mode
+         * @description Permission: billing.read. For shift closing: what the cash drawer, card machine and UPI should show.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description Day in the hospital's time zone */
+                    date: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["Collections"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4964,6 +5466,199 @@ export interface components {
                     name?: string;
                 } | null;
             }[];
+        };
+        /**
+         * @description DRAFT can still change and has no bill number; FINAL is numbered and takes payments; CANCELLED is kept with its reason.
+         * @enum {string}
+         */
+        BillStatus: "DRAFT" | "FINAL" | "CANCELLED";
+        /** @enum {string} */
+        PaymentKind: "PAYMENT" | "DEPOSIT" | "REFUND";
+        /**
+         * @description ADVANCE moves money between a bill and the patient's deposit; no money changes hands.
+         * @enum {string}
+         */
+        PaymentMode: "CASH" | "CARD" | "UPI" | "BANK_TRANSFER" | "ADVANCE";
+        PatientRef: {
+            /** Format: uuid */
+            id?: string;
+            mrn?: string;
+            fullName?: string;
+        };
+        BillItemInput: {
+            /** Format: uuid */
+            serviceId: string;
+            quantity: number;
+            /**
+             * @description Paise off this line
+             * @default 0
+             */
+            discountMinor: number;
+        };
+        BillInput: {
+            /** Format: uuid */
+            patientId: string;
+            note?: string | null;
+            /** @description Required when any line has a discount */
+            discountReason?: string | null;
+            items: components["schemas"]["BillItemInput"][];
+        };
+        BillItem: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            serviceId?: string | null;
+            code?: string;
+            name?: string;
+            category?: components["schemas"]["ServiceCategory"];
+            quantity?: number;
+            /** @description Before tax */
+            unitPriceMinor?: number;
+            discountMinor?: number;
+            taxName?: string | null;
+            /** @description 1800 = 18% */
+            taxRateBasisPoints?: number;
+            taxMinor?: number;
+            /** @description (quantity x unit price - discount) + tax */
+            totalMinor?: number;
+        };
+        BillSummary: {
+            /** Format: uuid */
+            id?: string;
+            /** @description Given when the bill is finalised */
+            billNumber?: string | null;
+            status?: components["schemas"]["BillStatus"];
+            patient?: components["schemas"]["PatientRef"];
+            /** @description Before discount and tax */
+            subtotalMinor?: number;
+            discountMinor?: number;
+            taxMinor?: number;
+            totalMinor?: number;
+            /** @description Payments less refunds */
+            paidMinor?: number;
+            /** @description Balance due on a final bill; 0 for drafts and cancelled bills */
+            dueMinor?: number;
+            itemCount?: number;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            finalisedAt?: string | null;
+            version?: number;
+        };
+        BillDetail: components["schemas"]["BillSummary"] & {
+            note?: string | null;
+            discountReason?: string | null;
+            discountApprovedBy?: {
+                /** Format: uuid */
+                id?: string;
+                name?: string | null;
+            } | null;
+            createdBy?: {
+                /** Format: uuid */
+                id?: string;
+                name?: string | null;
+            } | null;
+            finalisedBy?: {
+                /** Format: uuid */
+                id?: string;
+                name?: string | null;
+            } | null;
+            /** Format: date-time */
+            cancelledAt?: string | null;
+            cancelledBy?: {
+                /** Format: uuid */
+                id?: string;
+                name?: string | null;
+            } | null;
+            cancelReason?: string | null;
+            items?: components["schemas"]["BillItem"][];
+            payments?: components["schemas"]["Payment"][];
+        };
+        PaymentInput: {
+            /** Format: uuid */
+            patientId: string;
+            /** Format: uuid */
+            billId?: string | null;
+            kind: components["schemas"]["PaymentKind"];
+            mode: components["schemas"]["PaymentMode"];
+            amountMinor: number;
+            /** @description Card slip, UPI or bank reference */
+            reference?: string | null;
+            note?: string | null;
+        };
+        Payment: {
+            /** Format: uuid */
+            id?: string;
+            receiptNumber?: string;
+            kind?: components["schemas"]["PaymentKind"];
+            mode?: components["schemas"]["PaymentMode"];
+            amountMinor?: number;
+            reference?: string | null;
+            note?: string | null;
+            patient?: components["schemas"]["PatientRef"];
+            bill?: {
+                /** Format: uuid */
+                id?: string;
+                billNumber?: string | null;
+            } | null;
+            /** Format: date-time */
+            receivedAt?: string;
+            receivedBy?: {
+                /** Format: uuid */
+                id?: string;
+                name?: string | null;
+            } | null;
+        };
+        PatientAccount: {
+            /** @description Total of final bills */
+            billedMinor?: number;
+            /** @description Paid on final bills */
+            paidMinor?: number;
+            /** @description Balance due on final bills */
+            dueMinor?: number;
+            /** @description Advance held for the patient */
+            depositBalanceMinor?: number;
+            draftBills?: number;
+            unpaidBills?: number;
+            /** Format: date-time */
+            lastPaymentAt?: string | null;
+        };
+        ServiceUsed: {
+            /**
+             * Format: uuid
+             * @description The bill line
+             */
+            id?: string;
+            bill?: {
+                /** Format: uuid */
+                id?: string;
+                billNumber?: string | null;
+                status?: components["schemas"]["BillStatus"];
+            };
+            code?: string;
+            name?: string;
+            category?: components["schemas"]["ServiceCategory"];
+            quantity?: number;
+            totalMinor?: number;
+            /** Format: date-time */
+            at?: string;
+        };
+        Collections: {
+            /** Format: date */
+            date?: string;
+            byMode?: {
+                mode?: components["schemas"]["PaymentMode"];
+                /** @description Payments and deposits */
+                receivedMinor?: number;
+                refundedMinor?: number;
+                netMinor?: number;
+                count?: number;
+            }[];
+            /** @description Money in, all modes except ADVANCE */
+            receivedMinor?: number;
+            /** @description Money out, all modes except ADVANCE */
+            refundedMinor?: number;
+            netMinor?: number;
         };
     };
     responses: {
