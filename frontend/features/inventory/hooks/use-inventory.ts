@@ -3,8 +3,8 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useIdempotencyKey } from "@/shared/hooks/use-idempotency-key";
 import { inventoryApi } from "../api/inventory-api";
-import type { IndentBody, ItemBody, PurchaseBody, SupplierBody } from "../schemas/inventory-schemas";
-import type { IndentsQuery, ItemsQuery, PurchasesQuery, SuppliersQuery } from "../types";
+import type { AdjustBody, IndentBody, ItemBody, LocationBody, PurchaseBody, SupplierBody } from "../schemas/inventory-schemas";
+import type { BatchesQuery, IndentsQuery, ItemsQuery, LocationsQuery, PurchasesQuery, SuppliersQuery } from "../types";
 
 export const inventoryKeys = {
   all: ["inventory"] as const,
@@ -19,7 +19,19 @@ export const inventoryKeys = {
   indents: ["inventory", "indents"] as const,
   indentList: (query: IndentsQuery) => ["inventory", "indents", "list", query] as const,
   indent: (id: string) => ["inventory", "indents", id] as const,
+  overview: ["inventory", "overview"] as const,
+  batches: ["inventory", "batches"] as const,
+  batchList: (query: BatchesQuery) => ["inventory", "batches", query] as const,
+  locations: ["inventory", "locations"] as const,
+  locationList: (query: LocationsQuery) => ["inventory", "locations", query] as const,
 };
+
+// Anything that moves stock changes the overview, the batch list and the locations too.
+function invalidateStock(queryClient: ReturnType<typeof useQueryClient>) {
+  for (const key of [inventoryKeys.items, inventoryKeys.overview, inventoryKeys.batches, inventoryKeys.locations]) {
+    queryClient.invalidateQueries({ queryKey: key });
+  }
+}
 
 // ---- Items ----
 
@@ -48,6 +60,78 @@ export function useSaveItem() {
     onSuccess: () => {
       idem.reset();
       queryClient.invalidateQueries({ queryKey: inventoryKeys.items });
+    },
+  });
+}
+
+// ---- Stock adjustments ----
+
+export function useAdjustStock(id: string) {
+  const queryClient = useQueryClient();
+  const idem = useIdempotencyKey();
+  return useMutation({
+    mutationFn: (body: AdjustBody) => inventoryApi.adjustStock(id, body, idem.keyFor(body)),
+    onSuccess: (item) => {
+      idem.reset();
+      queryClient.setQueryData(inventoryKeys.item(id), item);
+      invalidateStock(queryClient);
+    },
+  });
+}
+
+export function useWriteOffExpired(id: string) {
+  const queryClient = useQueryClient();
+  const idem = useIdempotencyKey();
+  return useMutation({
+    mutationFn: (note: string | null) => inventoryApi.writeOffExpired(id, note, idem.keyFor({ note })),
+    onSuccess: (item) => {
+      idem.reset();
+      queryClient.setQueryData(inventoryKeys.item(id), item);
+      invalidateStock(queryClient);
+    },
+  });
+}
+
+export function useRemoveItem(id: string) {
+  const queryClient = useQueryClient();
+  const idem = useIdempotencyKey();
+  return useMutation({
+    mutationFn: (body: { version: number; note: string | null }) => inventoryApi.removeItem(id, body, idem.keyFor(body)),
+    onSuccess: () => {
+      idem.reset();
+      queryClient.removeQueries({ queryKey: inventoryKeys.item(id) });
+      invalidateStock(queryClient);
+    },
+  });
+}
+
+// ---- Storage ----
+
+export function useStockOverview() {
+  return useQuery({ queryKey: inventoryKeys.overview, queryFn: inventoryApi.getOverview });
+}
+
+export function useBatches(query: BatchesQuery) {
+  return useQuery({ queryKey: inventoryKeys.batchList(query), queryFn: () => inventoryApi.listBatches(query), placeholderData: keepPreviousData });
+}
+
+export function useLocations(query: LocationsQuery) {
+  return useQuery({ queryKey: inventoryKeys.locationList(query), queryFn: () => inventoryApi.listLocations(query), placeholderData: keepPreviousData });
+}
+
+export function useLocationChoices() {
+  return useLocations({ page: 1, pageSize: 100, isActive: true, sort: "name" });
+}
+
+export function useSaveLocation() {
+  const queryClient = useQueryClient();
+  const idem = useIdempotencyKey();
+  return useMutation({
+    mutationFn: ({ id, body, version }: { id?: string; body: Partial<LocationBody> & { isActive?: boolean }; version?: number }) =>
+      id ? inventoryApi.updateLocation(id, { ...body, version: version! }) : inventoryApi.createLocation(body as LocationBody, idem.keyFor(body)),
+    onSuccess: () => {
+      idem.reset();
+      queryClient.invalidateQueries({ queryKey: inventoryKeys.locations });
     },
   });
 }
@@ -95,7 +179,7 @@ export function useReceiveGoods() {
       queryClient.setQueryData(inventoryKeys.purchase(purchase.id), purchase);
       // Stock changed on every item received.
       queryClient.invalidateQueries({ queryKey: inventoryKeys.purchases });
-      queryClient.invalidateQueries({ queryKey: inventoryKeys.items });
+      invalidateStock(queryClient);
     },
   });
 }
@@ -132,7 +216,7 @@ export function useIssueIndent(id: string) {
       idem.reset();
       queryClient.setQueryData(inventoryKeys.indent(id), indent);
       queryClient.invalidateQueries({ queryKey: inventoryKeys.indents });
-      queryClient.invalidateQueries({ queryKey: inventoryKeys.items });
+      invalidateStock(queryClient);
     },
   });
 }

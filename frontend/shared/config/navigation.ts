@@ -1,10 +1,12 @@
 import {
   Boxes,
   Building2,
+  CalendarClock,
   ClipboardList,
   Hash,
   Home,
   Layers,
+  LayoutGrid,
   PackageCheck,
   Percent,
   ReceiptText,
@@ -15,6 +17,7 @@ import {
   UserPlus,
   Users,
   UsersRound,
+  Warehouse,
   type LucideIcon,
 } from "lucide-react";
 
@@ -52,10 +55,13 @@ export const NAVIGATION: NavGroup[] = [
   {
     label: "Store",
     items: [
-      { href: "/inventory", label: "Stock", icon: Boxes, description: "Store items, stock levels and low-stock warnings", permission: "inventory.read" },
+      { href: "/inventory", label: "Store overview", icon: LayoutGrid, description: "Stock value, what to order and what is expiring", permission: "inventory.read" },
+      { href: "/inventory/items", label: "Items", icon: Boxes, description: "Store items, stock levels and low-stock warnings", permission: "inventory.read" },
+      { href: "/inventory/batches", label: "Batches", icon: CalendarClock, description: "Every batch in stock, by expiry and location", permission: "inventory.read" },
       { href: "/inventory/indents", label: "Indents", icon: ClipboardList, description: "Department requests, and issuing from the store", permission: "inventory.read" },
       { href: "/inventory/purchases", label: "Goods received", icon: PackageCheck, description: "Deliveries taken into stock", permission: "inventory.read" },
       { href: "/inventory/suppliers", label: "Suppliers", icon: Truck, description: "Who the store buys from", permission: "inventory.read" },
+      { href: "/inventory/locations", label: "Locations", icon: Warehouse, description: "Rooms, racks and shelves where stock is kept", permission: "inventory.read" },
     ],
   },
   {

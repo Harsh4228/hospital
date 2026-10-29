@@ -14,10 +14,10 @@ import { formatMoney, parseMoneyToMinor } from "@/shared/lib/format";
 import { applyApiErrors } from "@/shared/lib/forms";
 import { useSessionInfo } from "@/shared/lib/session-context";
 import { toast } from "@/shared/lib/toast";
-import { useItemChoices, useReceiveGoods, useSupplierChoices } from "../hooks/use-inventory";
+import { useItemChoices, useLocationChoices, useReceiveGoods, useSupplierChoices } from "../hooks/use-inventory";
 import { purchaseFormToBody, purchaseSchema, type PurchaseFormInput, type PurchaseFormValues } from "../schemas/inventory-schemas";
 
-const EMPTY_LINE = { itemId: "", batchNumber: "", expiryDate: "", quantity: "", unitCost: "" };
+const EMPTY_LINE = { itemId: "", batchNumber: "", expiryDate: "", quantity: "", unitCost: "", locationId: "" };
 
 // Recording a delivery: who it came from, then one line per item and batch, at the price on
 // the supplier's invoice. Saving takes every line into stock at once.
@@ -26,6 +26,7 @@ export function ReceiveGoodsPage() {
   const { hospital } = useSessionInfo();
   const suppliers = useSupplierChoices();
   const items = useItemChoices();
+  const locations = useLocationChoices();
   const receive = useReceiveGoods();
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -67,7 +68,7 @@ export function ReceiveGoodsPage() {
       {(noSuppliers || noItems) && (
         <Alert tone="info" title="Set up the store first">
           {noSuppliers && "Add a supplier under Suppliers. "}
-          {noItems && "Add the items you stock under Stock."}
+          {noItems && "Add the items you stock under Items."}
         </Alert>
       )}
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-6 rounded-md border border-border bg-surface p-4 sm:p-6">
@@ -102,7 +103,7 @@ export function ReceiveGoodsPage() {
           {lines.fields.map((field, index) => {
             const e = errors.lines?.[index];
             return (
-              <div key={field.id} className="grid items-start gap-3 rounded-md border border-border bg-ground p-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_0.8fr_1fr_auto]">
+              <div key={field.id} className="grid items-start gap-3 rounded-md border border-border bg-ground p-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_0.8fr_1fr_1.2fr_auto]">
                 <Field label="Item" htmlFor={`l-${index}-item`} required error={e?.itemId?.message}>
                   <Select id={`l-${index}-item`} invalid={!!e?.itemId} {...register(`lines.${index}.itemId`)}>
                     <option value="">Choose an item</option>
@@ -124,6 +125,16 @@ export function ReceiveGoodsPage() {
                 </Field>
                 <Field label={`Unit cost (${hospital.currency})`} htmlFor={`l-${index}-cost`} required error={e?.unitCost?.message}>
                   <Input id={`l-${index}-cost`} inputMode="decimal" className="font-mono" invalid={!!e?.unitCost} {...register(`lines.${index}.unitCost`)} />
+                </Field>
+                <Field label="Put in" htmlFor={`l-${index}-loc`} error={e?.locationId?.message}>
+                  <Select id={`l-${index}-loc`} invalid={!!e?.locationId} {...register(`lines.${index}.locationId`)}>
+                    <option value="">Usual place</option>
+                    {locations.data?.data.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.name}
+                      </option>
+                    ))}
+                  </Select>
                 </Field>
                 <div className="flex h-full items-end">
                   <Button variant="ghost" size="sm" disabled={lines.fields.length === 1} onClick={() => lines.remove(index)} aria-label={`Remove line ${index + 1}`}>

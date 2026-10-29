@@ -1,15 +1,20 @@
 import { apiRequest, type Page } from "@/shared/lib/api-client";
-import type { IndentBody, ItemBody, PurchaseBody, SupplierBody } from "../schemas/inventory-schemas";
+import type { AdjustBody, IndentBody, ItemBody, LocationBody, PurchaseBody, SupplierBody } from "../schemas/inventory-schemas";
 import type {
+  BatchesQuery,
   IndentDetail,
   IndentSummary,
   IndentsQuery,
   InventoryItem,
   InventoryItemDetail,
   ItemsQuery,
+  LocationsQuery,
   PurchaseDetail,
   PurchaseSummary,
   PurchasesQuery,
+  StockOverview,
+  StorageLocation,
+  StoreBatch,
   Supplier,
   SuppliersQuery,
 } from "../types";
@@ -23,6 +28,22 @@ export const inventoryApi = {
     apiRequest<{ data: InventoryItem }>("/inventory/items", { method: "POST", body, idempotencyKey }).then(unwrap),
   updateItem: (id: string, body: Partial<ItemBody> & { isActive?: boolean; version: number }) =>
     apiRequest<{ data: InventoryItem }>(`/inventory/items/${id}`, { method: "PATCH", body }).then(unwrap),
+
+  adjustStock: (id: string, body: AdjustBody, idempotencyKey?: string) =>
+    apiRequest<{ data: InventoryItemDetail }>(`/inventory/items/${id}/adjustments`, { method: "POST", body, idempotencyKey }).then(unwrap),
+  writeOffExpired: (id: string, note: string | null, idempotencyKey?: string) =>
+    apiRequest<{ data: InventoryItemDetail }>(`/inventory/items/${id}/write-off-expired`, { method: "POST", body: { note }, idempotencyKey }).then(unwrap),
+  removeItem: (id: string, body: { version: number; note: string | null }, idempotencyKey?: string) =>
+    apiRequest<void>(`/inventory/items/${id}/remove`, { method: "POST", body, idempotencyKey }),
+
+  getOverview: () => apiRequest<{ data: StockOverview }>("/inventory/overview").then(unwrap),
+  listBatches: (query: BatchesQuery) => apiRequest<Page<StoreBatch>>("/inventory/batches", { query: { ...query } }),
+
+  listLocations: (query: LocationsQuery) => apiRequest<Page<StorageLocation>>("/inventory/locations", { query: { ...query } }),
+  createLocation: (body: LocationBody, idempotencyKey?: string) =>
+    apiRequest<{ data: StorageLocation }>("/inventory/locations", { method: "POST", body, idempotencyKey }).then(unwrap),
+  updateLocation: (id: string, body: Partial<LocationBody> & { isActive?: boolean; version: number }) =>
+    apiRequest<{ data: StorageLocation }>(`/inventory/locations/${id}`, { method: "PATCH", body }).then(unwrap),
 
   listSuppliers: (query: SuppliersQuery) => apiRequest<Page<Supplier>>("/inventory/suppliers", { query: { ...query } }),
   createSupplier: (body: SupplierBody, idempotencyKey?: string) =>

@@ -2770,6 +2770,7 @@ export interface paths {
                     category?: components["schemas"]["InventoryCategory"];
                     isActive?: "true" | "false";
                     lowStock?: "true" | "false";
+                    locationId?: string;
                 };
                 header?: never;
                 path?: never;
@@ -2901,6 +2902,429 @@ export interface paths {
                     content: {
                         "application/json": {
                             data?: components["schemas"]["InventoryItem"];
+                        };
+                    };
+                };
+                /** @description STALE_RECORD: someone saved this record after you loaded it (details.currentVersion). Reload and try again. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/inventory/items/{id}/adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add, remove or correct stock by hand, with a reason
+         * @description Permission: inventory.stock.adjust. kind ADD makes a new batch; REMOVE takes from a batch or first-expiry-first; COUNT records what is on the shelf (for a batch or the whole item) and books the difference. Each becomes a numbered adjustment (ADJ-...).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AdjustStockInput"];
+                };
+            };
+            responses: {
+                /** @description Adjusted */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["InventoryItemDetail"];
+                        };
+                    };
+                };
+                /** @description INACTIVE_ITEM, EXPIRED_BATCH, INVALID_LOCATION, INSUFFICIENT_STOCK or NO_CHANGE */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/items/{id}/write-off-expired": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write off every expired batch of an item in one adjustment
+         * @description Permission: inventory.stock.adjust
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        note?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Written off */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["InventoryItemDetail"];
+                        };
+                    };
+                };
+                /** @description NOTHING_EXPIRED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/items/{id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove an item from the store
+         * @description Permission: inventory.items.manage. What is left is written off (an adjustment) and the item leaves every list; its history is kept.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Versioned"] & {
+                        note?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description STALE_RECORD: someone saved this record after you loaded it (details.currentVersion). Reload and try again. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description ITEM_ON_OPEN_INDENT */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The store at a glance
+         * @description Permission: inventory.read. Totals and value at cost by category, counts to act on, what needs ordering (with a suggested quantity and estimated cost), and batches expired or expiring within 30 days.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["StockOverview"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every batch with stock left, across all items
+         * @description Permission: inventory.read. expiry=expired, soon (within 30 days) or ok.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "expiryDate" | "-expiryDate" | "quantity" | "-quantity" | "receivedAt" | "-receivedAt" | "itemName" | "-itemName";
+                    locationId?: string;
+                    category?: components["schemas"]["InventoryCategory"];
+                    expiry?: "expired" | "soon" | "ok";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data?: components["schemas"]["StoreBatch"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Storage locations with what each holds
+         * @description Permission: inventory.read
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "name" | "-name" | "code" | "-code";
+                    isActive?: "true" | "false";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data?: components["schemas"]["StorageLocation"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add a storage location
+         * @description Permission: inventory.items.manage. 409 CONFLICT if the code is already used.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StorageLocationInput"];
+                };
+            };
+            responses: {
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["StorageLocation"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/locations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit or (de)activate a storage location
+         * @description Permission: inventory.items.manage
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StorageLocationInput"] & {
+                        isActive?: boolean;
+                    } & components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["StorageLocation"];
                         };
                     };
                 };
@@ -4115,6 +4539,15 @@ export interface components {
             unit: string;
             /** @description At or below this the item is low stock; 0 means no alert */
             reorderLevel?: number;
+            /** @description Usually ordered at a time; 0 suggests topping up to twice the reorder level */
+            reorderQuantity?: number;
+            /**
+             * Format: uuid
+             * @description Where it is usually kept
+             */
+            locationId?: string | null;
+            /** Format: uuid */
+            preferredSupplierId?: string | null;
         };
         InventoryItem: {
             /** Format: uuid */
@@ -4124,8 +4557,19 @@ export interface components {
             category?: components["schemas"]["InventoryCategory"];
             unit?: string;
             reorderLevel?: number;
+            reorderQuantity?: number;
             quantityOnHand?: number;
             lowStock?: boolean;
+            location?: {
+                /** Format: uuid */
+                id?: string;
+                name?: string;
+            } | null;
+            preferredSupplier?: {
+                /** Format: uuid */
+                id?: string;
+                name?: string;
+            } | null;
             isActive?: boolean;
             version?: number;
             /** Format: date-time */
@@ -4142,6 +4586,13 @@ export interface components {
                 /** Format: date */
                 expiryDate?: string | null;
                 quantity?: number;
+                /** @description Paise per unit */
+                unitCostMinor?: number;
+                location?: {
+                    /** Format: uuid */
+                    id?: string;
+                    name?: string;
+                } | null;
                 /** Format: date-time */
                 receivedAt?: string;
             }[];
@@ -4150,14 +4601,17 @@ export interface components {
                 /** Format: uuid */
                 id?: string;
                 /** @enum {string} */
-                type?: "RECEIPT" | "ISSUE";
-                /** @description Positive for receipts */
+                type?: "RECEIPT" | "ISSUE" | "ADJUSTMENT";
+                /** @description Positive when stock came in */
                 quantity?: number;
                 balanceAfter?: number;
                 /** Format: uuid */
                 referenceId?: string;
                 /** @example IND-26-27-00012 */
                 referenceNumber?: string;
+                /** @description For adjustments */
+                reason?: components["schemas"]["AdjustmentReason"] | null;
+                note?: string | null;
                 department?: {
                     /** Format: uuid */
                     id?: string;
@@ -4181,6 +4635,14 @@ export interface components {
             /** @example 27AAPFU0939F1ZV */
             gstin?: string | null;
             address?: string | null;
+            city?: string | null;
+            state?: string | null;
+            postalCode?: string | null;
+            /** @description Days the hospital has to pay */
+            paymentTermsDays?: number | null;
+            /** @description Days a delivery usually takes */
+            leadTimeDays?: number | null;
+            notes?: string | null;
         };
         Supplier: {
             /** Format: uuid */
@@ -4191,6 +4653,14 @@ export interface components {
             email?: string | null;
             gstin?: string | null;
             address?: string | null;
+            city?: string | null;
+            state?: string | null;
+            postalCode?: string | null;
+            /** @description Days the hospital has to pay */
+            paymentTermsDays?: number | null;
+            /** @description Days a delivery usually takes */
+            leadTimeDays?: number | null;
+            notes?: string | null;
             isActive?: boolean;
             version?: number;
             /** Format: date-time */
@@ -4214,6 +4684,11 @@ export interface components {
                 quantity: number;
                 /** @description Paise per unit */
                 unitCostMinor: number;
+                /**
+                 * Format: uuid
+                 * @description Where this batch is put; the item's usual place when empty
+                 */
+                locationId?: string | null;
             }[];
         };
         PurchaseSummary: {
@@ -4348,6 +4823,146 @@ export interface components {
                 quantityRequested?: number;
                 quantityIssued?: number;
                 quantityRemaining?: number;
+            }[];
+        };
+        /** @enum {string} */
+        AdjustmentReason: "OPENING_STOCK" | "FOUND" | "RETURNED" | "DAMAGED" | "EXPIRED" | "LOST" | "USED_NOT_RECORDED" | "COUNT_CORRECTION" | "ITEM_REMOVED" | "OTHER";
+        /** @description One of: ADD (reason OPENING_STOCK, FOUND, RETURNED or OTHER), REMOVE (DAMAGED, EXPIRED, LOST, USED_NOT_RECORDED or OTHER), COUNT. */
+        AdjustStockInput: {
+            /** @enum {string} */
+            kind: "ADD";
+            /** @enum {string} */
+            reason: "OPENING_STOCK" | "FOUND" | "RETURNED" | "OTHER";
+            quantity: number;
+            batchNumber?: string | null;
+            /** Format: date */
+            expiryDate?: string | null;
+            unitCostMinor?: number;
+            /** Format: uuid */
+            locationId?: string | null;
+            note?: string | null;
+        } | {
+            /** @enum {string} */
+            kind: "REMOVE";
+            /** @enum {string} */
+            reason: "DAMAGED" | "EXPIRED" | "LOST" | "USED_NOT_RECORDED" | "OTHER";
+            quantity: number;
+            /**
+             * Format: uuid
+             * @description Without it
+             */
+            batchId?: string | null;
+            note?: string | null;
+        } | {
+            /** @enum {string} */
+            kind: "COUNT";
+            /** @description What is on the shelf now */
+            countedQuantity: number;
+            /**
+             * Format: uuid
+             * @description Without it
+             */
+            batchId?: string | null;
+            note?: string | null;
+        };
+        StoreBatch: {
+            /** Format: uuid */
+            id?: string;
+            item?: {
+                /** Format: uuid */
+                id?: string;
+                code?: string;
+                name?: string;
+                unit?: string;
+                quantityOnHand?: number;
+                category?: components["schemas"]["InventoryCategory"];
+            };
+            batchNumber?: string | null;
+            /** Format: date */
+            expiryDate?: string | null;
+            quantity?: number;
+            unitCostMinor?: number;
+            /** @description quantity x unit cost */
+            valueMinor?: number;
+            location?: {
+                /** Format: uuid */
+                id?: string;
+                name?: string;
+            } | null;
+            /** Format: date-time */
+            receivedAt?: string;
+        };
+        StorageLocationInput: {
+            /** @example MAIN-R1 */
+            code: string;
+            /** @example Main store, rack 1 */
+            name: string;
+            description?: string | null;
+        };
+        StorageLocation: {
+            /** Format: uuid */
+            id?: string;
+            code?: string;
+            name?: string;
+            description?: string | null;
+            isActive?: boolean;
+            version?: number;
+            /** @description Batches with stock kept here */
+            batches?: number;
+            units?: number;
+            /** @description Paise at cost */
+            valueMinor?: number;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        StockOverview: {
+            totals?: {
+                items?: number;
+                units?: number;
+                valueMinor?: number;
+            };
+            byCategory?: {
+                category?: components["schemas"]["InventoryCategory"];
+                items?: number;
+                units?: number;
+                valueMinor?: number;
+            }[];
+            outOfStock?: number;
+            needToOrder?: number;
+            /** @description Batches past expiry still in stock */
+            expired?: number;
+            /** @description Batches expiring within 30 days */
+            expiringSoon?: number;
+            /** @description Items at or below their reorder level, emptiest first (up to 50) */
+            reorder?: {
+                item?: components["schemas"]["InventoryItemRef"];
+                reorderLevel?: number;
+                suggestedQuantity?: number;
+                preferredSupplier?: {
+                    /** Format: uuid */
+                    id?: string;
+                    name?: string;
+                } | null;
+                lastUnitCostMinor?: number | null;
+                estimatedCostMinor?: number | null;
+            }[];
+            /** @description Batches expired or expiring within 30 days, earliest first (up to 50) */
+            expiring?: {
+                /** Format: uuid */
+                id?: string;
+                item?: components["schemas"]["InventoryItemRef"];
+                batchNumber?: string | null;
+                /** Format: date */
+                expiryDate?: string | null;
+                quantity?: number;
+                valueMinor?: number;
+                location?: {
+                    /** Format: uuid */
+                    id?: string;
+                    name?: string;
+                } | null;
             }[];
         };
     };

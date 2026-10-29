@@ -1,5 +1,8 @@
 // Public API of the inventory feature. Other code imports only from here.
+export { OverviewPage } from "./components/overview-page";
 export { StockPage } from "./components/stock-page";
+export { BatchesPage } from "./components/batches-page";
+export { LocationsPage } from "./components/locations-page";
 export { ItemDetailPage } from "./components/item-detail-page";
 export { SuppliersPage } from "./components/suppliers-page";
 export { PurchasesPage } from "./components/purchases-page";

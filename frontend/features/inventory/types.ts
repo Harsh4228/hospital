@@ -24,6 +24,8 @@ export const INDENT_STATUS: Record<IndentStatus, { label: string; tone: Tone }> 
   CANCELLED: { label: "Cancelled", tone: "neutral" },
 };
 
+export type Ref = { id: string; name: string };
+
 export interface InventoryItem {
   id: string;
   code: string;
@@ -31,8 +33,11 @@ export interface InventoryItem {
   category: InventoryCategory;
   unit: string;
   reorderLevel: number;
+  reorderQuantity: number;
   quantityOnHand: number;
   lowStock: boolean;
+  location: Ref | null;
+  preferredSupplier: Ref | null;
   isActive: boolean;
   version: number;
   createdAt: string;
@@ -44,16 +49,20 @@ export interface InventoryBatch {
   batchNumber: string | null;
   expiryDate: string | null;
   quantity: number;
+  unitCostMinor: number;
+  location: Ref | null;
   receivedAt: string;
 }
 
 export interface StockMovement {
   id: string;
-  type: "RECEIPT" | "ISSUE";
+  type: "RECEIPT" | "ISSUE" | "ADJUSTMENT";
   quantity: number;
   balanceAfter: number;
   referenceId: string;
   referenceNumber: string;
+  reason: AdjustmentReason | null;
+  note: string | null;
   department: { id: string; name: string | null } | null;
   by: { id: string; name: string | null } | null;
   at: string;
@@ -80,6 +89,12 @@ export interface Supplier {
   email: string | null;
   gstin: string | null;
   address: string | null;
+  city: string | null;
+  state: string | null;
+  postalCode: string | null;
+  paymentTermsDays: number | null;
+  leadTimeDays: number | null;
+  notes: string | null;
   isActive: boolean;
   version: number;
   createdAt: string;
@@ -148,6 +163,97 @@ export interface IndentDetail extends Omit<IndentSummary, "lineCount"> {
   lines: IndentLine[];
 }
 
+// ---- Stock adjustments ----
+
+export const ADD_REASONS = ["OPENING_STOCK", "FOUND", "RETURNED", "OTHER"] as const;
+export const REMOVE_REASONS = ["DAMAGED", "EXPIRED", "LOST", "USED_NOT_RECORDED", "OTHER"] as const;
+export type AdjustmentReason = (typeof ADD_REASONS)[number] | (typeof REMOVE_REASONS)[number] | "COUNT_CORRECTION" | "ITEM_REMOVED";
+
+export const REASON_LABELS: Record<AdjustmentReason, string> = {
+  OPENING_STOCK: "Opening stock",
+  FOUND: "Found",
+  RETURNED: "Returned to store",
+  DAMAGED: "Damaged",
+  EXPIRED: "Expired",
+  LOST: "Lost",
+  USED_NOT_RECORDED: "Used, not recorded",
+  COUNT_CORRECTION: "Count correction",
+  ITEM_REMOVED: "Item removed",
+  OTHER: "Other",
+};
+
+// ---- Storage ----
+
+export interface StoreBatch {
+  id: string;
+  item: InventoryItemRef & { category: InventoryCategory };
+  batchNumber: string | null;
+  expiryDate: string | null;
+  quantity: number;
+  unitCostMinor: number;
+  valueMinor: number;
+  location: Ref | null;
+  receivedAt: string;
+}
+
+export interface StorageLocation {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  isActive: boolean;
+  version: number;
+  batches: number;
+  units: number;
+  valueMinor: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StockOverview {
+  totals: { items: number; units: number; valueMinor: number };
+  byCategory: { category: InventoryCategory; items: number; units: number; valueMinor: number }[];
+  outOfStock: number;
+  needToOrder: number;
+  expired: number;
+  expiringSoon: number;
+  reorder: {
+    item: InventoryItemRef;
+    reorderLevel: number;
+    suggestedQuantity: number;
+    preferredSupplier: Ref | null;
+    lastUnitCostMinor: number | null;
+    estimatedCostMinor: number | null;
+  }[];
+  expiring: {
+    id: string;
+    item: InventoryItemRef;
+    batchNumber: string | null;
+    expiryDate: string | null;
+    quantity: number;
+    valueMinor: number;
+    location: Ref | null;
+  }[];
+}
+
+export interface BatchesQuery {
+  page: number;
+  pageSize: number;
+  search?: string;
+  sort?: string;
+  locationId?: string;
+  category?: InventoryCategory;
+  expiry?: "expired" | "soon" | "ok";
+}
+
+export interface LocationsQuery {
+  page: number;
+  pageSize: number;
+  search?: string;
+  sort?: string;
+  isActive?: boolean;
+}
+
 export interface ItemsQuery {
   page: number;
   pageSize: number;
@@ -156,6 +262,7 @@ export interface ItemsQuery {
   category?: InventoryCategory;
   isActive?: boolean;
   lowStock?: boolean;
+  locationId?: string;
 }
 
 export interface SuppliersQuery {

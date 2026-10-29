@@ -14,7 +14,7 @@ function LowStockCount() {
     <StatCard
       label="Low stock"
       icon={PackageSearch}
-      href="/inventory"
+      href="/inventory/items"
       loading={items.isPending}
       value={items.data ? <CountUp value={items.data.meta.total} /> : "—"}
       meta={total === 0 ? "Everything above its reorder level" : "Store items to reorder"}

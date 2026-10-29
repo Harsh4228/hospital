@@ -17,7 +17,7 @@ import { useListState } from "@/shared/hooks/use-list-state";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { applyApiErrors } from "@/shared/lib/forms";
 import { toast } from "@/shared/lib/toast";
-import { useItems, useSaveItem } from "../hooks/use-inventory";
+import { useItems, useLocationChoices, useSaveItem, useSupplierChoices } from "../hooks/use-inventory";
 import { itemSchema, type ItemBody, type ItemFormInput } from "../schemas/inventory-schemas";
 import { CATEGORY_LABELS, INVENTORY_CATEGORIES, type InventoryCategory, type InventoryItem } from "../types";
 
@@ -34,10 +34,12 @@ export function StockLevel({ item }: { item: Pick<InventoryItem, "quantityOnHand
   );
 }
 
-const FIELDS = ["code", "name", "category", "unit", "reorderLevel"];
+const FIELDS = ["code", "name", "category", "unit", "reorderLevel", "reorderQuantity", "locationId", "preferredSupplierId"];
 
 export function ItemDialog({ item, open, onClose }: { item: InventoryItem | null; open: boolean; onClose: () => void }) {
   const save = useSaveItem();
+  const locations = useLocationChoices();
+  const suppliers = useSupplierChoices();
   const [formError, setFormError] = useState<string | null>(null);
   const {
     register,
@@ -52,6 +54,9 @@ export function ItemDialog({ item, open, onClose }: { item: InventoryItem | null
       category: item?.category ?? ("" as InventoryCategory),
       unit: item?.unit ?? "",
       reorderLevel: String(item?.reorderLevel ?? 0),
+      reorderQuantity: String(item?.reorderQuantity ?? 0),
+      locationId: item?.location?.id ?? "",
+      preferredSupplierId: item?.preferredSupplier?.id ?? "",
     },
   });
 
@@ -116,6 +121,29 @@ export function ItemDialog({ item, open, onClose }: { item: InventoryItem | null
         <Field label="Reorder level" htmlFor="item-reorder" hint="Warn at or below this. 0: no warning." error={errors.reorderLevel?.message}>
           <Input id="item-reorder" inputMode="numeric" className="max-w-32 font-mono" invalid={!!errors.reorderLevel} {...register("reorderLevel")} />
         </Field>
+        <Field label="Usually order" htmlFor="item-reorder-qty" hint="How many at a time. 0: suggest topping up to twice the reorder level." error={errors.reorderQuantity?.message}>
+          <Input id="item-reorder-qty" inputMode="numeric" className="max-w-32 font-mono" invalid={!!errors.reorderQuantity} {...register("reorderQuantity")} />
+        </Field>
+        <Field label="Kept in" htmlFor="item-location" hint="Its usual place in the store." error={errors.locationId?.message}>
+          <Select id="item-location" invalid={!!errors.locationId} {...register("locationId")}>
+            <option value="">No set place</option>
+            {locations.data?.data.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Preferred supplier" htmlFor="item-supplier" hint="Shown on the reorder list." error={errors.preferredSupplierId?.message} className="sm:col-span-2">
+          <Select id="item-supplier" invalid={!!errors.preferredSupplierId} {...register("preferredSupplierId")}>
+            <option value="">None</option>
+            {suppliers.data?.data.map((sup) => (
+              <option key={sup.id} value={sup.id}>
+                {sup.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
       </form>
     </Dialog>
   );
@@ -123,13 +151,15 @@ export function ItemDialog({ item, open, onClose }: { item: InventoryItem | null
 
 export function StockPage() {
   const canManage = usePermission("inventory.items.manage");
-  const list = useListState({ filters: { category: "", show: "active" } });
-  const { category, show } = list.filters;
+  const list = useListState({ filters: { category: "", show: "active", locationId: "" } });
+  const { category, show, locationId } = list.filters;
+  const locations = useLocationChoices();
   const items = useItems({
     ...list.query,
     category: (category as InventoryCategory) || undefined,
     isActive: show === "inactive" ? false : show === "all" ? undefined : true,
     lowStock: show === "low" ? true : undefined,
+    locationId: locationId || undefined,
   });
   const save = useSaveItem();
   const [editing, setEditing] = useState<InventoryItem | null | undefined>(undefined);
@@ -150,6 +180,7 @@ export function StockPage() {
       ),
     },
     { key: "stock", header: "In stock", numeric: true, sortKey: "quantityOnHand", cell: (i) => <StockLevel item={i} /> },
+    { key: "location", header: "Kept in", cell: (i) => i.location?.name ?? <span className="text-ink-muted">—</span> },
     { key: "reorder", header: "Reorder at", numeric: true, cell: (i) => (i.reorderLevel > 0 ? i.reorderLevel.toLocaleString("en-IN") : <span className="text-ink-muted">—</span>) },
     { key: "status", header: "Status", cell: (i) => (i.isActive ? <StatusPill tone="success">In use</StatusPill> : <StatusPill tone="neutral">Not in use</StatusPill>) },
   ];
@@ -157,8 +188,8 @@ export function StockPage() {
   return (
     <>
       <PageHeader
-        title="Stock"
-        description="Everything the central store holds outside the pharmacy"
+        title="Items"
+        description="Everything the central store keeps, with stock and where it is kept"
         actions={
           canManage && (
             <Button onClick={() => setEditing(null)}>
@@ -184,7 +215,7 @@ export function StockPage() {
         sort={list.sort}
         onSortChange={list.setSort}
         pagination={items.data && { ...items.data.meta, onPageChange: list.setPage }}
-        emptyMessage={list.debouncedSearch || category || show !== "active" ? "No items match these filters." : "No items yet. Add what the store keeps, then record goods received."}
+        emptyMessage={list.debouncedSearch || category || locationId || show !== "active" ? "No items match these filters." : "No items yet. Add what the store keeps, then record goods received."}
         actions={
           canManage
             ? (i) => (
@@ -207,6 +238,14 @@ export function StockPage() {
               {INVENTORY_CATEGORIES.map((c) => (
                 <option key={c} value={c}>
                   {CATEGORY_LABELS[c]}
+                </option>
+              ))}
+            </Select>
+            <Select aria-label="Filter by location" className="max-w-52" value={locationId} onChange={(e) => list.setFilter("locationId", e.target.value)}>
+              <option value="">All locations</option>
+              {locations.data?.data.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
                 </option>
               ))}
             </Select>
