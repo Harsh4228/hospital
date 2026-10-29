@@ -1,5 +1,19 @@
 // Response types for the settings endpoints. Written to match backend/openapi.yaml.
 
+// What the public website shows: GET /public/hospital (no login).
+export interface PublicHospital {
+  name: string;
+  addressLine1: string;
+  addressLine2: string | null;
+  city: string;
+  state: string;
+  postalCode: string;
+  phone: string;
+  email: string | null;
+  website: string | null;
+  departments: { name: string; kind: DepartmentKind }[];
+}
+
 export interface Hospital {
   id: string;
   // Goes up on every save; edits send it back (409 STALE_RECORD if someone saved first).

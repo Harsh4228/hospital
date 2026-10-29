@@ -5,6 +5,9 @@ const r = createRouter();
 const read = { permission: 'settings.read' } as const;
 const manage = { permission: 'settings.masters.manage' } as const;
 
+// The public website's front page: name, contact details, active departments. No login.
+r.get('/public/hospital', 'public', c.getPublicHospital);
+
 // Every logged-in user can read the hospital profile: it heads every print.
 r.get('/settings/hospital', 'authenticated', c.getHospital);
 r.put('/settings/hospital', { permission: 'settings.hospital.update' }, c.updateHospital);

@@ -531,6 +531,27 @@ paths:
                         module: { type: string, example: settings }
                         description: { type: string }
 
+  /public/hospital:
+    get:
+      tags: [ Settings ]
+      summary: The hospital's public profile, for the public website
+      description: Public, no login. Only what the hospital shows anyone (name, contact details, address, active departments); never patient, staff or billing data.
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/PublicHospital' }
+        '404':
+          description: No hospital is set up yet (run npm run db:seed)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
   /settings/hospital:
     get:
       tags: [ Settings ]
@@ -1685,6 +1706,25 @@ components:
           example: IN2910000123
           description: ABDM Health Facility Registry ID
 
+    PublicHospital:
+      type: object
+      properties:
+        name: { type: string, example: City Hospital }
+        addressLine1: { type: string }
+        addressLine2: { type: string, nullable: true }
+        city: { type: string }
+        state: { type: string }
+        postalCode: { type: string }
+        phone: { type: string, example: '9876543210' }
+        email: { type: string, nullable: true }
+        website: { type: string, nullable: true }
+        departments:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string, example: General Medicine }
+              kind: { $ref: '#/components/schemas/DepartmentKind' }
     Hospital:
       allOf:
         - $ref: '#/components/schemas/HospitalInput'

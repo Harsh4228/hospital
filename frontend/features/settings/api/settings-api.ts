@@ -1,5 +1,5 @@
 import { apiRequest, type Page } from "@/shared/lib/api-client";
-import type { Department, DepartmentKind, DepartmentsQuery, Hospital, IdFormat, IdResetRule, Service, ServiceCategory, ServicesQuery, Tax } from "../types";
+import type { Department, DepartmentKind, DepartmentsQuery, Hospital, IdFormat, IdResetRule, PublicHospital, Service, ServiceCategory, ServicesQuery, Tax } from "../types";
 import type { HospitalValues } from "../schemas/settings-schemas";
 
 export interface DepartmentBody {
@@ -39,6 +39,7 @@ export interface IdFormatBody {
 const unwrap = <T,>(res: { data: T }) => res.data;
 
 export const settingsApi = {
+  getPublicHospital: () => apiRequest<{ data: PublicHospital }>("/public/hospital").then(unwrap),
   getHospital: () => apiRequest<{ data: Hospital }>("/settings/hospital").then(unwrap),
   updateHospital: (body: Versioned<HospitalValues>) => apiRequest<{ data: Hospital }>("/settings/hospital", { method: "PUT", body }).then(unwrap),
 

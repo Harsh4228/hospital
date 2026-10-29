@@ -941,6 +941,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/hospital": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The hospital's public profile, for the public website
+         * @description Public, no login. Only what the hospital shows anyone (name, contact details, address, active departments); never patient, staff or billing data.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PublicHospital"];
+                        };
+                    };
+                };
+                /** @description No hospital is set up yet (run npm run db:seed) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/hospital": {
         parameters: {
             query?: never;
@@ -2839,6 +2889,24 @@ export interface components {
              * @example IN2910000123
              */
             hfrId?: string | null;
+        };
+        PublicHospital: {
+            /** @example City Hospital */
+            name?: string;
+            addressLine1?: string;
+            addressLine2?: string | null;
+            city?: string;
+            state?: string;
+            postalCode?: string;
+            /** @example 9876543210 */
+            phone?: string;
+            email?: string | null;
+            website?: string | null;
+            departments?: {
+                /** @example General Medicine */
+                name?: string;
+                kind?: components["schemas"]["DepartmentKind"];
+            }[];
         };
         Hospital: components["schemas"]["HospitalInput"] & {
             /** Format: uuid */

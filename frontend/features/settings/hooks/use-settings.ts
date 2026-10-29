@@ -7,6 +7,7 @@ import type { DepartmentsQuery, ServicesQuery } from "../types";
 
 export const settingsKeys = {
   hospital: ["settings", "hospital"] as const,
+  publicHospital: ["public", "hospital"] as const,
   departments: ["settings", "departments"] as const,
   departmentList: (query: DepartmentsQuery) => ["settings", "departments", query] as const,
   taxes: ["settings", "taxes"] as const,
@@ -14,6 +15,11 @@ export const settingsKeys = {
   serviceList: (query: ServicesQuery) => ["settings", "services", query] as const,
   idFormats: ["settings", "id-formats"] as const,
 };
+
+// For the public website: no login needed. Changes rarely, so it is kept for five minutes.
+export function usePublicHospital() {
+  return useQuery({ queryKey: settingsKeys.publicHospital, queryFn: settingsApi.getPublicHospital, staleTime: 5 * 60_000 });
+}
 
 export function useHospital() {
   return useQuery({ queryKey: settingsKeys.hospital, queryFn: settingsApi.getHospital });

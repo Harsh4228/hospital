@@ -11,6 +11,7 @@ vi.mock('../../audit/index.ts', async () => {
 vi.mock('./settings.repository.ts', () => ({
   settingsRepository: {
     findHospital: vi.fn(),
+    findPublicHospital: vi.fn(),
     findDepartment: vi.fn(),
     findTax: vi.fn(),
     createService: vi.fn(),
@@ -171,5 +172,29 @@ describe('updateHospitalBody', () => {
     expect(zone('Asia/Calcutta')).toBe(true);
     expect(zone('UTC')).toBe(true);
     expect(zone('Mars/Olympus')).toBe(false);
+  });
+});
+
+describe('settingsService.getPublicHospital', () => {
+  it('returns the public profile and its active departments', async () => {
+    vi.mocked(repo.findPublicHospital).mockResolvedValue({
+      name: 'City Hospital',
+      addressLine1: '1 MG Road',
+      addressLine2: null,
+      city: 'Pune',
+      state: 'MH',
+      postalCode: '411001',
+      phone: '9876543210',
+      email: null,
+      website: null,
+      departments: [{ name: 'General Medicine', kind: 'CLINICAL' }],
+    } as never);
+    const result = await settingsService.getPublicHospital();
+    expect(result).toMatchObject({ name: 'City Hospital', departments: [{ name: 'General Medicine', kind: 'CLINICAL' }] });
+  });
+
+  it('is a 404 before the hospital is set up', async () => {
+    vi.mocked(repo.findPublicHospital).mockResolvedValue(null);
+    await expect(settingsService.getPublicHospital()).rejects.toMatchObject({ status: 404 });
   });
 });

@@ -14,7 +14,7 @@ import { loginSchema, type LoginValues } from "../schemas/auth-schemas";
 // Only same-app paths, so a crafted link cannot send staff to another site after login.
 function safeNextPath() {
   const next = new URLSearchParams(window.location.search).get("next");
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
+  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
 }
 
 const noSubscribe = () => () => {};

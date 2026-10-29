@@ -1,9 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-// Sends visitors without a session to /login before any page renders, and logged-in users
-// away from /login. This only reads a hint cookie; the API checks the real tokens on every call.
+// Sends visitors without a session to /login before any staff page renders, and logged-in users
+// from /login to their dashboard. "/" is the public website, open to everyone. This only reads a hint cookie; the API checks the real tokens on every call.
 const SESSION_HINT_COOKIE = "hs_session";
-const PUBLIC_PATHS = ["/login"];
+const PUBLIC_PATHS = ["/", "/login"];
 
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
@@ -12,11 +12,11 @@ export function proxy(request: NextRequest) {
 
   if (!hasSession && !isPublic) {
     const url = new URL("/login", request.url);
-    if (pathname !== "/") url.searchParams.set("next", `${pathname}${search}`);
+    url.searchParams.set("next", `${pathname}${search}`);
     return NextResponse.redirect(url);
   }
-  if (hasSession && isPublic) {
-    return NextResponse.redirect(new URL("/", request.url));
+  if (hasSession && pathname === "/login") {
+    return NextResponse.redirect(new URL("/dashboard", request.url));
   }
   return NextResponse.next();
 }

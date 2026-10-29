@@ -32,7 +32,7 @@ export function ChangePasswordForm() {
     changePassword.mutate(
       { currentPassword, newPassword },
       {
-        onSuccess: () => router.replace("/"),
+        onSuccess: () => router.replace("/dashboard"),
         onError: (error) => setFormError(applyApiErrors(error, setError, FIELDS)),
       },
     );

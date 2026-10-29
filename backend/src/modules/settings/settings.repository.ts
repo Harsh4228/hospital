@@ -12,6 +12,32 @@ const serviceInclude = {
 export const settingsRepository = {
   // ---- Hospital and branches ----
 
+  // The public website: one hospital per installation (README, open questions), and its default
+  // branch's active departments. Selects only what is safe to show anyone.
+  async findPublicHospital() {
+    const hospital = await prisma.hospital.findFirst({
+      orderBy: { createdAt: 'asc' },
+      select: {
+        name: true,
+        addressLine1: true,
+        addressLine2: true,
+        city: true,
+        state: true,
+        postalCode: true,
+        phone: true,
+        email: true,
+        website: true,
+        branches: { where: { isDefault: true }, take: 1, select: { id: true } },
+      },
+    });
+    if (!hospital) return null;
+    const { branches, ...profile } = hospital;
+    const departments = branches[0]
+      ? await prisma.department.findMany({ where: { branchId: branches[0].id, isActive: true }, orderBy: { name: 'asc' }, select: { name: true, kind: true } })
+      : [];
+    return { ...profile, departments };
+  },
+
   async findHospital(id: string, db: Db = prisma) {
     return db.hospital.findUnique({ where: { id } });
   },

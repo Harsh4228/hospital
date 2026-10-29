@@ -17,6 +17,12 @@ import {
 import { settingsService } from './settings.service.ts';
 
 export const settingsController = {
+  getPublicHospital: validate({}, async (_req, res) => {
+    // Changes rarely; browsers and proxies may reuse it for five minutes.
+    res.set('Cache-Control', 'public, max-age=300');
+    res.json({ data: await settingsService.getPublicHospital() });
+  }),
+
   getHospital: validate({}, async (req, res) => {
     res.json({ data: await settingsService.getHospital(authed(req.ctx)) });
   }),

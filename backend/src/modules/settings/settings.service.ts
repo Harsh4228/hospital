@@ -91,6 +91,13 @@ export const settingsService = {
   },
 
   // What other modules need about the hospital (prints, session rules, local time).
+  // No login and no context: only public facts, so nothing to audit.
+  async getPublicHospital() {
+    const hospital = await repo.findPublicHospital();
+    if (!hospital) throw notFound('Hospital');
+    return hospital;
+  },
+
   async getHospitalSummary(hospitalId: string) {
     const hospital = await repo.findHospital(hospitalId);
     if (!hospital) throw notFound('Hospital');

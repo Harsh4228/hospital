@@ -36,7 +36,7 @@ export interface NavGroup {
 // "Today" group). The home page's "Go to" list uses the same groups and descriptions.
 export const NAVIGATION: NavGroup[] = [
   {
-    items: [{ href: "/", label: "Home", icon: Home, description: "Today at a glance" }],
+    items: [{ href: "/dashboard", label: "Home", icon: Home, description: "Today at a glance" }],
   },
   {
     label: "Patients",
