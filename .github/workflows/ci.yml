@@ -97,6 +97,7 @@ jobs:
         run: npm run gen:api && git diff --exit-code shared/api/openapi.d.ts
       - run: npm run lint
       - run: npx tsc --noEmit
+      - run: npm test
       - run: npx next build
 
   docker:

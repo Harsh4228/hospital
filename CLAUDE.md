@@ -86,11 +86,12 @@ Source of truth: https://claude.ai/artifact/6mmfQuzqXHvreG2QAyEyFt. A copy lives
 ## Commands
 - Install with `npm ci` in each app (never `npm install`, which can rewrite the lockfile under personal npm settings).
 - Backend (`backend/`): `npm run dev`, `npm test`, `npm run typecheck`, `npm run db:migrate` (new migration), `npm run db:deploy` (apply), `npm run db:seed`. API docs at http://localhost:4100/api/docs.
-- Frontend (`frontend/`): `npm run dev` (http://localhost:3100), `npm run lint`, `npx tsc --noEmit`, `npx next build`, `npm run gen:api` (types from `openapi.yaml`).
+- Frontend (`frontend/`): `npm run dev` (http://localhost:3100), `npm run lint`, `npx tsc --noEmit`, `npm test`, `npx next build`, `npm run gen:api` (types from `openapi.yaml`).
 - Backend API tests: `npm run test:api` with `API_URL`, `ADMIN_PASSWORD` set, against a test database.
 
 ## Testing
 - Backend: Vitest + Supertest. Every service gets unit tests.
+- Frontend: Vitest + Testing Library in jsdom (decision 0015). Tests sit next to the code (`*.test.ts(x)`); every schema, shared hook/helper, and each screen that changes stock, money or clinical data gets tests. Render with `renderWithApp` (`shared/test/render.tsx`), find by role/label, act with `user-event`, and replace the API with `vi.spyOn(<feature>Api, ...)`. Fixtures in `features/<module>/test-fixtures.ts`.
 - End to end: Playwright for key flows (register -> consult -> bill, admit -> discharge).
 - API tests guard the OpenAPI contract, since there are no shared types to catch a renamed field:
   - `backend/src/routes.test.ts`: every route denies without its permission and is documented.
