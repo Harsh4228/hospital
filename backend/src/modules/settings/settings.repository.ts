@@ -14,8 +14,11 @@ export const settingsRepository = {
 
   // The public website: one hospital per installation (README, open questions), and its default
   // branch's active departments. Selects only what is safe to show anyone.
-  async findPublicHospital() {
+  // The public website: the hospital named by PUBLIC_HOSPITAL_ID, or the first one while a
+  // single hospital uses the installation (decision 0014).
+  async findPublicHospital(hospitalId?: string) {
     const hospital = await prisma.hospital.findFirst({
+      where: hospitalId ? { id: hospitalId } : {},
       orderBy: { createdAt: 'asc' },
       select: {
         name: true,

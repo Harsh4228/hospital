@@ -32,6 +32,12 @@ const envSchema = z.object({
   STORAGE_DRIVER: z.enum(['local']).default('local'),
   STORAGE_LOCAL_DIR: z.string().default('uploads'),
   UPLOAD_MAX_MB: z.coerce.number().positive().max(50).default(10),
+  // The hospital (tenant) the public website shows. Optional while one hospital runs per
+  // installation; set it once several share a database (decision 0014).
+  PUBLIC_HOSPITAL_ID: z
+    .uuid('PUBLIC_HOSPITAL_ID must be a hospital id (UUID)')
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
 });
 
 export type Env = z.infer<typeof envSchema>;

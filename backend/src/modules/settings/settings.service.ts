@@ -3,6 +3,7 @@ import { businessRule, notFound } from '../../common/errors.ts';
 import { assertVersion } from '../../common/optimistic-lock.ts';
 import { toPage } from '../../common/pagination.ts';
 import type { AuthedContext } from '../../common/request-context.ts';
+import { env } from '../../config/env.ts';
 import { prisma, type Db } from '../../database/client.ts';
 import {
   formatId,
@@ -93,7 +94,7 @@ export const settingsService = {
   // What other modules need about the hospital (prints, session rules, local time).
   // No login and no context: only public facts, so nothing to audit.
   async getPublicHospital() {
-    const hospital = await repo.findPublicHospital();
+    const hospital = await repo.findPublicHospital(env.PUBLIC_HOSPITAL_ID);
     if (!hospital) throw notFound('Hospital');
     return hospital;
   },
