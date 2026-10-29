@@ -8,6 +8,7 @@ import { Alert } from "@/shared/components/alert";
 import { Button, buttonClass } from "@/shared/components/button";
 import { formatDay, formatPhone } from "@/shared/lib/format";
 import { PageSkeleton } from "@/shared/components/skeleton";
+import { useMinimumLoading } from "@/shared/hooks/use-minimum-loading";
 import { useSessionInfo } from "@/shared/lib/session-context";
 import { usePatient } from "../hooks/use-patients";
 import { BLOOD_GROUP_LABELS, GENDER_LABELS } from "../labels";
@@ -17,6 +18,7 @@ import { BLOOD_GROUP_LABELS, GENDER_LABELS } from "../labels";
 export function PatientCardPage({ patientId }: { patientId: string }) {
   const { hospital } = useSessionInfo();
   const patient = usePatient(patientId);
+  const showLoading = useMinimumLoading(patient.isPending);
   const barcode = useRef<SVGSVGElement>(null);
   const mrn = patient.data?.mrn;
 
@@ -25,7 +27,7 @@ export function PatientCardPage({ patientId }: { patientId: string }) {
     JsBarcode(barcode.current, mrn, { format: "CODE128", displayValue: false, height: 36, width: 1.4, margin: 0, background: "#ffffff", lineColor: "#000000" });
   }, [mrn]);
 
-  if (patient.isPending) return <PageSkeleton variant="patient" />;
+  if (showLoading || patient.isPending) return <PageSkeleton variant="patient" />;
   if (patient.isError) return <Alert tone="critical" title="Patient could not load">{patient.error.message}</Alert>;
   const p = patient.data;
 

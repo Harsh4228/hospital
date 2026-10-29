@@ -9,6 +9,7 @@ import { StatusPill } from "@/shared/components/status-pill";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { ApiError } from "@/shared/lib/api-client";
 import { ContentSkeleton } from "@/shared/components/skeleton";
+import { useMinimumLoading } from "@/shared/hooks/use-minimum-loading";
 import { useSessionInfo } from "@/shared/lib/session-context";
 import { usePermissionCatalog, useRoles, useUpdateRolePermissions } from "../hooks/use-auth";
 import type { PermissionInfo, Role } from "../types";
@@ -100,6 +101,7 @@ function RoleEditor({ role, catalog, canEdit }: { role: Role; catalog: Permissio
 export function RolesPage() {
   const roles = useRoles();
   const catalog = usePermissionCatalog();
+  const showLoading = useMinimumLoading(roles.isPending || catalog.isPending);
   const canEdit = usePermission("roles.update");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = useMemo(() => roles.data?.find((r) => r.id === selectedId) ?? roles.data?.[0], [roles.data, selectedId]);
@@ -108,7 +110,7 @@ export function RolesPage() {
     <>
       <PageHeader title="Roles and permissions" description="What each role can see and do" />
       {(roles.isError || catalog.isError) && <Alert tone="critical" title="Roles could not load">Refresh the page to try again.</Alert>}
-      {roles.isPending || catalog.isPending ? (
+      {showLoading || roles.isPending || catalog.isPending ? (
         <ContentSkeleton />
       ) : (
         <div className="grid gap-4 lg:grid-cols-[240px_1fr]">

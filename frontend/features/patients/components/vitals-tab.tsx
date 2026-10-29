@@ -9,6 +9,7 @@ import { Dialog } from "@/shared/components/dialog";
 import { Field, Input } from "@/shared/components/field";
 import { HealingLoader } from "@/shared/components/healing-loader";
 import { Pagination } from "@/shared/components/pagination";
+import { useMinimumLoading } from "@/shared/hooks/use-minimum-loading";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { formatDateTime } from "@/shared/lib/format";
 import { applyApiErrors } from "@/shared/lib/forms";
@@ -116,6 +117,7 @@ export function VitalsTab({ patientId }: { patientId: string }) {
   const canRecord = usePermission("patients.vitals.record");
   const [page, setPage] = useState(1);
   const vitals = useVitals(patientId, page);
+  const showLoading = useMinimumLoading(vitals.isPending);
   const markError = useMarkVitalsEnteredInError(patientId);
   const [recording, setRecording] = useState(false);
   const [voiding, setVoiding] = useState<Vitals | null>(null);
@@ -140,7 +142,7 @@ export function VitalsTab({ patientId }: { patientId: string }) {
             </tr>
           </thead>
           <tbody className="font-mono">
-            {vitals.isPending ? (
+            {showLoading || vitals.isPending ? (
               <tr>
                 <td colSpan={10} className="p-6 text-center font-sans">
                   <HealingLoader size="sm" label="Loading vitals…" />

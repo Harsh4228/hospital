@@ -8,6 +8,7 @@ import { buttonClass } from "@/shared/components/button";
 import { PatientBanner } from "@/shared/components/patient-banner";
 import { PageSkeleton } from "@/shared/components/skeleton";
 import { Tabs } from "@/shared/components/tabs";
+import { useMinimumLoading } from "@/shared/hooks/use-minimum-loading";
 import { ApiError } from "@/shared/lib/api-client";
 import { usePatient } from "../hooks/use-patients";
 import { BLOOD_GROUP_LABELS } from "../labels";
@@ -24,10 +25,11 @@ const justRegistered = () => new URLSearchParams(window.location.search).has("re
 
 export function PatientProfilePage({ patientId }: { patientId: string }) {
   const patient = usePatient(patientId);
+  const showLoading = useMinimumLoading(patient.isPending);
   const [tab, setTab] = useState<TabKey>("overview");
   const registered = useSyncExternalStore(noSubscribe, justRegistered, () => false);
 
-  if (patient.isPending) return <PageSkeleton variant="patient" />;
+  if (showLoading || patient.isPending) return <PageSkeleton variant="patient" />;
   if (patient.isError) {
     const missing = patient.error instanceof ApiError && patient.error.status === 404;
     return (

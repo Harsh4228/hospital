@@ -6,6 +6,7 @@ import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { HealingLoader } from "./healing-loader";
 import { Pagination } from "./pagination";
 import { Skeleton } from "./skeleton";
+import { useMinimumLoading } from "@/shared/hooks/use-minimum-loading";
 
 // DataTable: the one table component for every list in the app. Everything is set through props:
 //
@@ -113,6 +114,8 @@ export function DataTable<T>({
   pagination,
 }: DataTableProps<T>) {
   const router = useRouter();
+  // The loader stays at least LOADER_MIN_MS once shown.
+  loading = useMinimumLoading(loading);
   const serverSort = Boolean(onSortChange);
   const [localSort, setLocalSort] = useState<SortState | null>(null);
   const activeSort = serverSort ? (sort ?? null) : localSort;

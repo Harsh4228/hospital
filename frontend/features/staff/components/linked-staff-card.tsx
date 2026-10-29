@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Card } from "@/shared/components/card";
 import { Skeleton } from "@/shared/components/skeleton";
 import { StatusPill } from "@/shared/components/status-pill";
+import { useMinimumLoading } from "@/shared/hooks/use-minimum-loading";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { useStaffList } from "../hooks/use-staff";
 import { STAFF_TYPE_LABELS } from "../types";
@@ -12,12 +13,13 @@ import { STAFF_TYPE_LABELS } from "../types";
 export function LinkedStaffCard({ userId }: { userId: string }) {
   const canRead = usePermission("staff.read");
   const staff = useStaffList({ page: 1, pageSize: 1, userId });
+  const showLoading = useMinimumLoading(staff.isPending);
   if (!canRead) return null;
   const s = staff.data?.data[0];
 
   return (
     <Card title="Staff profile" description="The person who uses this login.">
-      {staff.isPending ? (
+      {showLoading || staff.isPending ? (
         <Skeleton className="h-5 w-56" />
       ) : s ? (
         <div className="flex flex-wrap items-center gap-3">

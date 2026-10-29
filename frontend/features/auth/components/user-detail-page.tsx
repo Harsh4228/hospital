@@ -8,6 +8,7 @@ import { Button } from "@/shared/components/button";
 import { Card } from "@/shared/components/card";
 import { Dialog } from "@/shared/components/dialog";
 import { PageSkeleton } from "@/shared/components/skeleton";
+import { useMinimumLoading } from "@/shared/hooks/use-minimum-loading";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { ApiError } from "@/shared/lib/api-client";
 import { formatDateTime, formatPhone } from "@/shared/lib/format";
@@ -39,6 +40,7 @@ interface UserDetailPageProps {
 export function UserDetailPage({ userId, linkedStaff, activity }: UserDetailPageProps) {
   const { hospital, userId: myId } = useSessionInfo();
   const user = useUser(userId);
+  const showLoading = useMinimumLoading(user.isPending);
   const canUpdate = usePermission("users.update");
   const canDeactivate = usePermission("users.deactivate");
   const canReset = usePermission("users.reset_password");
@@ -54,7 +56,7 @@ export function UserDetailPage({ userId, linkedStaff, activity }: UserDetailPage
   const [resetting, setResetting] = useState(false);
   const [confirm, setConfirm] = useState<"deactivate" | "reactivate" | "end-all" | null>(null);
 
-  if (user.isPending) return <PageSkeleton />;
+  if (showLoading || user.isPending) return <PageSkeleton />;
   if (user.isError) {
     const missing = user.error instanceof ApiError && user.error.status === 404;
     return <Alert tone={missing ? "warning" : "critical"} title={missing ? "User not found" : "Could not load"}>{user.error.message}</Alert>;

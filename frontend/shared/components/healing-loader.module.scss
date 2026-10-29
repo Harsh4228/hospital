@@ -178,6 +178,47 @@ $rise: 3.2s; // one heart or plus drifting up
   opacity: 0.5;
 }
 
+// ---- The pulse-check story (moved by the GSAP timeline in healing-loader.tsx) ---------------
+
+.torso {
+  fill: var(--primary-soft);
+  stroke: var(--primary);
+  stroke-width: 1.5;
+}
+
+.eyeOpen {
+  fill: var(--primary);
+}
+
+.wrist {
+  fill: var(--primary-soft);
+  stroke: var(--primary);
+  stroke-width: 1.2;
+}
+
+.pulseRing {
+  fill: none;
+  stroke: var(--success);
+  stroke-width: 1;
+}
+
+// Drawn in by the timeline (stroke-dashoffset 100 -> 0), so hidden until the nurse reaches.
+.reach {
+  @include line(var(--info), 3.5);
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+}
+
+.bubble {
+  fill: var(--surface);
+  stroke: var(--border-strong);
+  stroke-width: 1.3;
+}
+
+.bubbleHeart {
+  fill: var(--success);
+}
+
 // ---- Nurse ------------------------------------------------------------------------------------
 
 $shift: 3.6s; // the nurse shifting her weight

@@ -5,6 +5,7 @@ import { useEffect, useMemo, type ReactNode } from "react";
 import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
 import { HealingLoader } from "@/shared/components/healing-loader";
+import { useMinimumLoading } from "@/shared/hooks/use-minimum-loading";
 import { ApiError } from "@/shared/lib/api-client";
 import { SessionContext, type SessionInfo } from "@/shared/lib/session-context";
 import { useLogout, useMe } from "../hooks/use-auth";
@@ -49,6 +50,8 @@ export function SessionGate({ children }: { children: ReactNode }) {
         : null,
     [me.data],
   );
+  // The large loader with its rotating messages plays at least LOADER_MIN_MS when the app opens.
+  const showLoader = useMinimumLoading(!session || mustChangePassword);
 
   if (me.isError && !expired) {
     return (
@@ -65,7 +68,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
     );
   }
 
-  if (!session || mustChangePassword) return (
+  if (showLoader || !session) return (
       <FullScreenMessage>
         <HealingLoader size="lg" />
       </FullScreenMessage>

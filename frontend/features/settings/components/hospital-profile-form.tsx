@@ -10,6 +10,7 @@ import { PageHeader } from "@/shared/components/page-header";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { applyApiErrors } from "@/shared/lib/forms";
 import { ContentSkeleton } from "@/shared/components/skeleton";
+import { useMinimumLoading } from "@/shared/hooks/use-minimum-loading";
 import { formatDateTime } from "@/shared/lib/format";
 import { useHospital, useUpdateHospital } from "../hooks/use-settings";
 import { hospitalSchema, type HospitalFormInput, type HospitalValues } from "../schemas/settings-schemas";
@@ -177,6 +178,7 @@ function HospitalForm({ hospital, canEdit }: { hospital: Hospital; canEdit: bool
 
 export function HospitalProfilePage() {
   const hospital = useHospital();
+  const showLoading = useMinimumLoading(hospital.isPending);
   const canEdit = usePermission("settings.hospital.update");
   return (
     <>
@@ -186,8 +188,8 @@ export function HospitalProfilePage() {
       />
       {!canEdit && <Alert tone="info" title="View only">Only an admin can change the hospital profile.</Alert>}
       {hospital.isError && <Alert tone="critical" title="Hospital profile could not load">{hospital.error.message}</Alert>}
-      {hospital.isPending && <ContentSkeleton />}
-      {hospital.data && <HospitalForm hospital={hospital.data} canEdit={canEdit} />}
+      {showLoading && <ContentSkeleton />}
+      {hospital.data && !showLoading && <HospitalForm hospital={hospital.data} canEdit={canEdit} />}
     </>
   );
 }

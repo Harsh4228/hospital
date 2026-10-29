@@ -3,8 +3,10 @@
 import { ChevronRight, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { Card } from "@/shared/components/card";
+import { CountUp } from "@/shared/components/count-up";
 import { SkeletonList } from "@/shared/components/skeleton";
 import { StatCard } from "@/shared/components/stat-card";
+import { useMinimumLoading } from "@/shared/hooks/use-minimum-loading";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { formatAge, formatDateTime } from "@/shared/lib/format";
 import { useSessionInfo } from "@/shared/lib/session-context";
@@ -22,7 +24,7 @@ function PatientCount() {
       icon={UsersRound}
       href="/patients"
       loading={patients.isPending}
-      value={patients.data?.meta.total.toLocaleString("en-IN") ?? "—"}
+      value={patients.data ? <CountUp value={patients.data.meta.total} /> : "—"}
       meta="Registered in total"
     />
   );
@@ -35,6 +37,7 @@ export function PatientCountStat() {
 function RecentPatients() {
   const { hospital } = useSessionInfo();
   const patients = usePatientSearch({ page: 1, pageSize: 5 });
+  const showLoading = useMinimumLoading(patients.isPending);
   const list = patients.data?.data ?? [];
 
   return (
@@ -47,7 +50,7 @@ function RecentPatients() {
         </Link>
       }
     >
-      {patients.isPending ? (
+      {showLoading || patients.isPending ? (
         <SkeletonList rows={5} label="Loading recent patients…" />
       ) : patients.isError ? (
         <p className="text-critical">{patients.error.message}</p>

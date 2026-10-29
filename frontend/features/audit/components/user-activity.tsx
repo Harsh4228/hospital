@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Card } from "@/shared/components/card";
 import { formatDateTime } from "@/shared/lib/format";
 import { SkeletonList } from "@/shared/components/skeleton";
+import { useMinimumLoading } from "@/shared/hooks/use-minimum-loading";
 import { useSessionInfo } from "@/shared/lib/session-context";
 import { useAuditLogs } from "../hooks/use-audit-logs";
 
@@ -11,10 +12,11 @@ import { useAuditLogs } from "../hooks/use-audit-logs";
 export function UserActivity({ userId }: { userId: string }) {
   const { hospital } = useSessionInfo();
   const logs = useAuditLogs({ page: 1, pageSize: 10, userId });
+  const showLoading = useMinimumLoading(logs.isPending);
 
   return (
     <Card title="Recent activity" description="What this user did most recently, from the audit log.">
-      {logs.isPending ? (
+      {showLoading || logs.isPending ? (
         <SkeletonList rows={4} label="Loading activity…" />
       ) : logs.isError ? (
         <p className="text-critical">{logs.error.message}</p>

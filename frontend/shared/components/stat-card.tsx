@@ -1,7 +1,12 @@
+"use client";
+
 import type { LucideIcon } from "lucide-react";
+import { motion } from "motion/react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { SPRING_SOFT } from "@/shared/lib/motion";
 import { Skeleton } from "./skeleton";
+import { useMinimumLoading } from "@/shared/hooks/use-minimum-loading";
 
 // StatCard: one number a role checks many times a day, with one line of context under it
 // (design system: at most four in a row). With `href` the whole card opens that page.
@@ -16,7 +21,8 @@ interface StatCardProps {
   loading?: boolean;
 }
 
-export function StatCard({ label, value, meta, icon: Icon, href, loading }: StatCardProps) {
+export function StatCard({ label, value, meta, icon: Icon, href, loading: pending }: StatCardProps) {
+  const loading = useMinimumLoading(pending);
   const body = (
     <>
       <div className="flex items-center justify-between gap-2">
@@ -33,9 +39,11 @@ export function StatCard({ label, value, meta, icon: Icon, href, loading }: Stat
   );
   const frame = "flex flex-col gap-1 rounded-md border border-border bg-surface p-4";
   return href ? (
-    <Link href={href} className={`${frame} transition-colors hover:border-primary`}>
-      {body}
-    </Link>
+    <motion.div className="h-full" whileHover={{ y: -4, transition: SPRING_SOFT }} whileTap={{ scale: 0.98 }}>
+      <Link href={href} className={`${frame} h-full transition-[border-color,box-shadow] hover:border-primary hover:shadow-overlay`}>
+        {body}
+      </Link>
+    </motion.div>
   ) : (
     <div className={frame}>{body}</div>
   );

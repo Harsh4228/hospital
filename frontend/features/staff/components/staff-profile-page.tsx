@@ -14,6 +14,7 @@ import { Dialog } from "@/shared/components/dialog";
 import { Checkbox, Field, Input, Select } from "@/shared/components/field";
 import { PageSkeleton } from "@/shared/components/skeleton";
 import { StatusPill } from "@/shared/components/status-pill";
+import { useMinimumLoading } from "@/shared/hooks/use-minimum-loading";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { ApiError } from "@/shared/lib/api-client";
 import { formatDay, formatMoney, formatPhone, minorToInput, parseMoneyToMinor, todayIn } from "@/shared/lib/format";
@@ -381,6 +382,7 @@ function StatusDialog({ staff, open, onClose }: { staff: StaffProfile; open: boo
 
 export function StaffProfilePage({ staffId }: { staffId: string }) {
   const staff = useStaffMember(staffId);
+  const showLoading = useMinimumLoading(staff.isPending);
   const canManage = usePermission("staff.manage");
   const canSchedule = usePermission("staff.schedules.manage");
   const canCreateLogin = usePermission("users.create");
@@ -389,7 +391,7 @@ export function StaffProfilePage({ staffId }: { staffId: string }) {
   const [changingStatus, setChangingStatus] = useState(false);
   const [creatingLogin, setCreatingLogin] = useState(false);
 
-  if (staff.isPending) return <PageSkeleton />;
+  if (showLoading || staff.isPending) return <PageSkeleton />;
   if (staff.isError) {
     const missing = staff.error instanceof ApiError && staff.error.status === 404;
     return <Alert tone={missing ? "warning" : "critical"} title={missing ? "Staff member not found" : "Could not load"}>{staff.error.message}</Alert>;
