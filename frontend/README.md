@@ -1,77 +1,199 @@
 # Hospital web app
 
-The staff web app for Hospital, built with Next.js 16 (App Router), React 19, Tailwind CSS 4, TanStack Query and React Hook Form + Zod. It follows the Hospital design system ([../docs/design-system/](../docs/design-system/)).
+The staff web app and public website for Hospital, built with Next.js 16 (App Router), React 19, Tailwind CSS 4, TanStack Query, React Hook Form + Zod, Framer Motion and GSAP. It follows the Hospital design system ([../docs/design-system/](../docs/design-system/)).
 
-- How it works: [../docs/architecture.md](../docs/architecture.md#web-app-structure)
-- Rules for new code: [../CLAUDE.md](../CLAUDE.md)
-- This Next.js version differs from older guides: read [AGENTS.md](AGENTS.md) and the docs in `node_modules/next/dist/docs/` before relying on memory.
+- **How the system fits together:** [../docs/architecture.md](../docs/architecture.md#web-app-structure)
+- **Rules for new code:** [../CLAUDE.md](../CLAUDE.md) (short, binding) and [../docs/decisions/](../docs/decisions/) (why)
+- **Shared components and where to change what:** [shared/components/README.md](shared/components/README.md)
+- **This Next.js version differs from older guides:** read [AGENTS.md](AGENTS.md) and the docs in `node_modules/next/dist/docs/` before relying on memory.
+
+## Contents
+
+- [Run it](#run-it) · [Scripts](#scripts) · [Folder structure](#folder-structure) · [Routes](#routes)
+- [How data flows](#how-data-flows) · [Worked example: a list page with a form](#worked-example-a-list-page-with-a-form)
+- [Adding a feature](#adding-a-feature) · [Recipes](#recipes) · [Conventions](#conventions)
+- [Checks before you finish](#checks-before-you-finish) · [Debugging](#debugging) · [Common mistakes](#common-mistakes) · [Package versions](#package-versions)
 
 ## Run it
 
 The API must be running (see [../backend/README.md](../backend/README.md)).
 
 ```bash
-npm ci          # exact versions from package-lock.json
+npm ci          # exact versions from package-lock.json (not npm install)
 npm run dev     # http://localhost:3100
 ```
 
-The app forwards every `/api/*` request to the API at `API_URL` (default `http://localhost:4100`). To change it, copy `.env.example` to `.env.local`.
+The app forwards every `/api/*` request to the API at `API_URL` (default `http://localhost:4100`), so the browser only ever talks to this app and the API's httpOnly cookies stay same-origin. To change the address, copy `.env.example` to `.env.local`.
 
 ## Scripts
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | Development server |
+| `npm run dev` | Development server on port 3100 (files in `.next/dev`, so a production build can run beside it) |
 | `npm run build` / `npm start` | Production build and server |
 | `npm run lint` | ESLint, including the feature-boundary rules |
-| `npx tsc --noEmit` | Type check |
+| `npx tsc --noEmit` | Type check (run `npx next typegen` first if route types are stale) |
 | `npm run gen:api` | Regenerate `shared/api/openapi.d.ts` from `backend/openapi.yaml`; each feature's `contract-check.ts` then fails `tsc` if its types drifted |
 
 ## Folder structure
 
 ```
 frontend/
-├── app/                         Routes only
-│   ├── layout.tsx               Fonts, theme, TanStack Query provider, toasts
-│   ├── globals.css              Design tokens (light and night-shift themes)
+├── app/                         Routes only: thin pages that render a feature
+│   ├── layout.tsx               Fonts, theme, motion and TanStack Query providers, toasts
+│   ├── not-found.tsx            "Page not found" (NotFoundView)
+│   ├── globals.css              Design tokens (light and night-shift themes), shared keyframes
+│   ├── (public)/page.tsx        / : the public website (PublicHomePage, settings feature)
 │   ├── (auth)/                  /login, /change-password
 │   └── (dashboard)/             Staff screens: session check + StaffShell layout
-│       ├── page.tsx             Home: welcome, live counts, recent patients, module directory
+│       ├── dashboard/           /dashboard: staff home (welcome, live counts, recent patients, Go to)
 │       ├── patients/            /patients, /patients/new, /patients/[id], /patients/[id]/card
 │       ├── staff/               /staff, /staff/[id]
+│       ├── inventory/           /inventory (stock), items/[id], indents (+ [id]), purchases (+ new, [id]), suppliers
 │       ├── account/             /account (My account)
 │       └── settings/...         Hospital profile, departments, services, taxes,
 │                                ID formats, users (+ /settings/users/[id]), roles, audit log
-├── features/
-│   ├── auth/                    Login, session, idle logout, users, roles
-│   ├── settings/                Hospital profile and master data
-│   ├── audit/                   Audit log viewer
-│   ├── patients/                Search, registration, profile, vitals, documents, patient card
-│   └── staff/                   Staff list, profiles, fees, schedule, leave
-├── shared/
+├── features/<module>/           One folder per hospital module (same name as the backend module)
+│   ├── api/                     Calls to the API, through apiRequest
+│   ├── hooks/                   TanStack Query hooks: the only way components get server data
+│   ├── schemas/                 Zod schemas for forms
+│   ├── components/              The module's screens and dialogs
+│   ├── types.ts                 Response types, matching openapi.yaml
+│   ├── contract-check.ts        Fails tsc when types.ts drifts from the contract
+│   └── index.ts                 The only file other code may import
+├── shared/                      Used by several features, owned by none (cannot import features)
+│   ├── api/                     Generated OpenAPI types and the contract-check helpers
 │   ├── components/              Design-system components, the staff layout, DataTable, HealingLoader,
 │   │                            skeletons, toasts (catalogue: shared/components/README.md)
-│   ├── hooks/                   usePermission, useDebouncedValue, useListState, useIdempotencyKey
-│   ├── lib/                     api-client, format, forms, session-context, theme, toast
-│   └── config/navigation.ts     Sidebar links and the permission each needs
-├── providers/                   TanStack Query client
-├── proxy.ts                     Sends logged-out visitors to /login
+│   ├── hooks/                   usePermission, useDebouncedValue, useListState, useIdempotencyKey, useMinimumLoading
+│   ├── lib/                     api-client, format, forms, session-context, theme, theme-transition, toast,
+│   │                            motion (shared timing), gsap (GSAP with its plugins registered)
+│   └── config/navigation.ts     Sidebar links, their groups, permissions and descriptions
+├── providers/                   TanStack Query client, MotionProvider (reduced motion for Framer Motion)
+├── proxy.ts                     Public paths (/, /login); everything else needs a session
 └── next.config.ts               /api/* rewrite, Cache Components
 ```
 
+Features today: `auth` (login, session, idle logout, users, roles), `settings` (hospital profile, master data, the public website), `audit` (audit log viewer), `patients` (search, registration, profile, vitals, documents, patient card), `staff` (staff list, profiles, fees, schedule, leave), `inventory` (stock, items, suppliers, goods received, indents).
+
+## Routes
+
+| Path | Who | What |
+| --- | --- | --- |
+| `/` | Everyone | Public website: hospital details, emergency number, departments, directions, staff login |
+| `/login`, `/change-password` | Visitors / staff with a temporary password | Logging in |
+| `/dashboard` | Staff | Staff home; where login lands |
+| `/patients`, `/staff`, `/inventory/...`, `/settings/...`, `/account` | Staff, by permission | The modules |
+| anything else | Staff | "Page not found" (visitors without a session go to `/login` first) |
+
+`proxy.ts` only reads a hint cookie to redirect early; the API checks the real tokens on every call.
+
+## How data flows
+
+```
+page.tsx (app/)                    thin: RequirePermission + one feature component
+  └── feature component            UI; reads data only through hooks
+        └── useXxx() hook          TanStack Query: cache, loading, refetch, invalidation
+              └── xxxApi.call()    features/<module>/api: apiRequest('/settings/departments', ...)
+                    └── apiRequest shared/lib/api-client: /api/v1/*, refreshes an expired session once,
+                                   throws ApiError { status, code, message, details }
+```
+
+Mutations invalidate the queries they change (for example `settingsKeys.departments`), so lists refresh by themselves. Errors are `ApiError`; `applyApiErrors` maps its field errors onto the form.
+
+## Worked example: a list page with a form
+
+The Departments page, as it is in the code today.
+
+**API call** (`features/settings/api/settings-api.ts`):
+
+```ts
+listDepartments: (query: DepartmentsQuery) => apiRequest<Page<Department>>("/settings/departments", { query: { ...query } }),
+```
+
+**Hook** (`features/settings/hooks/use-settings.ts`): creates are idempotent, edits send the version they loaded.
+
+```ts
+export function useSaveDepartment() {
+  const queryClient = useQueryClient();
+  const idem = useIdempotencyKey();
+  return useMutation({
+    mutationFn: ({ id, body, version }: { id?: string; body: DepartmentBody; version?: number }) =>
+      id ? settingsApi.updateDepartment(id, { ...body, version: version! }) : settingsApi.createDepartment(body, idem.keyFor(body)),
+    onSuccess: () => {
+      idem.reset();
+      queryClient.invalidateQueries({ queryKey: settingsKeys.departments });
+    },
+  });
+}
+```
+
+**List page** (`features/settings/components/departments-page.tsx`): `useListState` holds page, search, filters and sort; `DataTable` does the rest through props.
+
+```tsx
+const list = useListState({ filters: { kind: "" } });
+const departments = useDepartments({ ...list.query, kind: (list.filters.kind as DepartmentKind) || undefined });
+
+<DataTable
+  caption="Departments"
+  columns={columns}                       // { key, header, cell, sortKey? }
+  rows={departments.data?.data}
+  rowKey={(d) => d.id}
+  loading={departments.isPending}
+  busy={departments.isPlaceholderData}
+  error={departments.error?.message}
+  sort={list.sort}
+  onSortChange={list.setSort}
+  pagination={departments.data && { ...departments.data.meta, onPageChange: list.setPage }}
+  actions={(d) => <Button variant="ghost" size="sm" onClick={() => setEditing(d)}>Edit</Button>}
+  toolbar={<SearchInput label="Search departments" placeholder="Search by name or code" value={list.search} onChange={list.setSearch} />}
+/>
+```
+
+**Form** (the dialog in the same file): React Hook Form + the Zod schema in `schemas/`, API errors mapped onto the fields, a toast on success.
+
+```tsx
+const { register, handleSubmit, setError, formState: { errors } } = useForm({ resolver: zodResolver(departmentSchema), values: ... });
+const onSubmit = handleSubmit((body) =>
+  save.mutate(
+    { id: department?.id, body, version: department?.version },
+    {
+      onSuccess: () => { onClose(); toast(department ? "Department saved" : "Department added"); },
+      onError: (error) => setFormError(applyApiErrors(error, setError, ["code", "name", "kind"])),
+    },
+  ),
+);
+```
+
+**Page** (`app/(dashboard)/settings/departments/page.tsx`): permission gate and one component, nothing else.
+
 ## Adding a feature
 
-Using `patients` as the example:
+Using `patients` as the example (the backend endpoints and `openapi.yaml` come first):
 
-1. Types in `features/patients/types.ts`, matching `backend/openapi.yaml`.
+1. `npm run gen:api`, then types in `features/patients/types.ts`, matching the contract, and a line in `contract-check.ts`.
 2. API calls in `features/patients/api/patients-api.ts`, using `apiRequest` from `@/shared/lib/api-client`.
-3. TanStack Query hooks in `features/patients/hooks/`. Components get server data only through these hooks.
+3. TanStack Query hooks in `features/patients/hooks/`, with query keys that mutations can invalidate.
 4. Form schemas in `features/patients/schemas/`, used with React Hook Form and `zodResolver`.
 5. Components in `features/patients/components/`, built from `shared/components`. A list page is `useListState` + `DataTable`; loading states use the skeletons; saves end with `toast(...)`.
 6. Export what pages need from `features/patients/index.ts`.
 7. A thin page in `app/(dashboard)/patients/page.tsx`, wrapped in `<RequirePermission permission="patients.read">`.
-8. A sidebar link in `shared/config/navigation.ts`, in the group it belongs to, with its permission and a one-line `description` (shown on the home page).
-9. Check: `npm run lint`, `npx tsc --noEmit`, `npx next build`.
+8. A sidebar link in `shared/config/navigation.ts`, in the group it belongs to, with its permission and a one-line `description` (shown on the staff home).
+9. Run the [checks](#checks-before-you-finish).
+
+## Recipes
+
+| I want to... | Do this |
+| --- | --- |
+| Hide a button the user cannot use | `const canEdit = usePermission("patients.update")` (the API still enforces it) |
+| Gate a whole page | `<RequirePermission permission="...">` in `app/`; `fallback={null}` hides a section silently |
+| Show a detail page loading | `const showLoading = useMinimumLoading(q.isPending); if (showLoading \|\| q.isPending) return <PageSkeleton />` |
+| Confirm a save | `toast("Vitals saved")` from `shared/lib/toast.ts` |
+| Format money, dates, phones, ages | `formatMoney`, `formatDateTime(iso, hospital.timezone)`, `formatPhone`, `formatAge` from `shared/lib/format.ts` |
+| Read the time zone, user, permissions | `useSessionInfo()` from `shared/lib/session-context.tsx` |
+| Combine two features on one page | Pass one feature's component into the other's slot from `app/` (see `settings/users/[id]/page.tsx`) |
+| Animate something | Framer Motion (`motion/react`) with timing from `shared/lib/motion.ts`; a sequence: GSAP from `shared/lib/gsap.ts` |
+| Read `window`, `localStorage` or the URL | In an effect or `useSyncExternalStore`, never during render (Cache Components) |
 
 ## Conventions
 
@@ -81,17 +203,45 @@ Using `patients` as the example:
 - **Numbers**: MRNs, bill numbers, times, money and clinical values use `font-mono`. Money comes from the API in paise; show it with `formatMoney` and parse input with `parseMoneyToMinor`.
 - **Dates**: `formatDate` / `formatDateTime` with the hospital's time zone from `useSessionInfo()`. Format: `21 Oct 2026 09:41`.
 - **Forms**: errors appear under each field. `applyApiErrors` puts the API's field errors in the right place.
-- **Feedback after an action**: a short success (saved, uploaded, added) calls `toast("Vitals saved")` from `shared/lib/toast.ts`. Use a success `Alert` instead when the change has effects staff should know about elsewhere. Errors stay inline as an `Alert` next to the form, never in a toast.
+- **Feedback after an action**: a short success (saved, uploaded, added) calls `toast(...)`. Use a success `Alert` instead when the change has effects staff should know about elsewhere. Errors stay inline as an `Alert` next to the form, never in a toast.
 - **Lists**: always server-paginated, searched and sorted. A list page is `useListState` + `DataTable` with props for everything (toolbar, sort, actions, rowHref, pagination, loading, busy, error); see the example at the top of `shared/components/data-table.tsx`. A sortable column names the API's sort key (`sortKey`); the API accepts `?sort=name` / `?sort=-name` for the columns its list allows.
-- **Loading**: never the bare word "Loading". Detail pages show `PageSkeleton` (`variant="patient"` on patient screens), sections under a visible header `ContentSkeleton`, lists `SkeletonList`, tables their placeholder rows. These carry `HealingLoader`, Hospital's own loading animation.
-- **Components**: every shared component, and where to change colours, links, the loader and animations, is listed in [shared/components/README.md](shared/components/README.md).
-- **SCSS**: only a `.module.scss` next to a component with complex animation, such as `HealingLoader` (decision [0012](../docs/decisions/0012-scss-modules-for-animated-components.md)). Everything else is Tailwind.
+- **Loading**: never the bare word "Loading". Detail pages show `PageSkeleton` (`variant="patient"` on patient screens), sections under a visible header `ContentSkeleton`, lists `SkeletonList`, tables their placeholder rows. These carry `HealingLoader`, Hospital's own loading animation. Loaders stay at least `LOADER_MIN_MS` (1.5 s) once shown; cached data never shows one.
+- **Motion**: Framer Motion for component motion, GSAP for timelines ([decision 0013](../docs/decisions/0013-motion-and-gsap-for-animation.md)). Use the timing in `shared/lib/motion.ts`, import GSAP from `shared/lib/gsap.ts`, keep routine motion under half a second, never let both libraries move the same element, and check `prefersReducedMotion()` before any GSAP animation.
+- **SCSS**: only a `.module.scss` next to a component with complex animation, such as `HealingLoader` ([decision 0012](../docs/decisions/0012-scss-modules-for-animated-components.md)). Everything else is Tailwind.
 - **Cache Components** is on: do not read `window`, `localStorage` or search params during render. Use `useSyncExternalStore` or an effect.
 - **Patient screens**: start with `PatientBanner` (`shared/components/patient-banner.tsx`); it is sticky and always shows the allergy state.
-- **Pages that combine features** pass one feature's component into another's slot, as `app/(dashboard)/settings/users/[id]/page.tsx` does with `linkedStaff` and `activity`. Features never import each other's components to build a page.
 - **Dynamic routes** (`[id]`): read `params` in an async component inside `<Suspense>`, as in `app/(dashboard)/patients/[id]/page.tsx`.
 - **Writing**: plain words; buttons are a verb plus an object ("Add department"); errors say what to do next.
 
+## Checks before you finish
+
+```bash
+npm run lint          # boundaries, hooks rules, accessibility
+npx tsc --noEmit      # types, including every feature's contract-check against openapi.yaml
+npx next build        # catches server/client and Cache Components mistakes the dev server forgives
+```
+
+## Debugging
+
+| Symptom | Likely cause |
+| --- | --- |
+| Every page redirects to `/login` | No session cookie: log in again (the session lasts at most 12 hours) |
+| "Hospital could not load" on every screen | The API is down or cannot reach its database: check the API's log |
+| `tsc` errors in `.next/types/...` after moving a page | Stale route types: `npx next typegen` |
+| `tsc` errors in a `contract-check.ts` | `types.ts` no longer matches `openapi.yaml`: update the types (after `npm run gen:api`) |
+| A hydration warning | Something read `window`, the date or the URL during render; move it into an effect |
+| Animations do not run | The system's "reduce motion" setting is on; that is intended |
+| `npm ci` fails with "file in use" on Windows | Stop `npm run dev` first; it keeps files in `node_modules` open |
+
+## Common mistakes
+
+- Fetching in a component with `fetch` or `apiRequest`: always go through a feature hook.
+- Importing `@/features/x/components/...`: import from `@/features/x` only.
+- Raw hex colours or new font sizes: use the tokens in `globals.css`.
+- Forgetting `invalidateQueries` after a mutation: the list will show old data.
+- GSAP and Framer Motion animating the same element: give each its own wrapper.
+- Letting React update text that GSAP SplitText has split: key the element by its text (see `HomeHero`).
+
 ## Package versions
 
-TypeScript stays on 5.x and ESLint on 9.x until Next.js's lint setup supports newer versions. **Never run `npm audit fix --force` here**: it downgrades `eslint-config-next` to 14.x and breaks `npm install`. The reasons, and how to undo it, are in [docs/decisions/0006](../docs/decisions/0006-frontend-tooling-versions.md).
+TypeScript stays on 5.x and ESLint on 9.x until Next.js's lint setup supports newer versions. **Never run `npm audit fix --force` here**: it downgrades `eslint-config-next` to 14.x and breaks installs. The reasons, and how to undo it, are in [decision 0006](../docs/decisions/0006-frontend-tooling-versions.md). New packages are pinned to releases at least two weeks old.

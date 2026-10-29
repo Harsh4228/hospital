@@ -17,6 +17,7 @@ Decided after the copy was taken; the source artifact has not been updated yet:
 - **Focus**: text fields show a 2px `primary` edge while typing; the yellow `focus` ring with the ink outline stays for keyboard focus on buttons, links, tabs and checkboxes.
 - **Top bar**: frosted glass (`surface` at 75% with blur) instead of solid `surface`, so it is a floating element.
 - **Icons**: Lucide (`lucide-react`), as the copy recommends.
-- **Motion and loading**: content rises in, the theme change flows across the screen, and loading shows skeletons with the HealingLoader. All of it is off under reduced motion.
+- **Motion and loading**: content rises in, highlights glide, the theme change floods the screen as a liquid, and loading shows skeletons with the HealingLoader (decision 0013). All of it is off under reduced motion.
+- **Public website**: the PatientSite pattern is now built as the front page at `/` (nav with Staff login, emergency band, serif hero with "I want to" tasks, departments, visit us); appointment booking will join it with the OPD module.
 
-Not every component exists in the web app yet. PatientSite and TriageChip will be built with the modules that need them (the patient portal, emergency). The others, PatientBanner included, are in `frontend/shared/components/`.
+Not every component exists in the web app yet. TriageChip will be built with the emergency module, and the patient portal later. The others, PatientBanner included, are in `frontend/shared/components/`.

@@ -150,8 +150,10 @@ MRNs, bill numbers, receipt numbers and similar come from `settings_id_sequence`
 ```
 frontend/
 ├── app/                  Routes only: each page renders one feature component
+│   ├── (public)/         / : the hospital's public website, no login
 │   ├── (auth)/           /login, /change-password (centred card, no sidebar)
-│   └── (dashboard)/      Everything behind login, inside the staff layout
+│   ├── (dashboard)/      Everything behind login, inside the staff layout; staff home at /dashboard
+│   └── not-found.tsx     Any address that matches no page
 ├── features/<module>/
 │   ├── api/              Calls to the API, through apiRequest
 │   ├── hooks/            TanStack Query hooks: the only way components get server data
@@ -178,5 +180,6 @@ How screens behave, the same everywhere:
 - **Lists**: `useListState` (page, search, filters, sort) plus the shared `DataTable`, configured by props: sortable columns, row actions, clickable rows, toolbar, pagination, loading, errors.
 - **Loading**: grey skeletons in the shape of the content, with `HealingLoader` (Hospital's own animation, a nurse by a patient's bed). Never the bare word "Loading".
 - **Feedback**: a short toast after a save; errors stay inline next to the form.
-- **Motion**: pages, tabs and new table rows rise in; the theme change flows across the screen. Everything stays still when the user's system asks for reduced motion.
+- **Motion**: Framer Motion for component motion (page cascades, gliding highlights, toasts, dialogs, hover lifts) and GSAP for timelines (the liquid theme change, intros, count-ups, the loader's story), with shared timing in `shared/lib/motion.ts` ([decision 0013](decisions/0013-motion-and-gsap-for-animation.md)). Everything stays still when the user's system asks for reduced motion.
+- **Public website**: `/` is open to everyone and reads only `GET /api/v1/public/hospital` (name, contact details, address, active departments; never patient, staff or billing data). `proxy.ts` treats `/` and `/login` as public and sends everything else to login.
 - **Styling**: Tailwind with the tokens; Sass only as a `.module.scss` for complex animation ([decision 0012](decisions/0012-scss-modules-for-animated-components.md)).

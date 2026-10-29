@@ -22,6 +22,8 @@ Docs: `README.md` (setup, build status), `docs/architecture.md` (how it works), 
 - Forms: React Hook Form + a Zod schema in `features/<module>/schemas`.
 - API response types live in `features/<module>/types.ts`, written to match `backend/openapi.yaml`.
 - UI: Tailwind CSS with the design tokens in `app/globals.css` (`bg-surface`, `text-ink-muted`, `border-border-strong`...). Reuse `shared/components` (catalogue in `shared/components/README.md`); no raw hex colors. shadcn/ui is not installed.
+- Motion: Framer Motion (`motion/react`) for component motion, GSAP (from `shared/lib/gsap.ts`) for timelines (decision 0013). Timing from `shared/lib/motion.ts`; routine motion under ~0.5 s; one library per element; every animation off under reduced motion.
+- Routes: `/` is the public website (`app/(public)`, only `GET /public/hospital`), staff home is `/dashboard`; `proxy.ts` lists the public paths.
 - SCSS only as a `.module.scss` next to a component with complex animation or illustration (decision 0012, e.g. `HealingLoader`); tokens as `var(--...)`, animations off under reduced motion.
 - Loading: `PageSkeleton`/`ContentSkeleton`/`SkeletonList` and DataTable placeholder rows, never the bare word "Loading". Short success feedback: `toast()` from `shared/lib/toast.ts`.
 - Talk to the API only through `shared/lib/api-client.ts` (`apiRequest`), from a feature's `api/` file. The browser calls this app's `/api/*`, which `next.config.ts` forwards to the backend, so auth cookies stay same-origin.

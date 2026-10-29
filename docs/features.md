@@ -207,10 +207,10 @@ Covers consumables, surgical items, linen, and equipment held outside the pharma
 
 | Feature | Priority | Main users |
 |---|---|---|
-| Item master and central store stock | v1 | Store keeper |
-| Indent from departments and issue from store | v1 | Store keeper, nurses |
-| Supplier list and purchase entry | v1 | Store keeper |
-| Reorder level alerts | v1 | Store keeper |
+| Item master and central store stock (consumables, surgical instruments, linen, equipment; stock by batch with expiry, issued first-expiry-first) | v1 (built) | Store keeper |
+| Indent from departments and issue from store (part issues, cancel) | v1 (built) | Store keeper, nurses |
+| Supplier list and purchase entry (goods received notes) | v1 (built) | Store keeper |
+| Reorder level alerts (low-stock filter and staff home card) | v1 (built) | Store keeper |
 | Purchase orders with approval workflow | Later | Purchase, admin |
 | Sub-stores per department | Later | Store keeper |
 | Equipment / asset register and maintenance schedule | Later | Biomedical |

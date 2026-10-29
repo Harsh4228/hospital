@@ -8,7 +8,7 @@ It is built in phases. Each phase ends with something staff can use. See [Build 
 
 | Part | Technology |
 | --- | --- |
-| Web app (`frontend/`) | Next.js 16 (App Router), React 19, Tailwind CSS 4 (Sass only for animated components), TanStack Query, React Hook Form + Zod |
+| Web app (`frontend/`) | Next.js 16 (App Router), React 19, Tailwind CSS 4 (Sass only for animated components), Framer Motion and GSAP, TanStack Query, React Hook Form + Zod |
 | API (`backend/`) | Express 5 on Node 24 (TypeScript runs natively, no build step), Zod validation |
 | Database | PostgreSQL, through Prisma 7 with versioned migrations |
 | Auth | JWT access token + rotating refresh token, in httpOnly cookies for the web app |
@@ -40,6 +40,36 @@ hospital/
 │   └── design-system/      Copy of the Hospital design system
 └── CLAUDE.md           Rules for Claude Code when working in this repo
 ```
+
+## For developers
+
+**Read in this order:** this README (run it), [docs/architecture.md](docs/architecture.md) (how it fits together), [CLAUDE.md](CLAUDE.md) (the binding rules, short), then the README of the app you are changing: [backend/README.md](backend/README.md) or [frontend/README.md](frontend/README.md). [docs/decisions/](docs/decisions/) explains why things are the way they are; [docs/features.md](docs/features.md) says what is in scope.
+
+**How a change is made** (contract first, because the apps share no code):
+
+1. Check the scope in `docs/features.md` (v1 or Later).
+2. Describe the endpoint in `backend/openapi.yaml`.
+3. Build it in the backend module: schema, route, controller, service, repository, test ([worked example](backend/README.md#worked-example-one-endpoint-every-layer)).
+4. `npm run gen:api` in `frontend/`, then the feature's types, API call, hook and screen ([worked example](frontend/README.md#worked-example-a-list-page-with-a-form)).
+5. Update the docs the change affects, and add a decision record for anything hard to reverse.
+6. Run the checks below in both apps.
+
+**The quality bar**, in short (details in CLAUDE.md):
+
+- Every route states who may call it; the API enforces permissions, the UI only hides what a role cannot use.
+- Patient data is never logged, every read and change of a patient record is audited, and clinical records are never deleted.
+- Money is integer paise; times are stored in UTC and shown in the hospital's time zone.
+- Edits use optimistic locking (`version`); creates are idempotent (`Idempotency-Key`).
+- The UI uses the design tokens and shared components, works in the night-shift theme, and stays still under reduced motion.
+
+**Checks before you finish:**
+
+```bash
+cd backend  && npm run typecheck && npm test
+cd frontend && npm run lint && npx tsc --noEmit && npx next build
+```
+
+**Commits:** one topic per commit, a plain-English subject that says what changed ("Sort lists on the API with ?sort=field"), and a body that says why. Docs-only commits do not run CI.
 
 ## Getting started
 
@@ -84,7 +114,7 @@ npm ci
 npm run dev                # http://localhost:3100
 ```
 
-Open http://localhost:3100 and log in with the seeded Admin. You will be asked to change the password first. Then fill in **Hospital profile**, **Departments**, **Services and prices** and **Taxes** under *Hospital setup* in the sidebar, and **Staff** and **Users** under *Staff and access*.
+Open http://localhost:3100: that is the hospital's public website. Choose **Staff login** and log in with the seeded Admin; staff land on their dashboard at `/dashboard`. You will be asked to change the password first. Fill in **Hospital profile** first (the public website shows its name, phone and address), **Departments**, **Services and prices** and **Taxes** under *Hospital setup* in the sidebar, and **Staff** and **Users** under *Staff and access*.
 
 `npm ci` installs exactly the versions in `package-lock.json`. Use it rather than `npm install`, which can rewrite the lockfile under some personal npm settings (for example `legacy-peer-deps=true`).
 
@@ -147,6 +177,8 @@ The order comes from [docs/features.md](docs/features.md#build-order).
 | 2. Patients and staff | Registration and search, medical history, vitals, documents, patient card, staff profiles, fees, doctor schedules and leave | Done |
 | + User management | Logins created from staff profiles, user pages, sessions and "log out everywhere", unlock, generated temporary passwords, My account | Done |
 | + Hardening | Several roles per user, no privilege escalation, last-Admin lock, temporary passwords expire, server-side idle logout, restricted database login and append-only audit log, optimistic locking, idempotent creates, financial-year numbering, patient model gaps, ABDM registry IDs, contract tests, Docker and CI | Done |
+| + Public website | Front page at `/` (hospital details, emergency number, departments, directions, staff login) from a public API endpoint; animated with Framer Motion and GSAP; a "page not found" screen | Done |
+| + Store (inventory) | Items incl. surgical instruments, stock by batch with expiry, suppliers, goods received, department indents issued first-expiry-first, low-stock alerts, a full stock ledger | Done |
 | + Staff app UI | Home page hub with live counts, glass top bar and regrouped sidebar, HealingLoader and skeleton loading, toasts after saves, one DataTable for every list with server-side sorting, flowing night-shift theme change | Done |
 | 3. OPD flow | Appointments and queue, consultation, e-prescription, OPD billing | Next |
 | 4. Lab and pharmacy | Test orders and reports, medicine stock and dispensing | |

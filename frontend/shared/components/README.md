@@ -4,13 +4,58 @@ Building blocks used by more than one feature. Each file holds one component (or
 
 Feature-specific components live in `features/<module>/components/` instead, and are used through that feature's `index.ts`.
 
+## Quick usage
+
+```tsx
+import { Button, buttonClass } from "@/shared/components/button";
+<Button onClick={save}>Add department</Button>                        // primary (one per view)
+<Button variant="secondary">Cancel</Button>                            // also "ghost", "danger"; size="sm" in tables
+<Link href="/patients/new" className={buttonClass("primary")}>Register patient</Link>
+
+import { Field, Input, Select, Checkbox } from "@/shared/components/field";
+<Field label="Name" htmlFor="dept-name" required error={errors.name?.message} hint="As staff say it">
+  <Input id="dept-name" invalid={!!errors.name} {...register("name")} />
+</Field>
+
+import { Dialog } from "@/shared/components/dialog";
+<Dialog open={open} onClose={close} title="Add department" footer={<Button type="submit" form="dept-form">Add department</Button>}>
+  <form id="dept-form" onSubmit={onSubmit}>...</form>
+</Dialog>
+
+import { StatusPill } from "@/shared/components/status-pill";
+<StatusPill tone="success">Active</StatusPill>                         // info | primary | warning | success | critical | neutral
+
+import { Alert } from "@/shared/components/alert";
+<Alert tone="critical" title="Not saved">{message}</Alert>             // a title, then what to do next
+
+import { Card } from "@/shared/components/card";
+import { DetailList, DetailRow } from "@/shared/components/detail-list";
+<Card title="Details" action={<Button variant="ghost" size="sm">Edit details</Button>}>
+  <DetailList><DetailRow label="Phone">98765 43210</DetailRow></DetailList>
+</Card>
+
+import { PageHeader } from "@/shared/components/page-header";
+<PageHeader title="Departments" description="Clinical and support departments" actions={<Button>Add department</Button>} />
+
+import { PageSkeleton } from "@/shared/components/skeleton";
+import { useMinimumLoading } from "@/shared/hooks/use-minimum-loading";
+const showLoading = useMinimumLoading(query.isPending);
+if (showLoading || query.isPending) return <PageSkeleton />;            // variant="patient" on patient screens
+
+import { toast } from "@/shared/lib/toast";
+toast("Vitals saved");                                                 // success; errors stay inline
+```
+
+`DataTable` has its own full example at the top of `data-table.tsx`.
+
 ## Page frame
 
 | Component | File | What it is |
 | --- | --- | --- |
 | `StaffShell` | `staff-shell.tsx` | The frame of every staff screen: glass top bar (logo with heartbeat loader, account menu), sidebar grouped Home / Patients / Staff and access / Hospital setup, main area that rises in on each page change. |
 | `PageHeader` | `page-header.tsx` | Page title, a short context line, and the page's actions on the right. |
-| `HomeHero` | `home-hero.tsx` | Home page welcome: greeting by time of day, today's date, role and hospital, main actions. |
+| `HomeHero` | `home-hero.tsx` | Staff home welcome: greeting by time of day (letters roll in with GSAP SplitText), today's date, role and hospital, main actions. |
+| `NotFoundView` | `not-found-view.tsx` | The "page not found" screen: a bouncing 404 whose zero beats, an ECG looking for a pulse, links home. |
 | `ModuleDirectory` | `module-directory.tsx` | Home page list of every module the user can open, grouped like the sidebar, with a one-line description each. |
 | `RequirePermission` | `require-permission.tsx` | Shows its children only with a permission; otherwise an explanation, or nothing with `fallback={null}`. |
 
@@ -20,10 +65,11 @@ Feature-specific components live in `features/<module>/components/` instead, and
 | --- | --- | --- |
 | `Card` | `card.tsx` | A titled section with an optional description and action. |
 | `DetailList`, `DetailRow` | `detail-list.tsx` | Label / value rows of one record. Empty values show a dash. |
-| `StatCard` | `stat-card.tsx` | One number with a label, icon and context line; with `href` the card is a link. At most four in a row. |
+| `StatCard` | `stat-card.tsx` | One number with a label, icon and context line; with `href` the card is a link that lifts on hover. At most four in a row. |
+| `CountUp` | `count-up.tsx` | A number that ticks up to its value with GSAP, formatted the Indian way; screen readers get the final number. |
 | `DataTable` | `data-table.tsx` | The one table for every list, set entirely through props: columns, sorting (`sortKey` on a column; `sort`/`onSortChange` for API sorting, `sortValue` to sort on screen), row `actions`, clickable rows (`rowHref`), `toolbar` (search, filters), `pagination`, `loading`, `busy`, `error`, `emptyMessage`. Usage example at the top of the file. |
 | `Pagination` | `pagination.tsx` | "1–25 of 340" with Previous / Next. |
-| `Tabs` | `tabs.tsx` | Accessible tabs (arrow keys); the panel rises in on change. |
+| `Tabs` | `tabs.tsx` | Accessible tabs (arrow keys); the underline glides to the chosen tab and the panel slides in from that side. |
 | `PatientBanner` | `patient-banner.tsx` | Sticky banner on every patient screen: name, sex, age, MRN, blood group, allergies (never blank). |
 | `StatusPill` | `status-pill.tsx` | The state of a record in a word, with the design system's tone (info, primary, warning, success, critical, neutral). |
 | `Alert` | `alert.tsx` | A message about the screen: a bold title and what to do next. |
@@ -42,10 +88,14 @@ Feature-specific components live in `features/<module>/components/` instead, and
 | Component | File | What it is |
 | --- | --- | --- |
 | `Toaster` (+ `toast()` in `shared/lib/toast.ts`) | `toaster.tsx` | Short success messages bottom-right ("Vitals saved"). Errors stay inline, never in a toast. |
-| `HealingLoader` | `healing-loader.tsx` + `healing-loader.module.scss` | Hospital's loading animation: a nurse writing notes by the bed, a patient breathing, IV drip, heart monitor, rising hearts. Sizes `sm`, `md`, `lg` (with rotating messages). |
+| `HealingLoader` | `healing-loader.tsx` + `healing-loader.module.scss` | Hospital's loading animation: a nurse writing notes by the bed, a patient breathing, IV drip, heart monitor, rising hearts, and every few seconds a pulse check (the patient sits up, the nurse walks over and takes the pulse, the monitor counts up, a heart bubble). Sizes `sm`, `md`, `lg` (with rotating messages). |
 | `Skeleton`, `SkeletonList`, `CardSkeleton`, `ContentSkeleton`, `PageSkeleton` | `skeleton.tsx` | Grey placeholders in the shape of what is loading. `ContentSkeleton` and `PageSkeleton` carry the HealingLoader. |
 
-## Hooks for lists
+## Hooks
+
+`useMinimumLoading` (`shared/hooks/use-minimum-loading.ts`) keeps a loader on screen for at least `LOADER_MIN_MS` (1.5 s) once it has appeared; `DataTable`, `StatCard` and `SessionsList` use it inside, screens with their own skeleton call it themselves.
+
+### Lists
 
 `useListState` (`shared/hooks/use-list-state.ts`) keeps a paginated list's page, search, filters and sort, and gives the query to send. Changing the search, a filter or the sort goes back to page 1. Every list page uses it with `DataTable`.
 
@@ -57,8 +107,12 @@ Feature-specific components live in `features/<module>/components/` instead, and
 | Sidebar links, their icons, home page descriptions | `shared/config/navigation.ts` |
 | The loader's drawing | `healing-loader.tsx` (the SVG) |
 | The loader's colours and timing | `healing-loader.module.scss` (variables at the top) |
-| Page / tab / row rise-in, logo heartbeat, water line, theme flow | keyframes in `app/globals.css` |
-| How the theme change runs | `shared/lib/theme.ts` |
+| The loader's pulse-check story | `usePulseCheckStory` in `healing-loader.tsx` (one GSAP timeline) |
+| How long a loader stays at least | `LOADER_MIN_MS` in `shared/hooks/use-minimum-loading.ts` |
+| Motion timing (easing, springs) | `shared/lib/motion.ts` |
+| Row rise-in, logo heartbeat and ECG, water line | keyframes in `app/globals.css` |
+| Page cascade, sidebar highlight | `staff-shell.tsx` (Framer Motion) |
+| The theme-change liquid | `shared/lib/theme-transition.ts` (GSAP) |
 | Toast duration and how many stack | `shared/lib/toast.ts` |
 
 ## Adding a component here
