@@ -28,6 +28,13 @@ export const PERMISSIONS = {
   'staff.read': { module: 'staff', description: 'View staff profiles, consultation fees and schedules' },
   'staff.manage': { module: 'staff', description: 'Add and edit staff profiles and consultation fees' },
   'staff.schedules.manage': { module: 'staff', description: 'Set doctor working hours, slots and leave' },
+
+  'inventory.read': { module: 'inventory', description: 'View store items, stock, suppliers, goods received and indents' },
+  'inventory.items.manage': { module: 'inventory', description: 'Add and edit store items and their reorder levels' },
+  'inventory.suppliers.manage': { module: 'inventory', description: 'Add and edit suppliers' },
+  'inventory.purchases.create': { module: 'inventory', description: 'Record goods received from suppliers into store stock' },
+  'inventory.indents.create': { module: 'inventory', description: 'Raise indents for a department, and cancel their own' },
+  'inventory.indents.issue': { module: 'inventory', description: 'Issue store stock against indents, and cancel any indent' },
 } as const satisfies Record<string, { module: string; description: string }>;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -57,7 +64,7 @@ export const DEFAULT_ROLES: ReadonlyArray<{
     key: 'nurse',
     name: 'Nurse',
     description: 'Vitals, nursing notes, medication charts.',
-    permissions: ['settings.read', 'patients.read', 'patients.history.update', 'patients.vitals.record', 'staff.read'],
+    permissions: ['settings.read', 'patients.read', 'patients.history.update', 'patients.vitals.record', 'staff.read', 'inventory.read', 'inventory.indents.create'],
   },
   {
     key: 'front_desk',
@@ -68,11 +75,24 @@ export const DEFAULT_ROLES: ReadonlyArray<{
   { key: 'billing', name: 'Billing', description: 'Bills, payments, deposits, refunds.', permissions: ['settings.read', 'patients.read', 'staff.read'] },
   { key: 'pharmacist', name: 'Pharmacist', description: 'Medicine stock, dispensing, counter sales.', permissions: ['settings.read', 'patients.read'] },
   { key: 'lab', name: 'Lab', description: 'Samples, results, reports.', permissions: ['settings.read', 'patients.read'] },
-  { key: 'store', name: 'Store', description: 'Central store stock, indents, purchases.', permissions: ['settings.read'] },
+  {
+    key: 'store',
+    name: 'Store',
+    description: 'Central store stock, indents, purchases.',
+    permissions: [
+      'settings.read',
+      'inventory.read',
+      'inventory.items.manage',
+      'inventory.suppliers.manage',
+      'inventory.purchases.create',
+      'inventory.indents.create',
+      'inventory.indents.issue',
+    ],
+  },
   {
     key: 'management',
     name: 'Management',
     description: 'Reports, dashboards and the audit log.',
-    permissions: ['settings.read', 'users.read', 'roles.read', 'audit.read', 'staff.read'],
+    permissions: ['settings.read', 'users.read', 'roles.read', 'audit.read', 'staff.read', 'inventory.read'],
   },
 ];

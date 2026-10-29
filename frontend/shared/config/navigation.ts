@@ -1,13 +1,17 @@
 import {
+  Boxes,
   Building2,
+  ClipboardList,
   Hash,
   Home,
   Layers,
+  PackageCheck,
   Percent,
   ReceiptText,
   ScrollText,
   ShieldCheck,
   Stethoscope,
+  Truck,
   UserPlus,
   Users,
   UsersRound,
@@ -43,6 +47,15 @@ export const NAVIGATION: NavGroup[] = [
     items: [
       { href: "/patients", label: "Patients", icon: UsersRound, description: "Find a patient, see history, vitals and documents", permission: "patients.read" },
       { href: "/patients/new", label: "Register patient", icon: UserPlus, description: "Give a new patient an MRN and card", permission: "patients.create" },
+    ],
+  },
+  {
+    label: "Store",
+    items: [
+      { href: "/inventory", label: "Stock", icon: Boxes, description: "Store items, stock levels and low-stock warnings", permission: "inventory.read" },
+      { href: "/inventory/indents", label: "Indents", icon: ClipboardList, description: "Department requests, and issuing from the store", permission: "inventory.read" },
+      { href: "/inventory/purchases", label: "Goods received", icon: PackageCheck, description: "Deliveries taken into stock", permission: "inventory.read" },
+      { href: "/inventory/suppliers", label: "Suppliers", icon: Truck, description: "Who the store buys from", permission: "inventory.read" },
     ],
   },
   {

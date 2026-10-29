@@ -2748,6 +2748,724 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/inventory/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Store items with their stock
+         * @description Permission: inventory.read. lowStock=true lists items at or below their reorder level.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "name" | "-name" | "code" | "-code" | "category" | "-category" | "quantityOnHand" | "-quantityOnHand";
+                    category?: components["schemas"]["InventoryCategory"];
+                    isActive?: "true" | "false";
+                    lowStock?: "true" | "false";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data?: components["schemas"]["InventoryItem"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add a store item
+         * @description Permission: inventory.items.manage. 409 CONFLICT if the code is already used.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InventoryItemInput"];
+                };
+            };
+            responses: {
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["InventoryItem"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/items/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One item with its batches in stock and its latest stock movements
+         * @description Permission: inventory.read
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["InventoryItemDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit an item, its reorder level, or (de)activate it
+         * @description Permission: inventory.items.manage
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InventoryItemInput"] & {
+                        isActive?: boolean;
+                    } & components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["InventoryItem"];
+                        };
+                    };
+                };
+                /** @description STALE_RECORD: someone saved this record after you loaded it (details.currentVersion). Reload and try again. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/inventory/suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suppliers
+         * @description Permission: inventory.read
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "name" | "-name";
+                    isActive?: "true" | "false";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data?: components["schemas"]["Supplier"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add a supplier
+         * @description Permission: inventory.suppliers.manage. 409 CONFLICT if the name is already used.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SupplierInput"];
+                };
+            };
+            responses: {
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["Supplier"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/suppliers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit or (de)activate a supplier
+         * @description Permission: inventory.suppliers.manage
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SupplierInput"] & {
+                        isActive?: boolean;
+                    } & components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["Supplier"];
+                        };
+                    };
+                };
+                /** @description STALE_RECORD: someone saved this record after you loaded it (details.currentVersion). Reload and try again. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/inventory/purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Goods received notes, newest first
+         * @description Permission: inventory.read
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "receivedAt" | "-receivedAt" | "purchaseNumber" | "-purchaseNumber";
+                    supplierId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data?: components["schemas"]["PurchaseSummary"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Receive goods from a supplier into store stock
+         * @description Permission: inventory.purchases.create. Each line becomes a batch; stock goes up and the movement is recorded. The number (GRN-...) comes from the ID formats.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PurchaseInput"];
+                };
+            };
+            responses: {
+                /** @description Received */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PurchaseDetail"];
+                        };
+                    };
+                };
+                /** @description INVALID_SUPPLIER, INVALID_ITEM, INACTIVE_ITEM or EXPIRED_BATCH */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/purchases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One goods received note with its lines
+         * @description Permission: inventory.read
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PurchaseDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/indents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Indents from departments, newest first
+         * @description Permission: inventory.read
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "requestedAt" | "-requestedAt" | "indentNumber" | "-indentNumber";
+                    status?: components["schemas"]["IndentStatus"];
+                    departmentId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data?: components["schemas"]["IndentSummary"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Raise an indent for a department
+         * @description Permission: inventory.indents.create. The number (IND-...) comes from the ID formats.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["IndentInput"];
+                };
+            };
+            responses: {
+                /** @description Raised */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["IndentDetail"];
+                        };
+                    };
+                };
+                /** @description INVALID_DEPARTMENT, INVALID_ITEM or INACTIVE_ITEM */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/indents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One indent with its lines and what is left to issue
+         * @description Permission: inventory.read
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["IndentDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/indents/{id}/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue store stock against an indent
+         * @description Permission: inventory.indents.issue. Never more than was asked for or than is in stock; taken from the batches that expire first. Partial issues leave the indent PARTLY_ISSUED.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["IssueIndentInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["IndentDetail"];
+                        };
+                    };
+                };
+                /** @description STALE_RECORD: someone saved this record after you loaded it (details.currentVersion). Reload and try again. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description INDENT_CLOSED, MORE_THAN_REQUESTED or INSUFFICIENT_STOCK */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/indents/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel what has not been issued on an indent
+         * @description Permission: inventory.indents.create. Only the person who raised it, or someone with inventory.indents.issue (403 otherwise).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["IndentDetail"];
+                        };
+                    };
+                };
+                /** @description STALE_RECORD: someone saved this record after you loaded it (details.currentVersion). Reload and try again. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description INDENT_CLOSED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3382,6 +4100,255 @@ export interface components {
              * @description When this login ends, whatever the activity
              */
             sessionExpiresAt?: string;
+        };
+        /** @enum {string} */
+        InventoryCategory: "CONSUMABLE" | "SURGICAL_INSTRUMENT" | "LINEN" | "EQUIPMENT" | "OTHER";
+        /** @enum {string} */
+        IndentStatus: "REQUESTED" | "PARTLY_ISSUED" | "ISSUED" | "CANCELLED";
+        InventoryItemInput: {
+            /** @example GAUZE-10 */
+            code: string;
+            /** @example Gauze swab 10 x 10 cm */
+            name: string;
+            category: components["schemas"]["InventoryCategory"];
+            /** @example pack */
+            unit: string;
+            /** @description At or below this the item is low stock; 0 means no alert */
+            reorderLevel?: number;
+        };
+        InventoryItem: {
+            /** Format: uuid */
+            id?: string;
+            code?: string;
+            name?: string;
+            category?: components["schemas"]["InventoryCategory"];
+            unit?: string;
+            reorderLevel?: number;
+            quantityOnHand?: number;
+            lowStock?: boolean;
+            isActive?: boolean;
+            version?: number;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        InventoryItemDetail: components["schemas"]["InventoryItem"] & {
+            /** @description Batches with stock left, in the order they are issued (earliest expiry first) */
+            batches?: {
+                /** Format: uuid */
+                id?: string;
+                batchNumber?: string | null;
+                /** Format: date */
+                expiryDate?: string | null;
+                quantity?: number;
+                /** Format: date-time */
+                receivedAt?: string;
+            }[];
+            /** @description The latest 30 stock changes, newest first */
+            movements?: {
+                /** Format: uuid */
+                id?: string;
+                /** @enum {string} */
+                type?: "RECEIPT" | "ISSUE";
+                /** @description Positive for receipts */
+                quantity?: number;
+                balanceAfter?: number;
+                /** Format: uuid */
+                referenceId?: string;
+                /** @example IND-26-27-00012 */
+                referenceNumber?: string;
+                department?: {
+                    /** Format: uuid */
+                    id?: string;
+                    name?: string | null;
+                } | null;
+                by?: {
+                    /** Format: uuid */
+                    id?: string;
+                    name?: string | null;
+                } | null;
+                /** Format: date-time */
+                at?: string;
+            }[];
+        };
+        SupplierInput: {
+            name: string;
+            contactPerson?: string | null;
+            phone?: string | null;
+            /** Format: email */
+            email?: string | null;
+            /** @example 27AAPFU0939F1ZV */
+            gstin?: string | null;
+            address?: string | null;
+        };
+        Supplier: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            contactPerson?: string | null;
+            phone?: string | null;
+            email?: string | null;
+            gstin?: string | null;
+            address?: string | null;
+            isActive?: boolean;
+            version?: number;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        PurchaseInput: {
+            /** Format: uuid */
+            supplierId: string;
+            supplierInvoiceNumber?: string | null;
+            /** Format: date */
+            invoiceDate?: string | null;
+            note?: string | null;
+            lines: {
+                /** Format: uuid */
+                itemId: string;
+                batchNumber?: string | null;
+                /** Format: date */
+                expiryDate?: string | null;
+                quantity: number;
+                /** @description Paise per unit */
+                unitCostMinor: number;
+            }[];
+        };
+        PurchaseSummary: {
+            /** Format: uuid */
+            id?: string;
+            /** @example GRN-26-27-00001 */
+            purchaseNumber?: string;
+            supplier?: {
+                /** Format: uuid */
+                id?: string;
+                name?: string;
+            };
+            supplierInvoiceNumber?: string | null;
+            /** Format: date */
+            invoiceDate?: string | null;
+            /** Format: date-time */
+            receivedAt?: string;
+            /** @description Paise */
+            totalMinor?: number;
+            note?: string | null;
+            lineCount?: number;
+        };
+        PurchaseDetail: {
+            /** Format: uuid */
+            id?: string;
+            purchaseNumber?: string;
+            supplier?: {
+                /** Format: uuid */
+                id?: string;
+                name?: string;
+            };
+            supplierInvoiceNumber?: string | null;
+            /** Format: date */
+            invoiceDate?: string | null;
+            /** Format: date-time */
+            receivedAt?: string;
+            totalMinor?: number;
+            note?: string | null;
+            receivedBy?: {
+                /** Format: uuid */
+                id?: string;
+                name?: string | null;
+            } | null;
+            lines?: {
+                /** Format: uuid */
+                id?: string;
+                item?: components["schemas"]["InventoryItemRef"];
+                batchNumber?: string | null;
+                /** Format: date */
+                expiryDate?: string | null;
+                quantity?: number;
+                unitCostMinor?: number;
+                lineTotalMinor?: number;
+            }[];
+        };
+        InventoryItemRef: {
+            /** Format: uuid */
+            id?: string;
+            code?: string;
+            name?: string;
+            unit?: string;
+            quantityOnHand?: number;
+        };
+        IndentInput: {
+            /** Format: uuid */
+            departmentId: string;
+            note?: string | null;
+            /** @description Each item once */
+            lines: {
+                /** Format: uuid */
+                itemId: string;
+                quantity: number;
+            }[];
+        };
+        IssueIndentInput: components["schemas"]["Versioned"] & {
+            lines: {
+                /** Format: uuid */
+                lineId: string;
+                /** @description What is handed over now; 0 skips the line */
+                quantity: number;
+            }[];
+        };
+        IndentSummary: {
+            /** Format: uuid */
+            id?: string;
+            /** @example IND-26-27-00012 */
+            indentNumber?: string;
+            department?: {
+                /** Format: uuid */
+                id?: string;
+                name?: string | null;
+            };
+            status?: components["schemas"]["IndentStatus"];
+            note?: string | null;
+            /** Format: date-time */
+            requestedAt?: string;
+            /** Format: uuid */
+            requestedBy?: string;
+            requestedByName?: string | null;
+            /** Format: date-time */
+            lastIssuedAt?: string | null;
+            /** Format: date-time */
+            cancelledAt?: string | null;
+            version?: number;
+            lineCount?: number;
+        };
+        IndentDetail: {
+            /** Format: uuid */
+            id?: string;
+            indentNumber?: string;
+            department?: {
+                /** Format: uuid */
+                id?: string;
+                name?: string | null;
+            };
+            status?: components["schemas"]["IndentStatus"];
+            note?: string | null;
+            /** Format: date-time */
+            requestedAt?: string;
+            /** Format: uuid */
+            requestedBy?: string;
+            requestedByName?: string | null;
+            /** Format: date-time */
+            lastIssuedAt?: string | null;
+            /** Format: date-time */
+            cancelledAt?: string | null;
+            version?: number;
+            lines?: {
+                /** Format: uuid */
+                id?: string;
+                item?: components["schemas"]["InventoryItemRef"];
+                quantityRequested?: number;
+                quantityIssued?: number;
+                quantityRemaining?: number;
+            }[];
         };
     };
     responses: {

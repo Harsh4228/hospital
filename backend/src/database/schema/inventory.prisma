@@ -1,0 +1,227 @@
+// inventory: the central store for everything outside the pharmacy (consumables, surgical
+// instruments, linen, equipment): items, stock by batch, suppliers, goods received, department
+// indents and a ledger of every stock change. Owned by the inventory module; only its
+// repository queries these tables.
+
+enum InventoryCategory {
+  CONSUMABLE
+  SURGICAL_INSTRUMENT
+  LINEN
+  EQUIPMENT
+  OTHER
+
+  @@map("inventory_category")
+}
+
+enum InventoryIndentStatus {
+  REQUESTED
+  PARTLY_ISSUED
+  ISSUED
+  CANCELLED
+
+  @@map("inventory_indent_status")
+}
+
+enum InventoryMovementType {
+  RECEIPT
+  ISSUE
+
+  @@map("inventory_movement_type")
+}
+
+model InventoryItem {
+  id             String            @id @default(uuid(7)) @db.Uuid
+  hospitalId     String            @map("hospital_id") @db.Uuid
+  branchId       String            @map("branch_id") @db.Uuid
+  code           String
+  name           String
+  category       InventoryCategory
+  // How it is counted: piece, box, pack, roll, pair ...
+  unit           String
+  // At or below this, the item shows as low stock. 0: no alert.
+  reorderLevel   Int               @default(0) @map("reorder_level")
+  // The sum of its batches, kept in step in the same transaction, so lists and alerts need
+  // no aggregation. Never below 0 (issues decrement it conditionally).
+  quantityOnHand Int               @default(0) @map("quantity_on_hand")
+  isActive       Boolean           @default(true) @map("is_active")
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  // Optimistic locking: every edit sends the version it loaded; see common/optimistic-lock.ts.
+  version        Int               @default(1)
+  createdBy      String?           @map("created_by") @db.Uuid
+  updatedBy      String?           @map("updated_by") @db.Uuid
+
+  batches       InventoryBatch[]
+  movements     InventoryMovement[]
+  purchaseLines InventoryPurchaseLine[]
+  indentLines   InventoryIndentLine[]
+
+  @@unique([branchId, code])
+  @@index([branchId, category])
+  @@map("inventory_item")
+}
+
+// Stock as received: one row per batch, used up first-expiry-first when issuing.
+model InventoryBatch {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  hospitalId  String    @map("hospital_id") @db.Uuid
+  branchId    String    @map("branch_id") @db.Uuid
+  itemId      String    @map("item_id") @db.Uuid
+  batchNumber String?   @map("batch_number")
+  expiryDate  DateTime? @map("expiry_date") @db.Date
+  // What is left of this batch.
+  quantity    Int
+  purchaseId  String?   @map("purchase_id") @db.Uuid
+  receivedAt  DateTime  @default(now()) @map("received_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy   String?   @map("created_by") @db.Uuid
+  updatedBy   String?   @map("updated_by") @db.Uuid
+
+  item      InventoryItem       @relation(fields: [itemId], references: [id])
+  movements InventoryMovement[]
+
+  @@index([itemId, expiryDate])
+  @@map("inventory_batch")
+}
+
+model InventorySupplier {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  hospitalId    String   @map("hospital_id") @db.Uuid
+  branchId      String   @map("branch_id") @db.Uuid
+  name          String
+  contactPerson String?  @map("contact_person")
+  phone         String?
+  email         String?
+  // GST identification number, 15 characters.
+  gstin         String?
+  address       String?
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version       Int      @default(1)
+  createdBy     String?  @map("created_by") @db.Uuid
+  updatedBy     String?  @map("updated_by") @db.Uuid
+
+  purchases InventoryPurchase[]
+
+  @@unique([hospitalId, name])
+  @@map("inventory_supplier")
+}
+
+// Goods received from a supplier (a goods received note). Financial: never deleted.
+model InventoryPurchase {
+  id                    String    @id @default(uuid(7)) @db.Uuid
+  hospitalId            String    @map("hospital_id") @db.Uuid
+  branchId              String    @map("branch_id") @db.Uuid
+  // GRN-26-27-00001, from settingsService.nextId('inventory_purchase').
+  purchaseNumber        String    @map("purchase_number")
+  supplierId            String    @map("supplier_id") @db.Uuid
+  supplierInvoiceNumber String?   @map("supplier_invoice_number")
+  invoiceDate           DateTime? @map("invoice_date") @db.Date
+  receivedAt            DateTime  @default(now()) @map("received_at") @db.Timestamptz(3)
+  // Paise: the sum of the lines at the cost they were bought at.
+  totalMinor            Int       @map("total_minor")
+  note                  String?
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy             String?   @map("created_by") @db.Uuid
+  updatedBy             String?   @map("updated_by") @db.Uuid
+
+  supplier InventorySupplier       @relation(fields: [supplierId], references: [id])
+  lines    InventoryPurchaseLine[]
+
+  @@unique([branchId, purchaseNumber])
+  @@index([branchId, receivedAt])
+  @@map("inventory_purchase")
+}
+
+model InventoryPurchaseLine {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  purchaseId     String    @map("purchase_id") @db.Uuid
+  itemId         String    @map("item_id") @db.Uuid
+  batchNumber    String?   @map("batch_number")
+  expiryDate     DateTime? @map("expiry_date") @db.Date
+  quantity       Int
+  // Paise per unit, as bought; later price changes never touch it.
+  unitCostMinor  Int       @map("unit_cost_minor")
+  lineTotalMinor Int       @map("line_total_minor")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  purchase InventoryPurchase @relation(fields: [purchaseId], references: [id])
+  item     InventoryItem     @relation(fields: [itemId], references: [id])
+
+  @@index([purchaseId])
+  @@map("inventory_purchase_line")
+}
+
+// A department asking the store for items, then the store issuing them.
+model InventoryIndent {
+  id           String                @id @default(uuid(7)) @db.Uuid
+  hospitalId   String                @map("hospital_id") @db.Uuid
+  branchId     String                @map("branch_id") @db.Uuid
+  // IND-26-27-00001, from settingsService.nextId('inventory_indent').
+  indentNumber String                @map("indent_number")
+  // settings_department (owned by settings)
+  departmentId String                @map("department_id") @db.Uuid
+  status       InventoryIndentStatus @default(REQUESTED)
+  note         String?
+  requestedAt  DateTime              @default(now()) @map("requested_at") @db.Timestamptz(3)
+  // auth_user (owned by auth)
+  requestedBy  String                @map("requested_by") @db.Uuid
+  lastIssuedAt DateTime?             @map("last_issued_at") @db.Timestamptz(3)
+  cancelledAt  DateTime?             @map("cancelled_at") @db.Timestamptz(3)
+  createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version      Int                   @default(1)
+  createdBy    String?               @map("created_by") @db.Uuid
+  updatedBy    String?               @map("updated_by") @db.Uuid
+
+  lines InventoryIndentLine[]
+
+  @@unique([branchId, indentNumber])
+  @@index([branchId, status])
+  @@map("inventory_indent")
+}
+
+model InventoryIndentLine {
+  id                String   @id @default(uuid(7)) @db.Uuid
+  indentId          String   @map("indent_id") @db.Uuid
+  itemId            String   @map("item_id") @db.Uuid
+  quantityRequested Int      @map("quantity_requested")
+  quantityIssued    Int      @default(0) @map("quantity_issued")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  indent InventoryIndent @relation(fields: [indentId], references: [id])
+  item   InventoryItem   @relation(fields: [itemId], references: [id])
+
+  @@unique([indentId, itemId])
+  @@map("inventory_indent_line")
+}
+
+// Every change to stock, append-only: what moved, from which batch, why, and the balance after.
+model InventoryMovement {
+  id              String                @id @default(uuid(7)) @db.Uuid
+  hospitalId      String                @map("hospital_id") @db.Uuid
+  branchId        String                @map("branch_id") @db.Uuid
+  itemId          String                @map("item_id") @db.Uuid
+  batchId         String?               @map("batch_id") @db.Uuid
+  type            InventoryMovementType
+  // Positive for receipts, negative for issues.
+  quantity        Int
+  balanceAfter    Int                   @map("balance_after")
+  // The purchase or indent it came from, and its human-readable number.
+  referenceId     String                @map("reference_id") @db.Uuid
+  referenceNumber String                @map("reference_number")
+  // settings_department, for issues.
+  departmentId    String?               @map("department_id") @db.Uuid
+  createdAt       DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy       String?               @map("created_by") @db.Uuid
+
+  item  InventoryItem   @relation(fields: [itemId], references: [id])
+  batch InventoryBatch? @relation(fields: [batchId], references: [id])
+
+  @@index([itemId, createdAt])
+  @@map("inventory_movement")
+}

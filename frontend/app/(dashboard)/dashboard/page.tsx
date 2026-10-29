@@ -2,8 +2,8 @@ import { UserPlus, UsersRound } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { UserCountStat } from "@/features/auth";
+import { LowStockStat } from "@/features/inventory";
 import { PatientCountStat, RecentPatientsCard } from "@/features/patients";
-import { DepartmentCountStat } from "@/features/settings";
 import { StaffCountStat } from "@/features/staff";
 import { Alert } from "@/shared/components/alert";
 import { buttonClass } from "@/shared/components/button";
@@ -39,7 +39,7 @@ export default function HomePage() {
       <section aria-label="At a glance" className="grid gap-4 empty:hidden sm:grid-cols-2 xl:grid-cols-4">
         <PatientCountStat />
         <StaffCountStat />
-        <DepartmentCountStat />
+        <LowStockStat />
         <UserCountStat />
       </section>
 

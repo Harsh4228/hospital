@@ -28,6 +28,7 @@ tags:
   - name: Audit
   - name: Patients
   - name: Staff
+  - name: Inventory
 
 paths:
   /auth/login:
@@ -1511,6 +1512,372 @@ paths:
       parameters:
         - $ref: "#/components/parameters/idempotencyKey"
 
+  /inventory/items:
+    get:
+      tags: [ Inventory ]
+      summary: Store items with their stock
+      description: 'Permission: inventory.read. lowStock=true lists items at or below their reorder level.'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+        - { name: sort, in: query, description: "Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order.", schema: { type: string, enum: [ name, -name, code, -code, category, -category, quantityOnHand, -quantityOnHand ] } }
+        - { name: category, in: query, schema: { $ref: '#/components/schemas/InventoryCategory' } }
+        - { name: isActive, in: query, schema: { type: string, enum: [ 'true', 'false' ] } }
+        - { name: lowStock, in: query, schema: { type: string, enum: [ 'true', 'false' ] } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/InventoryItem' } }
+    post:
+      tags: [ Inventory ]
+      summary: Add a store item
+      description: 'Permission: inventory.items.manage. 409 CONFLICT if the code is already used.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InventoryItemInput' }
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/InventoryItem' }
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+
+  /inventory/items/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [ Inventory ]
+      summary: One item with its batches in stock and its latest stock movements
+      description: 'Permission: inventory.read'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/InventoryItemDetail' }
+    patch:
+      tags: [ Inventory ]
+      summary: Edit an item, its reorder level, or (de)activate it
+      description: 'Permission: inventory.items.manage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/InventoryItemInput'
+                - type: object
+                  properties:
+                    isActive: { type: boolean }
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/InventoryItem' }
+        '409':
+          description: 'STALE_RECORD: someone saved this record after you loaded it (details.currentVersion). Reload and try again.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /inventory/suppliers:
+    get:
+      tags: [ Inventory ]
+      summary: Suppliers
+      description: 'Permission: inventory.read'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+        - { name: sort, in: query, description: "Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order.", schema: { type: string, enum: [ name, -name ] } }
+        - { name: isActive, in: query, schema: { type: string, enum: [ 'true', 'false' ] } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/Supplier' } }
+    post:
+      tags: [ Inventory ]
+      summary: Add a supplier
+      description: 'Permission: inventory.suppliers.manage. 409 CONFLICT if the name is already used.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SupplierInput' }
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Supplier' }
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+
+  /inventory/suppliers/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    patch:
+      tags: [ Inventory ]
+      summary: Edit or (de)activate a supplier
+      description: 'Permission: inventory.suppliers.manage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/SupplierInput'
+                - type: object
+                  properties:
+                    isActive: { type: boolean }
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Supplier' }
+        '409':
+          description: 'STALE_RECORD: someone saved this record after you loaded it (details.currentVersion). Reload and try again.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /inventory/purchases:
+    get:
+      tags: [ Inventory ]
+      summary: Goods received notes, newest first
+      description: 'Permission: inventory.read'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+        - { name: sort, in: query, description: "Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order.", schema: { type: string, enum: [ receivedAt, -receivedAt, purchaseNumber, -purchaseNumber ] } }
+        - { name: supplierId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/PurchaseSummary' } }
+    post:
+      tags: [ Inventory ]
+      summary: Receive goods from a supplier into store stock
+      description: 'Permission: inventory.purchases.create. Each line becomes a batch; stock goes up and the movement is recorded. The number (GRN-...) comes from the ID formats.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PurchaseInput' }
+      responses:
+        '201':
+          description: Received
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/PurchaseDetail' }
+        '422':
+          description: 'INVALID_SUPPLIER, INVALID_ITEM, INACTIVE_ITEM or EXPIRED_BATCH'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+
+  /inventory/purchases/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [ Inventory ]
+      summary: One goods received note with its lines
+      description: 'Permission: inventory.read'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/PurchaseDetail' }
+
+  /inventory/indents:
+    get:
+      tags: [ Inventory ]
+      summary: Indents from departments, newest first
+      description: 'Permission: inventory.read'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+        - { name: sort, in: query, description: "Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order.", schema: { type: string, enum: [ requestedAt, -requestedAt, indentNumber, -indentNumber ] } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/IndentStatus' } }
+        - { name: departmentId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/IndentSummary' } }
+    post:
+      tags: [ Inventory ]
+      summary: Raise an indent for a department
+      description: 'Permission: inventory.indents.create. The number (IND-...) comes from the ID formats.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IndentInput' }
+      responses:
+        '201':
+          description: Raised
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/IndentDetail' }
+        '422':
+          description: 'INVALID_DEPARTMENT, INVALID_ITEM or INACTIVE_ITEM'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+
+  /inventory/indents/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [ Inventory ]
+      summary: One indent with its lines and what is left to issue
+      description: 'Permission: inventory.read'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/IndentDetail' }
+
+  /inventory/indents/{id}/issue:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Inventory ]
+      summary: Issue store stock against an indent
+      description: 'Permission: inventory.indents.issue. Never more than was asked for or than is in stock; taken from the batches that expire first. Partial issues leave the indent PARTLY_ISSUED.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IssueIndentInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/IndentDetail' }
+        '409':
+          description: 'STALE_RECORD: someone saved this record after you loaded it (details.currentVersion). Reload and try again.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: 'INDENT_CLOSED, MORE_THAN_REQUESTED or INSUFFICIENT_STOCK'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+
+  /inventory/indents/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Inventory ]
+      summary: Cancel what has not been issued on an indent
+      description: 'Permission: inventory.indents.create. Only the person who raised it, or someone with inventory.indents.issue (403 otherwise).'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Versioned' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/IndentDetail' }
+        '409':
+          description: 'STALE_RECORD: someone saved this record after you loaded it (details.currentVersion). Reload and try again.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: 'INDENT_CLOSED'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+
 components:
   securitySchemes:
     cookieAuth: { type: apiKey, in: cookie, name: hs_access }
@@ -2388,3 +2755,223 @@ components:
           type: string
           format: date-time
           description: When this login ends, whatever the activity
+
+    InventoryCategory: { type: string, enum: [ CONSUMABLE, SURGICAL_INSTRUMENT, LINEN, EQUIPMENT, OTHER ] }
+    IndentStatus: { type: string, enum: [ REQUESTED, PARTLY_ISSUED, ISSUED, CANCELLED ] }
+
+    InventoryItemInput:
+      type: object
+      required: [ code, name, category, unit ]
+      properties:
+        code: { type: string, maxLength: 20, example: GAUZE-10 }
+        name: { type: string, maxLength: 120, example: 'Gauze swab 10 x 10 cm' }
+        category: { $ref: '#/components/schemas/InventoryCategory' }
+        unit: { type: string, maxLength: 30, example: pack }
+        reorderLevel: { type: integer, minimum: 0, description: 'At or below this the item is low stock; 0 means no alert' }
+    InventoryItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        category: { $ref: '#/components/schemas/InventoryCategory' }
+        unit: { type: string }
+        reorderLevel: { type: integer }
+        quantityOnHand: { type: integer }
+        lowStock: { type: boolean }
+        isActive: { type: boolean }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    InventoryItemDetail:
+      allOf:
+        - $ref: '#/components/schemas/InventoryItem'
+        - type: object
+          properties:
+            batches:
+              type: array
+              description: Batches with stock left, in the order they are issued (earliest expiry first)
+              items:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  batchNumber: { type: string, nullable: true }
+                  expiryDate: { type: string, format: date, nullable: true }
+                  quantity: { type: integer }
+                  receivedAt: { type: string, format: date-time }
+            movements:
+              type: array
+              description: The latest 30 stock changes, newest first
+              items:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  type: { type: string, enum: [ RECEIPT, ISSUE ] }
+                  quantity: { type: integer, description: Positive for receipts, negative for issues }
+                  balanceAfter: { type: integer }
+                  referenceId: { type: string, format: uuid }
+                  referenceNumber: { type: string, example: IND-26-27-00012 }
+                  department: { type: object, properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } }, nullable: true }
+                  by: { type: object, properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } }, nullable: true }
+                  at: { type: string, format: date-time }
+
+    SupplierInput:
+      type: object
+      required: [ name ]
+      properties:
+        name: { type: string, maxLength: 120 }
+        contactPerson: { type: string, nullable: true }
+        phone: { type: string, nullable: true }
+        email: { type: string, format: email, nullable: true }
+        gstin: { type: string, nullable: true, example: 27AAPFU0939F1ZV }
+        address: { type: string, nullable: true }
+    Supplier:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        contactPerson: { type: string, nullable: true }
+        phone: { type: string, nullable: true }
+        email: { type: string, nullable: true }
+        gstin: { type: string, nullable: true }
+        address: { type: string, nullable: true }
+        isActive: { type: boolean }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    PurchaseInput:
+      type: object
+      required: [ supplierId, lines ]
+      properties:
+        supplierId: { type: string, format: uuid }
+        supplierInvoiceNumber: { type: string, nullable: true }
+        invoiceDate: { type: string, format: date, nullable: true }
+        note: { type: string, nullable: true }
+        lines:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [ itemId, quantity, unitCostMinor ]
+            properties:
+              itemId: { type: string, format: uuid }
+              batchNumber: { type: string, nullable: true }
+              expiryDate: { type: string, format: date, nullable: true }
+              quantity: { type: integer, minimum: 1 }
+              unitCostMinor: { type: integer, minimum: 0, description: Paise per unit }
+    PurchaseSummary:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        purchaseNumber: { type: string, example: GRN-26-27-00001 }
+        supplier: { type: object, properties: { id: { type: string, format: uuid }, name: { type: string } } }
+        supplierInvoiceNumber: { type: string, nullable: true }
+        invoiceDate: { type: string, format: date, nullable: true }
+        receivedAt: { type: string, format: date-time }
+        totalMinor: { type: integer, description: Paise }
+        note: { type: string, nullable: true }
+        lineCount: { type: integer }
+    PurchaseDetail:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        purchaseNumber: { type: string }
+        supplier: { type: object, properties: { id: { type: string, format: uuid }, name: { type: string } } }
+        supplierInvoiceNumber: { type: string, nullable: true }
+        invoiceDate: { type: string, format: date, nullable: true }
+        receivedAt: { type: string, format: date-time }
+        totalMinor: { type: integer }
+        note: { type: string, nullable: true }
+        receivedBy: { type: object, properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } }, nullable: true }
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              item: { $ref: '#/components/schemas/InventoryItemRef' }
+              batchNumber: { type: string, nullable: true }
+              expiryDate: { type: string, format: date, nullable: true }
+              quantity: { type: integer }
+              unitCostMinor: { type: integer }
+              lineTotalMinor: { type: integer }
+    InventoryItemRef:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        unit: { type: string }
+        quantityOnHand: { type: integer }
+
+    IndentInput:
+      type: object
+      required: [ departmentId, lines ]
+      properties:
+        departmentId: { type: string, format: uuid }
+        note: { type: string, nullable: true }
+        lines:
+          type: array
+          minItems: 1
+          description: Each item once
+          items:
+            type: object
+            required: [ itemId, quantity ]
+            properties:
+              itemId: { type: string, format: uuid }
+              quantity: { type: integer, minimum: 1 }
+    IssueIndentInput:
+      allOf:
+        - $ref: '#/components/schemas/Versioned'
+        - type: object
+          required: [ lines ]
+          properties:
+            lines:
+              type: array
+              minItems: 1
+              items:
+                type: object
+                required: [ lineId, quantity ]
+                properties:
+                  lineId: { type: string, format: uuid }
+                  quantity: { type: integer, minimum: 0, description: 'What is handed over now; 0 skips the line' }
+    IndentSummary:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        indentNumber: { type: string, example: IND-26-27-00012 }
+        department: { type: object, properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } } }
+        status: { $ref: '#/components/schemas/IndentStatus' }
+        note: { type: string, nullable: true }
+        requestedAt: { type: string, format: date-time }
+        requestedBy: { type: string, format: uuid }
+        requestedByName: { type: string, nullable: true }
+        lastIssuedAt: { type: string, format: date-time, nullable: true }
+        cancelledAt: { type: string, format: date-time, nullable: true }
+        version: { type: integer }
+        lineCount: { type: integer }
+    IndentDetail:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        indentNumber: { type: string }
+        department: { type: object, properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } } }
+        status: { $ref: '#/components/schemas/IndentStatus' }
+        note: { type: string, nullable: true }
+        requestedAt: { type: string, format: date-time }
+        requestedBy: { type: string, format: uuid }
+        requestedByName: { type: string, nullable: true }
+        lastIssuedAt: { type: string, format: date-time, nullable: true }
+        cancelledAt: { type: string, format: date-time, nullable: true }
+        version: { type: integer }
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              item: { $ref: '#/components/schemas/InventoryItemRef' }
+              quantityRequested: { type: integer }
+              quantityIssued: { type: integer }
+              quantityRemaining: { type: integer }
