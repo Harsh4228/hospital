@@ -56,6 +56,22 @@ export const staffRepository = {
     });
   },
 
+  // Doctors with their sessions on one weekday and any leave covering the date (appointments).
+  async doctorsOn(hospitalId: string, date: Date, dayOfWeek: number, filter: { id?: string; departmentId?: string }, db: Db = prisma) {
+    return db.staffMember.findMany({
+      where: { hospitalId, staffType: 'DOCTOR', isActive: true, id: filter.id, departmentId: filter.departmentId },
+      include: {
+        schedules: { where: { dayOfWeek }, orderBy: { startMinute: 'asc' } },
+        leaves: { where: { deletedAt: null, startDate: { lte: date }, endDate: { gte: date } }, take: 1 },
+      },
+      orderBy: { fullName: 'asc' },
+    });
+  },
+
+  async findNames(hospitalId: string, ids: string[]) {
+    return prisma.staffMember.findMany({ where: { hospitalId, id: { in: ids } }, select: { id: true, fullName: true, departmentId: true } });
+  },
+
   async findByUserId(hospitalId: string, userId: string, db: Db = prisma) {
     return db.staffMember.findFirst({ where: { hospitalId, userId } });
   },

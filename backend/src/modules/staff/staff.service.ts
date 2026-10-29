@@ -70,6 +70,31 @@ async function assertLinkableUser(ctx: AuthedContext, userId: string | null | un
 }
 
 export const staffService = {
+  // ---- For other modules (appointments, OPD ...) ----
+
+  // Active doctors' working sessions on a date (from the weekly schedule) and whether they are on
+  // leave that day. Times are minutes after midnight, hospital local time.
+  async doctorsOn(ctx: AuthedContext, date: string, filter: { doctorId?: string; departmentId?: string } = {}, db: Db = prisma) {
+    const day = toDate(date);
+    const rows = await repo.doctorsOn(ctx.user.hospitalId, day, day.getUTCDay(), { id: filter.doctorId, departmentId: filter.departmentId }, db);
+    const departments = await settingsService.departmentNames(ctx, rows.flatMap((r) => (r.departmentId ? [r.departmentId] : [])));
+    return rows.map((r) => ({
+      id: r.id,
+      fullName: r.fullName,
+      specialty: r.specialty,
+      department: r.departmentId ? { id: r.departmentId, name: departments.get(r.departmentId) ?? null } : null,
+      onLeave: r.leaves.length > 0,
+      sessions: r.schedules.map((s) => ({ startMinute: s.startMinute, endMinute: s.endMinute, slotMinutes: s.slotMinutes, room: s.room })),
+    }));
+  },
+
+  // id -> name, for lists that show who a record is with.
+  async names(ctx: AuthedContext, ids: string[]) {
+    const unique = [...new Set(ids)];
+    const rows = unique.length > 0 ? await repo.findNames(ctx.user.hospitalId, unique) : [];
+    return new Map(rows.map((r) => [r.id, r.fullName]));
+  },
+
   async list(ctx: AuthedContext, query: ListStaffQuery) {
     const { rows, total } = await repo.list(ctx.user.hospitalId, query);
     const departments = await settingsService.departmentNames(ctx, rows.flatMap((r) => (r.departmentId ? [r.departmentId] : [])));

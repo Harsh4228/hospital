@@ -30,6 +30,7 @@ tags:
   - name: Staff
   - name: Inventory
   - name: Billing
+  - name: Appointments
 
 paths:
   /auth/login:
@@ -2343,6 +2344,178 @@ paths:
                 properties:
                   data: { $ref: '#/components/schemas/Collections' }
 
+  /appointments/doctors:
+    get:
+      tags: [ Appointments ]
+      summary: Doctors working on a day, with their sessions and how full they are
+      description: 'Permission: appointments.read. Sessions come from each doctor''s weekly schedule (Staff); doctors on leave show onLeave.'
+      parameters:
+        - { name: date, in: query, required: true, description: Day in the hospital's time zone, schema: { type: string, format: date } }
+        - { name: departmentId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/DoctorDay' } }
+
+  /appointments/slots:
+    get:
+      tags: [ Appointments ]
+      summary: A doctor's slots on a day, free or taken
+      description: 'Permission: appointments.read. Slots in the past (hospital time) are not available.'
+      parameters:
+        - { name: doctorId, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: date, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/DoctorSlots' }
+
+  /appointments:
+    get:
+      tags: [ Appointments ]
+      summary: Appointments and walk-ins, in queue order
+      description: 'Permission: appointments.read. Filtering by patientId is audited as a read of that patient''s record. Sorted by date, then token, unless sort is given.'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - { name: sort, in: query, description: "startAt or tokenNumber, with a leading - for latest first.", schema: { type: string, enum: [ startAt, -startAt, tokenNumber, -tokenNumber ] } }
+        - { name: date, in: query, schema: { type: string, format: date } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: doctorId, in: query, schema: { type: string, format: uuid } }
+        - { name: patientId, in: query, schema: { type: string, format: uuid } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/AppointmentStatus' } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/Appointment' } }
+    post:
+      tags: [ Appointments ]
+      summary: Book an appointment, or add a walk-in to today's queue
+      description: |
+        Permission: appointments.book.
+        - SCHEDULED needs a time that is one of the doctor's free slots that day (422 SLOT_TAKEN, NOT_A_SLOT, SLOT_IN_PAST, DOCTOR_ON_LEAVE).
+        - WALK_IN is for today only, has no time, and joins the queue checked in.
+        Each gets the next token number for that doctor and day. 422 ALREADY_BOOKED if the patient already has an open appointment with the doctor that day.
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AppointmentInput' }
+      responses:
+        '201':
+          description: Booked
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Appointment' }
+
+  /appointments/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [ Appointments ]
+      summary: One appointment
+      description: 'Permission: appointments.read. Audited as a read of the patient''s record.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Appointment' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /appointments/{id}/status:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Appointments ]
+      summary: Move an appointment along the queue
+      description: |
+        BOOKED -> CHECKED_IN (arrived), NO_SHOW (after its time), CANCELLED;
+        CHECKED_IN -> IN_CONSULTATION, CANCELLED; IN_CONSULTATION -> COMPLETED.
+        Starting and completing a consultation need appointments.consult; the rest appointments.book.
+        A cancel needs a reason. 422 INVALID_STATUS_CHANGE, TOO_EARLY_FOR_NO_SHOW.
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [ status ]
+                  properties:
+                    status: { type: string, enum: [ CHECKED_IN, IN_CONSULTATION, COMPLETED, NO_SHOW, CANCELLED ] }
+                    reason: { type: string, nullable: true, maxLength: 300 }
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: Changed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Appointment' }
+
+  /appointments/{id}/reschedule:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Appointments ]
+      summary: Move a booked appointment to another slot (or doctor)
+      description: 'Permission: appointments.book. Only BOOKED appointments (422 INVALID_STATUS_CHANGE). The same slot rules as booking apply; a new day gives a new token.'
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [ date, time ]
+                  properties:
+                    doctorId: { type: string, format: uuid, description: Another doctor; the same one if left out }
+                    date: { type: string, format: date }
+                    time: { type: string, pattern: '^\d{2}:\d{2}$' }
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: Moved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Appointment' }
+
 components:
   securitySchemes:
     cookieAuth: { type: apiKey, in: cookie, name: hs_access }
@@ -3741,3 +3914,89 @@ components:
         receivedMinor: { type: integer, description: 'Money in, all modes except ADVANCE' }
         refundedMinor: { type: integer, description: 'Money out, all modes except ADVANCE' }
         netMinor: { type: integer }
+
+    AppointmentStatus:
+      type: string
+      description: 'BOOKED (not here yet), CHECKED_IN (waiting), IN_CONSULTATION, COMPLETED, NO_SHOW, CANCELLED'
+      enum: [ BOOKED, CHECKED_IN, IN_CONSULTATION, COMPLETED, NO_SHOW, CANCELLED ]
+
+    AppointmentKind:
+      type: string
+      enum: [ SCHEDULED, WALK_IN ]
+
+
+    DoctorDay:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        fullName: { type: string }
+        specialty: { type: string, nullable: true }
+        department: { type: object, nullable: true, properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } } }
+        onLeave: { type: boolean }
+        sessions:
+          type: array
+          items:
+            type: object
+            properties:
+              start: { type: string, description: 'HH:MM, hospital time' }
+              end: { type: string }
+              slotMinutes: { type: integer }
+              room: { type: string, nullable: true }
+        slots: { type: integer, description: Slots in the day's sessions }
+        booked: { type: integer, description: 'Open scheduled appointments (not cancelled or no-show)' }
+        walkIns: { type: integer }
+
+    DoctorSlots:
+      type: object
+      properties:
+        doctor: { $ref: '#/components/schemas/DoctorDay' }
+        date: { type: string, format: date }
+        slots:
+          type: array
+          items:
+            type: object
+            properties:
+              time: { type: string, description: 'HH:MM, hospital time' }
+              startAt: { type: string, format: date-time }
+              room: { type: string, nullable: true }
+              available: { type: boolean }
+              taken: { type: boolean, description: Booked by someone }
+
+    AppointmentInput:
+      type: object
+      required: [ patientId, doctorId, date, kind, visitType ]
+      properties:
+        patientId: { type: string, format: uuid }
+        doctorId: { type: string, format: uuid }
+        date: { type: string, format: date }
+        time: { type: string, nullable: true, pattern: '^\d{2}:\d{2}$', description: 'Required for SCHEDULED; none for WALK_IN' }
+        kind: { $ref: '#/components/schemas/AppointmentKind' }
+        visitType: { $ref: '#/components/schemas/VisitType' }
+        reason: { type: string, nullable: true, maxLength: 300, description: Why the patient is coming, in their words }
+        note: { type: string, nullable: true, maxLength: 500 }
+
+    Appointment:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        patient: { $ref: '#/components/schemas/PatientRef' }
+        doctor: { type: object, properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } } }
+        date: { type: string, format: date }
+        time: { type: string, nullable: true, description: 'HH:MM for scheduled visits' }
+        startAt: { type: string, format: date-time, nullable: true }
+        slotMinutes: { type: integer, nullable: true }
+        room: { type: string, nullable: true }
+        kind: { $ref: '#/components/schemas/AppointmentKind' }
+        visitType: { $ref: '#/components/schemas/VisitType' }
+        tokenNumber: { type: integer, description: Queue number for the doctor that day }
+        status: { $ref: '#/components/schemas/AppointmentStatus' }
+        reason: { type: string, nullable: true }
+        note: { type: string, nullable: true }
+        cancelReason: { type: string, nullable: true }
+        checkedInAt: { type: string, format: date-time, nullable: true }
+        startedAt: { type: string, format: date-time, nullable: true }
+        completedAt: { type: string, format: date-time, nullable: true }
+        cancelledAt: { type: string, format: date-time, nullable: true }
+        bookedBy: { type: object, nullable: true, properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } } }
+        createdAt: { type: string, format: date-time }
+        version: { type: integer }

@@ -1,0 +1,59 @@
+// appointments: booked visits and walk-ins for OPD doctors, and the day's queue. Owned by the
+// appointments module; only its repository queries these tables. Slots come from the doctor's
+// weekly schedule in the staff module. Nothing is deleted: appointments are cancelled with a reason.
+
+enum AppointmentStatus {
+  BOOKED
+  CHECKED_IN
+  IN_CONSULTATION
+  COMPLETED
+  NO_SHOW
+  CANCELLED
+
+  @@map("appointments_status")
+}
+
+enum AppointmentKind {
+  SCHEDULED
+  WALK_IN
+
+  @@map("appointments_kind")
+}
+
+model Appointment {
+  id           String            @id @default(uuid(7)) @db.Uuid
+  hospitalId   String            @map("hospital_id") @db.Uuid
+  branchId     String            @map("branch_id") @db.Uuid
+  patientId    String            @map("patient_id") @db.Uuid
+  // staff_member (owned by staff): the doctor.
+  doctorId     String            @map("doctor_id") @db.Uuid
+  // The day of the visit, hospital local time.
+  date         DateTime          @db.Date
+  // Scheduled visits: the slot's start (UTC) and length. Walk-ins have neither.
+  startAt      DateTime?         @map("start_at") @db.Timestamptz(3)
+  slotMinutes  Int?              @map("slot_minutes")
+  room         String?
+  kind         AppointmentKind
+  // NEW or FOLLOW_UP, as the staff module's consultation fees are set.
+  visitType    String            @map("visit_type")
+  // Queue number for the doctor that day; never reused, even after a cancel.
+  tokenNumber  Int               @map("token_number")
+  status       AppointmentStatus @default(BOOKED)
+  reason       String?
+  note         String?
+  cancelReason String?           @map("cancel_reason")
+  checkedInAt  DateTime?         @map("checked_in_at") @db.Timestamptz(3)
+  startedAt    DateTime?         @map("started_at") @db.Timestamptz(3)
+  completedAt  DateTime?         @map("completed_at") @db.Timestamptz(3)
+  cancelledAt  DateTime?         @map("cancelled_at") @db.Timestamptz(3)
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version      Int               @default(1)
+  createdBy    String?           @map("created_by") @db.Uuid
+  updatedBy    String?           @map("updated_by") @db.Uuid
+
+  @@unique([doctorId, date, tokenNumber])
+  @@index([branchId, date, doctorId])
+  @@index([branchId, patientId, date])
+  @@map("appointments_appointment")
+}
