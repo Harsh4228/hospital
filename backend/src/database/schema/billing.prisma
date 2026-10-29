@@ -1,0 +1,131 @@
+// billing: patient bills made from the service master, and every payment, advance deposit and
+// refund. Owned by the billing module; only its repository queries these tables. Bills keep the
+// price and tax rate they were made with. Nothing is deleted: a bill is cancelled with a reason,
+// and money already taken is refunded with its own receipt.
+
+enum BillingBillStatus {
+  DRAFT
+  FINAL
+  CANCELLED
+
+  @@map("billing_bill_status")
+}
+
+enum BillingPaymentKind {
+  // Settles a final bill.
+  PAYMENT
+  // An advance held for the patient, with no bill yet.
+  DEPOSIT
+  // Money given back, against a bill or from the deposit.
+  REFUND
+
+  @@map("billing_payment_kind")
+}
+
+enum BillingPaymentMode {
+  CASH
+  CARD
+  UPI
+  BANK_TRANSFER
+  // Moves money between a bill and the patient's deposit; no money changes hands.
+  ADVANCE
+
+  @@map("billing_payment_mode")
+}
+
+model BillingBill {
+  id                 String            @id @default(uuid(7)) @db.Uuid
+  hospitalId         String            @map("hospital_id") @db.Uuid
+  branchId           String            @map("branch_id") @db.Uuid
+  // Given when the bill is finalised, so cancelled drafts leave no gaps in invoice numbers.
+  billNumber         String?           @map("bill_number")
+  patientId          String            @map("patient_id") @db.Uuid
+  status             BillingBillStatus @default(DRAFT)
+  note               String?
+  // Paise. subtotal is before discount and tax; total = subtotal - discount + tax.
+  subtotalMinor      Int               @default(0) @map("subtotal_minor")
+  discountMinor      Int               @default(0) @map("discount_minor")
+  taxMinor           Int               @default(0) @map("tax_minor")
+  totalMinor         Int               @default(0) @map("total_minor")
+  // Payments less refunds; kept here so "paid" and "due" can be listed and checked atomically.
+  paidMinor          Int               @default(0) @map("paid_minor")
+  discountReason     String?           @map("discount_reason")
+  discountApprovedBy String?           @map("discount_approved_by") @db.Uuid
+  finalisedAt        DateTime?         @map("finalised_at") @db.Timestamptz(3)
+  finalisedBy        String?           @map("finalised_by") @db.Uuid
+  cancelledAt        DateTime?         @map("cancelled_at") @db.Timestamptz(3)
+  cancelledBy        String?           @map("cancelled_by") @db.Uuid
+  cancelReason       String?           @map("cancel_reason")
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version            Int               @default(1)
+  createdBy          String?           @map("created_by") @db.Uuid
+  updatedBy          String?           @map("updated_by") @db.Uuid
+
+  items    BillingBillItem[]
+  payments BillingPayment[]
+
+  @@unique([branchId, billNumber])
+  @@index([branchId, patientId, createdAt])
+  @@index([branchId, status, createdAt])
+  @@map("billing_bill")
+}
+
+// One line of a bill: a service from the master, with its price and tax as they were then.
+model BillingBillItem {
+  id                 String   @id @default(uuid(7)) @db.Uuid
+  hospitalId         String   @map("hospital_id") @db.Uuid
+  branchId           String   @map("branch_id") @db.Uuid
+  billId             String   @map("bill_id") @db.Uuid
+  // The service master row (settings module); code, name and prices are copied.
+  serviceId          String?  @map("service_id") @db.Uuid
+  code               String
+  name               String
+  category           String
+  quantity           Int
+  unitPriceMinor     Int      @map("unit_price_minor")
+  discountMinor      Int      @default(0) @map("discount_minor")
+  taxName            String?  @map("tax_name")
+  taxRateBasisPoints Int      @default(0) @map("tax_rate_basis_points")
+  taxMinor           Int      @default(0) @map("tax_minor")
+  totalMinor         Int      @map("total_minor")
+  position           Int
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy          String?  @map("created_by") @db.Uuid
+  updatedBy          String?  @map("updated_by") @db.Uuid
+
+  bill BillingBill @relation(fields: [billId], references: [id])
+
+  @@index([billId])
+  @@map("billing_bill_item")
+}
+
+// A receipt: money in (payment, deposit) or out (refund). Never edited or deleted; a mistake is
+// put right with a refund.
+model BillingPayment {
+  id            String             @id @default(uuid(7)) @db.Uuid
+  hospitalId    String             @map("hospital_id") @db.Uuid
+  branchId      String             @map("branch_id") @db.Uuid
+  receiptNumber String             @map("receipt_number")
+  patientId     String             @map("patient_id") @db.Uuid
+  billId        String?            @map("bill_id") @db.Uuid
+  kind          BillingPaymentKind
+  mode          BillingPaymentMode
+  amountMinor   Int                @map("amount_minor")
+  reference     String?
+  note          String?
+  receivedAt    DateTime           @default(now()) @map("received_at") @db.Timestamptz(3)
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy     String?            @map("created_by") @db.Uuid
+  updatedBy     String?            @map("updated_by") @db.Uuid
+
+  bill BillingBill? @relation(fields: [billId], references: [id])
+
+  @@unique([branchId, receiptNumber])
+  @@index([branchId, patientId, receivedAt])
+  @@index([branchId, receivedAt])
+  @@index([billId])
+  @@map("billing_payment")
+}

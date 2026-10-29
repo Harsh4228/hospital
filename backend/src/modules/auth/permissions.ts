@@ -36,6 +36,13 @@ export const PERMISSIONS = {
   'inventory.purchases.create': { module: 'inventory', description: 'Record goods received from suppliers into store stock' },
   'inventory.indents.create': { module: 'inventory', description: 'Raise indents for a department, and cancel their own' },
   'inventory.indents.issue': { module: 'inventory', description: 'Issue store stock against indents, and cancel any indent' },
+
+  'billing.read': { module: 'billing', description: "View bills, receipts, patients' accounts and the daily collection" },
+  'billing.bills.create': { module: 'billing', description: 'Make bills from the service master, edit drafts, finalise and cancel drafts' },
+  'billing.payments.record': { module: 'billing', description: 'Take payments against bills and advance deposits' },
+  'billing.refunds.create': { module: 'billing', description: 'Give refunds, against a bill or from the deposit' },
+  'billing.discount.approve': { module: 'billing', description: 'Finalise bills that have a discount (recorded as the approver)' },
+  'billing.bills.cancel': { module: 'billing', description: 'Cancel a final bill once it is fully refunded' },
 } as const satisfies Record<string, { module: string; description: string }>;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -71,9 +78,24 @@ export const DEFAULT_ROLES: ReadonlyArray<{
     key: 'front_desk',
     name: 'Front desk',
     description: 'Registration, appointments, admissions.',
-    permissions: ['settings.read', 'patients.read', 'patients.create', 'patients.update', 'patients.documents.upload', 'staff.read'],
+    permissions: [
+      'settings.read',
+      'patients.read',
+      'patients.create',
+      'patients.update',
+      'patients.documents.upload',
+      'staff.read',
+      'billing.read',
+      'billing.bills.create',
+      'billing.payments.record',
+    ],
   },
-  { key: 'billing', name: 'Billing', description: 'Bills, payments, deposits, refunds.', permissions: ['settings.read', 'patients.read', 'staff.read'] },
+  {
+    key: 'billing',
+    name: 'Billing',
+    description: 'Bills, payments, deposits, refunds.',
+    permissions: ['settings.read', 'patients.read', 'staff.read', 'billing.read', 'billing.bills.create', 'billing.payments.record', 'billing.refunds.create'],
+  },
   { key: 'pharmacist', name: 'Pharmacist', description: 'Medicine stock, dispensing, counter sales.', permissions: ['settings.read', 'patients.read'] },
   { key: 'lab', name: 'Lab', description: 'Samples, results, reports.', permissions: ['settings.read', 'patients.read'] },
   {
@@ -95,6 +117,17 @@ export const DEFAULT_ROLES: ReadonlyArray<{
     key: 'management',
     name: 'Management',
     description: 'Reports, dashboards and the audit log.',
-    permissions: ['settings.read', 'users.read', 'roles.read', 'audit.read', 'staff.read', 'inventory.read'],
+    permissions: [
+      'settings.read',
+      'users.read',
+      'roles.read',
+      'audit.read',
+      'staff.read',
+      'inventory.read',
+      'billing.read',
+      'billing.refunds.create',
+      'billing.discount.approve',
+      'billing.bills.cancel',
+    ],
   },
 ];

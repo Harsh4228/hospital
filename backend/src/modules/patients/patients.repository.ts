@@ -91,6 +91,12 @@ export const patientsRepository = {
     return db.patient.findFirst({ where: { id, hospitalId, ...active } });
   },
 
+  // Name and MRN for other modules' screens. Includes merged/removed patients, so old bills
+  // still show who they were for.
+  async findBriefs(hospitalId: string, ids: string[]) {
+    return prisma.patient.findMany({ where: { hospitalId, id: { in: ids } }, select: { id: true, mrn: true, fullName: true } });
+  },
+
   async create(data: Prisma.PatientUncheckedCreateInput, db: Db = prisma) {
     return db.patient.create({ data });
   },

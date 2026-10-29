@@ -1,0 +1,173 @@
+import { orderByFor, skipTake } from '../../common/pagination.ts';
+import { bumpVersion, versionWhere } from '../../common/optimistic-lock.ts';
+import { prisma, Prisma, type Db } from '../../database/client.ts';
+import type { ListBillsQuery, ListPaymentsQuery, PatientServicesQuery } from './billing.schemas.ts';
+
+const billWithItems = { items: { orderBy: { position: 'asc' } }, _count: { select: { items: true } } } as const;
+const paymentInclude = { bill: { select: { id: true, billNumber: true } } } as const;
+
+export type DateRange = { start?: Date; end?: Date };
+const between = ({ start, end }: DateRange) => (start || end ? { gte: start, lt: end } : undefined);
+
+export const billingRepository = {
+  // ---- Bills ----
+
+  async listBills(branchId: string, query: ListBillsQuery, created: DateRange) {
+    const where: Prisma.BillingBillWhereInput = {
+      branchId,
+      patientId: query.patientId,
+      status: query.unpaid ? 'FINAL' : query.status,
+      createdAt: between(created),
+      ...(query.unpaid ? { paidMinor: { lt: prisma.billingBill.fields.totalMinor } } : {}),
+      ...(query.search ? { billNumber: { contains: query.search, mode: 'insensitive' } } : {}),
+    };
+    const [rows, total] = await prisma.$transaction([
+      prisma.billingBill.findMany({
+        where,
+        include: { _count: { select: { items: true } } },
+        orderBy: orderByFor<string, Prisma.BillingBillOrderByWithRelationInput>(
+          query.sort,
+          {
+            createdAt: (d) => ({ createdAt: d }),
+            billNumber: (d) => ({ billNumber: { sort: d, nulls: 'last' } }),
+            totalMinor: (d) => ({ totalMinor: d }),
+          },
+          [{ createdAt: 'desc' }, { id: 'desc' }],
+        ),
+        ...skipTake(query),
+      }),
+      prisma.billingBill.count({ where }),
+    ]);
+    return { rows, total };
+  },
+
+  async findBill(branchId: string, id: string, db: Db = prisma) {
+    return db.billingBill.findFirst({ where: { id, branchId }, include: billWithItems });
+  },
+
+  async createBill(data: Prisma.BillingBillUncheckedCreateInput, db: Db = prisma) {
+    return db.billingBill.create({ data, include: billWithItems });
+  },
+
+  async updateBill(id: string, data: Prisma.BillingBillUncheckedUpdateInput, db: Db, expectedVersion?: number) {
+    return db.billingBill.update({ where: { id, ...versionWhere(expectedVersion) }, data: { ...data, ...bumpVersion }, include: billWithItems });
+  },
+
+  async replaceItems(billId: string, items: Prisma.BillingBillItemCreateManyInput[], db: Db) {
+    await db.billingBillItem.deleteMany({ where: { billId } });
+    await db.billingBillItem.createMany({ data: items });
+  },
+
+  // Adds to (or, with a negative amount, takes from) what was paid on a final bill, only while
+  // the result stays between 0 and the total. Returns false when it would not, so two cashiers
+  // cannot together take more than the bill. The version goes up too, so a cancel that loaded
+  // the bill before this payment is refused.
+  async changePaid(billId: string, amountMinor: number, db: Db) {
+    const count = await db.$executeRaw`
+      UPDATE billing_bill SET paid_minor = paid_minor + ${amountMinor}, version = version + 1, updated_at = now()
+      WHERE id = ${billId}::uuid AND status = 'FINAL'
+        AND paid_minor + ${amountMinor} >= 0 AND paid_minor + ${amountMinor} <= total_minor`;
+    return count === 1;
+  },
+
+  // ---- Payments ----
+
+  // Serialises money movements for one patient (deposit balance checks) until the transaction ends.
+  async lockPatientAccount(patientId: string, db: Db) {
+    await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`billing:${patientId}`}))`;
+  },
+
+  async createPayment(data: Prisma.BillingPaymentUncheckedCreateInput, db: Db) {
+    return db.billingPayment.create({ data, include: paymentInclude });
+  },
+
+  async listPayments(branchId: string, query: ListPaymentsQuery, received: DateRange) {
+    const where: Prisma.BillingPaymentWhereInput = {
+      branchId,
+      patientId: query.patientId,
+      billId: query.billId,
+      kind: query.kind,
+      mode: query.mode,
+      receivedAt: between(received),
+      ...(query.search ? { receiptNumber: { contains: query.search, mode: 'insensitive' } } : {}),
+    };
+    const [rows, total] = await prisma.$transaction([
+      prisma.billingPayment.findMany({
+        where,
+        include: paymentInclude,
+        orderBy: orderByFor<string, Prisma.BillingPaymentOrderByWithRelationInput>(
+          query.sort,
+          { receivedAt: (d) => ({ receivedAt: d }), amountMinor: (d) => ({ amountMinor: d }) },
+          [{ receivedAt: 'desc' }, { id: 'desc' }],
+        ),
+        ...skipTake(query),
+      }),
+      prisma.billingPayment.count({ where }),
+    ]);
+    return { rows, total };
+  },
+
+  async paymentsForBill(billId: string, db: Db = prisma) {
+    return db.billingPayment.findMany({ where: { billId }, include: paymentInclude, orderBy: { receivedAt: 'asc' } });
+  },
+
+  // Deposits in, less what was used on bills (ADVANCE payments) and refunded from the deposit,
+  // plus bill refunds put back into the deposit.
+  async depositBalance(branchId: string, patientId: string, db: Db = prisma) {
+    const [row] = await db.$queryRaw<{ balance: bigint | null }[]>`
+      SELECT SUM(CASE
+        WHEN kind = 'DEPOSIT' THEN amount_minor
+        WHEN kind = 'PAYMENT' AND mode = 'ADVANCE' THEN -amount_minor
+        WHEN kind = 'REFUND' AND bill_id IS NULL THEN -amount_minor
+        WHEN kind = 'REFUND' AND bill_id IS NOT NULL AND mode = 'ADVANCE' THEN amount_minor
+        ELSE 0 END) AS balance
+      FROM billing_payment
+      WHERE branch_id = ${branchId}::uuid AND patient_id = ${patientId}::uuid`;
+    return Number(row?.balance ?? 0);
+  },
+
+  // ---- Patient account ----
+
+  async accountTotals(branchId: string, patientId: string) {
+    const [final, drafts, unpaid, last] = await prisma.$transaction([
+      prisma.billingBill.aggregate({ where: { branchId, patientId, status: 'FINAL' }, _sum: { totalMinor: true, paidMinor: true } }),
+      prisma.billingBill.count({ where: { branchId, patientId, status: 'DRAFT' } }),
+      prisma.billingBill.count({ where: { branchId, patientId, status: 'FINAL', paidMinor: { lt: prisma.billingBill.fields.totalMinor } } }),
+      prisma.billingPayment.findFirst({ where: { branchId, patientId }, orderBy: { receivedAt: 'desc' }, select: { receivedAt: true } }),
+    ]);
+    return {
+      billedMinor: final._sum.totalMinor ?? 0,
+      paidMinor: final._sum.paidMinor ?? 0,
+      draftBills: drafts,
+      unpaidBills: unpaid,
+      lastPaymentAt: last?.receivedAt ?? null,
+    };
+  },
+
+  async servicesUsed(branchId: string, patientId: string, query: PatientServicesQuery) {
+    const where: Prisma.BillingBillItemWhereInput = { branchId, bill: { patientId, status: { not: 'CANCELLED' } } };
+    const [rows, total] = await prisma.$transaction([
+      prisma.billingBillItem.findMany({
+        where,
+        include: { bill: { select: { id: true, billNumber: true, status: true } } },
+        orderBy: [{ createdAt: 'desc' }, { position: 'asc' }],
+        ...skipTake(query),
+      }),
+      prisma.billingBillItem.count({ where }),
+    ]);
+    return { rows, total };
+  },
+
+  // ---- Collections ----
+
+  async collectionsByMode(branchId: string, range: Required<DateRange>) {
+    return prisma.$queryRaw<{ mode: string; received: bigint | null; refunded: bigint | null; count: bigint }[]>`
+      SELECT mode::text AS mode,
+             SUM(amount_minor) FILTER (WHERE kind <> 'REFUND') AS received,
+             SUM(amount_minor) FILTER (WHERE kind = 'REFUND') AS refunded,
+             COUNT(*) AS count
+      FROM billing_payment
+      WHERE branch_id = ${branchId}::uuid AND received_at >= ${range.start} AND received_at < ${range.end}
+      GROUP BY mode`;
+  },
+};

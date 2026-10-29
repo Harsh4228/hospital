@@ -191,6 +191,18 @@ export const settingsService = {
     return service;
   },
 
+  // For billing: the services with their current price and tax, id -> service. Bills copy these
+  // values, so a later price change only affects new bills.
+  async pricedServices(ctx: AuthedContext, ids: string[], db: Db = prisma) {
+    const rows = ids.length > 0 ? await repo.findServices(ctx.user.branchId, [...new Set(ids)], db) : [];
+    return new Map(
+      rows.map((s) => [
+        s.id,
+        { id: s.id, code: s.code, name: s.name, category: s.category, isActive: s.isActive, priceMinor: s.priceMinor, tax: s.tax && s.tax.rateBasisPoints > 0 ? { name: s.tax.name, rateBasisPoints: s.tax.rateBasisPoints } : null },
+      ]),
+    );
+  },
+
   async createService(ctx: AuthedContext, input: CreateServiceInput) {
     return prisma.$transaction(async (tx) => {
       await assertDepartmentInBranch(ctx, input.departmentId, tx);

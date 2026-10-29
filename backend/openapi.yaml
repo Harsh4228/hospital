@@ -29,6 +29,7 @@ tags:
   - name: Patients
   - name: Staff
   - name: Inventory
+  - name: Billing
 
 paths:
   /auth/login:
@@ -2089,6 +2090,259 @@ paths:
       parameters:
         - $ref: "#/components/parameters/idempotencyKey"
 
+  /billing/bills:
+    get:
+      tags: [ Billing ]
+      summary: Bills, newest first
+      description: 'Permission: billing.read. Filtering by patientId is audited as a read of that patient''s record.'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - { name: search, in: query, description: Bill number, schema: { type: string, maxLength: 100 } }
+        - { name: sort, in: query, description: "Column to sort by, with a leading - for newest or largest first.", schema: { type: string, enum: [ createdAt, -createdAt, billNumber, -billNumber, totalMinor, -totalMinor ] } }
+        - { name: patientId, in: query, schema: { type: string, format: uuid } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/BillStatus' } }
+        - { name: unpaid, in: query, description: Only final bills with a balance due, schema: { type: string, enum: [ 'true', 'false' ] } }
+        - { name: from, in: query, description: 'Created on or after this day (hospital time zone)', schema: { type: string, format: date } }
+        - { name: to, in: query, description: 'Created on or before this day (hospital time zone)', schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/BillSummary' } }
+    post:
+      tags: [ Billing ]
+      summary: Start a bill (draft) from the service master
+      description: 'Permission: billing.bills.create. Prices and tax rates are copied from the service master now; later price changes do not touch this bill. 422 INVALID_SERVICE, DISCOUNT_TOO_LARGE, DISCOUNT_REASON_REQUIRED.'
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BillInput' }
+      responses:
+        '201':
+          description: Draft saved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/BillDetail' }
+
+  /billing/bills/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [ Billing ]
+      summary: A bill with its lines and payments
+      description: 'Permission: billing.read. Audited as a read of the patient''s record.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/BillDetail' }
+        '404': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [ Billing ]
+      summary: Edit a draft bill
+      description: 'Permission: billing.bills.create. Only drafts can change (422 BILL_NOT_DRAFT). Sending items replaces every line.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  properties:
+                    note: { type: string, nullable: true, maxLength: 500 }
+                    discountReason: { type: string, nullable: true, maxLength: 300 }
+                    items: { type: array, minItems: 1, maxItems: 100, items: { $ref: '#/components/schemas/BillItemInput' } }
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/BillDetail' }
+
+  /billing/bills/{id}/finalise:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Billing ]
+      summary: Finalise a draft bill and give it its bill number
+      description: 'Permission: billing.bills.create. A bill with a discount also needs billing.discount.approve (403 DISCOUNT_APPROVAL_REQUIRED); the approver is recorded. The bill can then take payments and no longer changes. 422 BILL_NOT_DRAFT.'
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Versioned' }
+      responses:
+        '200':
+          description: Finalised
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/BillDetail' }
+
+  /billing/bills/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Billing ]
+      summary: Cancel a bill
+      description: 'Permission: billing.bills.create for a draft; billing.bills.cancel for a final bill (403 otherwise). A final bill must be fully refunded first (422 BILL_HAS_PAYMENTS). Cancelled bills are kept with the reason.'
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [ reason ]
+                  properties:
+                    reason: { type: string, minLength: 1, maxLength: 300 }
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/BillDetail' }
+
+  /billing/payments:
+    get:
+      tags: [ Billing ]
+      summary: Receipts (payments, deposits and refunds), newest first
+      description: 'Permission: billing.read'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - { name: search, in: query, description: Receipt number, schema: { type: string, maxLength: 100 } }
+        - { name: sort, in: query, description: "Column to sort by, with a leading - for newest or largest first.", schema: { type: string, enum: [ receivedAt, -receivedAt, amountMinor, -amountMinor ] } }
+        - { name: patientId, in: query, schema: { type: string, format: uuid } }
+        - { name: billId, in: query, schema: { type: string, format: uuid } }
+        - { name: kind, in: query, schema: { $ref: '#/components/schemas/PaymentKind' } }
+        - { name: mode, in: query, schema: { $ref: '#/components/schemas/PaymentMode' } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/Payment' } }
+    post:
+      tags: [ Billing ]
+      summary: Take a payment or an advance deposit, or give a refund
+      description: |
+        Permission: billing.payments.record; a REFUND needs billing.refunds.create.
+        - PAYMENT settles a final bill (billId required), up to its balance due (422 AMOUNT_OVER_BALANCE). Mode ADVANCE pays from the patient's deposit (422 NOT_ENOUGH_DEPOSIT).
+        - DEPOSIT is an advance with no bill. Mode ADVANCE is not allowed.
+        - REFUND gives money back: against a bill up to what was paid on it, or without a bill from the deposit balance. Mode ADVANCE puts a bill refund back into the deposit.
+        Every receipt gets a receipt number. 422 BILL_NOT_FINAL, INVALID_PAYMENT.
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentInput' }
+      responses:
+        '201':
+          description: Recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Payment' }
+
+  /billing/patients/{patientId}/account:
+    parameters:
+      - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [ Billing ]
+      summary: A patient's account at a glance
+      description: 'Permission: billing.read. Audited as a read of the patient''s record.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/PatientAccount' }
+
+  /billing/patients/{patientId}/services:
+    parameters:
+      - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [ Billing ]
+      summary: Every service billed to a patient, newest first
+      description: 'Permission: billing.read. Lines of draft and final bills; cancelled bills are left out. Audited as a read of the patient''s record.'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/ServiceUsed' } }
+
+  /billing/collections:
+    get:
+      tags: [ Billing ]
+      summary: Money received and refunded on one day, by payment mode
+      description: 'Permission: billing.read. For shift closing: what the cash drawer, card machine and UPI should show.'
+      parameters:
+        - { name: date, in: query, required: true, description: Day in the hospital's time zone, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Collections' }
+
 components:
   securitySchemes:
     cookieAuth: { type: apiKey, in: cookie, name: hs_access }
@@ -3331,3 +3585,159 @@ components:
               quantity: { type: integer }
               valueMinor: { type: integer }
               location: { type: object, nullable: true, properties: { id: { type: string, format: uuid }, name: { type: string } } }
+
+    BillStatus:
+      type: string
+      description: 'DRAFT can still change and has no bill number; FINAL is numbered and takes payments; CANCELLED is kept with its reason.'
+      enum: [ DRAFT, FINAL, CANCELLED ]
+
+    PaymentKind:
+      type: string
+      enum: [ PAYMENT, DEPOSIT, REFUND ]
+
+    PaymentMode:
+      type: string
+      description: ADVANCE moves money between a bill and the patient's deposit; no money changes hands.
+      enum: [ CASH, CARD, UPI, BANK_TRANSFER, ADVANCE ]
+
+    PatientRef:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        mrn: { type: string }
+        fullName: { type: string }
+
+    BillItemInput:
+      type: object
+      required: [ serviceId, quantity ]
+      properties:
+        serviceId: { type: string, format: uuid }
+        quantity: { type: integer, minimum: 1, maximum: 1000 }
+        discountMinor: { type: integer, minimum: 0, default: 0, description: Paise off this line, before tax }
+
+    BillInput:
+      type: object
+      required: [ patientId, items ]
+      properties:
+        patientId: { type: string, format: uuid }
+        note: { type: string, nullable: true, maxLength: 500 }
+        discountReason: { type: string, nullable: true, maxLength: 300, description: Required when any line has a discount }
+        items: { type: array, minItems: 1, maxItems: 100, items: { $ref: '#/components/schemas/BillItemInput' } }
+
+    BillItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        serviceId: { type: string, format: uuid, nullable: true }
+        code: { type: string }
+        name: { type: string }
+        category: { $ref: '#/components/schemas/ServiceCategory' }
+        quantity: { type: integer }
+        unitPriceMinor: { type: integer, description: Before tax, as it was when the line was added }
+        discountMinor: { type: integer }
+        taxName: { type: string, nullable: true }
+        taxRateBasisPoints: { type: integer, description: 1800 = 18% }
+        taxMinor: { type: integer }
+        totalMinor: { type: integer, description: (quantity x unit price - discount) + tax }
+
+    BillSummary:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        billNumber: { type: string, nullable: true, description: Given when the bill is finalised }
+        status: { $ref: '#/components/schemas/BillStatus' }
+        patient: { $ref: '#/components/schemas/PatientRef' }
+        subtotalMinor: { type: integer, description: Before discount and tax }
+        discountMinor: { type: integer }
+        taxMinor: { type: integer }
+        totalMinor: { type: integer }
+        paidMinor: { type: integer, description: Payments less refunds }
+        dueMinor: { type: integer, description: 'Balance due on a final bill; 0 for drafts and cancelled bills' }
+        itemCount: { type: integer }
+        createdAt: { type: string, format: date-time }
+        finalisedAt: { type: string, format: date-time, nullable: true }
+        version: { type: integer }
+
+    BillDetail:
+      allOf:
+        - $ref: '#/components/schemas/BillSummary'
+        - type: object
+          properties:
+            note: { type: string, nullable: true }
+            discountReason: { type: string, nullable: true }
+            discountApprovedBy: { type: object, nullable: true, properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } } }
+            createdBy: { type: object, nullable: true, properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } } }
+            finalisedBy: { type: object, nullable: true, properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } } }
+            cancelledAt: { type: string, format: date-time, nullable: true }
+            cancelledBy: { type: object, nullable: true, properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } } }
+            cancelReason: { type: string, nullable: true }
+            items: { type: array, items: { $ref: '#/components/schemas/BillItem' } }
+            payments: { type: array, items: { $ref: '#/components/schemas/Payment' } }
+
+    PaymentInput:
+      type: object
+      required: [ patientId, kind, mode, amountMinor ]
+      properties:
+        patientId: { type: string, format: uuid }
+        billId: { type: string, format: uuid, nullable: true }
+        kind: { $ref: '#/components/schemas/PaymentKind' }
+        mode: { $ref: '#/components/schemas/PaymentMode' }
+        amountMinor: { type: integer, minimum: 1, maximum: 1000000000 }
+        reference: { type: string, nullable: true, maxLength: 60, description: 'Card slip, UPI or bank reference' }
+        note: { type: string, nullable: true, maxLength: 300 }
+
+    Payment:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        receiptNumber: { type: string }
+        kind: { $ref: '#/components/schemas/PaymentKind' }
+        mode: { $ref: '#/components/schemas/PaymentMode' }
+        amountMinor: { type: integer }
+        reference: { type: string, nullable: true }
+        note: { type: string, nullable: true }
+        patient: { $ref: '#/components/schemas/PatientRef' }
+        bill: { type: object, nullable: true, properties: { id: { type: string, format: uuid }, billNumber: { type: string, nullable: true } } }
+        receivedAt: { type: string, format: date-time }
+        receivedBy: { type: object, nullable: true, properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } } }
+
+    PatientAccount:
+      type: object
+      properties:
+        billedMinor: { type: integer, description: Total of final bills }
+        paidMinor: { type: integer, description: Paid on final bills, less refunds }
+        dueMinor: { type: integer, description: Balance due on final bills }
+        depositBalanceMinor: { type: integer, description: Advance held for the patient }
+        draftBills: { type: integer }
+        unpaidBills: { type: integer }
+        lastPaymentAt: { type: string, format: date-time, nullable: true }
+
+    ServiceUsed:
+      type: object
+      properties:
+        id: { type: string, format: uuid, description: The bill line }
+        bill: { type: object, properties: { id: { type: string, format: uuid }, billNumber: { type: string, nullable: true }, status: { $ref: '#/components/schemas/BillStatus' } } }
+        code: { type: string }
+        name: { type: string }
+        category: { $ref: '#/components/schemas/ServiceCategory' }
+        quantity: { type: integer }
+        totalMinor: { type: integer }
+        at: { type: string, format: date-time }
+
+    Collections:
+      type: object
+      properties:
+        date: { type: string, format: date }
+        byMode:
+          type: array
+          items:
+            type: object
+            properties:
+              mode: { $ref: '#/components/schemas/PaymentMode' }
+              receivedMinor: { type: integer, description: Payments and deposits }
+              refundedMinor: { type: integer }
+              netMinor: { type: integer }
+              count: { type: integer }
+        receivedMinor: { type: integer, description: 'Money in, all modes except ADVANCE' }
+        refundedMinor: { type: integer, description: 'Money out, all modes except ADVANCE' }
+        netMinor: { type: integer }

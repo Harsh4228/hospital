@@ -128,6 +128,23 @@ function maskedProof(row: { idProofType: string | null; idProofLast4: string | n
 // ---- Service ---------------------------------------------------------------
 
 export const patientsService = {
+  // ---- For other modules (billing, OPD, IPD ...) ----
+
+  // An active patient's id, MRN and name, or 404. Does not audit: the caller audits the record
+  // it is reading or writing, with this patientId.
+  async brief(ctx: AuthedContext, id: string, db: Db = prisma) {
+    const row = await repo.findPatient(ctx.user.hospitalId, id, db);
+    if (!row) throw notFound('Patient');
+    return { id: row.id, mrn: row.mrn, fullName: row.fullName, phone: row.phone, dateOfBirth: isoDate(row.dateOfBirth) };
+  },
+
+  // id -> { id, mrn, fullName } for lists.
+  async briefs(ctx: AuthedContext, ids: string[]) {
+    const unique = [...new Set(ids)];
+    const rows = unique.length > 0 ? await repo.findBriefs(ctx.user.hospitalId, unique) : [];
+    return new Map(rows.map((r) => [r.id, r]));
+  },
+
   async search(ctx: AuthedContext, query: SearchPatientsQuery) {
     const { rows, total } = await repo.search(ctx.user.hospitalId, query);
     return toPage(rows.map(toSummary), total, query);

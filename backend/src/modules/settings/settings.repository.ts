@@ -158,6 +158,10 @@ export const settingsRepository = {
     return db.serviceItem.findFirst({ where: { id, branchId }, include: serviceInclude });
   },
 
+  async findServices(branchId: string, ids: string[], db: Db = prisma) {
+    return db.serviceItem.findMany({ where: { branchId, id: { in: ids } }, include: serviceInclude });
+  },
+
   async createService(data: Prisma.ServiceItemUncheckedCreateInput, db: Db = prisma) {
     return db.serviceItem.create({ data, include: serviceInclude });
   },

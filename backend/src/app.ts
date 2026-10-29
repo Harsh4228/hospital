@@ -16,6 +16,7 @@ import { authenticate } from './modules/auth/index.ts';
 import { authRoutes } from './modules/auth/auth.routes.ts';
 import { patientsRoutes } from './modules/patients/patients.routes.ts';
 import { inventoryRoutes } from './modules/inventory/inventory.routes.ts';
+import { billingRoutes } from './modules/billing/billing.routes.ts';
 import { staffRoutes } from './modules/staff/staff.routes.ts';
 import { settingsRoutes } from './modules/settings/settings.routes.ts';
 
@@ -58,6 +59,7 @@ export function createApp(): Express {
   v1.use(patientsRoutes);
   v1.use(staffRoutes);
   v1.use(inventoryRoutes);
+  v1.use(billingRoutes);
   app.use('/api/v1', v1);
 
   app.use(notFoundHandler);

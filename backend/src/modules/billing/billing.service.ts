@@ -1,0 +1,457 @@
+import { auditService } from '../../audit/index.ts';
+import { AppError, businessRule, forbidden, notFound } from '../../common/errors.ts';
+import { toPage } from '../../common/pagination.ts';
+import type { AuthedContext } from '../../common/request-context.ts';
+import { assertVersion } from '../../common/optimistic-lock.ts';
+import { dayRangeIn } from '../../common/time-zone.ts';
+import { prisma, type Db } from '../../database/client.ts';
+import type { BillingBill, BillingBillItem, BillingPayment } from '../../database/generated/client.ts';
+import { usersService } from '../auth/index.ts';
+import { patientsService } from '../patients/index.ts';
+import { settingsService } from '../settings/index.ts';
+import { billingRepository as repo, type DateRange } from './billing.repository.ts';
+import type {
+  BillItemInput,
+  CancelBillInput,
+  CreateBillInput,
+  CreatePaymentInput,
+  ListBillsQuery,
+  ListPaymentsQuery,
+  PatientServicesQuery,
+  UpdateBillInput,
+} from './billing.schemas.ts';
+
+const stamp = (ctx: AuthedContext) => ({ createdBy: ctx.user.id, updatedBy: ctx.user.id });
+// Every row carries its tenant (hospital) and site (branch): see decision 0014.
+const scope = (ctx: AuthedContext) => ({ hospitalId: ctx.user.hospitalId, branchId: ctx.user.branchId });
+
+const rupees = (minor: number) => `₹${(minor / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+// ---- Money ---------------------------------------------------------------------------------------
+
+export interface PricedService {
+  id: string;
+  code: string;
+  name: string;
+  category: string;
+  priceMinor: number;
+  tax: { name: string; rateBasisPoints: number } | null;
+}
+
+// One bill line: price x quantity, less its discount, plus tax on what is left. Tax is rounded
+// to the nearest paisa per line, as it is printed per line.
+export function priceLine(service: PricedService, quantity: number, discountMinor: number) {
+  const grossMinor = service.priceMinor * quantity;
+  if (discountMinor > grossMinor) {
+    throw businessRule('DISCOUNT_TOO_LARGE', `The discount on ${service.name} is more than its price (${rupees(grossMinor)}).`);
+  }
+  const rate = service.tax?.rateBasisPoints ?? 0;
+  const taxMinor = Math.round(((grossMinor - discountMinor) * rate) / 10_000);
+  return {
+    serviceId: service.id,
+    code: service.code,
+    name: service.name,
+    category: service.category,
+    quantity,
+    unitPriceMinor: service.priceMinor,
+    discountMinor,
+    taxName: service.tax?.name ?? null,
+    taxRateBasisPoints: rate,
+    taxMinor,
+    totalMinor: grossMinor - discountMinor + taxMinor,
+  };
+}
+
+export type PricedLine = ReturnType<typeof priceLine>;
+
+export function billTotals(lines: Pick<PricedLine, 'quantity' | 'unitPriceMinor' | 'discountMinor' | 'taxMinor'>[]) {
+  const subtotalMinor = lines.reduce((sum, l) => sum + l.quantity * l.unitPriceMinor, 0);
+  const discountMinor = lines.reduce((sum, l) => sum + l.discountMinor, 0);
+  const taxMinor = lines.reduce((sum, l) => sum + l.taxMinor, 0);
+  return { subtotalMinor, discountMinor, taxMinor, totalMinor: subtotalMinor - discountMinor + taxMinor };
+}
+
+// Prices every line from the service master as it is now. Only active services can be billed.
+async function priceItems(ctx: AuthedContext, items: BillItemInput[], db: Db) {
+  const services = await settingsService.pricedServices(ctx, items.map((i) => i.serviceId), db);
+  return items.map((item) => {
+    const service = services.get(item.serviceId);
+    if (!service || !service.isActive) throw businessRule('INVALID_SERVICE', 'One of the services is not in the service master or is no longer in use. Remove it and add it again.');
+    return priceLine(service, item.quantity, item.discountMinor);
+  });
+}
+
+function assertDiscountReason(lines: PricedLine[], reason: string | null | undefined) {
+  if (lines.some((l) => l.discountMinor > 0) && !reason) {
+    throw businessRule('DISCOUNT_REASON_REQUIRED', 'Give the reason for the discount.', [{ path: 'discountReason', message: 'Give the reason for the discount' }]);
+  }
+}
+
+// ---- Mapping rows to API shapes ------------------------------------------------------------------
+
+type Names = Map<string, string>;
+type Patients = Map<string, { id: string; mrn: string; fullName: string }>;
+const who = (id: string | null, names: Names) => (id ? { id, name: names.get(id) ?? null } : null);
+const patientRef = (id: string, patients: Patients) => patients.get(id) ?? { id, mrn: '', fullName: 'Unknown patient' };
+
+const dueOf = (bill: Pick<BillingBill, 'status' | 'totalMinor' | 'paidMinor'>) => (bill.status === 'FINAL' ? bill.totalMinor - bill.paidMinor : 0);
+
+function toSummary(bill: BillingBill & { _count: { items: number } }, patients: Patients) {
+  return {
+    id: bill.id,
+    billNumber: bill.billNumber,
+    status: bill.status,
+    patient: patientRef(bill.patientId, patients),
+    subtotalMinor: bill.subtotalMinor,
+    discountMinor: bill.discountMinor,
+    taxMinor: bill.taxMinor,
+    totalMinor: bill.totalMinor,
+    paidMinor: bill.paidMinor,
+    dueMinor: dueOf(bill),
+    itemCount: bill._count.items,
+    createdAt: bill.createdAt,
+    finalisedAt: bill.finalisedAt,
+    version: bill.version,
+  };
+}
+
+function toItem({ hospitalId: _h, branchId: _b, billId: _bill, position: _p, createdAt: _c, updatedAt: _u, createdBy: _cb, updatedBy: _ub, ...item }: BillingBillItem) {
+  return item;
+}
+
+type PaymentRow = BillingPayment & { bill: { id: string; billNumber: string | null } | null };
+
+function toPayment(p: PaymentRow, patients: Patients, names: Names) {
+  return {
+    id: p.id,
+    receiptNumber: p.receiptNumber,
+    kind: p.kind,
+    mode: p.mode,
+    amountMinor: p.amountMinor,
+    reference: p.reference,
+    note: p.note,
+    patient: patientRef(p.patientId, patients),
+    bill: p.bill,
+    receivedAt: p.receivedAt,
+    receivedBy: who(p.createdBy, names),
+  };
+}
+
+async function billOrThrow(ctx: AuthedContext, id: string, db: Db = prisma) {
+  const bill = await repo.findBill(ctx.user.branchId, id, db);
+  if (!bill) throw notFound('Bill');
+  return bill;
+}
+
+async function hospitalDayRange(ctx: AuthedContext, from?: string, to?: string): Promise<DateRange> {
+  if (!from && !to) return {};
+  const { timezone } = await settingsService.getHospitalSummary(ctx.user.hospitalId);
+  return { start: from ? dayRangeIn(timezone, from).start : undefined, end: to ? dayRangeIn(timezone, to).end : undefined };
+}
+
+async function readPatient(ctx: AuthedContext, patientId: string, summary: string) {
+  await auditService.record(ctx, { action: 'read', entity: 'billing', entityId: patientId, patientId, summary });
+}
+
+// ---- Service -------------------------------------------------------------------------------------
+
+export const billingService = {
+  // ---- Bills ----
+
+  async listBills(ctx: AuthedContext, query: ListBillsQuery) {
+    const range = await hospitalDayRange(ctx, query.from, query.to);
+    const { rows, total } = await repo.listBills(ctx.user.branchId, query, range);
+    const patients = await patientsService.briefs(ctx, rows.map((r) => r.patientId));
+    if (query.patientId) {
+      const patient = patients.get(query.patientId);
+      await readPatient(ctx, query.patientId, `Viewed bills of ${patient ? `${patient.fullName} (${patient.mrn})` : 'a patient'}`);
+    }
+    return toPage(rows.map((r) => toSummary(r, patients)), total, query);
+  },
+
+  async getBill(ctx: AuthedContext, id: string) {
+    const bill = await billOrThrow(ctx, id);
+    const detail = await this.billDetail(ctx, bill);
+    await auditService.record(ctx, {
+      action: 'read',
+      entity: 'bill',
+      entityId: id,
+      patientId: bill.patientId,
+      summary: `Viewed ${bill.billNumber ?? 'draft bill'} of ${detail.patient.fullName} (${detail.patient.mrn})`,
+    });
+    return detail;
+  },
+
+  async billDetail(ctx: AuthedContext, bill: NonNullable<Awaited<ReturnType<typeof repo.findBill>>>, db: Db = prisma) {
+    const payments = await repo.paymentsForBill(bill.id, db);
+    const [patients, names] = await Promise.all([
+      patientsService.briefs(ctx, [bill.patientId]),
+      usersService.names(ctx, [bill.createdBy, bill.finalisedBy, bill.cancelledBy, bill.discountApprovedBy, ...payments.map((p) => p.createdBy)]),
+    ]);
+    return {
+      ...toSummary(bill, patients),
+      note: bill.note,
+      discountReason: bill.discountReason,
+      discountApprovedBy: who(bill.discountApprovedBy, names),
+      createdBy: who(bill.createdBy, names),
+      finalisedBy: who(bill.finalisedBy, names),
+      cancelledAt: bill.cancelledAt,
+      cancelledBy: who(bill.cancelledBy, names),
+      cancelReason: bill.cancelReason,
+      items: bill.items.map(toItem),
+      payments: payments.map((p) => toPayment(p, patients, names)),
+    };
+  },
+
+  async createBill(ctx: AuthedContext, input: CreateBillInput) {
+    const patient = await patientsService.brief(ctx, input.patientId);
+    return prisma.$transaction(async (tx) => {
+      const lines = await priceItems(ctx, input.items, tx);
+      assertDiscountReason(lines, input.discountReason);
+      const bill = await repo.createBill(
+        {
+          ...scope(ctx),
+          ...stamp(ctx),
+          patientId: patient.id,
+          note: input.note,
+          discountReason: lines.some((l) => l.discountMinor > 0) ? input.discountReason : null,
+          ...billTotals(lines),
+          items: { create: lines.map((l, position) => ({ ...scope(ctx), ...stamp(ctx), ...l, position })) },
+        },
+        tx,
+      );
+      await auditService.record(
+        ctx,
+        { action: 'create', entity: 'bill', entityId: bill.id, patientId: patient.id, summary: `Started a bill of ${rupees(bill.totalMinor)} for ${patient.fullName} (${patient.mrn})` },
+        tx,
+      );
+      return this.billDetail(ctx, bill, tx);
+    });
+  },
+
+  async updateBill(ctx: AuthedContext, id: string, input: UpdateBillInput) {
+    return prisma.$transaction(async (tx) => {
+      const before = await billOrThrow(ctx, id, tx);
+      assertVersion('bill', before, input.version);
+      if (before.status !== 'DRAFT') throw businessRule('BILL_NOT_DRAFT', 'Only a draft bill can be changed. A final bill is corrected with a refund or by cancelling it.');
+
+      const lines = input.items ? await priceItems(ctx, input.items, tx) : before.items;
+      const discountReason = input.discountReason !== undefined ? input.discountReason : before.discountReason;
+      assertDiscountReason(lines as PricedLine[], discountReason);
+      if (input.items) {
+        await repo.replaceItems(id, lines.map((l, position) => ({ ...scope(ctx), ...stamp(ctx), ...(l as PricedLine), billId: id, position })), tx);
+      }
+      const after = await repo.updateBill(
+        id,
+        {
+          note: input.note,
+          discountReason: lines.some((l) => l.discountMinor > 0) ? discountReason : null,
+          ...billTotals(lines),
+          updatedBy: ctx.user.id,
+        },
+        tx,
+        input.version,
+      );
+      await auditService.record(
+        ctx,
+        {
+          action: 'update',
+          entity: 'bill',
+          entityId: id,
+          patientId: before.patientId,
+          summary: 'Changed a draft bill',
+          changes: before.totalMinor !== after.totalMinor ? { totalMinor: { from: before.totalMinor, to: after.totalMinor } } : null,
+        },
+        tx,
+      );
+      return this.billDetail(ctx, after, tx);
+    });
+  },
+
+  // Numbers the bill (BILL-26-27-00042) and freezes it. A discount needs an approver.
+  async finaliseBill(ctx: AuthedContext, id: string, input: { version: number }) {
+    return prisma.$transaction(async (tx) => {
+      const before = await billOrThrow(ctx, id, tx);
+      assertVersion('bill', before, input.version);
+      if (before.status !== 'DRAFT') throw businessRule('BILL_NOT_DRAFT', 'This bill is already final or cancelled.');
+      if (before.items.length === 0) throw businessRule('BILL_EMPTY', 'Add at least one service before finalising.');
+      const discounted = before.discountMinor > 0;
+      if (discounted && !ctx.user.permissions.has('billing.discount.approve')) {
+        throw new AppError(403, 'DISCOUNT_APPROVAL_REQUIRED', `This bill has a discount of ${rupees(before.discountMinor)}. Ask someone who can approve discounts to finalise it.`);
+      }
+      const billNumber = await settingsService.nextId(ctx, 'bill', tx);
+      const after = await repo.updateBill(
+        id,
+        {
+          status: 'FINAL',
+          billNumber,
+          finalisedAt: new Date(),
+          finalisedBy: ctx.user.id,
+          discountApprovedBy: discounted ? ctx.user.id : null,
+          updatedBy: ctx.user.id,
+        },
+        tx,
+        input.version,
+      );
+      await auditService.record(
+        ctx,
+        {
+          action: 'update',
+          entity: 'bill',
+          entityId: id,
+          patientId: before.patientId,
+          summary: `Finalised ${billNumber} for ${rupees(after.totalMinor)}${discounted ? `, approving a discount of ${rupees(after.discountMinor)}` : ''}`,
+          changes: { status: { from: 'DRAFT', to: 'FINAL' }, billNumber: { from: null, to: billNumber } },
+        },
+        tx,
+      );
+      return this.billDetail(ctx, after, tx);
+    });
+  },
+
+  // Bills are never deleted. A draft can be dropped by whoever makes bills; a final bill only by
+  // someone allowed to cancel bills, and only once its money has been refunded.
+  async cancelBill(ctx: AuthedContext, id: string, input: CancelBillInput) {
+    return prisma.$transaction(async (tx) => {
+      const before = await billOrThrow(ctx, id, tx);
+      assertVersion('bill', before, input.version);
+      if (before.status === 'CANCELLED') throw businessRule('BILL_CANCELLED', 'This bill is already cancelled.');
+      if (before.status === 'FINAL') {
+        if (!ctx.user.permissions.has('billing.bills.cancel')) throw forbidden('Only someone allowed to cancel final bills can do this.');
+        if (before.paidMinor > 0) {
+          throw businessRule('BILL_HAS_PAYMENTS', `${rupees(before.paidMinor)} has been paid on this bill. Refund it first, then cancel the bill.`);
+        }
+      }
+      const after = await repo.updateBill(
+        id,
+        { status: 'CANCELLED', cancelledAt: new Date(), cancelledBy: ctx.user.id, cancelReason: input.reason, updatedBy: ctx.user.id },
+        tx,
+        input.version,
+      );
+      await auditService.record(
+        ctx,
+        {
+          action: 'update',
+          entity: 'bill',
+          entityId: id,
+          patientId: before.patientId,
+          summary: `Cancelled ${before.billNumber ?? 'a draft bill'}: ${input.reason}`,
+          changes: { status: { from: before.status, to: 'CANCELLED' } },
+        },
+        tx,
+      );
+      return this.billDetail(ctx, after, tx);
+    });
+  },
+
+  // ---- Payments, deposits and refunds ----
+
+  async recordPayment(ctx: AuthedContext, input: CreatePaymentInput) {
+    if (input.kind === 'REFUND' && !ctx.user.permissions.has('billing.refunds.create')) throw forbidden('Only someone allowed to give refunds can do this.');
+    if (input.kind === 'PAYMENT' && !input.billId) throw businessRule('INVALID_PAYMENT', 'Choose the bill this payment is for.');
+    if (input.kind === 'DEPOSIT' && input.billId) throw businessRule('INVALID_PAYMENT', 'An advance deposit is not for one bill. Take it without a bill.');
+    if (input.mode === 'ADVANCE' && input.kind === 'DEPOSIT') throw businessRule('INVALID_PAYMENT', 'A deposit is paid in cash, card, UPI or bank transfer.');
+    if (input.mode === 'ADVANCE' && input.kind === 'REFUND' && !input.billId) throw businessRule('INVALID_PAYMENT', 'A refund from the deposit is paid in cash, card, UPI or bank transfer.');
+
+    const patient = await patientsService.brief(ctx, input.patientId);
+    const payment = await prisma.$transaction(async (tx) => {
+      await repo.lockPatientAccount(patient.id, tx);
+      const bill = input.billId ? await billOrThrow(ctx, input.billId, tx) : null;
+      if (bill && bill.patientId !== patient.id) throw businessRule('INVALID_PAYMENT', 'This bill belongs to another patient.');
+      if (bill && bill.status !== 'FINAL') throw businessRule('BILL_NOT_FINAL', 'Finalise the bill before taking payment on it.');
+
+      // Paying from the deposit, or refunding from it, needs enough in it.
+      const fromDeposit = (input.kind === 'PAYMENT' && input.mode === 'ADVANCE') || (input.kind === 'REFUND' && !bill);
+      if (fromDeposit) {
+        const balance = await repo.depositBalance(ctx.user.branchId, patient.id, tx);
+        if (input.amountMinor > balance) throw businessRule('NOT_ENOUGH_DEPOSIT', `The deposit holds ${rupees(balance)}.`);
+      }
+      if (bill) {
+        const change = input.kind === 'PAYMENT' ? input.amountMinor : -input.amountMinor;
+        if (!(await repo.changePaid(bill.id, change, tx))) {
+          const latest = await billOrThrow(ctx, bill.id, tx);
+          throw input.kind === 'PAYMENT'
+            ? businessRule('AMOUNT_OVER_BALANCE', `The balance due on ${latest.billNumber} is ${rupees(dueOf(latest))}.`)
+            : businessRule('AMOUNT_OVER_BALANCE', `Only ${rupees(latest.paidMinor)} has been paid on ${latest.billNumber}.`);
+        }
+      }
+
+      const receiptNumber = await settingsService.nextId(ctx, 'receipt', tx);
+      const payment = await repo.createPayment(
+        {
+          ...scope(ctx),
+          ...stamp(ctx),
+          receiptNumber,
+          patientId: patient.id,
+          billId: bill?.id ?? null,
+          kind: input.kind,
+          mode: input.mode,
+          amountMinor: input.amountMinor,
+          reference: input.reference,
+          note: input.note,
+        },
+        tx,
+      );
+      const what = { PAYMENT: `Took ${rupees(input.amountMinor)} on ${bill?.billNumber}`, DEPOSIT: `Took a deposit of ${rupees(input.amountMinor)}`, REFUND: `Refunded ${rupees(input.amountMinor)}${bill ? ` on ${bill.billNumber}` : ' from the deposit'}` }[input.kind];
+      await auditService.record(
+        ctx,
+        { action: 'create', entity: 'payment', entityId: payment.id, patientId: patient.id, summary: `${what} (${receiptNumber}, ${input.mode.toLowerCase().replace('_', ' ')}) for ${patient.fullName} (${patient.mrn})` },
+        tx,
+      );
+      return payment;
+    });
+    const names = await usersService.names(ctx, [payment.createdBy]);
+    return toPayment(payment, new Map([[patient.id, patient]]), names);
+  },
+
+  async listPayments(ctx: AuthedContext, query: ListPaymentsQuery) {
+    const range = await hospitalDayRange(ctx, query.from, query.to);
+    const { rows, total } = await repo.listPayments(ctx.user.branchId, query, range);
+    const [patients, names] = await Promise.all([patientsService.briefs(ctx, rows.map((r) => r.patientId)), usersService.names(ctx, rows.map((r) => r.createdBy))]);
+    if (query.patientId) {
+      const patient = patients.get(query.patientId);
+      await readPatient(ctx, query.patientId, `Viewed receipts of ${patient ? `${patient.fullName} (${patient.mrn})` : 'a patient'}`);
+    }
+    return toPage(rows.map((r) => toPayment(r, patients, names)), total, query);
+  },
+
+  // ---- A patient's account ----
+
+  async patientAccount(ctx: AuthedContext, patientId: string) {
+    const patient = await patientsService.brief(ctx, patientId);
+    const [totals, depositBalanceMinor] = await Promise.all([repo.accountTotals(ctx.user.branchId, patientId), repo.depositBalance(ctx.user.branchId, patientId)]);
+    await readPatient(ctx, patientId, `Viewed the account of ${patient.fullName} (${patient.mrn})`);
+    return { ...totals, dueMinor: totals.billedMinor - totals.paidMinor, depositBalanceMinor };
+  },
+
+  async patientServices(ctx: AuthedContext, patientId: string, query: PatientServicesQuery) {
+    const patient = await patientsService.brief(ctx, patientId);
+    const { rows, total } = await repo.servicesUsed(ctx.user.branchId, patientId, query);
+    await readPatient(ctx, patientId, `Viewed services billed to ${patient.fullName} (${patient.mrn})`);
+    return toPage(
+      rows.map((r) => ({ id: r.id, bill: r.bill, code: r.code, name: r.name, category: r.category, quantity: r.quantity, totalMinor: r.totalMinor, at: r.createdAt })),
+      total,
+      query,
+    );
+  },
+
+  // ---- Daily collection ----
+
+  // What each payment mode took in and paid out on a day, for closing the cash drawer.
+  async collections(ctx: AuthedContext, date: string) {
+    const { timezone } = await settingsService.getHospitalSummary(ctx.user.hospitalId);
+    const rows = await repo.collectionsByMode(ctx.user.branchId, dayRangeIn(timezone, date));
+    const byMode = rows
+      .map((r) => {
+        const receivedMinor = Number(r.received ?? 0);
+        const refundedMinor = Number(r.refunded ?? 0);
+        return { mode: r.mode, receivedMinor, refundedMinor, netMinor: receivedMinor - refundedMinor, count: Number(r.count) };
+      })
+      .sort((a, b) => a.mode.localeCompare(b.mode));
+    // ADVANCE only moves money inside the hospital's books.
+    const money = byMode.filter((m) => m.mode !== 'ADVANCE');
+    const receivedMinor = money.reduce((sum, m) => sum + m.receivedMinor, 0);
+    const refundedMinor = money.reduce((sum, m) => sum + m.refundedMinor, 0);
+    return { date, byMode, receivedMinor, refundedMinor, netMinor: receivedMinor - refundedMinor };
+  },
+};
