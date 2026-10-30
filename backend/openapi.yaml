@@ -1228,6 +1228,89 @@ paths:
             image/jpeg: {}
             image/png: {}
 
+  /patients/{id}/consents:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [ Patients ]
+      summary: The patient's consents, newest first, withdrawn ones included
+      description: 'Permission: patients.read. Audited.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Consent' } }
+    post:
+      tags: [ Patients ]
+      summary: Record a consent, signed on screen or on paper
+      description: 'Permission: patients.consents.record. Needs a signature drawn on screen (signaturePng) or a scanned form already uploaded as a CONSENT_FORM document of this patient (documentId), or both. 422 SIGNATURE_OR_FORM_REQUIRED, INVALID_SIGNATURE, INVALID_DOCUMENT, DETAILS_REQUIRED.'
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConsentInput' }
+      responses:
+        '201':
+          description: Recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Consent' }
+
+  /patients/{id}/consents/{consentId}/withdraw:
+    parameters:
+      - $ref: '#/components/parameters/id'
+      - { name: consentId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [ Patients ]
+      summary: Record that the patient withdrew a consent
+      description: 'Permission: patients.consents.record. The consent is kept, marked withdrawn with the reason. 422 CONSENT_WITHDRAWN if it already is.'
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [ reason ]
+                  properties:
+                    reason: { type: string, minLength: 1, maxLength: 300 }
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: Withdrawn
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Consent' }
+
+  /patients/{id}/consents/{consentId}/signature:
+    parameters:
+      - $ref: '#/components/parameters/id'
+      - { name: consentId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [ Patients ]
+      summary: The signature drawn for a consent
+      description: 'Permission: patients.read. Audited. Sent with Cache-Control: private, no-store. 404 when the consent was signed on paper only.'
+      responses:
+        '200':
+          description: The signature
+          content:
+            image/png: {}
+        '404': { $ref: '#/components/responses/Error' }
+
   /patients/{id}/documents/{documentId}:
     parameters:
       - $ref: '#/components/parameters/id'
@@ -3999,4 +4082,44 @@ components:
         cancelledAt: { type: string, format: date-time, nullable: true }
         bookedBy: { type: object, nullable: true, properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } } }
         createdAt: { type: string, format: date-time }
+        version: { type: integer }
+
+    ConsentType:
+      type: string
+      description: 'PROCEDURE, ANAESTHESIA and OTHER need details (what exactly is consented to).'
+      enum: [ GENERAL_TREATMENT, PROCEDURE, ANAESTHESIA, BLOOD_TRANSFUSION, HIGH_RISK, HIV_TEST, PHOTO_VIDEO, DATA_SHARING, OTHER ]
+
+    ConsentInput:
+      type: object
+      required: [ type, givenBy, signerName ]
+      properties:
+        type: { $ref: '#/components/schemas/ConsentType' }
+        details: { type: string, nullable: true, maxLength: 500, description: 'The procedure, risks explained, or what is shared' }
+        givenBy: { type: string, enum: [ PATIENT, GUARDIAN ] }
+        signerName: { type: string, minLength: 1, maxLength: 120 }
+        signerRelation: { type: string, nullable: true, maxLength: 60, description: Required when a guardian signs }
+        witnessName: { type: string, nullable: true, maxLength: 120 }
+        language: { type: string, nullable: true, maxLength: 40, description: The language it was explained in }
+        signaturePng: { type: string, nullable: true, maxLength: 500000, description: 'The signature drawn on screen: a PNG, base64 (a data: URL prefix is allowed)' }
+        documentId: { type: string, format: uuid, nullable: true, description: 'A scanned form: a CONSENT_FORM document of this patient' }
+
+    Consent:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        type: { $ref: '#/components/schemas/ConsentType' }
+        details: { type: string, nullable: true }
+        givenBy: { type: string, enum: [ PATIENT, GUARDIAN ] }
+        signerName: { type: string }
+        signerRelation: { type: string, nullable: true }
+        witnessName: { type: string, nullable: true }
+        language: { type: string, nullable: true }
+        hasSignature: { type: boolean }
+        document: { type: object, nullable: true, properties: { id: { type: string, format: uuid }, title: { type: string } } }
+        status: { type: string, enum: [ GIVEN, WITHDRAWN ] }
+        givenAt: { type: string, format: date-time }
+        recordedBy: { type: object, nullable: true, properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } } }
+        withdrawnAt: { type: string, format: date-time, nullable: true }
+        withdrawnReason: { type: string, nullable: true }
+        withdrawnBy: { type: object, nullable: true, properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } } }
         version: { type: integer }

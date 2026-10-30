@@ -83,6 +83,7 @@ model Patient {
   historyItems PatientHistoryItem[]
   vitals       PatientVitals[]
   documents    PatientDocument[]
+  consents     PatientConsent[]
 
   @@unique([hospitalId, mrn])
   @@index([hospitalId, phone])
@@ -218,4 +219,67 @@ model PatientDocument {
 
   @@index([patientId])
   @@map("patients_document")
+}
+
+enum ConsentType {
+  GENERAL_TREATMENT
+  PROCEDURE
+  ANAESTHESIA
+  BLOOD_TRANSFUSION
+  HIGH_RISK
+  HIV_TEST
+  PHOTO_VIDEO
+  // Sharing records (insurance, referral, ABDM): consent under the DPDP Act.
+  DATA_SHARING
+  OTHER
+
+  @@map("patients_consent_type")
+}
+
+enum ConsentGivenBy {
+  PATIENT
+  GUARDIAN
+
+  @@map("patients_consent_given_by")
+}
+
+enum ConsentStatus {
+  GIVEN
+  WITHDRAWN
+
+  @@map("patients_consent_status")
+}
+
+// A consent the patient (or their guardian) gave, signed on screen or on a paper form that was
+// scanned. Never deleted: a withdrawal is recorded on the same row, with the reason.
+model PatientConsent {
+  id              String         @id @default(uuid(7)) @db.Uuid
+  hospitalId      String         @map("hospital_id") @db.Uuid
+  branchId        String         @map("branch_id") @db.Uuid
+  patientId       String         @map("patient_id") @db.Uuid
+  type            ConsentType
+  details         String?
+  givenBy         ConsentGivenBy @map("given_by")
+  signerName      String         @map("signer_name")
+  signerRelation  String?        @map("signer_relation")
+  witnessName     String?        @map("witness_name")
+  language        String?
+  // The signature drawn on screen (PNG in file storage), and/or the scanned form.
+  signatureKey    String?        @map("signature_key")
+  documentId      String?        @map("document_id") @db.Uuid
+  status          ConsentStatus  @default(GIVEN)
+  givenAt         DateTime       @default(now()) @map("given_at") @db.Timestamptz(3)
+  withdrawnAt     DateTime?      @map("withdrawn_at") @db.Timestamptz(3)
+  withdrawnBy     String?        @map("withdrawn_by") @db.Uuid
+  withdrawnReason String?        @map("withdrawn_reason")
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version         Int            @default(1)
+  createdBy       String?        @map("created_by") @db.Uuid
+  updatedBy       String?        @map("updated_by") @db.Uuid
+
+  patient Patient @relation(fields: [patientId], references: [id])
+
+  @@index([patientId, givenAt])
+  @@map("patients_consent")
 }

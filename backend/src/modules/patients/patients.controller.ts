@@ -11,8 +11,12 @@ import {
   searchPatientsQuery,
   updatePatientBody,
   uploadDocumentBody,
+  consentParams,
+  recordConsentBody,
+  withdrawConsentBody,
   vitalsParams,
 } from './patients.schemas.ts';
+import { patientConsentsService } from './patient-consents.service.ts';
 import { patientsService } from './patients.service.ts';
 
 export const patientsController = {
@@ -75,5 +79,23 @@ export const patientsController = {
   removeDocument: validate({ params: documentParams }, async (req, res) => {
     await patientDocumentsService.remove(authed(req.ctx), req.valid.params.id, req.valid.params.documentId);
     res.status(204).end();
+  }),
+  listConsents: validate({ params: patientParams }, async (req, res) => {
+    res.json(await patientConsentsService.list(authed(req.ctx), req.valid.params.id));
+  }),
+
+  recordConsent: validate({ params: patientParams, body: recordConsentBody }, async (req, res) => {
+    res.status(201).json({ data: await patientConsentsService.record(authed(req.ctx), req.valid.params.id, req.valid.body) });
+  }),
+
+  withdrawConsent: validate({ params: consentParams, body: withdrawConsentBody }, async (req, res) => {
+    res.json({ data: await patientConsentsService.withdraw(authed(req.ctx), req.valid.params.id, req.valid.params.consentId, req.valid.body) });
+  }),
+
+  openConsentSignature: validate({ params: consentParams }, async (req, res) => {
+    const stream = await patientConsentsService.openSignature(authed(req.ctx), req.valid.params.id, req.valid.params.consentId);
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'private, no-store');
+    stream.pipe(res);
   }),
 };

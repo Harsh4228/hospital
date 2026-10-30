@@ -24,5 +24,9 @@ r.get('/patients/:id/documents', read, c.listDocuments);
 r.post('/patients/:id/documents', { permission: 'patients.documents.upload' }, upload.single('file'), c.uploadDocument);
 r.get('/patients/:id/documents/:documentId/file', read, c.openDocument);
 r.delete('/patients/:id/documents/:documentId', { permission: 'patients.documents.delete' }, c.removeDocument);
+r.get('/patients/:id/consents', read, c.listConsents);
+r.post('/patients/:id/consents', { permission: 'patients.consents.record' }, c.recordConsent);
+r.post('/patients/:id/consents/:consentId/withdraw', { permission: 'patients.consents.record' }, c.withdrawConsent);
+r.get('/patients/:id/consents/:consentId/signature', read, c.openConsentSignature);
 
 export const patientsRoutes = r.router;

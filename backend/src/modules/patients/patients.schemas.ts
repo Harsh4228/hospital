@@ -221,3 +221,51 @@ export const uploadDocumentBody = z.object({
 export type UploadDocumentInput = z.infer<typeof uploadDocumentBody>;
 
 export const documentParams = z.object({ id: z.uuid(), documentId: z.uuid() });
+
+// ---- Consents ----------------------------------------------------------------------------------
+
+export const CONSENT_TYPES = ['GENERAL_TREATMENT', 'PROCEDURE', 'ANAESTHESIA', 'BLOOD_TRANSFUSION', 'HIGH_RISK', 'HIV_TEST', 'PHOTO_VIDEO', 'DATA_SHARING', 'OTHER'] as const;
+// These say nothing on their own: what procedure, what anaesthesia, what else.
+export const CONSENT_TYPES_NEEDING_DETAILS = ['PROCEDURE', 'ANAESTHESIA', 'OTHER'] as const;
+
+const consentText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullish()
+    .transform((value) => value || null);
+
+export const recordConsentBody = z
+  .object({
+    type: z.enum(CONSENT_TYPES),
+    details: consentText(500),
+    givenBy: z.enum(['PATIENT', 'GUARDIAN']),
+    signerName: z.string().trim().min(1, 'Enter who signed').max(120),
+    signerRelation: consentText(60),
+    witnessName: consentText(120),
+    language: consentText(40),
+    // A PNG drawn on screen, base64, with or without a data: URL prefix. About 350 KB at most.
+    signaturePng: z
+      .string()
+      .max(500_000)
+      .nullish()
+      .transform((value) => (value ? value.replace(/^data:image\/png;base64,/, '') : null)),
+    documentId: z.uuid().nullish().transform((value) => value ?? null),
+  })
+  .superRefine((input, ctx) => {
+    if ((CONSENT_TYPES_NEEDING_DETAILS as readonly string[]).includes(input.type) && !input.details) {
+      ctx.addIssue({ code: 'custom', path: ['details'], message: 'Say what the consent is for' });
+    }
+    if (input.givenBy === 'GUARDIAN' && !input.signerRelation) {
+      ctx.addIssue({ code: 'custom', path: ['signerRelation'], message: 'Say how the guardian is related' });
+    }
+  });
+
+export const withdrawConsentBody = z.object({ reason: z.string().trim().min(1, 'Give the reason').max(300), version });
+
+export const consentParams = z.object({ id: z.uuid(), consentId: z.uuid() });
+
+export type RecordConsentInput = z.infer<typeof recordConsentBody>;
+export type WithdrawConsentInput = z.infer<typeof withdrawConsentBody>;
+

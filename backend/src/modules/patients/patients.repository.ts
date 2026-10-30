@@ -156,6 +156,30 @@ export const patientsRepository = {
     return db.patientDocument.findFirst({ where: { id, patientId, ...active } });
   },
 
+  // ---- Consents ----
+
+  async listConsents(patientId: string) {
+    return prisma.patientConsent.findMany({ where: { patientId }, orderBy: { givenAt: 'desc' } });
+  },
+
+  async findConsent(patientId: string, id: string, db: Db = prisma) {
+    return db.patientConsent.findFirst({ where: { id, patientId } });
+  },
+
+  async createConsent(data: Prisma.PatientConsentUncheckedCreateInput, db: Db) {
+    return db.patientConsent.create({ data });
+  },
+
+  async updateConsent(id: string, data: Prisma.PatientConsentUncheckedUpdateInput, db: Db, expectedVersion?: number) {
+    return db.patientConsent.update({ where: { id, ...versionWhere(expectedVersion) }, data: { ...data, ...bumpVersion } });
+  },
+
+  async documentTitles(patientId: string, ids: string[]) {
+    if (ids.length === 0) return new Map<string, string>();
+    const rows = await prisma.patientDocument.findMany({ where: { patientId, id: { in: ids } }, select: { id: true, title: true } });
+    return new Map(rows.map((r) => [r.id, r.title]));
+  },
+
   async createDocument(data: Prisma.PatientDocumentUncheckedCreateInput, db: Db = prisma) {
     return db.patientDocument.create({ data });
   },
