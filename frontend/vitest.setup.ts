@@ -1,8 +1,12 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 
 afterEach(cleanup);
+
+// findBy* and waitFor wait up to 5 s (default 1 s): the first test in a file also pays for loading
+// its modules, which on a busy machine or a CI runner can take longer than a second.
+configure({ asyncUtilTimeout: 5000 });
 
 // The App Router is not mounted in tests; components get a router whose calls can be checked.
 vi.mock("next/navigation", () => {
