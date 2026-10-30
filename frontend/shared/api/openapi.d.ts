@@ -4392,6 +4392,348 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/appointments/doctors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Doctors working on a day, with their sessions and how full they are
+         * @description Permission: appointments.read. Sessions come from each doctor's weekly schedule (Staff); doctors on leave show onLeave.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description Day in the hospital's time zone */
+                    date: string;
+                    departmentId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["DoctorDay"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/appointments/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A doctor's slots on a day, free or taken
+         * @description Permission: appointments.read. Slots in the past (hospital time) are not available.
+         */
+        get: {
+            parameters: {
+                query: {
+                    doctorId: string;
+                    date: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["DoctorSlots"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/appointments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Appointments and walk-ins, in queue order
+         * @description Permission: appointments.read. Filtering by patientId is audited as a read of that patient's record. Sorted by date, then token, unless sort is given.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    /** @description startAt or tokenNumber, with a leading - for latest first. */
+                    sort?: "startAt" | "-startAt" | "tokenNumber" | "-tokenNumber";
+                    date?: string;
+                    from?: string;
+                    to?: string;
+                    doctorId?: string;
+                    patientId?: string;
+                    status?: components["schemas"]["AppointmentStatus"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data?: components["schemas"]["Appointment"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Book an appointment, or add a walk-in to today's queue
+         * @description Permission: appointments.book.
+         *     - SCHEDULED needs a time that is one of the doctor's free slots that day (422 SLOT_TAKEN, NOT_A_SLOT, SLOT_IN_PAST, DOCTOR_ON_LEAVE).
+         *     - WALK_IN is for today only, has no time, and joins the queue checked in.
+         *     Each gets the next token number for that doctor and day. 422 ALREADY_BOOKED if the patient already has an open appointment with the doctor that day.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AppointmentInput"];
+                };
+            };
+            responses: {
+                /** @description Booked */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["Appointment"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/appointments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One appointment
+         * @description Permission: appointments.read. Audited as a read of the patient's record.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["Appointment"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/appointments/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move an appointment along the queue
+         * @description BOOKED -> CHECKED_IN (arrived), NO_SHOW (after its time), CANCELLED;
+         *     CHECKED_IN -> IN_CONSULTATION, CANCELLED; IN_CONSULTATION -> COMPLETED.
+         *     Starting and completing a consultation need appointments.consult; the rest appointments.book.
+         *     A cancel needs a reason. 422 INVALID_STATUS_CHANGE, TOO_EARLY_FOR_NO_SHOW.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        status: "CHECKED_IN" | "IN_CONSULTATION" | "COMPLETED" | "NO_SHOW" | "CANCELLED";
+                        reason?: string | null;
+                    } & components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description Changed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["Appointment"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/appointments/{id}/reschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a booked appointment to another slot (or doctor)
+         * @description Permission: appointments.book. Only BOOKED appointments (422 INVALID_STATUS_CHANGE). The same slot rules as booking apply; a new day gives a new token.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description Another doctor; the same one if left out
+                         */
+                        doctorId?: string;
+                        /** Format: date */
+                        date: string;
+                        time: string;
+                    } & components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description Moved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["Appointment"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5659,6 +6001,109 @@ export interface components {
             /** @description Money out, all modes except ADVANCE */
             refundedMinor?: number;
             netMinor?: number;
+        };
+        /**
+         * @description BOOKED (not here yet), CHECKED_IN (waiting), IN_CONSULTATION, COMPLETED, NO_SHOW, CANCELLED
+         * @enum {string}
+         */
+        AppointmentStatus: "BOOKED" | "CHECKED_IN" | "IN_CONSULTATION" | "COMPLETED" | "NO_SHOW" | "CANCELLED";
+        /** @enum {string} */
+        AppointmentKind: "SCHEDULED" | "WALK_IN";
+        DoctorDay: {
+            /** Format: uuid */
+            id?: string;
+            fullName?: string;
+            specialty?: string | null;
+            department?: {
+                /** Format: uuid */
+                id?: string;
+                name?: string | null;
+            } | null;
+            onLeave?: boolean;
+            sessions?: {
+                /** @description HH:MM, hospital time */
+                start?: string;
+                end?: string;
+                slotMinutes?: number;
+                room?: string | null;
+            }[];
+            /** @description Slots in the day's sessions */
+            slots?: number;
+            /** @description Open scheduled appointments (not cancelled or no-show) */
+            booked?: number;
+            walkIns?: number;
+        };
+        DoctorSlots: {
+            doctor?: components["schemas"]["DoctorDay"];
+            /** Format: date */
+            date?: string;
+            slots?: {
+                /** @description HH:MM, hospital time */
+                time?: string;
+                /** Format: date-time */
+                startAt?: string;
+                room?: string | null;
+                available?: boolean;
+                /** @description Booked by someone */
+                taken?: boolean;
+            }[];
+        };
+        AppointmentInput: {
+            /** Format: uuid */
+            patientId: string;
+            /** Format: uuid */
+            doctorId: string;
+            /** Format: date */
+            date: string;
+            /** @description Required for SCHEDULED; none for WALK_IN */
+            time?: string | null;
+            kind: components["schemas"]["AppointmentKind"];
+            visitType: components["schemas"]["VisitType"];
+            /** @description Why the patient is coming */
+            reason?: string | null;
+            note?: string | null;
+        };
+        Appointment: {
+            /** Format: uuid */
+            id?: string;
+            patient?: components["schemas"]["PatientRef"];
+            doctor?: {
+                /** Format: uuid */
+                id?: string;
+                name?: string | null;
+            };
+            /** Format: date */
+            date?: string;
+            /** @description HH:MM for scheduled visits */
+            time?: string | null;
+            /** Format: date-time */
+            startAt?: string | null;
+            slotMinutes?: number | null;
+            room?: string | null;
+            kind?: components["schemas"]["AppointmentKind"];
+            visitType?: components["schemas"]["VisitType"];
+            /** @description Queue number for the doctor that day */
+            tokenNumber?: number;
+            status?: components["schemas"]["AppointmentStatus"];
+            reason?: string | null;
+            note?: string | null;
+            cancelReason?: string | null;
+            /** Format: date-time */
+            checkedInAt?: string | null;
+            /** Format: date-time */
+            startedAt?: string | null;
+            /** Format: date-time */
+            completedAt?: string | null;
+            /** Format: date-time */
+            cancelledAt?: string | null;
+            bookedBy?: {
+                /** Format: uuid */
+                id?: string;
+                name?: string | null;
+            } | null;
+            /** Format: date-time */
+            createdAt?: string;
+            version?: number;
         };
     };
     responses: {

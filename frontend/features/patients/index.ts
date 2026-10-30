@@ -3,6 +3,7 @@ export { PatientsPage } from "./components/patients-page";
 export { RegisterPatientPage } from "./components/register-patient-page";
 export { PatientProfilePage, type PatientTab } from "./components/patient-profile-page";
 export { PatientHeader } from "./components/patient-header";
+export { PatientPicker, type PickedPatient } from "./components/patient-picker";
 export { PatientCardPage } from "./components/patient-card-page";
 export { PatientCountStat, RecentPatientsCard } from "./components/patient-home-cards";
 export { usePatient, usePatientSearch } from "./hooks/use-patients";

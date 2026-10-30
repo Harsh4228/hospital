@@ -1,6 +1,7 @@
 import {
   Boxes,
   Building2,
+  CalendarPlus,
   CalendarClock,
   ClipboardList,
   FilePlus2,
@@ -8,6 +9,7 @@ import {
   Home,
   Layers,
   LayoutGrid,
+  ListOrdered,
   PackageCheck,
   Percent,
   Receipt,
@@ -53,6 +55,8 @@ export const NAVIGATION: NavGroup[] = [
     items: [
       { href: "/patients", label: "Patients", icon: UsersRound, description: "Find a patient, see history, vitals and documents", permission: "patients.read" },
       { href: "/patients/new", label: "Register patient", icon: UserPlus, description: "Give a new patient an MRN and card", permission: "patients.create" },
+      { href: "/appointments", label: "Today's queue", icon: ListOrdered, description: "Appointments and walk-ins in token order, check in and call in", permission: "appointments.read" },
+      { href: "/appointments/new", label: "Book appointment", icon: CalendarPlus, description: "A time with a doctor, or a walk-in for today", permission: "appointments.book" },
     ],
   },
   {
