@@ -45,10 +45,13 @@ frontend/
 │   ├── not-found.tsx            "Page not found" (NotFoundView)
 │   ├── globals.css              Design tokens (light and night-shift themes), shared keyframes
 │   ├── (public)/page.tsx        / : the public website (PublicHomePage, settings feature)
+│   ├── (public)/my/[token]/     /my/<token>: a patient's own bills and appointments from a shared link (portal)
 │   ├── (auth)/                  /login, /change-password
 │   └── (dashboard)/             Staff screens: session check + StaffShell layout
 │       ├── dashboard/           /dashboard: staff home (welcome, live counts, recent patients, Go to)
-│       ├── patients/            /patients, /patients/new, /patients/[id], /patients/[id]/card
+│       ├── patients/            /patients, /patients/new, /patients/[id] (tabs from appointments, billing, portal), /patients/[id]/card
+│       ├── appointments/        /appointments (the day's queue), /appointments/new
+│       ├── billing/             /billing, /billing/new, /billing/[id], /billing/payments (receipts, daily collection)
 │       ├── staff/               /staff, /staff/[id]
 │       ├── inventory/           /inventory (overview), items (+ [id]), batches, locations, indents (+ [id]), purchases (+ new, [id]), suppliers
 │       ├── account/             /account (My account)
@@ -75,7 +78,7 @@ frontend/
 └── next.config.ts               /api/* rewrite, Cache Components
 ```
 
-Features today: `auth` (login, session, idle logout, users, roles), `settings` (hospital profile, master data, the public website), `audit` (audit log viewer), `patients` (search, registration, profile, vitals, documents, patient card), `staff` (staff list, profiles, fees, schedule, leave), `inventory` (store overview, items, batches, locations, stock adjustments, suppliers, goods received, indents).
+Features today: `auth` (login, session, idle logout, users, roles), `settings` (hospital profile, master data, the public website), `audit` (audit log viewer), `patients` (search, registration, profile, vitals, documents, consents, patient card, patient picker), `staff` (staff list, profiles, fees, schedule, leave), `inventory` (store overview, items, batches, locations, stock adjustments, suppliers, goods received, indents), `billing` (bills, payments, deposits, refunds, receipts, patient tabs), `appointments` (queue, booking, slots, patient tab), `portal` (patient link tab, the patient's page).
 
 ## Routes
 

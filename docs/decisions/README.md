@@ -19,6 +19,7 @@ Short records of the big choices: what was decided, why, and what it costs. Add 
 | [0013](0013-motion-and-gsap-for-animation.md) | Framer Motion for UI motion, GSAP for timelines; everything off under reduced motion | Accepted |
 | [0014](0014-multi-tenant-by-hospital.md) | One database for many hospitals: every row carries `hospital_id`, every query is scoped by it | Accepted |
 | [0015](0015-frontend-tests-with-vitest.md) | Frontend tests with Vitest, Testing Library and jsdom, next to the code they test | Accepted |
+| [0016](0016-patient-link-without-patient-accounts.md) | Patients see their bills and appointments through a shared, expiring link, not an account | Accepted |
 
 Template:
 

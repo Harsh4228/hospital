@@ -180,7 +180,8 @@ The order comes from [docs/features.md](docs/features.md#build-order).
 | + Public website | Front page at `/` (hospital details, emergency number, departments, directions, staff login) from a public API endpoint; animated with Framer Motion and GSAP; a "page not found" screen | Done |
 | + Store (inventory) | Items incl. surgical instruments, stock by batch with expiry, suppliers, goods received, department indents issued first-expiry-first, low-stock alerts, a full stock ledger; store overview (what to order, what is expiring), storage locations, stock adjustments and write-offs | Done |
 | + Staff app UI | Home page hub with live counts, glass top bar and regrouped sidebar, HealingLoader and skeleton loading, toasts after saves, one DataTable for every list with server-side sorting, flowing night-shift theme change | Done |
-| 3. OPD flow | Appointments and queue, consultation, e-prescription, OPD billing | Next |
+| 3. OPD flow | Appointments and queue (done), billing: bills, payments, deposits, refunds, discounts with approval, daily collection (done); consultation and e-prescription next | In progress |
+| + Patient record | Consents signed on screen or on paper, Appointments / Bills and payments / Services used tabs, a shared read-only link for the patient (decision 0016) | Done |
 | 4. Lab and pharmacy | Test orders and reports, medicine stock and dispensing | |
 | 5. IPD flow | Bed board, admission, rounds, nursing, discharge, final bill | |
 | 6. Store and reports | Inventory, daily reports, collections, occupancy | |

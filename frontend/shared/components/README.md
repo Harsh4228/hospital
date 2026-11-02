@@ -80,6 +80,7 @@ toast("Vitals saved");                                                 // succes
 | --- | --- | --- |
 | `Button`, `buttonClass` | `button.tsx` | Primary, secondary, ghost, danger; `buttonClass` styles a `Link` as a button. |
 | `Field`, `Input`, `Select`, `Checkbox` | `field.tsx` | A label, the control, then a hint or an error. |
+| `SignaturePad` | `signature-pad.tsx` | Signing with a finger, stylus or mouse; gives a PNG (black on white in both themes) or null when cleared. |
 | `SearchInput` | `search-input.tsx` | The search box above lists. |
 | `Dialog` | `dialog.tsx` | A modal on the native `<dialog>`, with title, body and footer buttons. |
 

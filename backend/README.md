@@ -126,9 +126,12 @@ backend/
     ├── modules/
     │   ├── auth/              Login, sessions, users, roles, permissions
     │   ├── settings/          Hospital profile (and its public view, GET /public/hospital), departments, taxes, services, ID formats
-    │   ├── patients/          Registration, search, medical history, vitals, documents, timeline
+    │   ├── patients/          Registration, search, medical history, vitals, documents, consents, timeline
     │   ├── staff/             Staff profiles, consultation fees, weekly schedule, leave
-    │   └── inventory/         Central store: items, batches, locations, suppliers, goods received, indents, adjustments, stock ledger, overview
+    │   ├── inventory/         Central store: items, batches, locations, suppliers, goods received, indents, adjustments, stock ledger, overview
+    │   ├── billing/           Bills from the service master, payments, deposits, refunds, discounts with approval, daily collection
+    │   ├── appointments/      Doctor slots (from staff schedules), bookings, walk-ins, the day's queue
+    │   └── portal/            Links shared with patients, and the read-only patient view (decision 0016)
     └── test/                  Test helpers: mocked database, request context, OpenAPI contract check
 ```
 

@@ -55,7 +55,7 @@ Every other module hangs off the patient record, so this is built first.
 | Visit history (all OPD, IPD, lab, pharmacy events on one timeline) | v1 | Doctors |
 | Vitals recording (BP, pulse, temperature, weight, SpO2) | v1 | Nurses |
 | Upload documents (old reports, scans, consent forms) | v1 | Front desk, doctors |
-| Consent forms (e-sign or scanned) | Later | Front desk |
+| Consent forms: signed on screen or a scanned form, with witness, language and withdrawal | v1 (built) | Front desk, doctors, nurses |
 | Family / guardian linking | Later | Front desk |
 | Merge duplicate records | Later | Admin |
 | National health ID link (e.g. ABHA in India) | Later | Front desk |
@@ -64,12 +64,12 @@ Every other module hangs off the patient record, so this is built first.
 
 | Feature | Priority | Main users |
 |---|---|---|
-| Book appointment by doctor, department, date and time slot | v1 | Front desk |
-| Doctor availability and slot setup (working hours, slot length, leave) | v1 | Admin, doctors |
-| Walk-in token / queue number | v1 | Front desk |
-| Reschedule and cancel | v1 | Front desk |
-| Daily appointment list per doctor | v1 | Doctors |
-| Check-in and live queue status (waiting, in consultation, done) | v1 | Front desk, doctors |
+| Book appointment by doctor, department, date and time slot | v1 (built) | Front desk |
+| Doctor availability and slot setup (working hours, slot length, leave) | v1 (built) | Admin, doctors |
+| Walk-in token / queue number | v1 (built) | Front desk |
+| Reschedule and cancel | v1 (built) | Front desk |
+| Daily appointment list per doctor | v1 (built) | Doctors |
+| Check-in and live queue status (waiting, in consultation, done) | v1 (built) | Front desk, doctors |
 | SMS / WhatsApp confirmation and reminders | Later | System |
 | Online self-booking by patients | Later | Patients |
 | Queue display screen in the waiting area | Later | Front desk |
@@ -189,12 +189,12 @@ A basic emergency flow belongs in v1; full OT and ICU tooling can come later.
 | Feature | Priority | Main users |
 |---|---|---|
 | Service / charge master (consultation, procedures, room, tests) | v1 | Admin |
-| OPD bills, IPD running bill, final bill | v1 | Billing |
-| Payment modes: cash, card, UPI, bank transfer | v1 | Billing |
-| Advance deposits and refunds | v1 | Billing |
-| Discounts with approval and reason | v1 | Billing, admin |
-| Receipts and invoices with tax (e.g. GST) | v1 | Billing |
-| Daily cash collection / shift closing report | v1 | Billing, accounts |
+| Bills from the service master, draft then final with a bill number (built); IPD running bill with IPD | v1 | Billing |
+| Payment modes: cash, card, UPI, bank transfer | v1 (built) | Billing |
+| Advance deposits and refunds | v1 (built) | Billing |
+| Discounts with approval and reason | v1 (built) | Billing, admin |
+| Receipts and invoices with tax (e.g. GST) | v1 (built; print layout later) | Billing |
+| Daily cash collection / shift closing report | v1 (built) | Billing, accounts |
 | Insurance / TPA: policy details, pre-authorization, claim tracking | Later | Insurance desk |
 | Corporate and government scheme billing | Later | Billing |
 | Package billing (fixed-price surgeries) | Later | Billing |
@@ -257,6 +257,7 @@ Health data is sensitive, so access control is part of v1, not an add-on.
 |---|---|---|
 | In-app alerts for staff (new lab result, critical value, low stock, new admission) | v1 | Staff |
 | SMS / WhatsApp / email: appointment reminders, bill receipts, report ready | Later | Patients |
+| Shared link for the patient: their bills, receipts, what is due and appointments, read-only (decision 0016) | v1 (built) | Patients, front desk |
 | Patient portal or mobile app: book visits, view reports, prescriptions, bills, pay online | Later | Patients |
 | Feedback and complaint collection | Later | Patients, admin |
 | Doctor mobile app (today's list, results, rounds) | Later | Doctors |
