@@ -11,5 +11,8 @@ export default defineConfig({
     include: ["{app,features,providers,shared}/**/*.test.{ts,tsx}"],
     setupFiles: ["./vitest.setup.ts"],
     restoreMocks: true,
+    // The first test in a file also loads its modules; on a busy machine or CI runner that alone
+    // can pass 5 s. Async queries wait up to 5 s (vitest.setup.ts), so give a test 20.
+    testTimeout: 20_000,
   },
 });
