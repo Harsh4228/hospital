@@ -435,6 +435,22 @@ export const billingService = {
     );
   },
 
+  // ---- For the patient portal (read-only; the portal module audits the read) ----
+
+  async portalView(ctx: AuthedContext, patientId: string) {
+    const [totals, depositBalanceMinor, bills, payments] = await Promise.all([
+      repo.accountTotals(ctx.user.branchId, patientId),
+      repo.depositBalance(ctx.user.branchId, patientId),
+      repo.finalBillsFor(ctx.user.branchId, patientId),
+      repo.paymentsFor(ctx.user.branchId, patientId),
+    ]);
+    return {
+      account: { ...totals, dueMinor: totals.billedMinor - totals.paidMinor, depositBalanceMinor },
+      bills: bills.map((b) => ({ id: b.id, billNumber: b.billNumber, finalisedAt: b.finalisedAt, totalMinor: b.totalMinor, paidMinor: b.paidMinor, dueMinor: dueOf(b), items: b.items })),
+      payments: payments.map((p) => ({ receiptNumber: p.receiptNumber, kind: p.kind, mode: p.mode, amountMinor: p.amountMinor, receivedAt: p.receivedAt, billNumber: p.bill?.billNumber ?? null })),
+    };
+  },
+
   // ---- Daily collection ----
 
   // What each payment mode took in and paid out on a day, for closing the cash drawer.

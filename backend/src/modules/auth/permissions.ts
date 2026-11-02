@@ -42,6 +42,8 @@ export const PERMISSIONS = {
   'appointments.book': { module: 'appointments', description: 'Book, reschedule and cancel appointments, add walk-ins, check patients in, mark no-shows' },
   'appointments.consult': { module: 'appointments', description: 'Call the next patient in and complete the consultation' },
 
+  'portal.links.manage': { module: 'portal', description: 'Share a link with a patient to see their own bills, receipts and appointments, and switch it off' },
+
   'billing.read': { module: 'billing', description: "View bills, receipts, patients' accounts and the daily collection" },
   'billing.bills.create': { module: 'billing', description: 'Make bills from the service master, edit drafts, finalise and cancel drafts' },
   'billing.payments.record': { module: 'billing', description: 'Take payments against bills and advance deposits' },
@@ -116,13 +118,14 @@ export const DEFAULT_ROLES: ReadonlyArray<{
       'billing.read',
       'billing.bills.create',
       'billing.payments.record',
+      'portal.links.manage',
     ],
   },
   {
     key: 'billing',
     name: 'Billing',
     description: 'Bills, payments, deposits, refunds.',
-    permissions: ['settings.read', 'patients.read', 'staff.read', 'billing.read', 'billing.bills.create', 'billing.payments.record', 'billing.refunds.create'],
+    permissions: ['settings.read', 'patients.read', 'staff.read', 'billing.read', 'billing.bills.create', 'billing.payments.record', 'billing.refunds.create', 'portal.links.manage'],
   },
   { key: 'pharmacist', name: 'Pharmacist', description: 'Medicine stock, dispensing, counter sales.', permissions: ['settings.read', 'patients.read'] },
   { key: 'lab', name: 'Lab', description: 'Samples, results, reports.', permissions: ['settings.read', 'patients.read'] },

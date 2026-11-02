@@ -1,0 +1,26 @@
+// portal: links staff share with a patient so they can see their own bills, receipts and
+// appointments, read-only. Owned by the portal module. Only the hash of a link's token is kept.
+
+model PortalLink {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  hospitalId     String    @map("hospital_id") @db.Uuid
+  branchId       String    @map("branch_id") @db.Uuid
+  patientId      String    @map("patient_id") @db.Uuid
+  // SHA-256 of the token in the link; the token itself is shown once and never stored.
+  tokenHash      String    @unique @map("token_hash")
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(3)
+  // Wrong date of birth or phone digits; the link locks at 5.
+  failedAttempts Int       @default(0) @map("failed_attempts")
+  lockedAt       DateTime? @map("locked_at") @db.Timestamptz(3)
+  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(3)
+  revokedBy      String?   @map("revoked_by") @db.Uuid
+  lastOpenedAt   DateTime? @map("last_opened_at") @db.Timestamptz(3)
+  openCount      Int       @default(0) @map("open_count")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy      String?   @map("created_by") @db.Uuid
+  updatedBy      String?   @map("updated_by") @db.Uuid
+
+  @@index([patientId, createdAt])
+  @@map("portal_link")
+}

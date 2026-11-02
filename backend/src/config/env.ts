@@ -32,6 +32,8 @@ const envSchema = z.object({
   STORAGE_DRIVER: z.enum(['local']).default('local'),
   STORAGE_LOCAL_DIR: z.string().default('uploads'),
   UPLOAD_MAX_MB: z.coerce.number().positive().max(50).default(10),
+  // How long a link shared with a patient (their bills and appointments) stays valid.
+  PORTAL_LINK_DAYS: z.coerce.number().int().min(1).max(90).default(7),
   // The hospital (tenant) the public website shows. Optional while one hospital runs per
   // installation; set it once several share a database (decision 0014).
   PUBLIC_HOSPITAL_ID: z

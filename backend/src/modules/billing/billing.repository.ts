@@ -158,6 +158,21 @@ export const billingRepository = {
     return { rows, total };
   },
 
+  // ---- What the patient sees through a shared link ----
+
+  async finalBillsFor(branchId: string, patientId: string, take = 50) {
+    return prisma.billingBill.findMany({
+      where: { branchId, patientId, status: 'FINAL' },
+      include: { items: { orderBy: { position: 'asc' }, select: { name: true, quantity: true, totalMinor: true } } },
+      orderBy: { finalisedAt: 'desc' },
+      take,
+    });
+  },
+
+  async paymentsFor(branchId: string, patientId: string, take = 50) {
+    return prisma.billingPayment.findMany({ where: { branchId, patientId }, include: paymentInclude, orderBy: { receivedAt: 'desc' }, take });
+  },
+
   // ---- Collections ----
 
   async collectionsByMode(branchId: string, range: Required<DateRange>) {

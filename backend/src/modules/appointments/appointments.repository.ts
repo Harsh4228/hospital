@@ -74,6 +74,14 @@ export const appointmentsRepository = {
     return { rows, total };
   },
 
+  async recentFor(branchId: string, patientId: string, fromDate: string, take = 30) {
+    return prisma.appointment.findMany({
+      where: { branchId, patientId, date: { gte: toDate(fromDate) } },
+      orderBy: [{ date: 'desc' }, { tokenNumber: 'desc' }],
+      take,
+    });
+  },
+
   // Per doctor that day: scheduled visits still holding a slot, and walk-ins.
   async countsByDoctor(branchId: string, date: string, doctorIds: string[]) {
     if (doctorIds.length === 0) return [];

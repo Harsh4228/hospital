@@ -266,6 +266,22 @@ export const appointmentsService = {
     return result;
   },
 
+  // For the patient portal (read-only; the portal module audits the read): from 90 days ago on.
+  async portalView(ctx: AuthedContext, patientId: string) {
+    const timezone = await timezoneOf(ctx);
+    const from = new Date(`${todayIn(timezone)}T00:00:00Z`);
+    from.setUTCDate(from.getUTCDate() - 90);
+    const rows = await repo.recentFor(ctx.user.branchId, patientId, isoDate(from));
+    const doctors = await staffService.names(ctx, rows.map((r) => r.doctorId));
+    return rows.map((a) => ({
+      date: isoDate(a.date),
+      time: a.startAt ? localParts(timezone, a.startAt).time : null,
+      doctorName: doctors.get(a.doctorId) ?? null,
+      tokenNumber: a.tokenNumber,
+      status: a.status,
+    }));
+  },
+
   // Moves an appointment along: arrived, called in, done; or no-show, cancelled.
   async changeStatus(ctx: AuthedContext, id: string, input: ChangeStatusInput) {
     const row = await prisma.$transaction(async (tx) => {

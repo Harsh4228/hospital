@@ -135,7 +135,7 @@ export const patientsService = {
   async brief(ctx: AuthedContext, id: string, db: Db = prisma) {
     const row = await repo.findPatient(ctx.user.hospitalId, id, db);
     if (!row) throw notFound('Patient');
-    return { id: row.id, mrn: row.mrn, fullName: row.fullName, phone: row.phone, dateOfBirth: isoDate(row.dateOfBirth) };
+    return { id: row.id, mrn: row.mrn, fullName: row.fullName, firstName: row.firstName, phone: row.phone, dateOfBirth: isoDate(row.dateOfBirth) };
   },
 
   // id -> { id, mrn, fullName } for lists.
