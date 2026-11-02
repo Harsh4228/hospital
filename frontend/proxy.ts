@@ -8,7 +8,8 @@ const PUBLIC_PATHS = ["/", "/login"];
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const hasSession = request.cookies.has(SESSION_HINT_COOKIE);
-  const isPublic = PUBLIC_PATHS.includes(pathname);
+  // /my/<token>: the page a patient opens from a link the hospital shared with them.
+  const isPublic = PUBLIC_PATHS.includes(pathname) || pathname.startsWith("/my/");
 
   if (!hasSession && !isPublic) {
     const url = new URL("/login", request.url);

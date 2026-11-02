@@ -4915,6 +4915,265 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/portal/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A patient's shared links, newest first
+         * @description Permission: portal.links.manage.
+         */
+        get: {
+            parameters: {
+                query: {
+                    patientId: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PortalLink"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Make a link the patient can open to see their bills, receipts and appointments
+         * @description Permission: portal.links.manage. The link (token) is returned once and only its hash is kept. It expires after PORTAL_LINK_DAYS (default 7). Opening it needs the patient's date of birth and the last 4 digits of their phone. Audited.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        patientId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Made */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PortalLink"] & {
+                                /** @description Shown once. The patient opens /my/{token} on the hospital's web address. */
+                                token?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/links/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch a link off
+         * @description Permission: portal.links.manage. Open portal sessions from the link stop at once.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Switched off */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PortalLink"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/portal/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open a shared link (patient)
+         * @description Public. The patient proves who they are with their date of birth and the last 4 digits of their phone. Sets the hs_portal cookie (30 minutes). 5 wrong tries lock the link (423 LINK_LOCKED); 410 LINK_EXPIRED for an expired or switched-off link; 401 DETAILS_DO_NOT_MATCH. Rate limited per device.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        token: string;
+                        /** Format: date */
+                        dateOfBirth: string;
+                        phoneLast4: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Opened */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: {
+                                firstName?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/portal/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the patient sees (patient)
+         * @description Public, with the hs_portal cookie (401 PORTAL_SESSION_ENDED without it). Read-only: final bills with their lines, receipts, what is due and the deposit, recent and coming appointments. Audited as a read of the patient's record.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PortalView"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/portal/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close the patient's view (patient)
+         * @description Public. Clears the hs_portal cookie.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Closed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6346,6 +6605,75 @@ export interface components {
                 name?: string | null;
             } | null;
             version?: number;
+        };
+        PortalLink: {
+            /** Format: uuid */
+            id?: string;
+            /** @enum {string} */
+            status?: "ACTIVE" | "EXPIRED" | "REVOKED" | "LOCKED";
+            /** Format: date-time */
+            expiresAt?: string;
+            /** Format: date-time */
+            lastOpenedAt?: string | null;
+            openCount?: number;
+            /** Format: date-time */
+            createdAt?: string;
+            createdBy?: {
+                /** Format: uuid */
+                id?: string;
+                name?: string | null;
+            } | null;
+            /** Format: date-time */
+            revokedAt?: string | null;
+        };
+        PortalView: {
+            hospital?: {
+                name?: string;
+                timezone?: string;
+                currency?: string;
+            };
+            patient?: {
+                fullName?: string;
+                mrn?: string;
+            };
+            account?: components["schemas"]["PatientAccount"];
+            /** @description Final bills, newest first (up to 50) */
+            bills?: {
+                /** Format: uuid */
+                id?: string;
+                billNumber?: string | null;
+                /** Format: date-time */
+                finalisedAt?: string | null;
+                totalMinor?: number;
+                paidMinor?: number;
+                dueMinor?: number;
+                items?: {
+                    name?: string;
+                    quantity?: number;
+                    totalMinor?: number;
+                }[];
+            }[];
+            /** @description Receipts, newest first (up to 50) */
+            payments?: {
+                receiptNumber?: string;
+                kind?: components["schemas"]["PaymentKind"];
+                mode?: components["schemas"]["PaymentMode"];
+                amountMinor?: number;
+                /** Format: date-time */
+                receivedAt?: string;
+                billNumber?: string | null;
+            }[];
+            /** @description Appointments from 90 days ago on, latest first (up to 30) */
+            appointments?: {
+                /** Format: date */
+                date?: string;
+                time?: string | null;
+                doctorName?: string | null;
+                tokenNumber?: number;
+                status?: components["schemas"]["AppointmentStatus"];
+            }[];
+            /** Format: date-time */
+            linkExpiresAt?: string;
         };
     };
     responses: {

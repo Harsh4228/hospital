@@ -100,7 +100,8 @@ export function apiUrl(path: string) {
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   let res = await send(path, options);
 
-  if (res.status === 401 && !AUTH_PATHS_WITHOUT_REFRESH.includes(path)) {
+  // Public endpoints (the website, the patient's shared link) have no staff session to refresh.
+  if (res.status === 401 && !AUTH_PATHS_WITHOUT_REFRESH.includes(path) && !path.startsWith("/public/")) {
     const refreshFailure = await refreshSession();
     if (refreshFailure) throw new ApiError(401, refreshFailure);
     res = await send(path, options);

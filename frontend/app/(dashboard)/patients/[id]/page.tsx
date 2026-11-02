@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { PatientAppointmentsTab } from "@/features/appointments";
 import { PatientBillingTab, PatientServicesTab } from "@/features/billing";
 import { PatientProfilePage } from "@/features/patients";
+import { PatientLinkTab } from "@/features/portal";
 import { RequirePermission } from "@/shared/components/require-permission";
 import { PageSkeleton } from "@/shared/components/skeleton";
 
@@ -19,6 +20,7 @@ async function Profile({ params }: { params: PageProps<"/patients/[id]">["params
         { key: "appointments", label: "Appointments", permission: "appointments.read", content: <PatientAppointmentsTab patientId={id} /> },
         { key: "billing", label: "Bills and payments", permission: "billing.read", content: <PatientBillingTab patientId={id} /> },
         { key: "services", label: "Services used", permission: "billing.read", content: <PatientServicesTab patientId={id} /> },
+        { key: "link", label: "Patient link", permission: "portal.links.manage", content: <PatientLinkTab patientId={id} /> },
       ]}
     />
   );
