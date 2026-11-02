@@ -2247,6 +2247,187 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/patients/{id}/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The patient's consents, newest first, withdrawn ones included
+         * @description Permission: patients.read. Audited.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["Consent"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Record a consent, signed on screen or on paper
+         * @description Permission: patients.consents.record. Needs a signature drawn on screen (signaturePng) or a scanned form already uploaded as a CONSENT_FORM document of this patient (documentId), or both. 422 SIGNATURE_OR_FORM_REQUIRED, INVALID_SIGNATURE, INVALID_DOCUMENT, DETAILS_REQUIRED.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ConsentInput"];
+                };
+            };
+            responses: {
+                /** @description Recorded */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["Consent"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/patients/{id}/consents/{consentId}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+                consentId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that the patient withdrew a consent
+         * @description Permission: patients.consents.record. The consent is kept, marked withdrawn with the reason. 422 CONSENT_WITHDRAWN if it already is.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                    consentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason: string;
+                    } & components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description Withdrawn */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["Consent"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/patients/{id}/consents/{consentId}/signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+                consentId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The signature drawn for a consent
+         * @description Permission: patients.read. Audited. Sent with Cache-Control: private, no-store. 404 when the consent was signed on paper only.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                    consentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The signature */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/png": unknown;
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/patients/{id}/documents/{documentId}": {
         parameters: {
             query?: never;
@@ -6103,6 +6284,67 @@ export interface components {
             } | null;
             /** Format: date-time */
             createdAt?: string;
+            version?: number;
+        };
+        /**
+         * @description PROCEDURE, ANAESTHESIA and OTHER need details (what exactly is consented to).
+         * @enum {string}
+         */
+        ConsentType: "GENERAL_TREATMENT" | "PROCEDURE" | "ANAESTHESIA" | "BLOOD_TRANSFUSION" | "HIGH_RISK" | "HIV_TEST" | "PHOTO_VIDEO" | "DATA_SHARING" | "OTHER";
+        ConsentInput: {
+            type: components["schemas"]["ConsentType"];
+            /** @description The procedure, risks explained, or what is shared */
+            details?: string | null;
+            /** @enum {string} */
+            givenBy: "PATIENT" | "GUARDIAN";
+            signerName: string;
+            /** @description Required when a guardian signs */
+            signerRelation?: string | null;
+            witnessName?: string | null;
+            /** @description The language it was explained in */
+            language?: string | null;
+            /** @description The signature drawn on screen: a PNG, base64 (a data: URL prefix is allowed) */
+            signaturePng?: string | null;
+            /**
+             * Format: uuid
+             * @description A scanned form: a CONSENT_FORM document of this patient
+             */
+            documentId?: string | null;
+        };
+        Consent: {
+            /** Format: uuid */
+            id?: string;
+            type?: components["schemas"]["ConsentType"];
+            details?: string | null;
+            /** @enum {string} */
+            givenBy?: "PATIENT" | "GUARDIAN";
+            signerName?: string;
+            signerRelation?: string | null;
+            witnessName?: string | null;
+            language?: string | null;
+            hasSignature?: boolean;
+            document?: {
+                /** Format: uuid */
+                id?: string;
+                title?: string;
+            } | null;
+            /** @enum {string} */
+            status?: "GIVEN" | "WITHDRAWN";
+            /** Format: date-time */
+            givenAt?: string;
+            recordedBy?: {
+                /** Format: uuid */
+                id?: string;
+                name?: string | null;
+            } | null;
+            /** Format: date-time */
+            withdrawnAt?: string | null;
+            withdrawnReason?: string | null;
+            withdrawnBy?: {
+                /** Format: uuid */
+                id?: string;
+                name?: string | null;
+            } | null;
             version?: number;
         };
     };

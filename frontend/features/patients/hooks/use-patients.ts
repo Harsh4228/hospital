@@ -4,6 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { useIdempotencyKey } from "@/shared/hooks/use-idempotency-key";
 import { patientsApi } from "../api/patients-api";
 import type { DocumentKind } from "../types";
+import type { ConsentBody } from "../schemas/consent-schemas";
 import type { MedicalHistoryValues, PatientDetailsValues, VitalsValues } from "../schemas/patient-schemas";
 
 export const patientKeys = {
@@ -13,6 +14,7 @@ export const patientKeys = {
   vitals: (id: string, page: number) => ["patients", id, "vitals", page] as const,
   allVitals: (id: string) => ["patients", id, "vitals"] as const,
   documents: (id: string) => ["patients", id, "documents"] as const,
+  consents: (id: string) => ["patients", id, "consents"] as const,
   timeline: (id: string) => ["patients", id, "timeline"] as const,
 };
 
@@ -117,3 +119,35 @@ export function useRemoveDocument(id: string) {
     },
   });
 }
+
+// ---- Consents ----
+
+export function useConsents(id: string) {
+  return useQuery({ queryKey: patientKeys.consents(id), queryFn: () => patientsApi.listConsents(id) });
+}
+
+export function useRecordConsent(id: string) {
+  const queryClient = useQueryClient();
+  const idem = useIdempotencyKey();
+  return useMutation({
+    mutationFn: (body: ConsentBody) => patientsApi.recordConsent(id, body, idem.keyFor(body)),
+    onSuccess: () => {
+      idem.reset();
+      queryClient.invalidateQueries({ queryKey: patientKeys.consents(id) });
+      queryClient.invalidateQueries({ queryKey: patientKeys.timeline(id) });
+    },
+  });
+}
+
+export function useWithdrawConsent(id: string) {
+  const queryClient = useQueryClient();
+  const idem = useIdempotencyKey();
+  return useMutation({
+    mutationFn: ({ consentId, ...body }: { consentId: string; reason: string; version: number }) => patientsApi.withdrawConsent(id, consentId, body, idem.keyFor({ consentId, ...body })),
+    onSuccess: () => {
+      idem.reset();
+      queryClient.invalidateQueries({ queryKey: patientKeys.consents(id) });
+    },
+  });
+}
+

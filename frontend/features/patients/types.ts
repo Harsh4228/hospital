@@ -133,3 +133,42 @@ export interface TimelineEvent {
   detail: string | null;
   by: string | null;
 }
+
+// ---- Consents ----
+
+export const CONSENT_TYPES = ["GENERAL_TREATMENT", "PROCEDURE", "ANAESTHESIA", "BLOOD_TRANSFUSION", "HIGH_RISK", "HIV_TEST", "PHOTO_VIDEO", "DATA_SHARING", "OTHER"] as const;
+export type ConsentType = (typeof CONSENT_TYPES)[number];
+export const CONSENT_TYPE_LABELS: Record<ConsentType, string> = {
+  GENERAL_TREATMENT: "General treatment",
+  PROCEDURE: "Procedure or surgery",
+  ANAESTHESIA: "Anaesthesia",
+  BLOOD_TRANSFUSION: "Blood transfusion",
+  HIGH_RISK: "High-risk treatment",
+  HIV_TEST: "HIV test",
+  PHOTO_VIDEO: "Photos or video",
+  DATA_SHARING: "Sharing records",
+  OTHER: "Other",
+};
+// These need to say what exactly is consented to.
+export const CONSENT_TYPES_NEEDING_DETAILS: readonly ConsentType[] = ["PROCEDURE", "ANAESTHESIA", "OTHER"];
+
+export interface Consent {
+  id: string;
+  type: ConsentType;
+  details: string | null;
+  givenBy: "PATIENT" | "GUARDIAN";
+  signerName: string;
+  signerRelation: string | null;
+  witnessName: string | null;
+  language: string | null;
+  hasSignature: boolean;
+  document: { id: string; title: string } | null;
+  status: "GIVEN" | "WITHDRAWN";
+  givenAt: string;
+  recordedBy: { id: string; name: string | null } | null;
+  withdrawnAt: string | null;
+  withdrawnReason: string | null;
+  withdrawnBy: { id: string; name: string | null } | null;
+  version: number;
+}
+

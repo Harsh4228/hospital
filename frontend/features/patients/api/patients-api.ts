@@ -1,5 +1,6 @@
 import { apiRequest, apiUrl, type Page } from "@/shared/lib/api-client";
-import type { DocumentKind, Patient, PatientDocument, PatientSummary, TimelineEvent, Vitals } from "../types";
+import type { Consent, DocumentKind, Patient, PatientDocument, PatientSummary, TimelineEvent, Vitals } from "../types";
+import type { ConsentBody } from "../schemas/consent-schemas";
 import type { MedicalHistoryValues, PatientDetailsValues, VitalsValues } from "../schemas/patient-schemas";
 
 const unwrap = <T,>(res: { data: T }) => res.data;
@@ -32,4 +33,11 @@ export const patientsApi = {
   removeDocument: (id: string, documentId: string) => apiRequest<void>(`/patients/${id}/documents/${documentId}`, { method: "DELETE" }),
   // Opened by the browser in a new tab, so it is a URL rather than a request.
   documentFileUrl: (id: string, documentId: string) => apiUrl(`/patients/${id}/documents/${documentId}/file`),
+
+  listConsents: (id: string) => apiRequest<{ data: Consent[] }>(`/patients/${id}/consents`).then(unwrap),
+  recordConsent: (id: string, body: ConsentBody, idempotencyKey?: string) =>
+    apiRequest<{ data: Consent }>(`/patients/${id}/consents`, { method: "POST", body, idempotencyKey }).then(unwrap),
+  withdrawConsent: (id: string, consentId: string, body: { reason: string; version: number }, idempotencyKey?: string) =>
+    apiRequest<{ data: Consent }>(`/patients/${id}/consents/${consentId}/withdraw`, { method: "POST", body, idempotencyKey }).then(unwrap),
+  consentSignatureUrl: (id: string, consentId: string) => apiUrl(`/patients/${id}/consents/${consentId}/signature`),
 };

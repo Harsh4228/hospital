@@ -13,6 +13,7 @@ import { ApiError } from "@/shared/lib/api-client";
 import { useSessionInfo } from "@/shared/lib/session-context";
 import { usePatient } from "../hooks/use-patients";
 import { BLOOD_GROUP_LABELS } from "../labels";
+import { ConsentsTab } from "./consents-tab";
 import { DocumentsTab } from "./documents-tab";
 import { OverviewTab } from "./overview-tab";
 import { TimelineTab } from "./timeline-tab";
@@ -83,6 +84,7 @@ export function PatientProfilePage({ patientId, extraTabs = [] }: { patientId: s
           { key: "overview", label: "Overview", content: <OverviewTab patient={p} /> },
           { key: "vitals", label: "Vitals", content: <VitalsTab patientId={p.id} /> },
           { key: "documents", label: "Documents", content: <DocumentsTab patientId={p.id} /> },
+          { key: "consents", label: "Consents", content: <ConsentsTab patientId={p.id} patientName={p.fullName} /> },
           ...allowedTabs.map(({ key, label, content }) => ({ key, label, content })),
           { key: "timeline", label: "Timeline", content: <TimelineTab patientId={p.id} /> },
         ]}
