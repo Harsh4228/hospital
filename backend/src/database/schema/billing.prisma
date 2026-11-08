@@ -94,6 +94,8 @@ model BillingBillItem {
   updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
   createdBy          String?  @map("created_by") @db.Uuid
   updatedBy          String?  @map("updated_by") @db.Uuid
+  // Set when a draft's lines are replaced; the old lines are kept.
+  deletedAt          DateTime? @map("deleted_at") @db.Timestamptz(3)
 
   bill BillingBill @relation(fields: [billId], references: [id])
 

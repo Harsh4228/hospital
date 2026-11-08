@@ -3,7 +3,10 @@ import { bumpVersion, versionWhere } from '../../common/optimistic-lock.ts';
 import { prisma, Prisma, type Db } from '../../database/client.ts';
 import type { ListBillsQuery, ListPaymentsQuery, PatientServicesQuery } from './billing.schemas.ts';
 
-const billWithItems = { items: { orderBy: { position: 'asc' } }, _count: { select: { items: true } } } as const;
+// Lines replaced on a draft are kept, marked deleted; everything else sees only the live ones.
+const liveItems = { deletedAt: null } as const;
+const itemCount = { _count: { select: { items: { where: liveItems } } } } as const;
+const billWithItems = { items: { where: liveItems, orderBy: { position: 'asc' } }, ...itemCount } as const;
 const paymentInclude = { bill: { select: { id: true, billNumber: true } } } as const;
 
 export type DateRange = { start?: Date; end?: Date };
@@ -24,7 +27,7 @@ export const billingRepository = {
     const [rows, total] = await prisma.$transaction([
       prisma.billingBill.findMany({
         where,
-        include: { _count: { select: { items: true } } },
+        include: itemCount,
         orderBy: orderByFor<string, Prisma.BillingBillOrderByWithRelationInput>(
           query.sort,
           {
@@ -54,7 +57,7 @@ export const billingRepository = {
   },
 
   async replaceItems(billId: string, items: Prisma.BillingBillItemCreateManyInput[], db: Db) {
-    await db.billingBillItem.deleteMany({ where: { billId } });
+    await db.billingBillItem.updateMany({ where: { billId, ...liveItems }, data: { deletedAt: new Date() } });
     await db.billingBillItem.createMany({ data: items });
   },
 
@@ -145,7 +148,7 @@ export const billingRepository = {
   },
 
   async servicesUsed(branchId: string, patientId: string, query: PatientServicesQuery) {
-    const where: Prisma.BillingBillItemWhereInput = { branchId, bill: { patientId, status: { not: 'CANCELLED' } } };
+    const where: Prisma.BillingBillItemWhereInput = { branchId, ...liveItems, bill: { patientId, status: { not: 'CANCELLED' } } };
     const [rows, total] = await prisma.$transaction([
       prisma.billingBillItem.findMany({
         where,
@@ -163,7 +166,7 @@ export const billingRepository = {
   async finalBillsFor(branchId: string, patientId: string, take = 50) {
     return prisma.billingBill.findMany({
       where: { branchId, patientId, status: 'FINAL' },
-      include: { items: { orderBy: { position: 'asc' }, select: { name: true, quantity: true, totalMinor: true } } },
+      include: { items: { where: liveItems, orderBy: { position: 'asc' }, select: { name: true, quantity: true, totalMinor: true } } },
       orderBy: { finalisedAt: 'desc' },
       take,
     });
