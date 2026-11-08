@@ -88,6 +88,18 @@ export const staffService = {
     }));
   },
 
+  // What a prescription prints about the doctor.
+  async prescriber(ctx: AuthedContext, id: string, db: Db = prisma) {
+    const { fullName, qualifications, specialty, registrationNumber } = await staffOrThrow(ctx, id, db);
+    return { fullName, qualifications, specialty, registrationNumber };
+  },
+
+  // Paise for this visit type, or null when no fee is set.
+  async consultationFee(ctx: AuthedContext, id: string, visitType: string, db: Db = prisma) {
+    await staffOrThrow(ctx, id, db);
+    return (await repo.findFee(id, visitType, db))?.feeMinor ?? null;
+  },
+
   // id -> name, for lists that show who a record is with.
   async names(ctx: AuthedContext, ids: string[]) {
     const unique = [...new Set(ids)];

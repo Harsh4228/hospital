@@ -5174,6 +5174,280 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/opd/visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * OPD visits, newest first, without clinical notes
+         * @description Permission: opd.visits.list. Filtering by patientId is audited as a read of that patient's record.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    /** @description Visit number */
+                    search?: string;
+                    /** @description startedAt or visitNumber, with a leading - for latest first. */
+                    sort?: "startedAt" | "-startedAt" | "visitNumber" | "-visitNumber";
+                    /** @description Started on this day (hospital time zone) */
+                    date?: string;
+                    doctorId?: string;
+                    patientId?: string;
+                    status?: components["schemas"]["OpdVisitStatus"];
+                    /** @description Only completed visits with no bill yet */
+                    toBill?: "true" | "false";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data?: components["schemas"]["OpdVisitSummary"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Start the consultation for an appointment
+         * @description Permission: opd.consult. The appointment must be checked in or with the doctor (422 APPOINTMENT_NOT_READY); a checked-in patient moves to with the doctor. An appointment has one visit: starting again returns it. Gives the visit number.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        appointmentId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Started, or the visit already started */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["OpdVisit"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/opd/visits/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * A visit with its notes, prescription and orders
+         * @description Permission: opd.read. Audited as a read of the patient's record.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["OpdVisit"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Save the consultation while it is in progress
+         * @description Permission: opd.consult. Sending medicines or orders replaces that whole list. 422 VISIT_COMPLETED, INVALID_ORDER.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OpdVisitInput"] & components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["OpdVisit"];
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/opd/visits/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish the consultation
+         * @description Permission: opd.consult. Needs a diagnosis (422 DIAGNOSIS_REQUIRED), and a reason if admission is advised (422 ADMISSION_REASON_REQUIRED). The notes and prescription are then locked and the appointment is completed.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description Finished */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["OpdVisit"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/opd/visits/{id}/bill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make the draft bill for a completed visit
+         * @description Permission: opd.visits.bill. The bill has the doctor's consultation fee for the visit type and the ordered tests, and opens as a draft to review and finalise. 422 VISIT_NOT_COMPLETED, ALREADY_BILLED, NOTHING_TO_BILL, INVALID_SERVICE.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description Draft bill made */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: {
+                                /** Format: uuid */
+                                billId?: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6267,9 +6541,15 @@ export interface components {
             mrn?: string;
             fullName?: string;
         };
+        /** @description A service from the master (serviceId), or a line already on the draft that has no service, such as a doctor fee (lineId). Exactly one of the two. */
         BillItemInput: {
             /** Format: uuid */
-            serviceId: string;
+            serviceId?: string;
+            /**
+             * Format: uuid
+             * @description Keeps that line at its price
+             */
+            lineId?: string;
             quantity: number;
             /**
              * @description Paise off this line
@@ -6674,6 +6954,106 @@ export interface components {
             }[];
             /** Format: date-time */
             linkExpiresAt?: string;
+        };
+        /** @enum {string} */
+        OpdVisitStatus: "IN_PROGRESS" | "COMPLETED";
+        OpdVisitSummary: {
+            /** Format: uuid */
+            id?: string;
+            visitNumber?: string;
+            status?: components["schemas"]["OpdVisitStatus"];
+            patient?: components["schemas"]["PatientRef"];
+            doctor?: {
+                /** Format: uuid */
+                id?: string;
+                name?: string | null;
+            };
+            visitType?: components["schemas"]["VisitType"];
+            orderCount?: number;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            completedAt?: string | null;
+            /** Format: uuid */
+            billId?: string | null;
+            version?: number;
+        };
+        OpdMedicineInput: {
+            medicine: string;
+            /** @description For example 500 mg */
+            dose: string;
+            /** @description For example 1-0-1 */
+            frequency: string;
+            /** @description For example 5 days */
+            duration: string;
+            /** @description For example after food */
+            instructions?: string | null;
+        };
+        OpdOrderInput: {
+            /**
+             * Format: uuid
+             * @description A lab test or imaging service from the service master
+             */
+            serviceId: string;
+            note?: string | null;
+        };
+        OpdVisitInput: {
+            complaints?: string | null;
+            examination?: string | null;
+            diagnosis?: string | null;
+            advice?: string | null;
+            /** Format: date */
+            followUpDate?: string | null;
+            admissionAdvised?: boolean;
+            admissionReason?: string | null;
+            medicines?: components["schemas"]["OpdMedicineInput"][];
+            orders?: components["schemas"]["OpdOrderInput"][];
+        };
+        OpdVisit: components["schemas"]["OpdVisitSummary"] & {
+            /** Format: uuid */
+            appointmentId?: string;
+            patientDetails?: {
+                gender?: components["schemas"]["Gender"];
+                /** Format: date */
+                dateOfBirth?: string;
+            };
+            doctorDetails?: {
+                qualifications?: string | null;
+                specialty?: string | null;
+                registrationNumber?: string | null;
+            };
+            complaints?: string | null;
+            examination?: string | null;
+            diagnosis?: string | null;
+            advice?: string | null;
+            /** Format: date */
+            followUpDate?: string | null;
+            admissionAdvised?: boolean;
+            admissionReason?: string | null;
+            medicines?: {
+                /** Format: uuid */
+                id?: string;
+                medicine?: string;
+                dose?: string;
+                frequency?: string;
+                duration?: string;
+                instructions?: string | null;
+            }[];
+            orders?: {
+                /** Format: uuid */
+                id?: string;
+                /** Format: uuid */
+                serviceId?: string;
+                code?: string;
+                name?: string;
+                category?: components["schemas"]["ServiceCategory"];
+                note?: string | null;
+            }[];
+            completedBy?: {
+                /** Format: uuid */
+                id?: string;
+                name?: string | null;
+            } | null;
         };
     };
     responses: {

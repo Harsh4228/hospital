@@ -1,0 +1,100 @@
+// opd: outpatient consultations. One visit per appointment, with the doctor's notes, the
+// prescription and the tests ordered. Owned by the opd module; only its repository queries these
+// tables. Nothing is deleted: a finished visit is locked, and lines replaced while it is in
+// progress are kept, marked removed.
+
+enum OpdVisitStatus {
+  IN_PROGRESS
+  COMPLETED
+
+  @@map("opd_visit_status")
+}
+
+model OpdVisit {
+  id               String         @id @default(uuid(7)) @db.Uuid
+  hospitalId       String         @map("hospital_id") @db.Uuid
+  branchId         String         @map("branch_id") @db.Uuid
+  visitNumber      String         @map("visit_number")
+  // appointments_appointment (owned by appointments)
+  appointmentId    String         @unique @map("appointment_id") @db.Uuid
+  patientId        String         @map("patient_id") @db.Uuid
+  // staff_member (owned by staff): the doctor.
+  doctorId         String         @map("doctor_id") @db.Uuid
+  visitType        String         @map("visit_type")
+  status           OpdVisitStatus @default(IN_PROGRESS)
+  complaints       String?
+  examination      String?
+  diagnosis        String?
+  advice           String?
+  followUpDate     DateTime?      @map("follow_up_date") @db.Date
+  // Advice only, until the IPD module takes admissions.
+  admissionAdvised Boolean        @default(false) @map("admission_advised")
+  admissionReason  String?        @map("admission_reason")
+  // billing_bill (owned by billing)
+  billId           String?        @map("bill_id") @db.Uuid
+  startedAt        DateTime       @default(now()) @map("started_at") @db.Timestamptz(3)
+  completedAt      DateTime?      @map("completed_at") @db.Timestamptz(3)
+  completedBy      String?        @map("completed_by") @db.Uuid
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version          Int            @default(1)
+  createdBy        String?        @map("created_by") @db.Uuid
+  updatedBy        String?        @map("updated_by") @db.Uuid
+
+  medicines OpdPrescriptionItem[]
+  orders    OpdOrder[]
+
+  @@unique([branchId, visitNumber])
+  @@index([branchId, startedAt])
+  @@index([branchId, patientId, startedAt])
+  @@index([branchId, status, billId])
+  @@map("opd_visit")
+}
+
+model OpdPrescriptionItem {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  hospitalId   String    @map("hospital_id") @db.Uuid
+  branchId     String    @map("branch_id") @db.Uuid
+  visitId      String    @map("visit_id") @db.Uuid
+  medicine     String
+  dose         String
+  frequency    String
+  duration     String
+  instructions String?
+  position     Int
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy    String?   @map("created_by") @db.Uuid
+  updatedBy    String?   @map("updated_by") @db.Uuid
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  visit OpdVisit @relation(fields: [visitId], references: [id])
+
+  @@index([visitId])
+  @@map("opd_prescription_item")
+}
+
+// A lab test or imaging study the doctor ordered, from the service master.
+model OpdOrder {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  hospitalId String    @map("hospital_id") @db.Uuid
+  branchId   String    @map("branch_id") @db.Uuid
+  visitId    String    @map("visit_id") @db.Uuid
+  // settings_service (owned by settings); code, name and category are copied.
+  serviceId  String    @map("service_id") @db.Uuid
+  code       String
+  name       String
+  category   String
+  note       String?
+  position   Int
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy  String?   @map("created_by") @db.Uuid
+  updatedBy  String?   @map("updated_by") @db.Uuid
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  visit OpdVisit @relation(fields: [visitId], references: [id])
+
+  @@index([visitId])
+  @@map("opd_order")
+}

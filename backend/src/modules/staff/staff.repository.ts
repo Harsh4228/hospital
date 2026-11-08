@@ -68,6 +68,10 @@ export const staffRepository = {
     });
   },
 
+  async findFee(staffId: string, visitType: string, db: Db = prisma) {
+    return db.staffConsultationFee.findFirst({ where: { staffId, visitType: visitType as 'NEW' | 'FOLLOW_UP' } });
+  },
+
   async findNames(hospitalId: string, ids: string[]) {
     return prisma.staffMember.findMany({ where: { hospitalId, id: { in: ids } }, select: { id: true, fullName: true, departmentId: true } });
   },

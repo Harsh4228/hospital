@@ -23,11 +23,16 @@ export const patientParams = z.object({ patientId: id });
 
 // ---- Bills -------------------------------------------------------------------------------------
 
-const billItem = z.object({
-  serviceId: id,
-  quantity: z.number().int('Enter a whole number').positive('Enter a quantity above 0').max(1000),
-  discountMinor: money.min(0).default(0),
-});
+// A service from the master, or (lineId) a line already on the draft with no service, such as a
+// doctor's fee, kept at its price.
+const billItem = z
+  .object({
+    serviceId: id.optional(),
+    lineId: id.optional(),
+    quantity: z.number().int('Enter a whole number').positive('Enter a quantity above 0').max(1000),
+    discountMinor: money.min(0).default(0),
+  })
+  .refine((item) => Boolean(item.serviceId) !== Boolean(item.lineId), { message: 'Choose a service', path: ['serviceId'] });
 
 const items = z.array(billItem).min(1, 'Add at least one service').max(100);
 

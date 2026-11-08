@@ -1,0 +1,73 @@
+import { orderByFor, skipTake } from '../../common/pagination.ts';
+import { bumpVersion, versionWhere } from '../../common/optimistic-lock.ts';
+import { prisma, type Db, type Prisma } from '../../database/client.ts';
+import type { DateRange } from '../billing/billing.repository.ts';
+import type { ListVisitsQuery } from './opd.schemas.ts';
+
+// Lines replaced while a visit is in progress are kept, marked deleted.
+const live = { deletedAt: null } as const;
+const orderCount = { _count: { select: { orders: { where: live } } } } as const;
+const details = {
+  medicines: { where: live, orderBy: { position: 'asc' } },
+  orders: { where: live, orderBy: { position: 'asc' } },
+  ...orderCount,
+} as const;
+
+export const opdRepository = {
+  // Serialises starting a visit for one appointment until the transaction ends.
+  async lockAppointment(appointmentId: string, db: Db) {
+    await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`opd:${appointmentId}`}))`;
+  },
+
+  async findByAppointment(branchId: string, appointmentId: string, db: Db) {
+    return db.opdVisit.findFirst({ where: { branchId, appointmentId }, include: details });
+  },
+
+  async find(branchId: string, id: string, db: Db = prisma) {
+    return db.opdVisit.findFirst({ where: { id, branchId }, include: details });
+  },
+
+  async create(data: Prisma.OpdVisitUncheckedCreateInput, db: Db) {
+    return db.opdVisit.create({ data, include: details });
+  },
+
+  async update(id: string, data: Prisma.OpdVisitUncheckedUpdateInput, db: Db, expectedVersion?: number) {
+    return db.opdVisit.update({ where: { id, ...versionWhere(expectedVersion) }, data: { ...data, ...bumpVersion }, include: details });
+  },
+
+  async replaceMedicines(visitId: string, rows: Prisma.OpdPrescriptionItemCreateManyInput[], db: Db) {
+    await db.opdPrescriptionItem.updateMany({ where: { visitId, ...live }, data: { deletedAt: new Date() } });
+    if (rows.length > 0) await db.opdPrescriptionItem.createMany({ data: rows });
+  },
+
+  async replaceOrders(visitId: string, rows: Prisma.OpdOrderCreateManyInput[], db: Db) {
+    await db.opdOrder.updateMany({ where: { visitId, ...live }, data: { deletedAt: new Date() } });
+    if (rows.length > 0) await db.opdOrder.createMany({ data: rows });
+  },
+
+  async list(branchId: string, query: ListVisitsQuery, started: DateRange) {
+    const where: Prisma.OpdVisitWhereInput = {
+      branchId,
+      doctorId: query.doctorId,
+      patientId: query.patientId,
+      status: query.toBill ? 'COMPLETED' : query.status,
+      ...(query.toBill ? { billId: null } : {}),
+      ...(started.start ? { startedAt: { gte: started.start, lt: started.end } } : {}),
+      ...(query.search ? { visitNumber: { contains: query.search, mode: 'insensitive' } } : {}),
+    };
+    const [rows, total] = await prisma.$transaction([
+      prisma.opdVisit.findMany({
+        where,
+        include: orderCount,
+        orderBy: orderByFor<string, Prisma.OpdVisitOrderByWithRelationInput>(
+          query.sort,
+          { startedAt: (d) => ({ startedAt: d }), visitNumber: (d) => ({ visitNumber: d }) },
+          [{ startedAt: 'desc' }, { id: 'desc' }],
+        ),
+        ...skipTake(query),
+      }),
+      prisma.opdVisit.count({ where }),
+    ]);
+    return { rows, total };
+  },
+};

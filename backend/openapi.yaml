@@ -32,6 +32,7 @@ tags:
   - name: Billing
   - name: Appointments
   - name: Portal
+  - name: OPD
 
 paths:
   /auth/login:
@@ -2717,6 +2718,144 @@ paths:
       responses:
         '204': { description: Closed }
 
+  /opd/visits:
+    get:
+      tags: [ OPD ]
+      summary: OPD visits, newest first, without clinical notes
+      description: 'Permission: opd.visits.list. Filtering by patientId is audited as a read of that patient''s record.'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - { name: search, in: query, description: Visit number, schema: { type: string, maxLength: 100 } }
+        - { name: sort, in: query, description: "startedAt or visitNumber, with a leading - for latest first.", schema: { type: string, enum: [ startedAt, -startedAt, visitNumber, -visitNumber ] } }
+        - { name: date, in: query, description: 'Started on this day (hospital time zone)', schema: { type: string, format: date } }
+        - { name: doctorId, in: query, schema: { type: string, format: uuid } }
+        - { name: patientId, in: query, schema: { type: string, format: uuid } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/OpdVisitStatus' } }
+        - { name: toBill, in: query, description: Only completed visits with no bill yet, schema: { type: string, enum: [ 'true', 'false' ] } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/OpdVisitSummary' } }
+    post:
+      tags: [ OPD ]
+      summary: Start the consultation for an appointment
+      description: 'Permission: opd.consult. The appointment must be checked in or with the doctor (422 APPOINTMENT_NOT_READY); a checked-in patient moves to with the doctor. An appointment has one visit: starting again returns it. Gives the visit number.'
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ appointmentId ]
+              properties:
+                appointmentId: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Started, or the visit already started
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/OpdVisit' }
+
+  /opd/visits/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [ OPD ]
+      summary: A visit with its notes, prescription and orders
+      description: 'Permission: opd.read. Audited as a read of the patient''s record.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/OpdVisit' }
+        '404': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [ OPD ]
+      summary: Save the consultation while it is in progress
+      description: 'Permission: opd.consult. Sending medicines or orders replaces that whole list. 422 VISIT_COMPLETED, INVALID_ORDER.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/OpdVisitInput'
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/OpdVisit' }
+
+  /opd/visits/{id}/complete:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ OPD ]
+      summary: Finish the consultation
+      description: 'Permission: opd.consult. Needs a diagnosis (422 DIAGNOSIS_REQUIRED), and a reason if admission is advised (422 ADMISSION_REASON_REQUIRED). The notes and prescription are then locked and the appointment is completed.'
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Versioned' }
+      responses:
+        '200':
+          description: Finished
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/OpdVisit' }
+
+  /opd/visits/{id}/bill:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ OPD ]
+      summary: Make the draft bill for a completed visit
+      description: 'Permission: opd.visits.bill. The bill has the doctor''s consultation fee for the visit type and the ordered tests, and opens as a draft to review and finalise. 422 VISIT_NOT_COMPLETED, ALREADY_BILLED, NOTHING_TO_BILL, INVALID_SERVICE.'
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Versioned' }
+      responses:
+        '201':
+          description: Draft bill made
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: object, properties: { billId: { type: string, format: uuid } } }
+
 components:
   securitySchemes:
     cookieAuth: { type: apiKey, in: cookie, name: hs_access }
@@ -3983,9 +4122,11 @@ components:
 
     BillItemInput:
       type: object
-      required: [ serviceId, quantity ]
+      required: [ quantity ]
+      description: A service from the master (serviceId), or a line already on the draft that has no service, such as a doctor fee (lineId). Exactly one of the two.
       properties:
         serviceId: { type: string, format: uuid }
+        lineId: { type: string, format: uuid, description: Keeps that line at its price }
         quantity: { type: integer, minimum: 1, maximum: 1000 }
         discountMinor: { type: integer, minimum: 0, default: 0, description: Paise off this line, before tax }
 
@@ -4297,3 +4438,91 @@ components:
               tokenNumber: { type: integer }
               status: { $ref: '#/components/schemas/AppointmentStatus' }
         linkExpiresAt: { type: string, format: date-time }
+
+    OpdVisitStatus:
+      type: string
+      enum: [ IN_PROGRESS, COMPLETED ]
+
+    OpdVisitSummary:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        visitNumber: { type: string }
+        status: { $ref: '#/components/schemas/OpdVisitStatus' }
+        patient: { $ref: '#/components/schemas/PatientRef' }
+        doctor: { type: object, properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } } }
+        visitType: { $ref: '#/components/schemas/VisitType' }
+        orderCount: { type: integer }
+        startedAt: { type: string, format: date-time }
+        completedAt: { type: string, format: date-time, nullable: true }
+        billId: { type: string, format: uuid, nullable: true }
+        version: { type: integer }
+
+    OpdMedicineInput:
+      type: object
+      required: [ medicine, dose, frequency, duration ]
+      properties:
+        medicine: { type: string, minLength: 1, maxLength: 120 }
+        dose: { type: string, minLength: 1, maxLength: 60, description: 'For example 500 mg' }
+        frequency: { type: string, minLength: 1, maxLength: 60, description: 'For example 1-0-1' }
+        duration: { type: string, minLength: 1, maxLength: 60, description: 'For example 5 days' }
+        instructions: { type: string, nullable: true, maxLength: 200, description: 'For example after food' }
+
+    OpdOrderInput:
+      type: object
+      required: [ serviceId ]
+      properties:
+        serviceId: { type: string, format: uuid, description: A lab test or imaging service from the service master }
+        note: { type: string, nullable: true, maxLength: 200 }
+
+    OpdVisitInput:
+      type: object
+      properties:
+        complaints: { type: string, nullable: true, maxLength: 4000 }
+        examination: { type: string, nullable: true, maxLength: 4000 }
+        diagnosis: { type: string, nullable: true, maxLength: 1000 }
+        advice: { type: string, nullable: true, maxLength: 2000 }
+        followUpDate: { type: string, format: date, nullable: true }
+        admissionAdvised: { type: boolean }
+        admissionReason: { type: string, nullable: true, maxLength: 500 }
+        medicines: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/OpdMedicineInput' } }
+        orders: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/OpdOrderInput' } }
+
+    OpdVisit:
+      allOf:
+        - $ref: '#/components/schemas/OpdVisitSummary'
+        - type: object
+          properties:
+            appointmentId: { type: string, format: uuid }
+            patientDetails: { type: object, properties: { gender: { $ref: '#/components/schemas/Gender' }, dateOfBirth: { type: string, format: date } } }
+            doctorDetails: { type: object, properties: { qualifications: { type: string, nullable: true }, specialty: { type: string, nullable: true }, registrationNumber: { type: string, nullable: true } } }
+            complaints: { type: string, nullable: true }
+            examination: { type: string, nullable: true }
+            diagnosis: { type: string, nullable: true }
+            advice: { type: string, nullable: true }
+            followUpDate: { type: string, format: date, nullable: true }
+            admissionAdvised: { type: boolean }
+            admissionReason: { type: string, nullable: true }
+            medicines:
+              type: array
+              items:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  medicine: { type: string }
+                  dose: { type: string }
+                  frequency: { type: string }
+                  duration: { type: string }
+                  instructions: { type: string, nullable: true }
+            orders:
+              type: array
+              items:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  serviceId: { type: string, format: uuid }
+                  code: { type: string }
+                  name: { type: string }
+                  category: { $ref: '#/components/schemas/ServiceCategory' }
+                  note: { type: string, nullable: true }
+            completedBy: { type: object, nullable: true, properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } } }

@@ -44,6 +44,11 @@ export const PERMISSIONS = {
 
   'portal.links.manage': { module: 'portal', description: 'Share a link with a patient to see their own bills, receipts and appointments, and switch it off' },
 
+  'opd.visits.list': { module: 'opd', description: 'See the list of OPD visits, without clinical notes' },
+  'opd.read': { module: 'opd', description: 'Read consultation notes, prescriptions and orders' },
+  'opd.consult': { module: 'opd', description: 'Run a consultation: notes, prescription, orders, finishing the visit' },
+  'opd.visits.bill': { module: 'opd', description: 'Make the bill for a finished OPD visit' },
+
   'billing.read': { module: 'billing', description: "View bills, receipts, patients' accounts and the daily collection" },
   'billing.bills.create': { module: 'billing', description: 'Make bills from the service master, edit drafts, finalise and cancel drafts' },
   'billing.payments.record': { module: 'billing', description: 'Take payments against bills and advance deposits' },
@@ -83,6 +88,9 @@ export const DEFAULT_ROLES: ReadonlyArray<{
       'staff.read',
       'appointments.read',
       'appointments.consult',
+      'opd.visits.list',
+      'opd.read',
+      'opd.consult',
     ],
   },
   {
@@ -99,6 +107,8 @@ export const DEFAULT_ROLES: ReadonlyArray<{
       'inventory.read',
       'inventory.indents.create',
       'appointments.read',
+      'opd.visits.list',
+      'opd.read',
     ],
   },
   {
@@ -115,6 +125,8 @@ export const DEFAULT_ROLES: ReadonlyArray<{
       'staff.read',
       'appointments.read',
       'appointments.book',
+      'opd.visits.list',
+      'opd.visits.bill',
       'billing.read',
       'billing.bills.create',
       'billing.payments.record',
@@ -125,7 +137,7 @@ export const DEFAULT_ROLES: ReadonlyArray<{
     key: 'billing',
     name: 'Billing',
     description: 'Bills, payments, deposits, refunds.',
-    permissions: ['settings.read', 'patients.read', 'staff.read', 'billing.read', 'billing.bills.create', 'billing.payments.record', 'billing.refunds.create', 'portal.links.manage'],
+    permissions: ['settings.read', 'patients.read', 'staff.read', 'billing.read', 'billing.bills.create', 'billing.payments.record', 'billing.refunds.create', 'portal.links.manage', 'opd.visits.list', 'opd.visits.bill'],
   },
   { key: 'pharmacist', name: 'Pharmacist', description: 'Medicine stock, dispensing, counter sales.', permissions: ['settings.read', 'patients.read'] },
   { key: 'lab', name: 'Lab', description: 'Samples, results, reports.', permissions: ['settings.read', 'patients.read'] },
@@ -156,6 +168,7 @@ export const DEFAULT_ROLES: ReadonlyArray<{
       'staff.read',
       'inventory.read',
       'appointments.read',
+      'opd.visits.list',
       'billing.read',
       'billing.refunds.create',
       'billing.discount.approve',

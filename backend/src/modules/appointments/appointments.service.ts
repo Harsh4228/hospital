@@ -282,6 +282,22 @@ export const appointmentsService = {
     }));
   },
 
+  // For OPD, inside its transaction. Starting a visit calls a checked-in patient in.
+  async beginConsultation(ctx: AuthedContext, id: string, db: Db) {
+    const row = await appointmentOrThrow(ctx, id, db);
+    if (row.status === 'IN_CONSULTATION') return row;
+    if (row.status !== 'CHECKED_IN') throw businessRule('APPOINTMENT_NOT_READY', 'Check the patient in before starting the consultation.');
+    return repo.update(id, { status: 'IN_CONSULTATION', startedAt: new Date(), updatedBy: ctx.user.id }, db);
+  },
+
+  // Already completed from the queue is fine: the visit still has to be finished.
+  async finishConsultation(ctx: AuthedContext, id: string, db: Db) {
+    const row = await appointmentOrThrow(ctx, id, db);
+    if (row.status === 'COMPLETED') return row;
+    if (row.status !== 'IN_CONSULTATION') throw businessRule('INVALID_STATUS_CHANGE', 'This appointment is not with the doctor.');
+    return repo.update(id, { status: 'COMPLETED', completedAt: new Date(), updatedBy: ctx.user.id }, db);
+  },
+
   // Moves an appointment along: arrived, called in, done; or no-show, cancelled.
   async changeStatus(ctx: AuthedContext, id: string, input: ChangeStatusInput) {
     const row = await prisma.$transaction(async (tx) => {

@@ -30,7 +30,7 @@ const rupees = (minor: number) => `₹${(minor / 100).toLocaleString('en-IN', { 
 // ---- Money ---------------------------------------------------------------------------------------
 
 export interface PricedService {
-  id: string;
+  id: string | null;
   code: string;
   name: string;
   category: string;
@@ -72,10 +72,14 @@ export function billTotals(lines: Pick<PricedLine, 'quantity' | 'unitPriceMinor'
 }
 
 // Prices every line from the service master as it is now. Only active services can be billed.
-async function priceItems(ctx: AuthedContext, items: BillItemInput[], db: Db) {
-  const services = await settingsService.pricedServices(ctx, items.map((i) => i.serviceId), db);
+async function priceItems(ctx: AuthedContext, items: BillItemInput[], db: Db, existing: BillingBillItem[] = []) {
+  const services = await settingsService.pricedServices(ctx, items.flatMap((i) => (i.serviceId ? [i.serviceId] : [])), db);
+  const kept = (lineId: string) => {
+    const line = existing.find((l) => l.id === lineId && l.serviceId === null);
+    return line && { id: null, code: line.code, name: line.name, category: line.category, isActive: true, priceMinor: line.unitPriceMinor, tax: line.taxName ? { name: line.taxName, rateBasisPoints: line.taxRateBasisPoints } : null };
+  };
   return items.map((item) => {
-    const service = services.get(item.serviceId);
+    const service = item.lineId ? kept(item.lineId) : services.get(item.serviceId!);
     if (!service || !service.isActive) throw businessRule('INVALID_SERVICE', 'One of the services is not in the service master or is no longer in use. Remove it and add it again.');
     return priceLine(service, item.quantity, item.discountMinor);
   });
@@ -229,13 +233,28 @@ export const billingService = {
     });
   },
 
+  // For OPD, inside its transaction: a draft with the doctor's fee and the tests ordered.
+  async createVisitBill(ctx: AuthedContext, input: { patientId: string; note: string; fee: { name: string; priceMinor: number } | null; serviceIds: string[] }, tx: Db) {
+    const patient = await patientsService.brief(ctx, input.patientId, tx);
+    const lines = [
+      ...(input.fee ? [priceLine({ id: null, code: 'CONSULT', name: input.fee.name, category: 'CONSULTATION', priceMinor: input.fee.priceMinor, tax: null }, 1, 0)] : []),
+      ...(await priceItems(ctx, input.serviceIds.map((serviceId) => ({ serviceId, quantity: 1, discountMinor: 0 })), tx)),
+    ];
+    const bill = await repo.createBill(
+      { ...scope(ctx), ...stamp(ctx), patientId: patient.id, note: input.note, ...billTotals(lines), items: { create: lines.map((l, position) => ({ ...scope(ctx), ...stamp(ctx), ...l, position })) } },
+      tx,
+    );
+    await auditService.record(ctx, { action: 'create', entity: 'bill', entityId: bill.id, patientId: patient.id, summary: `Made a draft bill of ${rupees(bill.totalMinor)} for ${patient.fullName} (${patient.mrn}) from ${input.note}` }, tx);
+    return bill.id;
+  },
+
   async updateBill(ctx: AuthedContext, id: string, input: UpdateBillInput) {
     return prisma.$transaction(async (tx) => {
       const before = await billOrThrow(ctx, id, tx);
       assertVersion('bill', before, input.version);
       if (before.status !== 'DRAFT') throw businessRule('BILL_NOT_DRAFT', 'Only a draft bill can be changed. A final bill is corrected with a refund or by cancelling it.');
 
-      const lines = input.items ? await priceItems(ctx, input.items, tx) : before.items;
+      const lines = input.items ? await priceItems(ctx, input.items, tx, before.items) : before.items;
       const discountReason = input.discountReason !== undefined ? input.discountReason : before.discountReason;
       assertDiscountReason(lines as PricedLine[], discountReason);
       if (input.items) {
