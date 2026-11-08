@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatAge, formatDateTime, formatDay, formatMoney, formatPhone, formatRate, minorToInput, parseMoneyToMinor } from "./format";
+import { formatAge, formatClock12, formatDateTime, formatDateTime12, formatDay, formatMoney, formatPhone, formatRate, minorToInput, parseMoneyToMinor } from "./format";
 
 describe("money", () => {
   it("shows paise as rupees in the Indian format", () => {
@@ -33,6 +33,14 @@ describe("dates", () => {
     // 21 Oct 2026 04:11 UTC is 09:41 in India.
     expect(formatDateTime("2026-10-21T04:11:00Z", "Asia/Kolkata")).toBe("21 Oct 2026 09:41");
     expect(formatDateTime(null)).toBe("—");
+  });
+
+  it("shows 12-hour times for patient pages", () => {
+    expect(formatClock12("09:41")).toBe("9:41 am");
+    expect(formatClock12("00:05")).toBe("12:05 am");
+    expect(formatClock12("12:00")).toBe("12:00 pm");
+    expect(formatClock12("18:30")).toBe("6:30 pm");
+    expect(formatDateTime12("2026-10-21T04:11:00Z", "Asia/Kolkata")).toBe("21 Oct 2026 9:41 am");
   });
 
   it("shows date-only values without shifting the day", () => {

@@ -2,8 +2,8 @@
 
 import { CalendarPlus } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
 import { buttonClass } from "@/shared/components/button";
+import { useListState } from "@/shared/hooks/use-list-state";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { useAppointments } from "../hooks/use-appointments";
 import { AppointmentsTable } from "./appointments-table";
@@ -11,8 +11,8 @@ import { AppointmentsTable } from "./appointments-table";
 // Patient record tab: every appointment and walk-in, newest first, with the next steps.
 export function PatientAppointmentsTab({ patientId }: { patientId: string }) {
   const canBook = usePermission("appointments.book");
-  const [page, setPage] = useState(1);
-  const list = useAppointments({ page, pageSize: 20, patientId });
+  const state = useListState({ pageSize: 20 });
+  const list = useAppointments({ page: state.page, pageSize: 20, patientId });
   return (
     <div className="flex flex-col gap-4">
       {canBook && (
@@ -30,7 +30,7 @@ export function PatientAppointmentsTab({ patientId }: { patientId: string }) {
         loading={list.isPending}
         busy={list.isPlaceholderData}
         error={list.error?.message}
-        pagination={list.data && { ...list.data.meta, onPageChange: setPage }}
+        pagination={list.data && { ...list.data.meta, onPageChange: state.setPage }}
         emptyMessage="No appointments yet."
       />
     </div>

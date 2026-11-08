@@ -35,6 +35,20 @@ export function formatDateTime(iso: string | null | undefined, timeZone?: string
   return `${day} ${time}`;
 }
 
+// "14:05" -> "2:05 pm". The patient-facing pages use 12-hour times; the staff app uses 24-hour.
+export function formatClock12(time: string) {
+  const [hours = 0, minutes = 0] = time.split(":").map(Number);
+  return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${hours < 12 ? "am" : "pm"}`;
+}
+
+export function formatDateTime12(iso: string | null | undefined, timeZone?: string) {
+  if (!iso) return "—";
+  const date = new Date(iso);
+  const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone }).format(date);
+  const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(date);
+  return `${day} ${formatClock12(time)}`;
+}
+
 export function initials(name: string) {
   return name
     .split(/\s+/)

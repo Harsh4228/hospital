@@ -2,11 +2,12 @@
 
 import { CalendarPlus } from "lucide-react";
 import Link from "next/link";
-import { useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { buttonClass } from "@/shared/components/button";
 import { Field, Input, Select } from "@/shared/components/field";
 import { PageHeader } from "@/shared/components/page-header";
 import { StatCard } from "@/shared/components/stat-card";
+import { useListState } from "@/shared/hooks/use-list-state";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { formatDay, todayIn } from "@/shared/lib/format";
 import { useSessionInfo } from "@/shared/lib/session-context";
@@ -25,15 +26,13 @@ export function QueuePage() {
   // Today and ?date= are only known in the browser (Cache Components keep render free of them).
   const today = useSyncExternalStore(noSubscribe, () => todayIn(hospital.timezone), () => "");
   const linked = useSyncExternalStore(noSubscribe, dayFromUrl, () => "");
-  const [chosen, setChosen] = useState("");
-  const date = chosen || linked || today;
-  const [doctorId, setDoctorId] = useState("");
-  const [status, setStatus] = useState("");
-  const [page, setPage] = useState(1);
+  const queue = useListState({ pageSize: 50, filters: { date: "", doctorId: "", status: "" } });
+  const { doctorId, status } = queue.filters;
+  const date = queue.filters.date || linked || today;
   const doctors = useDoctorDays(date);
   const isToday = date === today;
   const list = useAppointments(
-    { page, pageSize: 50, date, doctorId: doctorId || undefined, status: (status || undefined) as AppointmentStatus | undefined },
+    { page: queue.page, pageSize: 50, date, doctorId: doctorId || undefined, status: (status || undefined) as AppointmentStatus | undefined },
     { live: isToday, enabled: date !== "" },
   );
   const all = useAppointments({ page: 1, pageSize: 100, date, doctorId: doctorId || undefined }, { live: isToday, enabled: date !== "" });
@@ -64,7 +63,7 @@ export function QueuePage() {
         loading={list.isPending}
         busy={list.isPlaceholderData}
         error={list.error?.message}
-        pagination={list.data && { ...list.data.meta, onPageChange: setPage }}
+        pagination={list.data && { ...list.data.meta, onPageChange: queue.setPage }}
         emptyMessage={doctorId || status ? "No appointment matches." : "No appointments on this day."}
         toolbar={
           <>
@@ -74,10 +73,7 @@ export function QueuePage() {
                 type="date"
                 className="max-w-48"
                 value={date}
-                onChange={(e) => {
-                  setChosen(e.target.value);
-                  setPage(1);
-                }}
+                onChange={(e) => queue.setFilter("date", e.target.value)}
               />
             </Field>
             <Field label="Doctor" htmlFor="queue-doctor">
@@ -85,10 +81,7 @@ export function QueuePage() {
                 id="queue-doctor"
                 className="max-w-64"
                 value={doctorId}
-                onChange={(e) => {
-                  setDoctorId(e.target.value);
-                  setPage(1);
-                }}
+                onChange={(e) => queue.setFilter("doctorId", e.target.value)}
               >
                 <option value="">All doctors</option>
                 {doctors.data?.map((d) => (
@@ -104,10 +97,7 @@ export function QueuePage() {
                 id="queue-status"
                 className="max-w-44"
                 value={status}
-                onChange={(e) => {
-                  setStatus(e.target.value);
-                  setPage(1);
-                }}
+                onChange={(e) => queue.setFilter("status", e.target.value)}
               >
                 <option value="">Any status</option>
                 {APPOINTMENT_STATUSES.map((s) => (

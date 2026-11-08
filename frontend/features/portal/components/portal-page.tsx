@@ -11,7 +11,7 @@ import { ContentSkeleton } from "@/shared/components/skeleton";
 import { StatCard } from "@/shared/components/stat-card";
 import { StatusPill, type Tone } from "@/shared/components/status-pill";
 import { ApiError } from "@/shared/lib/api-client";
-import { formatDate, formatDateTime, formatDay, formatMoney } from "@/shared/lib/format";
+import { formatClock12, formatDate, formatDateTime12, formatDay, formatMoney } from "@/shared/lib/format";
 import { useClosePortal, usePortalView, useVerify } from "../hooks/use-portal";
 import { verifySchema, type VerifyInput } from "../schemas/portal-schemas";
 import type { PortalView } from "../types";
@@ -90,7 +90,7 @@ function View({ view }: { view: PortalView }) {
                 <span>
                   <span className="font-mono">
                     {formatDay(a.date)}
-                    {a.time ? ` ${a.time}` : ""}
+                    {a.time ? ` ${formatClock12(a.time)}` : ""}
                   </span>{" "}
                   with {a.doctorName ?? "the doctor"} · token <span className="font-mono">{a.tokenNumber}</span>
                 </span>
@@ -155,7 +155,7 @@ function View({ view }: { view: PortalView }) {
               {view.payments.map((p) => (
                 <tr key={p.receiptNumber} className="border-t border-border">
                   <td className="py-1 font-mono">{p.receiptNumber}</td>
-                  <td className="py-1 font-mono whitespace-nowrap">{formatDateTime(p.receivedAt, timezone)}</td>
+                  <td className="py-1 font-mono whitespace-nowrap">{formatDateTime12(p.receivedAt, timezone)}</td>
                   <td className="py-1">
                     {KIND[p.kind]}, {MODE[p.mode].toLowerCase()}
                     {p.billNumber ? ` (${p.billNumber})` : ""}
@@ -170,7 +170,7 @@ function View({ view }: { view: PortalView }) {
           </table>
         )}
       </Card>
-      <p className="text-caption text-ink-muted">This link works until {formatDateTime(view.linkExpiresAt, timezone)}. For questions about a bill, contact the billing desk.</p>
+      <p className="text-caption text-ink-muted">This link works until {formatDateTime12(view.linkExpiresAt, timezone)}. For questions about a bill, contact the billing desk.</p>
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { Card } from "@/shared/components/card";
 import { DataTable, type Column } from "@/shared/components/data-table";
 import { StatCard } from "@/shared/components/stat-card";
 import { StatusPill } from "@/shared/components/status-pill";
+import { useListState } from "@/shared/hooks/use-list-state";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { formatDateTime, formatMoney } from "@/shared/lib/format";
 import { useSessionInfo } from "@/shared/lib/session-context";
@@ -25,10 +26,10 @@ export function PatientBillingTab({ patientId }: { patientId: string }) {
   const canTake = usePermission("billing.payments.record");
   const canRefund = usePermission("billing.refunds.create");
   const account = usePatientAccount(patientId);
-  const [billPage, setBillPage] = useState(1);
-  const [receiptPage, setReceiptPage] = useState(1);
-  const bills = useBills({ page: billPage, pageSize: 10, patientId });
-  const receipts = usePayments({ page: receiptPage, pageSize: 10, patientId });
+  const billList = useListState({ pageSize: 10 });
+  const receiptList = useListState({ pageSize: 10 });
+  const bills = useBills({ ...billList.query, patientId });
+  const receipts = usePayments({ ...receiptList.query, patientId });
   const [paying, setPaying] = useState<PaymentTarget | null>(null);
   const a = account.data;
   const money = (minor: number | undefined) => (minor === undefined ? "—" : formatMoney(minor, hospital.currency));
@@ -71,7 +72,9 @@ export function PatientBillingTab({ patientId }: { patientId: string }) {
           loading={bills.isPending}
           busy={bills.isPlaceholderData}
           error={bills.error?.message}
-          pagination={bills.data && { ...bills.data.meta, onPageChange: setBillPage }}
+          sort={billList.sort}
+          onSortChange={billList.setSort}
+          pagination={bills.data && { ...bills.data.meta, onPageChange: billList.setPage }}
           emptyMessage="No bills yet."
         />
       </Card>
@@ -83,7 +86,9 @@ export function PatientBillingTab({ patientId }: { patientId: string }) {
           loading={receipts.isPending}
           busy={receipts.isPlaceholderData}
           error={receipts.error?.message}
-          pagination={receipts.data && { ...receipts.data.meta, onPageChange: setReceiptPage }}
+          sort={receiptList.sort}
+          onSortChange={receiptList.setSort}
+          pagination={receipts.data && { ...receipts.data.meta, onPageChange: receiptList.setPage }}
         />
       </Card>
       <PaymentDialog target={paying} onClose={() => setPaying(null)} />
@@ -95,8 +100,8 @@ export function PatientBillingTab({ patientId }: { patientId: string }) {
 // bills (cancelled bills are left out).
 export function PatientServicesTab({ patientId }: { patientId: string }) {
   const { hospital } = useSessionInfo();
-  const [page, setPage] = useState(1);
-  const services = usePatientServices(patientId, page);
+  const list = useListState({ pageSize: 25 });
+  const services = usePatientServices(patientId, list.page);
   const columns: Column<ServiceUsed>[] = [
     { key: "at", header: "When", cell: (s) => <span className="font-mono text-label whitespace-nowrap">{formatDateTime(s.at, hospital.timezone)}</span> },
     {
@@ -131,7 +136,7 @@ export function PatientServicesTab({ patientId }: { patientId: string }) {
       loading={services.isPending}
       busy={services.isPlaceholderData}
       error={services.error?.message}
-      pagination={services.data && { ...services.data.meta, onPageChange: setPage }}
+      pagination={services.data && { ...services.data.meta, onPageChange: list.setPage }}
       emptyMessage="No services billed yet. Consultations, procedures and tests appear here once they are on a bill."
     />
   );

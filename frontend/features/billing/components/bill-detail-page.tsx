@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
+import { PatientHeader } from "@/features/patients";
 import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
 import { Card } from "@/shared/components/card";
@@ -189,6 +190,7 @@ export function BillDetailPage({ billId }: { billId: string }) {
 
   return (
     <>
+      <PatientHeader patientId={b.patient.id} />
       <PageHeader
         title={b.billNumber ?? "Draft bill"}
         description={`${b.patient.fullName} · ${b.patient.mrn} · started ${formatDateTime(b.createdAt, hospital.timezone)}`}
