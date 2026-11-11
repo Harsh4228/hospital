@@ -1,0 +1,189 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import Link from 'next/link';
+import { Bed, Plus, RefreshCw, UserCheck, Users } from 'lucide-react';
+import { Button } from '@/shared/components/button';
+import { DataTable, type Column } from '@/shared/components/data-table';
+import { PageHeader } from '@/shared/components/page-header';
+import { SearchInput } from '@/shared/components/search-input';
+import { StatCard } from '@/shared/components/stat-card';
+import { StatusPill } from '@/shared/components/status-pill';
+import { useAdmissions } from '../hooks/use-ipd';
+import type { IpdAdmissionStatus, IpdAdmissionSummary } from '../types';
+import { AdmitDialog } from './admit-dialog';
+
+export function AdmissionListPage() {
+  const [statusFilter, setStatusFilter] = useState<'ALL' | IpdAdmissionStatus>('ADMITTED');
+  const [search, setSearch] = useState('');
+  const [admitOpen, setAdmitOpen] = useState(false);
+
+  const { admissions, loading, error, refresh } = useAdmissions({
+    status: statusFilter === 'ALL' ? undefined : statusFilter,
+    search: search || undefined,
+  });
+
+  const admittedCount = useMemo(
+    () => admissions.filter((a) => a.status === 'ADMITTED').length,
+    [admissions],
+  );
+
+  const columns: Column<IpdAdmissionSummary>[] = [
+    {
+      key: 'admissionNumber',
+      header: 'Admission #',
+      cell: (r: IpdAdmissionSummary) => (
+        <div>
+          <span className="font-mono font-semibold text-primary">{r.admissionNumber}</span>
+          <p className="text-xs text-ink-muted">
+            {new Date(r.admittedAt).toLocaleDateString('en-IN', {
+              day: 'numeric',
+              month: 'short',
+              hour: '2-digit',
+              minute: '2-digit',
+            })}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: 'patient',
+      header: 'Patient',
+      cell: (r: IpdAdmissionSummary) => (
+        <div>
+          <span className="font-semibold text-ink">{r.patientName}</span>
+          <p className="font-mono text-xs text-ink-muted">{r.uhid}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'bed',
+      header: 'Ward & Bed',
+      cell: (r: IpdAdmissionSummary) => (
+        <div>
+          <span className="font-medium text-ink">{r.bedCode}</span>
+          <p className="text-xs text-ink-muted">{r.wardName}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'doctor',
+      header: 'Admitting Doctor',
+      cell: (r: IpdAdmissionSummary) => <span className="text-sm text-ink">{r.admittingDoctorName}</span>,
+    },
+    {
+      key: 'reason',
+      header: 'Diagnosis / Reason',
+      cell: (r: IpdAdmissionSummary) => <span className="line-clamp-1 text-sm text-ink-muted">{r.reason}</span>,
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      cell: (r: IpdAdmissionSummary) => (
+        <StatusPill tone={r.status === 'ADMITTED' ? 'success' : 'neutral'}>
+          {r.status === 'ADMITTED' ? 'Admitted' : 'Discharged'}
+        </StatusPill>
+      ),
+    },
+    {
+      key: 'actions',
+      header: '',
+      className: 'text-right',
+      cell: (r: IpdAdmissionSummary) => (
+        <Link href={`/ipd/${r.id}`}>
+          <Button variant="ghost" size="sm">
+            View Chart
+          </Button>
+        </Link>
+      ),
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Inpatient Stay (IPD)"
+        description="Manage admitted patients, ward rounds, medication administration, and discharge"
+        actions={
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="sm" onClick={() => refresh()}>
+              <RefreshCw className="mr-2 size-4" />
+              Refresh
+            </Button>
+            <Button variant="primary" onClick={() => setAdmitOpen(true)}>
+              <Plus className="mr-2 size-4" />
+              Admit Patient
+            </Button>
+          </div>
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatCard
+          label="Active Inpatients"
+          value={admittedCount}
+          meta="Currently occupying hospital beds"
+          icon={Users}
+        />
+        <StatCard
+          label="Filter Status"
+          value={statusFilter}
+          meta="Showing matching stay records"
+          icon={Bed}
+        />
+        <StatCard
+          label="Discharged Records"
+          value={admissions.filter((a) => a.status === 'DISCHARGED').length}
+          meta="Completed inpatient stays"
+          icon={UserCheck}
+        />
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-surface p-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <SearchInput
+            label="Search admissions"
+            placeholder="Search patient, UHID, admission #..."
+            value={search}
+            onChange={(val) => setSearch(val)}
+          />
+
+          <div className="flex rounded-md border border-border p-1">
+            {(['ADMITTED', 'DISCHARGED', 'ALL'] as const).map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => setStatusFilter(s)}
+                className={`rounded px-3 py-1 text-xs font-medium transition-colors ${
+                  statusFilter === s ? 'bg-primary text-white' : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                {s === 'ALL' ? 'All Stays' : s === 'ADMITTED' ? 'Admitted' : 'Discharged'}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {error ? (
+        <div className="rounded-lg border border-critical/40 bg-critical-soft p-4 text-sm text-critical">
+          {error}
+        </div>
+      ) : (
+        <DataTable
+          columns={columns}
+          rows={admissions}
+          rowKey={(r) => r.id}
+          loading={loading}
+          emptyMessage="No inpatient admissions match your filter criteria."
+        />
+      )}
+
+      <AdmitDialog
+        open={admitOpen}
+        onClose={() => setAdmitOpen(false)}
+        onAdmitted={() => refresh()}
+      />
+    </div>
+  );
+}

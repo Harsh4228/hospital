@@ -1,0 +1,164 @@
+// ipd: inpatient stay from admission to discharge. Tracks admissions, notes,
+// medication orders and administration chart, and discharge summaries.
+
+enum IpdAdmissionStatus {
+  ADMITTED
+  DISCHARGED
+
+  @@map("ipd_admission_status")
+}
+
+enum IpdNoteKind {
+  ROUND
+  PROGRESS
+  NURSING
+
+  @@map("ipd_note_kind")
+}
+
+enum IpdDoseStatus {
+  GIVEN
+  HELD
+  MISSED
+
+  @@map("ipd_dose_status")
+}
+
+model IpdAdmission {
+  id                String             @id @default(uuid(7)) @db.Uuid
+  hospitalId        String             @map("hospital_id") @db.Uuid
+  branchId          String             @map("branch_id") @db.Uuid
+  admissionNumber   String             @map("admission_number")
+  patientId         String             @map("patient_id") @db.Uuid
+  admittingDoctorId String             @map("admitting_doctor_id") @db.Uuid
+  departmentId      String?            @map("department_id") @db.Uuid
+  source            String             @default("DIRECT")
+  sourceVisitId     String?            @map("source_visit_id") @db.Uuid
+  reason            String
+  bedId             String             @map("bed_id") @db.Uuid
+  billId            String?            @map("bill_id") @db.Uuid
+  status            IpdAdmissionStatus @default(ADMITTED)
+  admittedAt        DateTime           @default(now()) @map("admitted_at") @db.Timestamptz(3)
+  dischargedAt      DateTime?          @map("discharged_at") @db.Timestamptz(3)
+  dischargedBy      String?            @map("discharged_by") @db.Uuid
+  dischargeReason   String?            @map("discharge_reason")
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version           Int                @default(1)
+  createdBy         String?            @map("created_by") @db.Uuid
+  updatedBy         String?            @map("updated_by") @db.Uuid
+
+  notes            IpdNote[]
+  medicationOrders IpdMedicationOrder[]
+  dischargeSummary IpdDischargeSummary?
+
+  @@unique([branchId, admissionNumber])
+  @@index([branchId, patientId, status])
+  @@index([branchId, status, admittedAt])
+  @@map("ipd_admission")
+}
+
+model IpdNote {
+  id               String      @id @default(uuid(7)) @db.Uuid
+  hospitalId       String      @map("hospital_id") @db.Uuid
+  branchId         String      @map("branch_id") @db.Uuid
+  admissionId      String      @map("admission_id") @db.Uuid
+  kind             IpdNoteKind
+  note             String
+  authorId         String      @map("author_id") @db.Uuid
+  authorName       String      @map("author_name")
+  isEnteredInError Boolean     @default(false) @map("is_entered_in_error")
+  errorReason      String?     @map("error_reason")
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version          Int         @default(1)
+  createdBy        String?     @map("created_by") @db.Uuid
+  updatedBy        String?     @map("updated_by") @db.Uuid
+
+  admission IpdAdmission @relation(fields: [admissionId], references: [id])
+
+  @@index([branchId, admissionId, createdAt])
+  @@map("ipd_note")
+}
+
+model IpdMedicationOrder {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  hospitalId   String    @map("hospital_id") @db.Uuid
+  branchId     String    @map("branch_id") @db.Uuid
+  admissionId  String    @map("admission_id") @db.Uuid
+  medicineId   String?   @map("medicine_id") @db.Uuid
+  medicine     String
+  dose         String
+  route        String    @default("Oral")
+  frequency    String
+  instructions String?
+  startDate    DateTime  @map("start_date") @db.Date
+  stopDate     DateTime? @map("stop_date") @db.Date
+  isStopped    Boolean   @default(false) @map("is_stopped")
+  stoppedAt    DateTime? @map("stopped_at") @db.Timestamptz(3)
+  stoppedBy    String?   @map("stopped_by") @db.Uuid
+  stopReason   String?   @map("stop_reason")
+  orderedBy    String    @map("ordered_by") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version      Int       @default(1)
+  createdBy    String?   @map("created_by") @db.Uuid
+  updatedBy    String?   @map("updated_by") @db.Uuid
+
+  admission IpdAdmission        @relation(fields: [admissionId], references: [id])
+  doses     IpdMedicationDose[]
+
+  @@index([branchId, admissionId, isStopped])
+  @@map("ipd_medication_order")
+}
+
+model IpdMedicationDose {
+  id               String        @id @default(uuid(7)) @db.Uuid
+  hospitalId       String        @map("hospital_id") @db.Uuid
+  branchId         String        @map("branch_id") @db.Uuid
+  orderId          String        @map("order_id") @db.Uuid
+  admissionId      String        @map("admission_id") @db.Uuid
+  dueTime          DateTime      @map("due_time") @db.Timestamptz(3)
+  status           IpdDoseStatus
+  givenAt          DateTime?     @map("given_at") @db.Timestamptz(3)
+  givenBy          String?       @map("given_by") @db.Uuid
+  givenByName      String?       @map("given_by_name")
+  notes            String?
+  isEnteredInError Boolean       @default(false) @map("is_entered_in_error")
+  errorReason      String?       @map("error_reason")
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version          Int           @default(1)
+  createdBy        String?       @map("created_by") @db.Uuid
+  updatedBy        String?       @map("updated_by") @db.Uuid
+
+  order IpdMedicationOrder @relation(fields: [orderId], references: [id])
+
+  @@index([branchId, admissionId, dueTime])
+  @@index([branchId, orderId, dueTime])
+  @@map("ipd_medication_dose")
+}
+
+model IpdDischargeSummary {
+  id                   String   @id @default(uuid(7)) @db.Uuid
+  hospitalId           String   @map("hospital_id") @db.Uuid
+  branchId             String   @map("branch_id") @db.Uuid
+  admissionId          String   @unique @map("admission_id") @db.Uuid
+  finalDiagnosis       String   @map("final_diagnosis")
+  treatmentGiven       String   @map("treatment_given")
+  conditionAtDischarge String   @map("condition_at_discharge")
+  followUpAdvice       String?  @map("follow_up_advice")
+  medicinesAdvice      String?  @map("medicines_advice")
+  signedBy             String   @map("signed_by") @db.Uuid
+  signedByName         String   @map("signed_by_name")
+  signedAt             DateTime @default(now()) @map("signed_at") @db.Timestamptz(3)
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version              Int      @default(1)
+  createdBy            String?  @map("created_by") @db.Uuid
+  updatedBy            String?  @map("updated_by") @db.Uuid
+
+  admission IpdAdmission @relation(fields: [admissionId], references: [id])
+
+  @@map("ipd_discharge_summary")
+}
