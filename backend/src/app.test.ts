@@ -13,6 +13,7 @@ vi.mock('./modules/auth/session-cache.ts', () => ({
   forgetSessions: vi.fn(),
 }));
 vi.mock('./modules/settings/settings.service.ts', () => ({
+  LOGO_MAX_BYTES: 1024 * 1024,
   settingsService: { listTaxes: vi.fn(async () => ({ data: [] })), createTax: vi.fn() },
 }));
 

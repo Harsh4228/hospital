@@ -33,6 +33,12 @@ tags:
   - name: Appointments
   - name: Portal
   - name: OPD
+  - name: Lab
+  - name: Pharmacy
+  - name: Beds
+  - name: IPD
+  - name: Emergency
+  - name: Notifications
 
 paths:
   /auth/login:
@@ -599,6 +605,80 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+
+  /settings/hospital/logo:
+    post:
+      tags: [ Settings ]
+      summary: Upload the hospital logo (PNG or JPEG, up to 1 MB)
+      description: |
+        Permission: settings.hospital.update. The type is checked from the file's contents, not its name.
+        Replaces any earlier logo; `logoUrl` then points at the public logo route. Audited.
+        413 FILE_TOO_LARGE above 1 MB; 422 UNSUPPORTED_FILE_TYPE for anything but PNG or JPEG; 422 FILE_REQUIRED.
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [ file ]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: The updated hospital profile
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Hospital' }
+        '413':
+          description: FILE_TOO_LARGE
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: UNSUPPORTED_FILE_TYPE or FILE_REQUIRED
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+    delete:
+      tags: [ Settings ]
+      summary: Remove the hospital logo
+      description: 'Permission: settings.hospital.update. Prints and the public website then show no logo. Audited.'
+      responses:
+        '200':
+          description: The updated hospital profile
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Hospital' }
+
+  /public/hospital/logo/{file}:
+    parameters:
+      - { name: file, in: path, required: true, schema: { type: string, pattern: '^[0-9a-f-]{36}\.(png|jpg)$' } }
+    get:
+      tags: [ Settings ]
+      summary: The hospital logo image
+      description: Public, no login, since the logo heads prints and the public website. Only the logo a hospital uses now is served; the URL comes from `logoUrl`.
+      security: []
+      responses:
+        '200':
+          description: The image
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+            image/jpeg:
+              schema: { type: string, format: binary }
+        '404':
+          description: No hospital uses this logo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
 
   /settings/departments:
     get:
@@ -2373,6 +2453,28 @@ paths:
                 properties:
                   data: { $ref: '#/components/schemas/Payment' }
 
+  /billing/payments/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [ Billing ]
+      summary: One receipt, for printing
+      description: 'Permission: billing.read. Audited as a read of the patient''s record.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Payment' }
+        '404':
+          description: No such receipt in this branch
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
   /billing/patients/{patientId}/account:
     parameters:
       - { name: patientId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2856,6 +2958,1847 @@ paths:
                 properties:
                   data: { type: object, properties: { billId: { type: string, format: uuid } } }
 
+  /lab/tests:
+    get:
+      tags: [ Lab ]
+      summary: List lab tests from the test master
+      description: 'Permission: lab.read'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+        - { name: isActive, in: query, schema: { type: string, enum: [ 'true', 'false' ] } }
+        - { name: sampleType, in: query, schema: { $ref: '#/components/schemas/LabSampleType' } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/LabTestSummary' } }
+    post:
+      tags: [ Lab ]
+      summary: Define a new lab test linked to a service
+      description: 'Permission: lab.tests.manage'
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LabTestInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LabTestDetail' }
+
+  /lab/tests/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [ Lab ]
+      summary: Lab test definition with parameters and normal ranges
+      description: 'Permission: lab.read'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LabTestDetail' }
+    patch:
+      tags: [ Lab ]
+      summary: Update a lab test and its parameters
+      description: 'Permission: lab.tests.manage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/LabTestUpdateInput'
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LabTestDetail' }
+
+  /lab/orders:
+    get:
+      tags: [ Lab ]
+      summary: Worklist of lab orders
+      description: 'Permission: lab.read'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/LabOrderStatus' } }
+        - { name: patientId, in: query, schema: { type: string, format: uuid } }
+        - { name: source, in: query, schema: { $ref: '#/components/schemas/LabOrderSource' } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/LabOrderSummary' } }
+    post:
+      tags: [ Lab ]
+      summary: Place a walk-in lab order
+      description: 'Permission: lab.orders.create. Automatically opens a draft bill.'
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateLabOrderInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LabOrderDetail' }
+
+  /lab/orders/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [ Lab ]
+      summary: Lab order details, sample and results
+      description: 'Permission: lab.read. Audited. Results are hidden from non-lab users until verified.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LabOrderDetail' }
+
+  /lab/orders/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Lab ]
+      summary: Cancel an order before sample collection
+      description: 'Permission: lab.orders.create'
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [ reason ]
+                  properties:
+                    reason: { type: string, minLength: 1, maxLength: 300 }
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LabOrderDetail' }
+
+  /lab/orders/{id}/collect:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Lab ]
+      summary: Collect sample for a lab order
+      description: 'Permission: lab.samples.collect. Generates unique sample number for barcode label.'
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [ sampleType ]
+                  properties:
+                    sampleType: { $ref: '#/components/schemas/LabSampleType' }
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: Sample collected
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LabOrderDetail' }
+
+  /lab/orders/{id}/results:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Lab ]
+      summary: Enter test results for a collected order
+      description: 'Permission: lab.results.enter. Calculates flags and copies ranges.'
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [ results ]
+                  properties:
+                    results:
+                      type: array
+                      minItems: 1
+                      items: { $ref: '#/components/schemas/EnterResultItemInput' }
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: Results recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LabOrderDetail' }
+
+  /lab/orders/{id}/verify:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Lab ]
+      summary: Verify results and release report
+      description: 'Permission: lab.results.verify. The verifier must not have entered any of the order''s results (422 SAME_PERSON_VERIFY), and every test needs a result (422 RESULTS_INCOMPLETE). Publishes LabResultVerified, and LabCriticalResult for each LL/HH result.'
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Versioned' }
+      responses:
+        '200':
+          description: Verified
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LabOrderDetail' }
+
+  /lab/orders/{id}/correct:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Lab ]
+      summary: Correct a verified result with reason
+      description: 'Permission: lab.results.verify. Keeps previous result history.'
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [ resultId, value, reason ]
+                  properties:
+                    resultId: { type: string, format: uuid }
+                    value: { type: string, minLength: 1 }
+                    reason: { type: string, minLength: 1, maxLength: 300 }
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: Corrected
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LabOrderDetail' }
+
+  /pharmacy/overview:
+    get:
+      tags: [ Pharmacy ]
+      summary: Pharmacy dashboard metrics
+      description: 'Permission: pharmacy.read. Active medicines count, low stock, near expiry, expired, stock value, today sales.'
+      responses:
+        '200':
+          description: Summary stats
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/PharmacyOverview' }
+
+  /pharmacy/medicines:
+    get:
+      tags: [ Pharmacy ]
+      summary: List medicines in catalog
+      description: 'Permission: pharmacy.read. Filter by search, category, active status, low stock.'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+        - name: category
+          in: query
+          schema: { type: string }
+        - name: isActive
+          in: query
+          schema: { type: boolean }
+        - name: lowStock
+          in: query
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: Paginated medicines
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/PharmacyMedicineSummary' }
+    post:
+      tags: [ Pharmacy ]
+      summary: Add medicine to catalog
+      description: 'Permission: pharmacy.medicines.manage.'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreatePharmacyMedicineInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/PharmacyMedicineDetail' }
+
+  /pharmacy/medicines/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [ Pharmacy ]
+      summary: Get medicine details with batches
+      description: 'Permission: pharmacy.read.'
+      responses:
+        '200':
+          description: Medicine details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/PharmacyMedicineDetail' }
+    patch:
+      tags: [ Pharmacy ]
+      summary: Update medicine in catalog
+      description: 'Permission: pharmacy.medicines.manage.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdatePharmacyMedicineInput' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/PharmacyMedicineDetail' }
+
+  /pharmacy/batches:
+    get:
+      tags: [ Pharmacy ]
+      summary: List batches in stock
+      description: 'Permission: pharmacy.read. Filter by search, medicine, near-expiry days, expired.'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+        - name: medicineId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: expiringDays
+          in: query
+          schema: { type: integer, minimum: 1 }
+        - name: expired
+          in: query
+          schema: { type: boolean }
+        - name: inStock
+          in: query
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: Paginated batches
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/PharmacyBatchSummary' }
+
+  /pharmacy/purchases:
+    get:
+      tags: [ Pharmacy ]
+      summary: List pharmacy goods received notes
+      description: 'Permission: pharmacy.read.'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+        - name: supplierId
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Paginated purchases
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/PharmacyPurchaseSummary' }
+    post:
+      tags: [ Pharmacy ]
+      summary: Record goods received from supplier
+      description: 'Permission: pharmacy.purchases.create. Increments batch and medicine stock.'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreatePharmacyPurchaseInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/PharmacyPurchaseDetail' }
+
+  /pharmacy/purchases/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [ Pharmacy ]
+      summary: Get pharmacy goods received note details
+      description: 'Permission: pharmacy.read.'
+      responses:
+        '200':
+          description: Purchase details with lines
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/PharmacyPurchaseDetail' }
+
+  /pharmacy/adjustments:
+    post:
+      tags: [ Pharmacy ]
+      summary: Adjust pharmacy stock by hand
+      description: 'Permission: pharmacy.stock.adjust. Add, remove, count correction, or write-off expired.'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreatePharmacyAdjustmentInput' }
+      responses:
+        '201':
+          description: Adjustment recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/PharmacyAdjustmentDetail' }
+
+  /pharmacy/prescriptions:
+    get:
+      tags: [ Pharmacy ]
+      summary: List completed prescriptions waiting to be dispensed
+      description: 'Permission: pharmacy.dispense.'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+        - name: doctorId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: date
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Prescriptions list
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/PharmacyPrescriptionSummary' }
+
+  /pharmacy/prescriptions/{visitId}:
+    parameters:
+      - name: visitId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [ Pharmacy ]
+      summary: Get prescription details with patient allergies and items
+      description: 'Permission: pharmacy.dispense.'
+      responses:
+        '200':
+          description: Prescription details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/PharmacyPrescriptionDetail' }
+
+  /pharmacy/dispense:
+    post:
+      tags: [ Pharmacy ]
+      summary: Dispense medicines against prescription
+      description: 'Permission: pharmacy.dispense. Deducts stock (FEFO), warns on allergy, creates billing bill and sales record.'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DispensePrescriptionInput' }
+      responses:
+        '201':
+          description: Dispensed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/PharmacySaleDetail' }
+
+  /pharmacy/sales:
+    get:
+      tags: [ Pharmacy ]
+      summary: List pharmacy sales
+      description: 'Permission: pharmacy.read.'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+        - name: patientId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Paginated sales
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/PharmacySaleSummary' }
+    post:
+      tags: [ Pharmacy ]
+      summary: Record counter sale (walk-in or patient)
+      description: 'Permission: pharmacy.dispense.'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreatePharmacySaleInput' }
+      responses:
+        '201':
+          description: Sale recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/PharmacySaleDetail' }
+
+  /pharmacy/sales/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [ Pharmacy ]
+      summary: Get pharmacy sale details with lines and invoice info
+      description: 'Permission: pharmacy.read.'
+      responses:
+        '200':
+          description: Sale details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/PharmacySaleDetail' }
+
+  /pharmacy/returns:
+    post:
+      tags: [ Pharmacy ]
+      summary: Process medicine return and refund
+      description: 'Permission: pharmacy.returns.create. Restocks if resaleable, refunds through billing.'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreatePharmacyReturnInput' }
+      responses:
+        '201':
+          description: Return processed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/PharmacyReturnDetail' }
+
+  /beds:
+    get:
+      tags: [ Beds ]
+      summary: List all beds with ward, room, and current occupant
+      description: 'Permission: beds.read. Refreshes live on bed board.'
+      parameters:
+        - name: wardId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: bedType
+          in: query
+          schema: { type: string, enum: [ GENERAL, SEMI_PRIVATE, PRIVATE, ICU ] }
+        - name: status
+          in: query
+          schema: { type: string, enum: [ FREE, OCCUPIED, RESERVED, CLEANING ] }
+        - name: search
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: List of beds
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/BedSummary' }
+
+  /beds/{id}:
+    get:
+      tags: [ Beds ]
+      summary: Get bed details and active assignment
+      description: 'Permission: beds.read.'
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: Bed details
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/BedDetail' }
+
+  /beds/{id}/status:
+    patch:
+      tags: [ Beds ]
+      summary: Update bed housekeeping status (mark cleaning, ready, reserved)
+      description: 'Permission: beds.status.update. Cannot mark an OCCUPIED bed FREE directly (must be released by IPD).'
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateBedStatusInput' }
+      responses:
+        '200':
+          description: Status updated
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/BedDetail' }
+
+  /beds/wards:
+    get:
+      tags: [ Beds ]
+      summary: List wards and their rooms
+      description: 'Permission: beds.read.'
+      responses:
+        '200':
+          description: List of wards
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/WardSummary' }
+    post:
+      tags: [ Beds ]
+      summary: Create ward
+      description: 'Permission: beds.manage.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateWardInput' }
+      responses:
+        '201':
+          description: Ward created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/WardSummary' }
+
+  /beds/wards/{id}:
+    patch:
+      tags: [ Beds ]
+      summary: Update ward
+      description: 'Permission: beds.manage.'
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateWardInput' }
+      responses:
+        '200':
+          description: Ward updated
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/WardSummary' }
+
+  /beds/rooms:
+    post:
+      tags: [ Beds ]
+      summary: Create room in a ward
+      description: 'Permission: beds.manage.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateRoomInput' }
+      responses:
+        '201':
+          description: Room created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/RoomSummary' }
+
+  /beds/beds:
+    post:
+      tags: [ Beds ]
+      summary: Create bed in a room
+      description: 'Permission: beds.manage.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateBedInput' }
+      responses:
+        '201':
+          description: Bed created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/BedDetail' }
+
+  /beds/beds/{id}:
+    patch:
+      tags: [ Beds ]
+      summary: Update bed details or activate/deactivate
+      description: 'Permission: beds.manage. Beds are deactivated, never deleted.'
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateBedInput' }
+      responses:
+        '200':
+          description: Bed updated
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/BedDetail' }
+
+  /beds/tariffs:
+    get:
+      tags: [ Beds ]
+      summary: List room tariffs by bed type
+      description: 'Permission: beds.read.'
+      parameters:
+        - name: bedType
+          in: query
+          schema: { type: string, enum: [ GENERAL, SEMI_PRIVATE, PRIVATE, ICU ] }
+      responses:
+        '200':
+          description: List of tariffs
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/BedTariffSummary' }
+    post:
+      tags: [ Beds ]
+      summary: Create / update daily room tariff for bed type
+      description: 'Permission: beds.manage. Sets rate and tax percent with effective date.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateBedTariffInput' }
+      responses:
+        '201':
+          description: Tariff set
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/BedTariffSummary' }
+
+  # ============================================================================
+  # IPD: Inpatient Stay
+  # ============================================================================
+
+  /ipd/admissions:
+    get:
+      tags: [ IPD ]
+      summary: List inpatient admissions
+      description: 'Permission: ipd.read. Filter by status, patient, ward, doctor.'
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [ ADMITTED, DISCHARGED ] }
+        - name: patientId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: wardId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: doctorId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: search
+          in: query
+          schema: { type: string }
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+      responses:
+        '200':
+          description: Inpatient admissions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data, page, pageSize, total ]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/IpdAdmissionSummary' }
+                  page: { type: integer }
+                  pageSize: { type: integer }
+                  total: { type: integer }
+
+    post:
+      tags: [ IPD ]
+      summary: Admit a patient to a bed
+      description: 'Permission: ipd.admit. Assigns bed atomically, generates admission number, optionally creates advance deposit.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateIpdAdmissionInput' }
+      responses:
+        '201':
+          description: Patient admitted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/IpdAdmissionDetail' }
+
+  /ipd/admissions/{id}:
+    get:
+      tags: [ IPD ]
+      summary: Get admission details
+      description: 'Permission: ipd.read. Returns stay details, occupant, bed, doctor, and discharge summary.'
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: Admission detail
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/IpdAdmissionDetail' }
+
+  /ipd/admissions/{id}/transfer:
+    post:
+      tags: [ IPD ]
+      summary: Transfer patient to another bed
+      description: 'Permission: ipd.transfer. Closes current bed assignment, assigns new bed in a single transaction.'
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransferIpdBedInput' }
+      responses:
+        '200':
+          description: Patient transferred
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/IpdAdmissionDetail' }
+
+  /ipd/admissions/{id}/notes:
+    get:
+      tags: [ IPD ]
+      summary: List clinical notes for an admission
+      description: 'Permission: ipd.read. Round notes, progress notes, nursing notes.'
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: Clinical notes
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/IpdNoteDetail' }
+
+    post:
+      tags: [ IPD ]
+      summary: Add a clinical note to an admission
+      description: 'Permission: ipd.notes.write. Doctor rounds, progress notes, nursing notes.'
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateIpdNoteInput' }
+      responses:
+        '201':
+          description: Note added
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/IpdNoteDetail' }
+
+  /ipd/admissions/{id}/notes/{noteId}/error:
+    post:
+      tags: [ IPD ]
+      summary: Mark a clinical note as entered in error
+      description: 'Permission: ipd.notes.write. Immutability preserving audit trail.'
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - name: noteId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MarkIpdNoteErrorInput' }
+      responses:
+        '200':
+          description: Note marked as error
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/IpdNoteDetail' }
+
+  /ipd/admissions/{id}/medications:
+    get:
+      tags: [ IPD ]
+      summary: List medication orders and administration chart (MAR)
+      description: 'Permission: ipd.read. Active and stopped drug orders with doses.'
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: Medication orders and doses
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/IpdMedicationOrderDetail' }
+
+    post:
+      tags: [ IPD ]
+      summary: Order a medication for an admitted patient
+      description: 'Permission: ipd.medications.order. Adds to medication administration chart.'
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateIpdMedicationOrderInput' }
+      responses:
+        '201':
+          description: Medication ordered
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/IpdMedicationOrderDetail' }
+
+  /ipd/admissions/{id}/medications/{orderId}/stop:
+    post:
+      tags: [ IPD ]
+      summary: Stop a medication order
+      description: 'Permission: ipd.medications.order. Stops scheduled doses.'
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StopIpdMedicationOrderInput' }
+      responses:
+        '200':
+          description: Medication order stopped
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/IpdMedicationOrderDetail' }
+
+  /ipd/admissions/{id}/medications/{orderId}/doses:
+    post:
+      tags: [ IPD ]
+      summary: Record a dose given, held, or missed
+      description: 'Permission: ipd.medications.give. Nurse logs dose administration.'
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecordIpdMedicationDoseInput' }
+      responses:
+        '201':
+          description: Dose recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/IpdMedicationDoseDetail' }
+
+  /ipd/admissions/{id}/medications/{orderId}/doses/{doseId}/error:
+    post:
+      tags: [ IPD ]
+      summary: Mark a dose record entered in error
+      description: 'Permission: ipd.medications.give. Dose records are never edited or deleted; a wrong one is marked entered in error with a reason, once.'
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: doseId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MarkIpdDoseErrorInput' }
+      responses:
+        '200':
+          description: Dose record marked entered in error
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/IpdMedicationDoseDetail' }
+
+  /ipd/admissions/{id}/bill:
+    get:
+      tags: [ IPD ]
+      summary: Get running bill breakdown for an admission
+      description: 'Permission: ipd.read. Calculates room charges based on midnight crossing rule, deposits, and outstanding balance.'
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: Running bill breakdown
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/IpdRunningBillDetail' }
+
+  /ipd/admissions/{id}/bill/finalise:
+    post:
+      tags: [ IPD ]
+      summary: Make the final bill of a stay
+      description: 'Permission: ipd.discharge.clear. Needs the signed discharge summary. Adds room charges up to now to the running bill, finalises it with a bill number and uses the advance deposit on it, in one transaction on the admission version the user loaded.'
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FinaliseIpdBillInput' }
+      responses:
+        '200':
+          description: The final bill, with the deposit applied
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/IpdRunningBillDetail' }
+        '409': { description: 'STALE_RECORD: the admission changed since it was loaded.' }
+        '422': { description: 'DISCHARGE_SUMMARY_REQUIRED, ALREADY_DISCHARGED, BILL_CANCELLED or DISCOUNT_APPROVAL_REQUIRED.' }
+
+  /ipd/admissions/{id}/discharge-summary:
+    post:
+      tags: [ IPD ]
+      summary: Create or update doctor discharge summary
+      description: 'Permission: ipd.discharge.summary. Final diagnosis, treatment given, condition at discharge, advice.'
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateIpdDischargeSummaryInput' }
+      responses:
+        '201':
+          description: Discharge summary saved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/IpdDischargeSummaryDetail' }
+
+  /ipd/admissions/{id}/discharge:
+    post:
+      tags: [ IPD ]
+      summary: Discharge patient from hospital
+      description: 'Permission: ipd.discharge.clear. In one transaction on the admission version the user loaded: needs the signed summary, finalises the running bill with room charges if it is still a draft, uses the deposit, then clears the patient and releases the bed to cleaning. A balance still unpaid is refused (UNPAID_BALANCE, details.dueMinor) unless unpaidReason is given; the reason is kept and audited.'
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DischargeIpdAdmissionInput' }
+      responses:
+        '200':
+          description: Patient discharged
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/IpdAdmissionDetail' }
+
+  # ============================================================================
+  # Emergency Department
+  # ============================================================================
+
+  /emergency/cases:
+    get:
+      tags: [ Emergency ]
+      summary: The emergency board
+      description: 'Permission: emergency.read. Open cases (waiting or in treatment) unless a status is given. Sorted by triage level, then the longest wait; `sort=triageLevel|-triageLevel|arrivalTime|-arrivalTime` changes it. Each case carries its wait, its target and, when a waiting patient is past the target, `overdue` with `overdueText` in words. Search matches case number, complaint, patient name or MRN.'
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [ OPEN, ALL, WAITING, IN_TREATMENT, ADMITTED, DISCHARGED, TRANSFERRED ], default: OPEN }
+        - name: triageLevel
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 5 }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [ triageLevel, -triageLevel, arrivalTime, -arrivalTime ] }
+        - $ref: '#/components/parameters/search'
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    required: [ data ]
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/EmergencyCaseSummary' } }
+        '403': { $ref: '#/components/responses/Error' }
+
+    post:
+      tags: [ Emergency ]
+      summary: Quick registration
+      description: 'Permission: emergency.register. Either `patientId` of a registered patient, or `newPatient` with whatever is known: for an unconscious patient only gender and an approximate age. A new patient without a name gets the placeholder "Unknown ER-000123", no phone, and a birth date estimated from the age; the case then has `detailsIncomplete` until the desk completes them.'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateEmergencyCaseInput' }
+      responses:
+        '201':
+          description: Emergency case created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/EmergencyCaseDetail' }
+
+  /emergency/cases/{id}:
+    get:
+      tags: [ Emergency ]
+      summary: One emergency case
+      description: 'Permission: emergency.read. The case, its triage, status and notes (notes entered in error are kept and marked). Audited as a read of the patient record.'
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: Emergency case detail
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/EmergencyCaseDetail' }
+
+  /emergency/cases/{id}/triage:
+    patch:
+      tags: [ Emergency ]
+      summary: Change the triage level
+      description: 'Permission: emergency.triage. Manchester triage: 1 Immediate (0 min), 2 Very urgent (10), 3 Urgent (60), 4 Standard (120), 5 Non-urgent (240). Open cases only. Send the `version` you loaded; 409 STALE_RECORD if someone changed the case. 422 CASE_CLOSED.'
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateEmergencyTriageInput' }
+      responses:
+        '200':
+          description: Triage updated
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/EmergencyCaseDetail' }
+
+  /emergency/cases/{id}/notes:
+    post:
+      tags: [ Emergency ]
+      summary: Add a case note
+      description: 'Permission: emergency.notes.write. Notes are never edited or deleted; a wrong one is marked entered in error.'
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateEmergencyNoteInput' }
+      responses:
+        '201':
+          description: Note added
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/EmergencyNoteDetail' }
+
+  /emergency/cases/{id}/notes/{noteId}/entered-in-error:
+    post:
+      tags: [ Emergency ]
+      summary: Mark a case note entered in error
+      description: 'Permission: emergency.notes.write. The note stays, with the reason, who and when. 422 ALREADY_IN_ERROR; 409 STALE_RECORD.'
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - { name: noteId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MarkEmergencyNoteErrorInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/EmergencyNoteDetail' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /emergency/cases/{id}/complete-details:
+    post:
+      tags: [ Emergency ]
+      summary: Complete a quick registration
+      description: 'Permission: emergency.register. Saves the real name, gender, age or date of birth and phone on the patient record, and clears `detailsIncomplete` (it stays set while there is no phone). Send the case `version`.'
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CompleteEmergencyDetailsInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/EmergencyCaseDetail' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /emergency/cases/{id}/status:
+    patch:
+      tags: [ Emergency ]
+      summary: Start treatment, discharge or transfer
+      description: 'Permission: emergency.disposition. WAITING -> IN_TREATMENT -> DISCHARGED or TRANSFERRED (a waiting patient may also leave directly). Closed cases cannot reopen: 422 INVALID_STATUS_CHANGE. Discharge and transfer need a `disposition`. Admission uses /admit.'
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateEmergencyStatusInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/EmergencyCaseDetail' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /emergency/cases/{id}/admit:
+    post:
+      tags: [ Emergency ]
+      summary: Admit an emergency patient
+      description: 'Permission: emergency.disposition. Creates the IPD admission (source EMERGENCY, bed assigned by IPD) and closes the case as ADMITTED with its `admissionId`. IPD errors such as PATIENT_ALREADY_ADMITTED or a bed that is not free pass through.'
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdmitEmergencyCaseInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/EmergencyCaseDetail' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /nursing/tasks:
+    get:
+      tags: [ Emergency ]
+      summary: Nurse tasks for a shift
+      description: 'Permission: nursing.tasks.read. Doses due and vitals due for every admitted patient, grouped by ward, for one shift (Morning 08:00-14:00, Evening 14:00-20:00, Night 20:00-08:00, hospital time). Derived from IPD medication orders and charted doses, and from the last vitals reading (every 4 hours); nothing is stored. Defaults to the shift running now.'
+      parameters:
+        - { name: wardId, in: query, schema: { type: string, format: uuid } }
+        - { name: shift, in: query, schema: { type: string, enum: [ MORNING, EVENING, NIGHT ] } }
+        - { name: date, in: query, description: 'Local date the shift starts on', schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/NurseTasks' }
+
+  # ============================================================================
+  # Reports
+  # ============================================================================
+
+  # Reports are aggregates read from the owning modules; no patient names except pending dues.
+  # Days are in the hospital's time zone. Each report has an /export twin that sends the same
+  # report as an Excel workbook.
+
+  /reports/daily-summary:
+    get:
+      tags: [ Reports ]
+      summary: 'One day at a glance: OPD visits, admissions, discharges and collections'
+      description: 'Permission: reports.read.'
+      parameters:
+        - { name: date, in: query, description: "Day in the hospital's time zone; today when left out", schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/DailySummaryReport' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /reports/daily-summary/export:
+    get:
+      tags: [ Reports ]
+      summary: The daily summary as an Excel workbook
+      description: 'Permission: reports.read.'
+      parameters:
+        - { name: date, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: The workbook
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: {}
+        '403': { $ref: '#/components/responses/Error' }
+
+  /reports/revenue:
+    get:
+      tags: [ Reports ]
+      summary: Revenue from final bills, by department, doctor and service
+      description: 'Permission: reports.revenue. Counts bills finalised in the range (cancelled bills excluded). A line goes to its service''s department, else the admission''s or doctor''s department. A bill goes to the OPD visit''s doctor or the admitting doctor.'
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, description: Last day included, at most 366 days after from, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/RevenueReport' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /reports/revenue/export:
+    get:
+      tags: [ Reports ]
+      summary: The revenue report as an Excel workbook
+      description: 'Permission: reports.revenue.'
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: The workbook
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: {}
+        '403': { $ref: '#/components/responses/Error' }
+
+  /reports/bed-occupancy:
+    get:
+      tags: [ Reports ]
+      summary: Bed occupancy now, overall and by ward
+      description: 'Permission: reports.read. Active beds only.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/BedOccupancyReport' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /reports/bed-occupancy/export:
+    get:
+      tags: [ Reports ]
+      summary: Bed occupancy now as an Excel workbook
+      description: 'Permission: reports.read.'
+      responses:
+        '200':
+          description: The workbook
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: {}
+        '403': { $ref: '#/components/responses/Error' }
+
+  /reports/pharmacy:
+    get:
+      tags: [ Reports ]
+      summary: Pharmacy sales in a range, and the value of stock now
+      description: 'Permission: reports.revenue. Completed sales only; returns are shown separately. Stock is valued at cost and at MRP.'
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/PharmacyReport' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /reports/pharmacy/export:
+    get:
+      tags: [ Reports ]
+      summary: The pharmacy report as an Excel workbook
+      description: 'Permission: reports.revenue.'
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: The workbook
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: {}
+        '403': { $ref: '#/components/responses/Error' }
+
+  /reports/pending-dues:
+    get:
+      tags: [ Reports ]
+      summary: Final bills with money still due, with the patient
+      description: 'Permission: reports.dues. The only report with patient names; each patient shown is written to the audit log. Balances come from the bills themselves (total less payments net of refunds).'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - { name: search, in: query, description: Bill number, schema: { type: string, maxLength: 100 } }
+        - { name: sort, in: query, description: "Column to sort by, with a leading - for largest or newest first. Default -dueMinor.", schema: { type: string, enum: [ dueMinor, -dueMinor, finalisedAt, -finalisedAt, billNumber, -billNumber ] } }
+        - { name: from, in: query, description: Finalised on or after this day, schema: { type: string, format: date } }
+        - { name: to, in: query, description: Finalised on or before this day, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data, meta, summary ]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/PendingDue' } }
+                  meta:
+                    type: object
+                    required: [ page, pageSize, total ]
+                    properties:
+                      page: { type: integer }
+                      pageSize: { type: integer }
+                      total: { type: integer }
+                  summary: { $ref: '#/components/schemas/PendingDuesSummary' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /reports/pending-dues/export:
+    get:
+      tags: [ Reports ]
+      summary: Pending dues as an Excel workbook
+      description: 'Permission: reports.dues. Audited for each patient included. At most 5000 bills, largest due first.'
+      parameters:
+        - { name: search, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: The workbook
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: {}
+        '403': { $ref: '#/components/responses/Error' }
+
+  /notifications:
+    get:
+      tags: [ Notifications ]
+      summary: My notifications, newest first
+      description: Any logged-in user. Only the caller's own notifications.
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+        - { name: unread, in: query, description: 'Only unread ones', schema: { type: string, enum: [ 'true', 'false' ] } }
+        - { name: critical, in: query, description: 'Only critical alerts not yet acknowledged', schema: { type: string, enum: [ 'true', 'false' ] } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    required: [ data ]
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/Notification' } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+  /notifications/unread-count:
+    get:
+      tags: [ Notifications ]
+      summary: How many of my notifications are unread, and how many critical alerts wait for acknowledgement
+      description: Any logged-in user. The top bar polls this every 30 seconds.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/NotificationCounts' }
+  /notifications/read-all:
+    post:
+      tags: [ Notifications ]
+      summary: Mark all my notifications read
+      description: Any logged-in user. Critical alerts stay listed until acknowledged.
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data:
+                    type: object
+                    required: [ updated ]
+                    properties:
+                      updated: { type: integer }
+  /notifications/{id}/read:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Notifications ]
+      summary: Mark one of my notifications read
+      description: Any logged-in user. Another user's notification is 404.
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/Notification' }
+        '404': { $ref: '#/components/responses/Error' }
+  /notifications/{id}/acknowledge:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Notifications ]
+      summary: Acknowledge a critical alert
+      description: Any logged-in user, for their own LAB_CRITICAL alert (also marks it read). 422 NOT_CRITICAL for other kinds; another user's notification is 404.
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/Notification' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
 components:
   securitySchemes:
     cookieAuth: { type: apiKey, in: cookie, name: hs_access }
@@ -2906,6 +4849,31 @@ components:
             page: { type: integer }
             pageSize: { type: integer }
             total: { type: integer }
+
+    NotificationKind:
+      type: string
+      enum: [ LAB_RESULT, LAB_CRITICAL, PHARMACY_STOCK_LOW, INVENTORY_STOCK_LOW, IPD_ADMISSION ]
+
+    Notification:
+      type: object
+      required: [ id, kind, title, body, link, patientId, readAt, acknowledgedAt, createdAt ]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: '#/components/schemas/NotificationKind' }
+        title: { type: string }
+        body: { type: string, nullable: true }
+        link: { type: string, nullable: true, description: 'An app path such as /lab/orders/{id}' }
+        patientId: { type: string, format: uuid, nullable: true }
+        readAt: { type: string, format: date-time, nullable: true }
+        acknowledgedAt: { type: string, format: date-time, nullable: true, description: 'Set only on LAB_CRITICAL alerts once acknowledged' }
+        createdAt: { type: string, format: date-time }
+
+    NotificationCounts:
+      type: object
+      required: [ unread, critical ]
+      properties:
+        unread: { type: integer }
+        critical: { type: integer, description: 'LAB_CRITICAL alerts not yet acknowledged' }
 
     NewPassword:
       type: string
@@ -3028,7 +4996,6 @@ components:
       properties:
         name: { type: string }
         legalName: { type: [ string, 'null' ] }
-        logoUrl: { type: [ string, 'null' ], format: uri }
         addressLine1: { type: string }
         addressLine2: { type: [ string, 'null' ] }
         city: { type: string }
@@ -3055,6 +5022,7 @@ components:
       type: object
       properties:
         name: { type: string, example: City Hospital }
+        logoUrl: { type: [ string, 'null' ], format: uri-reference, example: /api/v1/public/hospital/logo/0193f7c2-6a1e-7b3d-9c4f-2e8a5d1b7c90.png }
         addressLine1: { type: string }
         addressLine2: { type: string, nullable: true }
         city: { type: string }
@@ -3076,6 +5044,10 @@ components:
         - type: object
           properties:
             id: { type: string, format: uuid }
+            logoUrl:
+              type: [ string, 'null' ]
+              format: uri-reference
+              description: Set by uploading a logo (POST /settings/hospital/logo); served by the public logo route.
             branch:
               type: [ object, 'null' ]
               properties:
@@ -4526,3 +6498,1364 @@ components:
                   category: { $ref: '#/components/schemas/ServiceCategory' }
                   note: { type: string, nullable: true }
             completedBy: { type: object, nullable: true, properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } } }
+
+    LabSampleType:
+      type: string
+      enum: [ BLOOD, SERUM, PLASMA, URINE, STOOL, CSF, SWAB, SPUTUM, OTHER ]
+
+    LabOrderStatus:
+      type: string
+      enum: [ ORDERED, COLLECTED, RESULT_ENTERED, VERIFIED, CANCELLED ]
+
+    LabOrderSource:
+      type: string
+      enum: [ OPD, IPD, WALK_IN ]
+
+    LabResultFlag:
+      type: string
+      enum: [ NORMAL, L, H, LL, HH ]
+
+    LabTestRangeInput:
+      type: object
+      required: [ gender, minAgeMonths, maxAgeMonths ]
+      properties:
+        gender: { type: string, enum: [ ANY, MALE, FEMALE ] }
+        minAgeMonths: { type: integer, minimum: 0 }
+        maxAgeMonths: { type: integer, minimum: 0 }
+        normalLow: { type: number, nullable: true }
+        normalHigh: { type: number, nullable: true }
+        criticalLow: { type: number, nullable: true }
+        criticalHigh: { type: number, nullable: true }
+
+    LabTestRange:
+      allOf:
+        - $ref: '#/components/schemas/LabTestRangeInput'
+        - type: object
+          required: [ id ]
+          properties:
+            id: { type: string, format: uuid }
+
+    LabTestParameterInput:
+      type: object
+      required: [ name ]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        unit: { type: string, nullable: true, maxLength: 30 }
+        decimalPlaces: { type: integer, minimum: 0, maximum: 5, default: 1 }
+        defaultNormalLow: { type: number, nullable: true }
+        defaultNormalHigh: { type: number, nullable: true }
+        defaultCriticalLow: { type: number, nullable: true }
+        defaultCriticalHigh: { type: number, nullable: true }
+        position: { type: integer, default: 0 }
+        ranges:
+          type: array
+          items: { $ref: '#/components/schemas/LabTestRangeInput' }
+
+    LabTestParameter:
+      allOf:
+        - $ref: '#/components/schemas/LabTestParameterInput'
+        - type: object
+          required: [ id ]
+          properties:
+            id: { type: string, format: uuid }
+            ranges:
+              type: array
+              items: { $ref: '#/components/schemas/LabTestRange' }
+
+    LabTestSummary:
+      type: object
+      required: [ id, serviceId, code, name, category, basePrice, sampleType, isActive, parameterCount ]
+      properties:
+        id: { type: string, format: uuid }
+        serviceId: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        category: { type: string }
+        basePrice: { type: number }
+        sampleType: { $ref: '#/components/schemas/LabSampleType' }
+        turnaroundHours: { type: integer, nullable: true }
+        isActive: { type: boolean }
+        parameterCount: { type: integer }
+
+    LabTestDetail:
+      allOf:
+        - $ref: '#/components/schemas/LabTestSummary'
+        - type: object
+          required: [ version, parameters ]
+          properties:
+            version: { type: integer }
+            parameters:
+              type: array
+              items: { $ref: '#/components/schemas/LabTestParameter' }
+
+    LabTestInput:
+      type: object
+      required: [ serviceId, sampleType ]
+      properties:
+        serviceId: { type: string, format: uuid }
+        sampleType: { $ref: '#/components/schemas/LabSampleType' }
+        turnaroundHours: { type: integer, nullable: true, minimum: 1 }
+        isActive: { type: boolean, default: true }
+        parameters:
+          type: array
+          items: { $ref: '#/components/schemas/LabTestParameterInput' }
+
+    LabTestUpdateInput:
+      type: object
+      properties:
+        sampleType: { $ref: '#/components/schemas/LabSampleType' }
+        turnaroundHours: { type: integer, nullable: true, minimum: 1 }
+        isActive: { type: boolean }
+        parameters:
+          type: array
+          items: { $ref: '#/components/schemas/LabTestParameterInput' }
+
+    LabOrderSummary:
+      type: object
+      required: [ id, orderNumber, patientId, patientName, uhid, source, status, createdAt, itemCount ]
+      properties:
+        id: { type: string, format: uuid }
+        orderNumber: { type: string }
+        patientId: { type: string, format: uuid }
+        patientName: { type: string }
+        uhid: { type: string }
+        orderingDoctorId: { type: string, format: uuid, nullable: true }
+        orderingDoctorName: { type: string, nullable: true }
+        source: { $ref: '#/components/schemas/LabOrderSource' }
+        sourceId: { type: string, format: uuid, nullable: true }
+        status: { $ref: '#/components/schemas/LabOrderStatus' }
+        createdAt: { type: string, format: date-time }
+        verifiedAt: { type: string, format: date-time, nullable: true }
+        billId: { type: string, format: uuid, nullable: true }
+        itemCount: { type: integer }
+        hasAbnormal: { type: boolean, default: false }
+        hasCritical: { type: boolean, default: false }
+
+    LabResultDetail:
+      type: object
+      required: [ id, orderItemId, parameterId, parameterName, value, isCorrected, enteredAt ]
+      properties:
+        id: { type: string, format: uuid }
+        orderItemId: { type: string, format: uuid }
+        parameterId: { type: string, format: uuid }
+        parameterName: { type: string }
+        value: { type: string }
+        numericValue: { type: number, nullable: true }
+        unit: { type: string, nullable: true }
+        referenceRange: { type: string, nullable: true }
+        flag: { $ref: '#/components/schemas/LabResultFlag', nullable: true }
+        notes: { type: string, nullable: true }
+        isCorrected: { type: boolean }
+        correctionReason: { type: string, nullable: true }
+        previousValue: { type: string, nullable: true, description: 'For a correction, the value it replaced. Only results in force are listed; replaced rows are kept as history.' }
+        enteredAt: { type: string, format: date-time }
+        enteredBy: { type: object, nullable: true, properties: { id: { type: string, format: uuid }, name: { type: string } } }
+
+    LabSampleDetail:
+      type: object
+      required: [ id, sampleNumber, sampleType, collectedAt ]
+      properties:
+        id: { type: string, format: uuid }
+        sampleNumber: { type: string }
+        sampleType: { $ref: '#/components/schemas/LabSampleType' }
+        collectedAt: { type: string, format: date-time }
+        collectedBy: { type: object, nullable: true, properties: { id: { type: string, format: uuid }, name: { type: string } } }
+
+    LabOrderItemDetail:
+      type: object
+      required: [ id, testId, serviceId, testName, status, results ]
+      properties:
+        id: { type: string, format: uuid }
+        testId: { type: string, format: uuid }
+        serviceId: { type: string, format: uuid }
+        testName: { type: string }
+        sampleId: { type: string, format: uuid, nullable: true }
+        sampleNumber: { type: string, nullable: true }
+        status: { $ref: '#/components/schemas/LabOrderStatus' }
+        results:
+          type: array
+          items: { $ref: '#/components/schemas/LabResultDetail' }
+
+    LabOrderDetail:
+      allOf:
+        - $ref: '#/components/schemas/LabOrderSummary'
+        - type: object
+          required: [ version, patient, items, samples ]
+          properties:
+            version: { type: integer }
+            patient:
+              type: object
+              required: [ gender, dateOfBirth ]
+              properties:
+                gender: { $ref: '#/components/schemas/Gender' }
+                dateOfBirth: { type: string, format: date }
+                phone: { type: string, nullable: true }
+            cancelReason: { type: string, nullable: true }
+            cancelledAt: { type: string, format: date-time, nullable: true }
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/LabOrderItemDetail' }
+            samples:
+              type: array
+              items: { $ref: '#/components/schemas/LabSampleDetail' }
+
+    CreateLabOrderInput:
+      type: object
+      required: [ patientId, testIds ]
+      properties:
+        patientId: { type: string, format: uuid }
+        source: { $ref: '#/components/schemas/LabOrderSource', default: WALK_IN }
+        sourceId: { type: string, format: uuid, nullable: true }
+        orderingDoctorId: { type: string, format: uuid, nullable: true }
+        testIds:
+          type: array
+          minItems: 1
+          items: { type: string, format: uuid }
+
+    EnterResultItemInput:
+      type: object
+      required: [ orderItemId, parameterId, value ]
+      properties:
+        orderItemId: { type: string, format: uuid }
+        parameterId: { type: string, format: uuid }
+        value: { type: string, minLength: 1 }
+        notes: { type: string, nullable: true, maxLength: 300 }
+
+    PharmacyOverview:
+      type: object
+      required: [ totalMedicines, lowStockCount, nearExpiryCount, expiredCount, totalStockValueMinor, todaySalesCount, todaySalesMinor ]
+      properties:
+        totalMedicines: { type: integer }
+        lowStockCount: { type: integer }
+        nearExpiryCount: { type: integer }
+        expiredCount: { type: integer }
+        totalStockValueMinor: { type: integer }
+        todaySalesCount: { type: integer }
+        todaySalesMinor: { type: integer }
+
+    PharmacyMedicineSummary:
+      type: object
+      required: [ id, code, name, form, unit, priceMinor, taxPercent, reorderLevel, quantityOnHand, isActive, batchesCount ]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        genericName: { type: string, nullable: true }
+        category: { type: string, nullable: true }
+        form: { type: string }
+        strength: { type: string, nullable: true }
+        unit: { type: string }
+        priceMinor: { type: integer }
+        taxPercent: { type: integer }
+        reorderLevel: { type: integer }
+        quantityOnHand: { type: integer }
+        isActive: { type: boolean }
+        batchesCount: { type: integer }
+
+    PharmacyBatchSummary:
+      type: object
+      required: [ id, medicineId, medicineName, medicineCode, batchNumber, expiryDate, quantity, unitCostMinor, mrpMinor, receivedAt, isExpired, isNearExpiry ]
+      properties:
+        id: { type: string, format: uuid }
+        medicineId: { type: string, format: uuid }
+        medicineName: { type: string }
+        medicineCode: { type: string }
+        batchNumber: { type: string }
+        expiryDate: { type: string, format: date }
+        quantity: { type: integer }
+        unitCostMinor: { type: integer }
+        mrpMinor: { type: integer }
+        receivedAt: { type: string, format: date-time }
+        isExpired: { type: boolean }
+        isNearExpiry: { type: boolean }
+
+    PharmacyBatchDetail:
+      type: object
+      required: [ id, batchNumber, expiryDate, quantity, unitCostMinor, mrpMinor, receivedAt ]
+      properties:
+        id: { type: string, format: uuid }
+        batchNumber: { type: string }
+        expiryDate: { type: string, format: date }
+        quantity: { type: integer }
+        unitCostMinor: { type: integer }
+        mrpMinor: { type: integer }
+        receivedAt: { type: string, format: date-time }
+        isExpired: { type: boolean }
+        isNearExpiry: { type: boolean }
+
+    PharmacyMedicineDetail:
+      allOf:
+        - $ref: '#/components/schemas/PharmacyMedicineSummary'
+        - type: object
+          required: [ version, batches ]
+          properties:
+            version: { type: integer }
+            batches:
+              type: array
+              items: { $ref: '#/components/schemas/PharmacyBatchDetail' }
+
+    CreatePharmacyMedicineInput:
+      type: object
+      required: [ code, name, form, priceMinor ]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 30 }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        genericName: { type: string, nullable: true, maxLength: 120 }
+        category: { type: string, nullable: true, maxLength: 60 }
+        form: { type: string, minLength: 1, maxLength: 30 }
+        strength: { type: string, nullable: true, maxLength: 60 }
+        unit: { type: string, default: 'unit', maxLength: 20 }
+        priceMinor: { type: integer, minimum: 0 }
+        taxPercent: { type: integer, minimum: 0, default: 0 }
+        reorderLevel: { type: integer, minimum: 0, default: 0 }
+
+    UpdatePharmacyMedicineInput:
+      type: object
+      required: [ version ]
+      properties:
+        version: { type: integer }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        genericName: { type: string, nullable: true, maxLength: 120 }
+        category: { type: string, nullable: true, maxLength: 60 }
+        form: { type: string, minLength: 1, maxLength: 30 }
+        strength: { type: string, nullable: true, maxLength: 60 }
+        unit: { type: string, maxLength: 20 }
+        priceMinor: { type: integer, minimum: 0 }
+        taxPercent: { type: integer, minimum: 0 }
+        reorderLevel: { type: integer, minimum: 0 }
+        isActive: { type: boolean }
+
+    PharmacyPurchaseSummary:
+      type: object
+      required: [ id, purchaseNumber, supplierId, supplierName, receivedAt, totalMinor, lineCount ]
+      properties:
+        id: { type: string, format: uuid }
+        purchaseNumber: { type: string }
+        supplierId: { type: string, format: uuid }
+        supplierName: { type: string }
+        supplierInvoiceNumber: { type: string, nullable: true }
+        invoiceDate: { type: string, format: date, nullable: true }
+        receivedAt: { type: string, format: date-time }
+        totalMinor: { type: integer }
+        lineCount: { type: integer }
+
+    PharmacyPurchaseLineDetail:
+      type: object
+      required: [ id, medicineId, medicineName, batchNumber, expiryDate, quantity, unitCostMinor, mrpMinor, lineTotalMinor ]
+      properties:
+        id: { type: string, format: uuid }
+        medicineId: { type: string, format: uuid }
+        medicineName: { type: string }
+        batchNumber: { type: string }
+        expiryDate: { type: string, format: date }
+        quantity: { type: integer }
+        unitCostMinor: { type: integer }
+        mrpMinor: { type: integer }
+        lineTotalMinor: { type: integer }
+
+    PharmacyPurchaseDetail:
+      allOf:
+        - $ref: '#/components/schemas/PharmacyPurchaseSummary'
+        - type: object
+          required: [ lines ]
+          properties:
+            note: { type: string, nullable: true }
+            lines:
+              type: array
+              items: { $ref: '#/components/schemas/PharmacyPurchaseLineDetail' }
+
+    CreatePharmacyPurchaseLineInput:
+      type: object
+      required: [ medicineId, batchNumber, expiryDate, quantity, unitCostMinor ]
+      properties:
+        medicineId: { type: string, format: uuid }
+        batchNumber: { type: string, minLength: 1, maxLength: 40 }
+        expiryDate: { type: string, format: date }
+        quantity: { type: integer, minimum: 1 }
+        unitCostMinor: { type: integer, minimum: 0 }
+        mrpMinor: { type: integer, minimum: 0, default: 0 }
+
+    CreatePharmacyPurchaseInput:
+      type: object
+      required: [ supplierId, lines ]
+      properties:
+        supplierId: { type: string, format: uuid }
+        supplierInvoiceNumber: { type: string, nullable: true, maxLength: 50 }
+        invoiceDate: { type: string, format: date, nullable: true }
+        note: { type: string, nullable: true, maxLength: 300 }
+        lines:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/CreatePharmacyPurchaseLineInput' }
+
+    CreatePharmacyAdjustmentInput:
+      type: object
+      required: [ medicineId, kind, reason, quantityChange ]
+      properties:
+        medicineId: { type: string, format: uuid }
+        batchId: { type: string, format: uuid, nullable: true }
+        kind: { type: string, enum: [ ADD, REMOVE, COUNT, WRITE_OFF_EXPIRED ] }
+        reason: { type: string, minLength: 1, maxLength: 200 }
+        quantityChange: { type: integer }
+        note: { type: string, nullable: true, maxLength: 300 }
+
+    PharmacyAdjustmentDetail:
+      type: object
+      required: [ id, adjustmentNumber, medicineId, medicineName, kind, reason, quantityChange, createdAt ]
+      properties:
+        id: { type: string, format: uuid }
+        adjustmentNumber: { type: string }
+        medicineId: { type: string, format: uuid }
+        medicineName: { type: string }
+        batchId: { type: string, format: uuid, nullable: true }
+        kind: { type: string }
+        reason: { type: string }
+        quantityChange: { type: integer }
+        note: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+
+    PharmacyPrescriptionSummary:
+      type: object
+      required: [ visitId, visitNumber, patientId, patientName, uhid, doctorId, doctorName, completedAt, itemCount, status ]
+      properties:
+        visitId: { type: string, format: uuid }
+        visitNumber: { type: string }
+        patientId: { type: string, format: uuid }
+        patientName: { type: string }
+        uhid: { type: string }
+        doctorId: { type: string, format: uuid }
+        doctorName: { type: string }
+        completedAt: { type: string, format: date-time }
+        itemCount: { type: integer }
+        status: { type: string, enum: [ PENDING, PARTIALLY_DISPENSED, DISPENSED ] }
+
+    PharmacyPrescriptionItemDetail:
+      type: object
+      required: [ id, medicine, dose, frequency, duration, availableStock, availableBatches ]
+      properties:
+        id: { type: string, format: uuid }
+        medicine: { type: string }
+        medicineId: { type: string, format: uuid, nullable: true }
+        dose: { type: string }
+        frequency: { type: string }
+        duration: { type: string }
+        instructions: { type: string, nullable: true }
+        availableStock: { type: integer }
+        availableBatches:
+          type: array
+          items: { $ref: '#/components/schemas/PharmacyBatchSummary' }
+
+    PharmacyPrescriptionDetail:
+      type: object
+      required: [ visitId, visitNumber, patientId, patientName, uhid, gender, age, allergies, doctorId, doctorName, completedAt, items ]
+      properties:
+        visitId: { type: string, format: uuid }
+        visitNumber: { type: string }
+        patientId: { type: string, format: uuid }
+        patientName: { type: string }
+        uhid: { type: string }
+        gender: { $ref: '#/components/schemas/Gender' }
+        age: { type: string }
+        allergies:
+          type: array
+          items: { type: string }
+        doctorId: { type: string, format: uuid }
+        doctorName: { type: string }
+        completedAt: { type: string, format: date-time }
+        diagnosis: { type: string, nullable: true }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PharmacyPrescriptionItemDetail' }
+
+    DispenseItemInput:
+      type: object
+      description: Priced by the API from the medicine master; the line keeps that price and tax.
+      required: [ medicineId, batchId, quantity ]
+      properties:
+        prescriptionItemId: { type: string, format: uuid, nullable: true }
+        medicineId: { type: string, format: uuid }
+        batchId: { type: string, format: uuid }
+        quantity: { type: integer, minimum: 1 }
+        substitutionReason: { type: string, nullable: true, maxLength: 200, description: Required when the medicine differs from the prescribed one }
+
+    DispensePrescriptionInput:
+      type: object
+      required: [ visitId, patientId, items ]
+      properties:
+        visitId: { type: string, format: uuid }
+        patientId: { type: string, format: uuid }
+        note: { type: string, nullable: true, maxLength: 300 }
+        allergyOverrideReason: { type: string, nullable: true, maxLength: 300, description: "Required when a medicine matches the patient's recorded drug allergy; without it the API answers 422 ALLERGY_WARNING with details.allergyWarnings" }
+        items:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/DispenseItemInput' }
+
+    CreatePharmacySaleItemInput:
+      type: object
+      description: Priced by the API from the medicine master; the line keeps that price and tax.
+      required: [ medicineId, batchId, quantity ]
+      properties:
+        medicineId: { type: string, format: uuid }
+        batchId: { type: string, format: uuid }
+        quantity: { type: integer, minimum: 1 }
+
+    CreatePharmacySaleInput:
+      type: object
+      required: [ items ]
+      properties:
+        patientId: { type: string, format: uuid, nullable: true }
+        note: { type: string, nullable: true, maxLength: 300 }
+        allergyOverrideReason: { type: string, nullable: true, maxLength: 300, description: "Required when a medicine matches the patient's recorded drug allergy; without it the API answers 422 ALLERGY_WARNING with details.allergyWarnings" }
+        items:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/CreatePharmacySaleItemInput' }
+
+    PharmacySaleLineDetail:
+      type: object
+      required: [ id, medicineId, medicineName, batchId, batchNumber, expiryDate, quantity, unitPriceMinor, taxPercent, taxMinor, totalMinor ]
+      properties:
+        id: { type: string, format: uuid }
+        medicineId: { type: string, format: uuid }
+        medicineName: { type: string }
+        batchId: { type: string, format: uuid }
+        batchNumber: { type: string }
+        expiryDate: { type: string, format: date }
+        quantity: { type: integer }
+        unitPriceMinor: { type: integer }
+        taxPercent: { type: integer }
+        taxMinor: { type: integer }
+        totalMinor: { type: integer }
+        substitutionReason: { type: string, nullable: true }
+
+    PharmacySaleSummary:
+      type: object
+      required: [ id, saleNumber, status, subtotalMinor, taxMinor, totalMinor, itemCount, createdAt ]
+      properties:
+        id: { type: string, format: uuid }
+        saleNumber: { type: string }
+        patientId: { type: string, format: uuid, nullable: true }
+        patientName: { type: string, nullable: true }
+        uhid: { type: string, nullable: true }
+        prescriptionId: { type: string, format: uuid, nullable: true }
+        billId: { type: string, format: uuid, nullable: true }
+        status: { type: string }
+        subtotalMinor: { type: integer }
+        taxMinor: { type: integer }
+        totalMinor: { type: integer }
+        itemCount: { type: integer }
+        createdAt: { type: string, format: date-time }
+
+    PharmacySaleDetail:
+      allOf:
+        - $ref: '#/components/schemas/PharmacySaleSummary'
+        - type: object
+          required: [ lines ]
+          properties:
+            note: { type: string, nullable: true }
+            billNumber: { type: string, nullable: true }
+            lines:
+              type: array
+              items: { $ref: '#/components/schemas/PharmacySaleLineDetail' }
+
+    CreatePharmacyReturnItemInput:
+      type: object
+      required: [ medicineId, batchId, quantity ]
+      properties:
+        medicineId: { type: string, format: uuid }
+        batchId: { type: string, format: uuid }
+        quantity: { type: integer, minimum: 1, description: At most what was sold on this line less what was already returned }
+
+    CreatePharmacyReturnInput:
+      type: object
+      description: A return against a sale. The refund is the returned share of each line total; only unexpired stock goes back on the shelf. The cashier pays the refund through billing.
+      required: [ saleId, reason, items ]
+      properties:
+        saleId: { type: string, format: uuid }
+        reason: { type: string, minLength: 1, maxLength: 300 }
+        items:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/CreatePharmacyReturnItemInput' }
+
+    PharmacyReturnLineDetail:
+      type: object
+      required: [ id, medicineId, medicineName, batchId, batchNumber, quantity, refundMinor ]
+      properties:
+        id: { type: string, format: uuid }
+        medicineId: { type: string, format: uuid }
+        medicineName: { type: string }
+        batchId: { type: string, format: uuid }
+        batchNumber: { type: string }
+        quantity: { type: integer }
+        refundMinor: { type: integer }
+
+    PharmacyReturnDetail:
+      type: object
+      required: [ id, returnNumber, totalMinor, reason, createdAt, lines ]
+      properties:
+        id: { type: string, format: uuid }
+        returnNumber: { type: string }
+        saleId: { type: string, format: uuid, nullable: true }
+        patientId: { type: string, format: uuid, nullable: true }
+        totalMinor: { type: integer }
+        reason: { type: string }
+        createdAt: { type: string, format: date-time }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/PharmacyReturnLineDetail' }
+
+    BedOccupantSummary:
+      type: object
+      required: [ admissionId, patientId, patientName, uhid, admittedAt ]
+      properties:
+        admissionId: { type: string, format: uuid }
+        patientId: { type: string, format: uuid }
+        patientName: { type: string }
+        uhid: { type: string }
+        gender: { type: string }
+        age: { type: string }
+        admittedAt: { type: string, format: date-time }
+
+    BedSummary:
+      type: object
+      required: [ id, code, bedType, status, wardId, wardName, roomId, roomName, isActive ]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        bedType: { type: string, enum: [ GENERAL, SEMI_PRIVATE, PRIVATE, ICU ] }
+        status: { type: string, enum: [ FREE, OCCUPIED, RESERVED, CLEANING ] }
+        notes: { type: string, nullable: true }
+        wardId: { type: string, format: uuid }
+        wardName: { type: string }
+        roomId: { type: string, format: uuid }
+        roomName: { type: string }
+        isActive: { type: boolean }
+        occupant: { $ref: '#/components/schemas/BedOccupantSummary' }
+
+    BedAssignmentDetail:
+      type: object
+      required: [ id, bedId, admissionId, patientId, from ]
+      properties:
+        id: { type: string, format: uuid }
+        bedId: { type: string, format: uuid }
+        admissionId: { type: string, format: uuid }
+        patientId: { type: string, format: uuid }
+        patientName: { type: string }
+        uhid: { type: string }
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time, nullable: true }
+        notes: { type: string, nullable: true }
+
+    BedDetail:
+      type: object
+      required: [ id, code, bedType, status, wardId, wardName, roomId, roomName, isActive, version ]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        bedType: { type: string, enum: [ GENERAL, SEMI_PRIVATE, PRIVATE, ICU ] }
+        status: { type: string, enum: [ FREE, OCCUPIED, RESERVED, CLEANING ] }
+        notes: { type: string, nullable: true }
+        wardId: { type: string, format: uuid }
+        wardName: { type: string }
+        roomId: { type: string, format: uuid }
+        roomName: { type: string }
+        isActive: { type: boolean }
+        version: { type: integer }
+        activeAssignment: { $ref: '#/components/schemas/BedAssignmentDetail' }
+
+    RoomSummary:
+      type: object
+      required: [ id, wardId, name, code, isActive ]
+      properties:
+        id: { type: string, format: uuid }
+        wardId: { type: string, format: uuid }
+        name: { type: string }
+        code: { type: string }
+        roomType: { type: string, nullable: true }
+        isActive: { type: boolean }
+        bedCount: { type: integer }
+
+    WardSummary:
+      type: object
+      required: [ id, name, code, isActive, rooms ]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        code: { type: string }
+        floor: { type: string, nullable: true }
+        description: { type: string, nullable: true }
+        isActive: { type: boolean }
+        roomCount: { type: integer }
+        bedCount: { type: integer }
+        rooms:
+          type: array
+          items: { $ref: '#/components/schemas/RoomSummary' }
+
+    BedTariffSummary:
+      type: object
+      required: [ id, bedType, dailyRateMinor, taxPercent, effectiveFrom ]
+      properties:
+        id: { type: string, format: uuid }
+        bedType: { type: string, enum: [ GENERAL, SEMI_PRIVATE, PRIVATE, ICU ] }
+        dailyRateMinor: { type: integer }
+        taxPercent: { type: integer }
+        effectiveFrom: { type: string, format: date }
+        effectiveTo: { type: string, format: date, nullable: true }
+
+    UpdateBedStatusInput:
+      type: object
+      required: [ status ]
+      properties:
+        status: { type: string, enum: [ FREE, RESERVED, CLEANING ] }
+        notes: { type: string, nullable: true }
+
+    CreateWardInput:
+      type: object
+      required: [ name, code ]
+      properties:
+        name: { type: string, minLength: 1 }
+        code: { type: string, minLength: 1 }
+        floor: { type: string, nullable: true }
+        description: { type: string, nullable: true }
+
+    UpdateWardInput:
+      type: object
+      properties:
+        name: { type: string, minLength: 1 }
+        floor: { type: string, nullable: true }
+        description: { type: string, nullable: true }
+        isActive: { type: boolean }
+
+    CreateRoomInput:
+      type: object
+      required: [ wardId, name, code ]
+      properties:
+        wardId: { type: string, format: uuid }
+        name: { type: string, minLength: 1 }
+        code: { type: string, minLength: 1 }
+        roomType: { type: string, nullable: true }
+
+    CreateBedInput:
+      type: object
+      required: [ roomId, code, bedType ]
+      properties:
+        roomId: { type: string, format: uuid }
+        code: { type: string, minLength: 1 }
+        bedType: { type: string, enum: [ GENERAL, SEMI_PRIVATE, PRIVATE, ICU ] }
+        notes: { type: string, nullable: true }
+
+    UpdateBedInput:
+      type: object
+      properties:
+        code: { type: string, minLength: 1 }
+        bedType: { type: string, enum: [ GENERAL, SEMI_PRIVATE, PRIVATE, ICU ] }
+        notes: { type: string, nullable: true }
+        isActive: { type: boolean }
+
+    CreateBedTariffInput:
+      type: object
+      required: [ bedType, dailyRateMinor, effectiveFrom ]
+      properties:
+        bedType: { type: string, enum: [ GENERAL, SEMI_PRIVATE, PRIVATE, ICU ] }
+        dailyRateMinor: { type: integer, minimum: 0 }
+        taxPercent: { type: integer, minimum: 0, maximum: 28 }
+        effectiveFrom: { type: string, format: date }
+
+    # ---- IPD Schemas ----
+
+    IpdAdmissionSummary:
+      type: object
+      required: [ id, admissionNumber, patientId, patientName, uhid, admittingDoctorId, admittingDoctorName, bedId, bedCode, wardName, roomName, status, reason, admittedAt ]
+      properties:
+        id: { type: string, format: uuid }
+        admissionNumber: { type: string }
+        patientId: { type: string, format: uuid }
+        patientName: { type: string }
+        uhid: { type: string }
+        gender: { type: string, nullable: true }
+        age: { type: string, nullable: true }
+        admittingDoctorId: { type: string, format: uuid }
+        admittingDoctorName: { type: string }
+        bedId: { type: string, format: uuid }
+        bedCode: { type: string }
+        wardName: { type: string }
+        roomName: { type: string }
+        status: { type: string, enum: [ ADMITTED, DISCHARGED ] }
+        reason: { type: string }
+        admittedAt: { type: string, format: date-time }
+        dischargedAt: { type: string, format: date-time, nullable: true }
+
+    IpdAdmissionDetail:
+      allOf:
+        - $ref: '#/components/schemas/IpdAdmissionSummary'
+        - type: object
+          properties:
+            source: { type: string }
+            sourceVisitId: { type: string, format: uuid, nullable: true }
+            departmentId: { type: string, format: uuid, nullable: true }
+            departmentName: { type: string, nullable: true }
+            billId: { type: string, format: uuid, nullable: true }
+            dischargeReason: { type: string, nullable: true }
+            notesCount: { type: integer }
+            medicationsCount: { type: integer }
+            version: { type: integer, description: 'Send back on finalise and discharge (optimistic locking).' }
+            dischargeSummary: { $ref: '#/components/schemas/IpdDischargeSummaryDetail' }
+
+    CreateIpdAdmissionInput:
+      type: object
+      required: [ patientId, admittingDoctorId, bedId, reason ]
+      properties:
+        patientId: { type: string, format: uuid }
+        admittingDoctorId: { type: string, format: uuid }
+        departmentId: { type: string, format: uuid, nullable: true }
+        bedId: { type: string, format: uuid }
+        reason: { type: string, minLength: 1 }
+        source: { type: string, default: 'DIRECT' }
+        sourceVisitId: { type: string, format: uuid, nullable: true }
+        depositMinor: { type: integer, minimum: 0 }
+        depositMode: { type: string, enum: [ CASH, CARD, UPI, BANK_TRANSFER ] }
+
+    TransferIpdBedInput:
+      type: object
+      required: [ toBedId ]
+      properties:
+        toBedId: { type: string, format: uuid }
+        notes: { type: string, nullable: true }
+
+    IpdNoteDetail:
+      type: object
+      required: [ id, admissionId, kind, note, authorId, authorName, isEnteredInError, createdAt ]
+      properties:
+        id: { type: string, format: uuid }
+        admissionId: { type: string, format: uuid }
+        kind: { type: string, enum: [ ROUND, PROGRESS, NURSING ] }
+        note: { type: string }
+        authorId: { type: string, format: uuid }
+        authorName: { type: string }
+        isEnteredInError: { type: boolean }
+        errorReason: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+
+    CreateIpdNoteInput:
+      type: object
+      required: [ kind, note ]
+      properties:
+        kind: { type: string, enum: [ ROUND, PROGRESS, NURSING ] }
+        note: { type: string, minLength: 1 }
+
+    MarkIpdNoteErrorInput:
+      type: object
+      required: [ reason ]
+      properties:
+        reason: { type: string, minLength: 1 }
+
+    IpdMedicationDoseDetail:
+      type: object
+      required: [ id, orderId, dueTime, status, isEnteredInError ]
+      properties:
+        id: { type: string, format: uuid }
+        orderId: { type: string, format: uuid }
+        dueTime: { type: string, format: date-time }
+        status: { type: string, enum: [ GIVEN, HELD, MISSED ] }
+        givenAt: { type: string, format: date-time, nullable: true }
+        givenBy: { type: string, format: uuid, nullable: true }
+        givenByName: { type: string, nullable: true }
+        notes: { type: string, nullable: true, description: 'The reason, for a held or missed dose.' }
+        isEnteredInError: { type: boolean }
+        errorReason: { type: string, nullable: true }
+
+    MarkIpdDoseErrorInput:
+      type: object
+      required: [ reason ]
+      properties:
+        reason: { type: string, minLength: 1 }
+
+    IpdMedicationOrderDetail:
+      type: object
+      required: [ id, admissionId, medicine, dose, route, frequency, startDate, isStopped, orderedBy, orderedByName, createdAt ]
+      properties:
+        id: { type: string, format: uuid }
+        admissionId: { type: string, format: uuid }
+        medicineId: { type: string, format: uuid, nullable: true }
+        medicine: { type: string }
+        dose: { type: string }
+        route: { type: string }
+        frequency: { type: string }
+        instructions: { type: string, nullable: true }
+        startDate: { type: string, format: date }
+        stopDate: { type: string, format: date, nullable: true }
+        isStopped: { type: boolean }
+        stoppedAt: { type: string, format: date-time, nullable: true }
+        stoppedBy: { type: string, format: uuid, nullable: true }
+        stopReason: { type: string, nullable: true }
+        orderedBy: { type: string, format: uuid }
+        orderedByName: { type: string }
+        createdAt: { type: string, format: date-time }
+        doses:
+          type: array
+          items: { $ref: '#/components/schemas/IpdMedicationDoseDetail' }
+
+    CreateIpdMedicationOrderInput:
+      type: object
+      required: [ medicine, dose, frequency, startDate ]
+      properties:
+        medicineId: { type: string, format: uuid, nullable: true }
+        medicine: { type: string, minLength: 1 }
+        dose: { type: string, minLength: 1 }
+        route: { type: string, default: 'Oral' }
+        frequency: { type: string, minLength: 1 }
+        instructions: { type: string, nullable: true }
+        startDate: { type: string, format: date }
+        stopDate: { type: string, format: date, nullable: true }
+
+    StopIpdMedicationOrderInput:
+      type: object
+      required: [ reason ]
+      properties:
+        reason: { type: string, minLength: 1 }
+
+    RecordIpdMedicationDoseInput:
+      type: object
+      required: [ dueTime, status ]
+      properties:
+        dueTime: { type: string, format: date-time }
+        status: { type: string, enum: [ GIVEN, HELD, MISSED ] }
+        notes: { type: string, nullable: true, description: 'Required for HELD and MISSED: the reason.' }
+
+    IpdRunningBillDetail:
+      type: object
+      description: 'Before the bill is final: lines on the running bill, room charges counted up to now (one day per midnight in a bed, minimum one, tariff of that day), and the deposit that would be used. Once final: the bill as finalised and the deposit actually used.'
+      required: [ admissionId, patientId, admissionVersion, billStatus, items, itemsTotalMinor, roomCharges, roomChargesTotalMinor, estimatedTotalMinor, paidMinor, depositBalanceMinor, depositAppliedMinor, balanceDueMinor ]
+      properties:
+        admissionId: { type: string, format: uuid }
+        patientId: { type: string, format: uuid }
+        admissionVersion: { type: integer }
+        billId: { type: string, format: uuid, nullable: true }
+        billNumber: { type: string, nullable: true }
+        billStatus: { type: string, enum: [ NONE, DRAFT, FINAL, CANCELLED ] }
+        items:
+          type: array
+          description: 'Lines other than room charges: tests, medicines, procedures.'
+          items:
+            type: object
+            required: [ id, code, name, category, quantity, unitPriceMinor, totalMinor ]
+            properties:
+              id: { type: string, format: uuid }
+              code: { type: string }
+              name: { type: string }
+              category: { type: string }
+              quantity: { type: integer }
+              unitPriceMinor: { type: integer }
+              totalMinor: { type: integer }
+        itemsTotalMinor: { type: integer }
+        roomCharges:
+          type: array
+          items:
+            type: object
+            required: [ bedCode, bedType, wardName, from, to, days, dailyRateMinor, taxPercent, tariffMissing, amountMinor ]
+            properties:
+              bedCode: { type: string }
+              bedType: { type: string }
+              wardName: { type: string }
+              from: { type: string, format: date, description: 'First day charged (hospital time).' }
+              to: { type: string, format: date, description: 'Last day charged.' }
+              days: { type: integer }
+              dailyRateMinor: { type: integer }
+              taxPercent: { type: integer }
+              tariffMissing: { type: boolean, description: 'No tariff was in force for this bed type: charged at 0.' }
+              amountMinor: { type: integer }
+        roomChargesTotalMinor: { type: integer }
+        estimatedTotalMinor: { type: integer, description: 'The bill total (final) or the total so far (draft).' }
+        paidMinor: { type: integer }
+        depositBalanceMinor: { type: integer, description: 'Deposit the patient still holds.' }
+        depositAppliedMinor: { type: integer, description: 'Deposit used on the final bill, or that would be used (draft).' }
+        balanceDueMinor: { type: integer }
+
+    FinaliseIpdBillInput:
+      type: object
+      required: [ version ]
+      properties:
+        version: { type: integer, minimum: 1 }
+
+    IpdDischargeSummaryDetail:
+      type: object
+      required: [ id, admissionId, finalDiagnosis, treatmentGiven, conditionAtDischarge, signedBy, signedByName, signedAt ]
+      properties:
+        id: { type: string, format: uuid }
+        admissionId: { type: string, format: uuid }
+        finalDiagnosis: { type: string }
+        treatmentGiven: { type: string }
+        conditionAtDischarge: { type: string }
+        followUpAdvice: { type: string, nullable: true }
+        medicinesAdvice: { type: string, nullable: true }
+        signedBy: { type: string, format: uuid }
+        signedByName: { type: string }
+        signedAt: { type: string, format: date-time }
+
+    CreateIpdDischargeSummaryInput:
+      type: object
+      required: [ finalDiagnosis, treatmentGiven, conditionAtDischarge ]
+      properties:
+        finalDiagnosis: { type: string, minLength: 1 }
+        treatmentGiven: { type: string, minLength: 1 }
+        conditionAtDischarge: { type: string, minLength: 1 }
+        followUpAdvice: { type: string, nullable: true }
+        medicinesAdvice: { type: string, nullable: true }
+
+    DischargeIpdAdmissionInput:
+      type: object
+      required: [ version ]
+      properties:
+        version: { type: integer, minimum: 1 }
+        unpaidReason: { type: string, nullable: true, minLength: 1, maxLength: 500, description: 'Why the patient is cleared with a balance unpaid. Needed only then.' }
+
+    # ---- Emergency Schemas ----
+
+    EmergencyCaseStatus:
+      type: string
+      enum: [ WAITING, IN_TREATMENT, ADMITTED, DISCHARGED, TRANSFERRED ]
+
+    EmergencyCaseSummary:
+      type: object
+      required: [ id, caseNumber, version, patientId, patientName, mrn, detailsIncomplete, arrivalTime, triageLevel, triageName, targetMinutes, waitMinutes, overdue, overdueText, chiefComplaint, assignedDoctorId, assignedDoctorName, status, treatmentStartedAt, disposition, dischargedAt, admissionId ]
+      properties:
+        id: { type: string, format: uuid }
+        caseNumber: { type: string }
+        version: { type: integer }
+        patientId: { type: string, format: uuid }
+        patientName: { type: string }
+        mrn: { type: string }
+        detailsIncomplete: { type: boolean, description: 'Quick registration with placeholder details; the desk still has to complete them.' }
+        arrivalTime: { type: string, format: date-time }
+        triageLevel: { type: integer, minimum: 1, maximum: 5 }
+        triageName: { type: string, enum: [ Immediate, Very urgent, Urgent, Standard, Non-urgent ] }
+        targetMinutes: { type: integer, description: 'Longest wait for this level: 0, 10, 60, 120 or 240.' }
+        waitMinutes: { type: integer, description: 'Minutes since arrival, or until treatment started.' }
+        overdue: { type: boolean, description: 'Still waiting and past the target.' }
+        overdueText: { type: string, nullable: true, description: 'e.g. "Past target by 15 min".' }
+        chiefComplaint: { type: string }
+        assignedDoctorId: { type: string, format: uuid, nullable: true }
+        assignedDoctorName: { type: string, nullable: true }
+        status: { $ref: '#/components/schemas/EmergencyCaseStatus' }
+        treatmentStartedAt: { type: string, format: date-time, nullable: true }
+        disposition: { type: string, nullable: true }
+        dischargedAt: { type: string, format: date-time, nullable: true }
+        admissionId: { type: string, format: uuid, nullable: true }
+
+    EmergencyCaseDetail:
+      allOf:
+        - $ref: '#/components/schemas/EmergencyCaseSummary'
+        - type: object
+          required: [ triageNotes, triagedAt, triagedByName, dispositionNotes, notes ]
+          properties:
+            triageNotes: { type: string, nullable: true }
+            triagedAt: { type: string, format: date-time, nullable: true }
+            triagedByName: { type: string, nullable: true }
+            dispositionNotes: { type: string, nullable: true }
+            notes:
+              type: array
+              items: { $ref: '#/components/schemas/EmergencyNoteDetail' }
+
+    CreateEmergencyCaseInput:
+      type: object
+      required: [ chiefComplaint, triageLevel ]
+      description: Exactly one of patientId and newPatient.
+      properties:
+        patientId: { type: string, format: uuid, nullable: true }
+        newPatient:
+          type: object
+          nullable: true
+          required: [ ageYears ]
+          properties:
+            firstName: { type: string, nullable: true, maxLength: 60 }
+            lastName: { type: string, nullable: true, maxLength: 60 }
+            gender: { type: string, enum: [ MALE, FEMALE, OTHER, UNKNOWN ], default: UNKNOWN }
+            ageYears: { type: integer, minimum: 0, maximum: 130, description: 'Approximate age; the birth date is estimated from it.' }
+            phone: { type: string, nullable: true }
+        chiefComplaint: { type: string, minLength: 1, maxLength: 300 }
+        triageLevel: { type: integer, minimum: 1, maximum: 5 }
+        triageNotes: { type: string, nullable: true, maxLength: 1000 }
+
+    CompleteEmergencyDetailsInput:
+      type: object
+      required: [ firstName, gender, version ]
+      description: At most one of dateOfBirth and ageYears.
+      properties:
+        firstName: { type: string, minLength: 1, maxLength: 60 }
+        lastName: { type: string, nullable: true, maxLength: 60 }
+        gender: { type: string, enum: [ MALE, FEMALE, OTHER, UNKNOWN ] }
+        dateOfBirth: { type: string, format: date }
+        ageYears: { type: integer, minimum: 0, maximum: 130 }
+        phone: { type: string, nullable: true }
+        version: { type: integer }
+
+    UpdateEmergencyTriageInput:
+      type: object
+      required: [ triageLevel, version ]
+      properties:
+        triageLevel: { type: integer, minimum: 1, maximum: 5 }
+        triageNotes: { type: string, nullable: true, maxLength: 1000 }
+        version: { type: integer }
+
+    EmergencyNoteDetail:
+      type: object
+      required: [ id, caseId, version, note, authorId, authorName, createdAt, isEnteredInError, errorReason, errorMarkedByName, errorMarkedAt ]
+      properties:
+        id: { type: string, format: uuid }
+        caseId: { type: string, format: uuid }
+        version: { type: integer }
+        note: { type: string }
+        authorId: { type: string, format: uuid }
+        authorName: { type: string }
+        createdAt: { type: string, format: date-time }
+        isEnteredInError: { type: boolean }
+        errorReason: { type: string, nullable: true }
+        errorMarkedByName: { type: string, nullable: true }
+        errorMarkedAt: { type: string, format: date-time, nullable: true }
+
+    CreateEmergencyNoteInput:
+      type: object
+      required: [ note ]
+      properties:
+        note: { type: string, minLength: 1, maxLength: 4000 }
+
+    MarkEmergencyNoteErrorInput:
+      type: object
+      required: [ reason, version ]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 300 }
+        version: { type: integer }
+
+    UpdateEmergencyStatusInput:
+      type: object
+      required: [ status, version ]
+      properties:
+        status: { type: string, enum: [ IN_TREATMENT, DISCHARGED, TRANSFERRED ] }
+        disposition: { type: string, nullable: true, maxLength: 300, description: 'Required for DISCHARGED and TRANSFERRED.' }
+        dispositionNotes: { type: string, nullable: true, maxLength: 1000 }
+        version: { type: integer }
+
+    AdmitEmergencyCaseInput:
+      type: object
+      required: [ admittingDoctorId, bedId, reason, version ]
+      properties:
+        admittingDoctorId: { type: string, format: uuid }
+        bedId: { type: string, format: uuid }
+        departmentId: { type: string, format: uuid, nullable: true }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+        version: { type: integer }
+
+    NurseTaskState:
+      type: string
+      enum: [ GIVEN, HELD, MISSED, OVERDUE, DUE, UPCOMING ]
+
+    NurseTasks:
+      type: object
+      required: [ shift, shiftLabel, date, shiftStart, shiftEnd, wards, groups ]
+      properties:
+        shift: { type: string, enum: [ MORNING, EVENING, NIGHT ] }
+        shiftLabel: { type: string }
+        date: { type: string, format: date }
+        shiftStart: { type: string, format: date-time }
+        shiftEnd: { type: string, format: date-time }
+        wards:
+          type: array
+          items:
+            type: object
+            required: [ id, name ]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+        groups:
+          type: array
+          items:
+            type: object
+            required: [ wardId, wardName, patients ]
+            properties:
+              wardId: { type: string, format: uuid, nullable: true }
+              wardName: { type: string }
+              patients:
+                type: array
+                items: { $ref: '#/components/schemas/NurseTaskPatient' }
+
+    NurseTaskPatient:
+      type: object
+      required: [ admissionId, admissionNumber, patientId, patientName, mrn, bedCode, doses, unscheduled, vitals ]
+      properties:
+        wardId: { type: string, format: uuid, nullable: true }
+        wardName: { type: string }
+        admissionId: { type: string, format: uuid }
+        admissionNumber: { type: string }
+        patientId: { type: string, format: uuid }
+        patientName: { type: string }
+        mrn: { type: string }
+        bedCode: { type: string }
+        doses:
+          type: array
+          items:
+            type: object
+            required: [ orderId, medicine, dose, route, frequency, dueTime, state ]
+            properties:
+              orderId: { type: string, format: uuid }
+              medicine: { type: string }
+              dose: { type: string }
+              route: { type: string }
+              frequency: { type: string }
+              dueTime: { type: string, format: date-time }
+              state: { $ref: '#/components/schemas/NurseTaskState' }
+        unscheduled:
+          type: array
+          description: As-needed orders, and orders whose frequency could not be read.
+          items:
+            type: object
+            required: [ orderId, medicine, dose, frequency, reason ]
+            properties:
+              orderId: { type: string, format: uuid }
+              medicine: { type: string }
+              dose: { type: string }
+              frequency: { type: string }
+              reason: { type: string }
+        vitals:
+          type: object
+          required: [ lastRecordedAt, intervalHours, due ]
+          properties:
+            lastRecordedAt: { type: string, format: date-time, nullable: true }
+            intervalHours: { type: integer }
+            due:
+              type: array
+              items:
+                type: object
+                required: [ dueTime, state ]
+                properties:
+                  dueTime: { type: string, format: date-time }
+                  state: { $ref: '#/components/schemas/NurseTaskState' }
+
+    # ---- Reports Schemas ----
+
+    DailySummaryReport:
+      type: object
+      required: [ date, opdVisits, opdCompleted, admissions, discharges, collections ]
+      properties:
+        date: { type: string, format: date }
+        opdVisits: { type: integer, description: OPD visits started on the day }
+        opdCompleted: { type: integer, description: Of those, finished }
+        admissions: { type: integer }
+        discharges: { type: integer }
+        collections: { $ref: '#/components/schemas/Collections' }
+
+    RevenueGroup:
+      type: object
+      required: [ id, name, billCount, totalMinor ]
+      properties:
+        id: { type: string, format: uuid, nullable: true, description: 'Department or doctor; null for "none"' }
+        name: { type: string }
+        billCount: { type: integer }
+        totalMinor: { type: integer }
+
+    RevenueService:
+      type: object
+      required: [ serviceId, code, name, category, quantity, totalMinor ]
+      properties:
+        serviceId: { type: string, format: uuid, nullable: true, description: Null for lines with no service, such as a doctor fee }
+        code: { type: string }
+        name: { type: string }
+        category: { type: string }
+        quantity: { type: integer }
+        totalMinor: { type: integer }
+
+    RevenueReport:
+      type: object
+      required: [ from, to, billCount, totalMinor, byDepartment, byDoctor, byService ]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        billCount: { type: integer }
+        totalMinor: { type: integer }
+        byDepartment: { type: array, items: { $ref: '#/components/schemas/RevenueGroup' } }
+        byDoctor: { type: array, items: { $ref: '#/components/schemas/RevenueGroup' } }
+        byService: { type: array, items: { $ref: '#/components/schemas/RevenueService' } }
+
+    BedCounts:
+      type: object
+      required: [ totalBeds, occupiedBeds, freeBeds, reservedBeds, cleaningBeds, occupancyPercent ]
+      properties:
+        totalBeds: { type: integer }
+        occupiedBeds: { type: integer }
+        freeBeds: { type: integer }
+        reservedBeds: { type: integer }
+        cleaningBeds: { type: integer }
+        occupancyPercent: { type: number, description: 'Occupied of total, 0 to 100, one decimal' }
+
+    WardOccupancy:
+      allOf:
+        - $ref: '#/components/schemas/BedCounts'
+        - type: object
+          required: [ wardId, wardName ]
+          properties:
+            wardId: { type: string, format: uuid }
+            wardName: { type: string }
+
+    BedOccupancyReport:
+      allOf:
+        - $ref: '#/components/schemas/BedCounts'
+        - type: object
+          required: [ at, byWard ]
+          properties:
+            at: { type: string, format: date-time }
+            byWard: { type: array, items: { $ref: '#/components/schemas/WardOccupancy' } }
+
+    PharmacyMedicineSales:
+      type: object
+      required: [ medicineId, code, name, quantity, totalMinor ]
+      properties:
+        medicineId: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        quantity: { type: integer }
+        totalMinor: { type: integer }
+
+    PharmacyReport:
+      type: object
+      required: [ from, to, saleCount, salesMinor, taxMinor, returnsMinor, netMinor, byMedicine, stock ]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        saleCount: { type: integer }
+        salesMinor: { type: integer, description: Completed sales including tax }
+        taxMinor: { type: integer }
+        returnsMinor: { type: integer, description: Refunded on returns in the range }
+        netMinor: { type: integer }
+        byMedicine: { type: array, description: Up to 200 medicines that sold most, items: { $ref: '#/components/schemas/PharmacyMedicineSales' } }
+        stock:
+          type: object
+          required: [ batchCount, costValueMinor, mrpValueMinor, expiredCostValueMinor ]
+          properties:
+            batchCount: { type: integer, description: Batches with stock }
+            costValueMinor: { type: integer, description: Quantity times unit cost, all batches with stock }
+            mrpValueMinor: { type: integer }
+            expiredCostValueMinor: { type: integer, description: Part of the cost value already past expiry }
+
+    PendingDue:
+      type: object
+      required: [ billId, billNumber, patient, finalisedAt, totalMinor, paidMinor, dueMinor, daysOutstanding ]
+      properties:
+        billId: { type: string, format: uuid }
+        billNumber: { type: string }
+        patient: { $ref: '#/components/schemas/PatientRef' }
+        finalisedAt: { type: string, format: date-time }
+        totalMinor: { type: integer }
+        paidMinor: { type: integer }
+        dueMinor: { type: integer }
+        daysOutstanding: { type: integer, description: Whole days since the bill was finalised }
+
+    PendingDuesSummary:
+      type: object
+      required: [ billCount, dueMinor ]
+      properties:
+        billCount: { type: integer }
+        dueMinor: { type: integer }
+
+
+

@@ -1071,6 +1071,155 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/hospital/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload the hospital logo (PNG or JPEG, up to 1 MB)
+         * @description Permission: settings.hospital.update. The type is checked from the file's contents, not its name.
+         *     Replaces any earlier logo; `logoUrl` then points at the public logo route. Audited.
+         *     413 FILE_TOO_LARGE above 1 MB; 422 UNSUPPORTED_FILE_TYPE for anything but PNG or JPEG; 422 FILE_REQUIRED.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        /** Format: binary */
+                        file: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The updated hospital profile */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["Hospital"];
+                        };
+                    };
+                };
+                /** @description FILE_TOO_LARGE */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description UNSUPPORTED_FILE_TYPE or FILE_REQUIRED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        /**
+         * Remove the hospital logo
+         * @description Permission: settings.hospital.update. Prints and the public website then show no logo. Audited.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The updated hospital profile */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["Hospital"];
+                        };
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/hospital/logo/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The hospital logo image
+         * @description Public, no login, since the logo heads prints and the public website. Only the logo a hospital uses now is served; the URL comes from `logoUrl`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    file: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The image */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/png": string;
+                        "image/jpeg": string;
+                    };
+                };
+                /** @description No hospital uses this logo */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/departments": {
         parameters: {
             query?: never;
@@ -4436,6 +4585,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/billing/payments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One receipt, for printing
+         * @description Permission: billing.read. Audited as a read of the patient's record.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["Payment"];
+                        };
+                    };
+                };
+                /** @description No such receipt in this branch */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/billing/patients/{patientId}/account": {
         parameters: {
             query?: never;
@@ -5448,6 +5651,3300 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/lab/tests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List lab tests from the test master
+         * @description Permission: lab.read
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    isActive?: "true" | "false";
+                    sampleType?: components["schemas"]["LabSampleType"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data?: components["schemas"]["LabTestSummary"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Define a new lab test linked to a service
+         * @description Permission: lab.tests.manage
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LabTestInput"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["LabTestDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lab/tests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Lab test definition with parameters and normal ranges
+         * @description Permission: lab.read
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["LabTestDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update a lab test and its parameters
+         * @description Permission: lab.tests.manage
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LabTestUpdateInput"] & components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description Updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["LabTestDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/lab/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Worklist of lab orders
+         * @description Permission: lab.read
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    status?: components["schemas"]["LabOrderStatus"];
+                    patientId?: string;
+                    source?: components["schemas"]["LabOrderSource"];
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data?: components["schemas"]["LabOrderSummary"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Place a walk-in lab order
+         * @description Permission: lab.orders.create. Automatically opens a draft bill.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateLabOrderInput"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["LabOrderDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lab/orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Lab order details, sample and results
+         * @description Permission: lab.read. Audited. Results are hidden from non-lab users until verified.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["LabOrderDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lab/orders/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel an order before sample collection
+         * @description Permission: lab.orders.create
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason: string;
+                    } & components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description Cancelled */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["LabOrderDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lab/orders/{id}/collect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Collect sample for a lab order
+         * @description Permission: lab.samples.collect. Generates unique sample number for barcode label.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        sampleType: components["schemas"]["LabSampleType"];
+                    } & components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description Sample collected */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["LabOrderDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lab/orders/{id}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enter test results for a collected order
+         * @description Permission: lab.results.enter. Calculates flags and copies ranges.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        results: components["schemas"]["EnterResultItemInput"][];
+                    } & components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description Results recorded */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["LabOrderDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lab/orders/{id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify results and release report
+         * @description Permission: lab.results.verify. Publishes LabResultVerified and LabCriticalResult if abnormal.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description Verified */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["LabOrderDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lab/orders/{id}/correct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Correct a verified result with reason
+         * @description Permission: lab.results.verify. Keeps previous result history.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        resultId: string;
+                        value: string;
+                        reason: string;
+                    } & components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description Corrected */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["LabOrderDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pharmacy/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pharmacy dashboard metrics
+         * @description Permission: pharmacy.read. Active medicines count, low stock, near expiry, expired, stock value, today sales.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Summary stats */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PharmacyOverview"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pharmacy/medicines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List medicines in catalog
+         * @description Permission: pharmacy.read. Filter by search, category, active status, low stock.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    category?: string;
+                    isActive?: boolean;
+                    lowStock?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Paginated medicines */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data?: components["schemas"]["PharmacyMedicineSummary"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add medicine to catalog
+         * @description Permission: pharmacy.medicines.manage.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreatePharmacyMedicineInput"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PharmacyMedicineDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pharmacy/medicines/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get medicine details with batches
+         * @description Permission: pharmacy.read.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Medicine details */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PharmacyMedicineDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update medicine in catalog
+         * @description Permission: pharmacy.medicines.manage.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdatePharmacyMedicineInput"];
+                };
+            };
+            responses: {
+                /** @description Updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PharmacyMedicineDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/pharmacy/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List batches in stock
+         * @description Permission: pharmacy.read. Filter by search, medicine, near-expiry days, expired.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    medicineId?: string;
+                    expiringDays?: number;
+                    expired?: boolean;
+                    inStock?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Paginated batches */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data?: components["schemas"]["PharmacyBatchSummary"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pharmacy/purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List pharmacy goods received notes
+         * @description Permission: pharmacy.read.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    supplierId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Paginated purchases */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data?: components["schemas"]["PharmacyPurchaseSummary"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Record goods received from supplier
+         * @description Permission: pharmacy.purchases.create. Increments batch and medicine stock.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreatePharmacyPurchaseInput"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PharmacyPurchaseDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pharmacy/purchases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get pharmacy goods received note details
+         * @description Permission: pharmacy.read.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Purchase details with lines */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PharmacyPurchaseDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pharmacy/adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Adjust pharmacy stock by hand
+         * @description Permission: pharmacy.stock.adjust. Add, remove, count correction, or write-off expired.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreatePharmacyAdjustmentInput"];
+                };
+            };
+            responses: {
+                /** @description Adjustment recorded */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PharmacyAdjustmentDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pharmacy/prescriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List completed prescriptions waiting to be dispensed
+         * @description Permission: pharmacy.dispense.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    doctorId?: string;
+                    date?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Prescriptions list */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data?: components["schemas"]["PharmacyPrescriptionSummary"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pharmacy/prescriptions/{visitId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                visitId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get prescription details with patient allergies and items
+         * @description Permission: pharmacy.dispense.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    visitId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Prescription details */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PharmacyPrescriptionDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pharmacy/dispense": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dispense medicines against prescription
+         * @description Permission: pharmacy.dispense. Deducts stock (FEFO), warns on allergy, creates billing bill and sales record.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DispensePrescriptionInput"];
+                };
+            };
+            responses: {
+                /** @description Dispensed */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PharmacySaleDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pharmacy/sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List pharmacy sales
+         * @description Permission: pharmacy.read.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    patientId?: string;
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Paginated sales */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data?: components["schemas"]["PharmacySaleSummary"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Record counter sale (walk-in or patient)
+         * @description Permission: pharmacy.dispense.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreatePharmacySaleInput"];
+                };
+            };
+            responses: {
+                /** @description Sale recorded */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PharmacySaleDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pharmacy/sales/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get pharmacy sale details with lines and invoice info
+         * @description Permission: pharmacy.read.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Sale details */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PharmacySaleDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pharmacy/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Process medicine return and refund
+         * @description Permission: pharmacy.returns.create. Restocks if resaleable, refunds through billing.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreatePharmacyReturnInput"];
+                };
+            };
+            responses: {
+                /** @description Return processed */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PharmacyReturnDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/beds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List all beds with ward, room, and current occupant
+         * @description Permission: beds.read. Refreshes live on bed board.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    wardId?: string;
+                    bedType?: "GENERAL" | "SEMI_PRIVATE" | "PRIVATE" | "ICU";
+                    status?: "FREE" | "OCCUPIED" | "RESERVED" | "CLEANING";
+                    search?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description List of beds */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["BedSummary"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/beds/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get bed details and active assignment
+         * @description Permission: beds.read.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Bed details */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["BedDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/beds/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update bed housekeeping status (mark cleaning, ready, reserved)
+         * @description Permission: beds.status.update. Cannot mark an OCCUPIED bed FREE directly (must be released by IPD).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateBedStatusInput"];
+                };
+            };
+            responses: {
+                /** @description Status updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["BedDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/beds/wards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List wards and their rooms
+         * @description Permission: beds.read.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description List of wards */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["WardSummary"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Create ward
+         * @description Permission: beds.manage.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateWardInput"];
+                };
+            };
+            responses: {
+                /** @description Ward created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["WardSummary"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/beds/wards/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update ward
+         * @description Permission: beds.manage.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateWardInput"];
+                };
+            };
+            responses: {
+                /** @description Ward updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["WardSummary"];
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/beds/rooms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create room in a ward
+         * @description Permission: beds.manage.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateRoomInput"];
+                };
+            };
+            responses: {
+                /** @description Room created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["RoomSummary"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/beds/beds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create bed in a room
+         * @description Permission: beds.manage.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateBedInput"];
+                };
+            };
+            responses: {
+                /** @description Bed created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["BedDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/beds/beds/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update bed details or activate/deactivate
+         * @description Permission: beds.manage. Beds are deactivated, never deleted.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateBedInput"];
+                };
+            };
+            responses: {
+                /** @description Bed updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["BedDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/beds/tariffs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List room tariffs by bed type
+         * @description Permission: beds.read.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    bedType?: "GENERAL" | "SEMI_PRIVATE" | "PRIVATE" | "ICU";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description List of tariffs */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["BedTariffSummary"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Create / update daily room tariff for bed type
+         * @description Permission: beds.manage. Sets rate and tax percent with effective date.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateBedTariffInput"];
+                };
+            };
+            responses: {
+                /** @description Tariff set */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["BedTariffSummary"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ipd/admissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List inpatient admissions
+         * @description Permission: ipd.read. Filter by status, patient, ward, doctor.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    status?: "ADMITTED" | "DISCHARGED";
+                    patientId?: string;
+                    wardId?: string;
+                    doctorId?: string;
+                    search?: string;
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Inpatient admissions */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["IpdAdmissionSummary"][];
+                            page: number;
+                            pageSize: number;
+                            total: number;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Admit a patient to a bed
+         * @description Permission: ipd.admit. Assigns bed atomically, generates admission number, optionally creates advance deposit.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateIpdAdmissionInput"];
+                };
+            };
+            responses: {
+                /** @description Patient admitted */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["IpdAdmissionDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ipd/admissions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get admission details
+         * @description Permission: ipd.read. Returns stay details, occupant, bed, doctor, and discharge summary.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Admission detail */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["IpdAdmissionDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ipd/admissions/{id}/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Transfer patient to another bed
+         * @description Permission: ipd.transfer. Closes current bed assignment, assigns new bed in a single transaction.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TransferIpdBedInput"];
+                };
+            };
+            responses: {
+                /** @description Patient transferred */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["IpdAdmissionDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ipd/admissions/{id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List clinical notes for an admission
+         * @description Permission: ipd.read. Round notes, progress notes, nursing notes.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Clinical notes */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["IpdNoteDetail"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add a clinical note to an admission
+         * @description Permission: ipd.notes.write. Doctor rounds, progress notes, nursing notes.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateIpdNoteInput"];
+                };
+            };
+            responses: {
+                /** @description Note added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["IpdNoteDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ipd/admissions/{id}/notes/{noteId}/error": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a clinical note as entered in error
+         * @description Permission: ipd.notes.write. Immutability preserving audit trail.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                    noteId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MarkIpdNoteErrorInput"];
+                };
+            };
+            responses: {
+                /** @description Note marked as error */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["IpdNoteDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ipd/admissions/{id}/medications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List medication orders and administration chart (MAR)
+         * @description Permission: ipd.read. Active and stopped drug orders with doses.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Medication orders and doses */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["IpdMedicationOrderDetail"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Order a medication for an admitted patient
+         * @description Permission: ipd.medications.order. Adds to medication administration chart.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateIpdMedicationOrderInput"];
+                };
+            };
+            responses: {
+                /** @description Medication ordered */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["IpdMedicationOrderDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ipd/admissions/{id}/medications/{orderId}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop a medication order
+         * @description Permission: ipd.medications.order. Stops scheduled doses.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                    orderId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StopIpdMedicationOrderInput"];
+                };
+            };
+            responses: {
+                /** @description Medication order stopped */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["IpdMedicationOrderDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ipd/admissions/{id}/medications/{orderId}/doses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a dose given, held, or missed
+         * @description Permission: ipd.medications.give. Nurse logs dose administration.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                    orderId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RecordIpdMedicationDoseInput"];
+                };
+            };
+            responses: {
+                /** @description Dose recorded */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["IpdMedicationDoseDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ipd/admissions/{id}/bill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get running bill breakdown for an admission
+         * @description Permission: ipd.read. Calculates room charges based on midnight crossing rule, deposits, and outstanding balance.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Running bill breakdown */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["IpdRunningBillDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ipd/admissions/{id}/discharge-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create or update doctor discharge summary
+         * @description Permission: ipd.discharge.summary. Final diagnosis, treatment given, condition at discharge, advice.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateIpdDischargeSummaryInput"];
+                };
+            };
+            responses: {
+                /** @description Discharge summary saved */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["IpdDischargeSummaryDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ipd/admissions/{id}/discharge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discharge patient from hospital
+         * @description Permission: ipd.discharge.clear. Finalizes stay, releases bed to CLEANING status.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["DischargeIpdAdmissionInput"];
+                };
+            };
+            responses: {
+                /** @description Patient discharged */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["IpdAdmissionDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/emergency/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List emergency department cases
+         * @description Permission: emergency.read. Queue sorted by triage level (urgency) and arrival time.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    status?: "WAITING" | "IN_TREATMENT" | "ADMITTED" | "DISCHARGED" | "TRANSFERRED";
+                    triageLevel?: number;
+                    search?: string;
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Emergency queue cases */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["EmergencyCaseSummary"][];
+                            page: number;
+                            pageSize: number;
+                            total: number;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Quick-register an emergency case
+         * @description Permission: emergency.manage. Creates emergency record with initial complaint and triage.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateEmergencyCaseInput"];
+                };
+            };
+            responses: {
+                /** @description Emergency case created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["EmergencyCaseDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/emergency/cases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get emergency case details
+         * @description Permission: emergency.read. Patient info, triage history, notes, and disposition.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Emergency case detail */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["EmergencyCaseDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/emergency/cases/{id}/triage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update triage level and assessment
+         * @description Permission: emergency.triage. Sets triage level (1 Resuscitation to 5 Non-urgent).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateEmergencyTriageInput"];
+                };
+            };
+            responses: {
+                /** @description Triage updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["EmergencyCaseDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/emergency/cases/{id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add clinical note to emergency case
+         * @description Permission: emergency.manage. Doctors and nurses add emergency interventions and progress.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateEmergencyNoteInput"];
+                };
+            };
+            responses: {
+                /** @description Note added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["EmergencyNoteDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/emergency/cases/{id}/disposition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set emergency case disposition
+         * @description Permission: emergency.manage. Discharged, admitted to IPD, transferred, or completed treatment.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateEmergencyDispositionInput"];
+                };
+            };
+            responses: {
+                /** @description Disposition updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["EmergencyCaseDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/reports/daily-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One day at a glance: OPD visits, admissions, discharges and collections
+         * @description Permission: reports.read.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Day in the hospital's time zone; today when left out */
+                    date?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["DailySummaryReport"];
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/daily-summary/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The daily summary as an Excel workbook
+         * @description Permission: reports.read.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    date?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The workbook */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": unknown;
+                    };
+                };
+                403: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/revenue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Revenue from final bills, by department, doctor and service
+         * @description Permission: reports.revenue. Counts bills finalised in the range (cancelled bills excluded). A line goes to its service's department, else the admission's or doctor's department. A bill goes to the OPD visit's doctor or the admitting doctor.
+         */
+        get: {
+            parameters: {
+                query: {
+                    from: string;
+                    /** @description Last day included */
+                    to: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["RevenueReport"];
+                        };
+                    };
+                };
+                400: components["responses"]["Error"];
+                403: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/revenue/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The revenue report as an Excel workbook
+         * @description Permission: reports.revenue.
+         */
+        get: {
+            parameters: {
+                query: {
+                    from: string;
+                    to: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The workbook */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": unknown;
+                    };
+                };
+                403: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/bed-occupancy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bed occupancy now, overall and by ward
+         * @description Permission: reports.read. Active beds only.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["BedOccupancyReport"];
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/bed-occupancy/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bed occupancy now as an Excel workbook
+         * @description Permission: reports.read.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The workbook */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": unknown;
+                    };
+                };
+                403: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/pharmacy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pharmacy sales in a range, and the value of stock now
+         * @description Permission: reports.revenue. Completed sales only; returns are shown separately. Stock is valued at cost and at MRP.
+         */
+        get: {
+            parameters: {
+                query: {
+                    from: string;
+                    to: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PharmacyReport"];
+                        };
+                    };
+                };
+                400: components["responses"]["Error"];
+                403: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/pharmacy/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The pharmacy report as an Excel workbook
+         * @description Permission: reports.revenue.
+         */
+        get: {
+            parameters: {
+                query: {
+                    from: string;
+                    to: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The workbook */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": unknown;
+                    };
+                };
+                403: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/pending-dues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Final bills with money still due, with the patient
+         * @description Permission: reports.dues. The only report with patient names; each patient shown is written to the audit log. Balances come from the bills themselves (total less payments net of refunds).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    /** @description Bill number */
+                    search?: string;
+                    /** @description Column to sort by, with a leading - for largest or newest first. Default -dueMinor. */
+                    sort?: "dueMinor" | "-dueMinor" | "finalisedAt" | "-finalisedAt" | "billNumber" | "-billNumber";
+                    /** @description Finalised on or after this day */
+                    from?: string;
+                    /** @description Finalised on or before this day */
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PendingDue"][];
+                            meta: {
+                                page: number;
+                                pageSize: number;
+                                total: number;
+                            };
+                            summary: components["schemas"]["PendingDuesSummary"];
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/pending-dues/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pending dues as an Excel workbook
+         * @description Permission: reports.dues. Audited for each patient included. At most 5000 bills, largest due first.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    search?: string;
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The workbook */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": unknown;
+                    };
+                };
+                403: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My notifications, newest first
+         * @description Any logged-in user. Only the caller's own notifications.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: number;
+                    /** @description Only unread ones */
+                    unread?: "true" | "false";
+                    /** @description Only critical alerts not yet acknowledged */
+                    critical?: "true" | "false";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["Notification"][];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How many of my notifications are unread, and how many critical alerts wait for acknowledgement
+         * @description Any logged-in user. The top bar polls this every 30 seconds.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["NotificationCounts"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark all my notifications read
+         * @description Any logged-in user. Critical alerts stay listed until acknowledged.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                updated: number;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark one of my notifications read
+         * @description Any logged-in user. Another user's notification is 404.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Notification"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/{id}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Acknowledge a critical alert
+         * @description Any logged-in user, for their own LAB_CRITICAL alert (also marks it read). 422 NOT_CRITICAL for other kinds; another user's notification is 404.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Notification"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5466,6 +8963,33 @@ export interface components {
                 pageSize?: number;
                 total?: number;
             };
+        };
+        /** @enum {string} */
+        NotificationKind: "LAB_RESULT" | "LAB_CRITICAL" | "PHARMACY_STOCK_LOW" | "INVENTORY_STOCK_LOW" | "IPD_ADMISSION";
+        Notification: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["NotificationKind"];
+            title: string;
+            body: string | null;
+            /** @description An app path such as /lab/orders/{id} */
+            link: string | null;
+            /** Format: uuid */
+            patientId: string | null;
+            /** Format: date-time */
+            readAt: string | null;
+            /**
+             * Format: date-time
+             * @description Set only on LAB_CRITICAL alerts once acknowledged
+             */
+            acknowledgedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        NotificationCounts: {
+            unread: number;
+            /** @description LAB_CRITICAL alerts not yet acknowledged */
+            critical: number;
         };
         /** @description At least one letter and one number. */
         NewPassword: string;
@@ -5561,8 +9085,6 @@ export interface components {
         HospitalInput: {
             name: string;
             legalName?: string | null;
-            /** Format: uri */
-            logoUrl?: string | null;
             addressLine1: string;
             addressLine2?: string | null;
             city: string;
@@ -5593,6 +9115,11 @@ export interface components {
         PublicHospital: {
             /** @example City Hospital */
             name?: string;
+            /**
+             * Format: uri-reference
+             * @example /api/v1/public/hospital/logo/0193f7c2-6a1e-7b3d-9c4f-2e8a5d1b7c90.png
+             */
+            logoUrl?: string | null;
             addressLine1?: string;
             addressLine2?: string | null;
             city?: string;
@@ -5611,6 +9138,11 @@ export interface components {
         Hospital: components["schemas"]["HospitalInput"] & {
             /** Format: uuid */
             id?: string;
+            /**
+             * Format: uri-reference
+             * @description Set by uploading a logo (POST /settings/hospital/logo); served by the public logo route.
+             */
+            logoUrl?: string | null;
             branch?: {
                 /** Format: uuid */
                 id?: string;
@@ -7054,6 +10586,1066 @@ export interface components {
                 id?: string;
                 name?: string | null;
             } | null;
+        };
+        /** @enum {string} */
+        LabSampleType: "BLOOD" | "SERUM" | "PLASMA" | "URINE" | "STOOL" | "CSF" | "SWAB" | "SPUTUM" | "OTHER";
+        /** @enum {string} */
+        LabOrderStatus: "ORDERED" | "COLLECTED" | "RESULT_ENTERED" | "VERIFIED" | "CANCELLED";
+        /** @enum {string} */
+        LabOrderSource: "OPD" | "IPD" | "WALK_IN";
+        /** @enum {string} */
+        LabResultFlag: "NORMAL" | "L" | "H" | "LL" | "HH";
+        LabTestRangeInput: {
+            /** @enum {string} */
+            gender: "ANY" | "MALE" | "FEMALE";
+            minAgeMonths: number;
+            maxAgeMonths: number;
+            normalLow?: number | null;
+            normalHigh?: number | null;
+            criticalLow?: number | null;
+            criticalHigh?: number | null;
+        };
+        LabTestRange: components["schemas"]["LabTestRangeInput"] & {
+            /** Format: uuid */
+            id: string;
+        };
+        LabTestParameterInput: {
+            name: string;
+            unit?: string | null;
+            /** @default 1 */
+            decimalPlaces: number;
+            defaultNormalLow?: number | null;
+            defaultNormalHigh?: number | null;
+            defaultCriticalLow?: number | null;
+            defaultCriticalHigh?: number | null;
+            /** @default 0 */
+            position: number;
+            ranges?: components["schemas"]["LabTestRangeInput"][];
+        };
+        LabTestParameter: components["schemas"]["LabTestParameterInput"] & {
+            /** Format: uuid */
+            id: string;
+            ranges?: components["schemas"]["LabTestRange"][];
+        };
+        LabTestSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            serviceId: string;
+            code: string;
+            name: string;
+            category: string;
+            basePrice: number;
+            sampleType: components["schemas"]["LabSampleType"];
+            turnaroundHours?: number | null;
+            isActive: boolean;
+            parameterCount: number;
+        };
+        LabTestDetail: components["schemas"]["LabTestSummary"] & {
+            version: number;
+            parameters: components["schemas"]["LabTestParameter"][];
+        };
+        LabTestInput: {
+            /** Format: uuid */
+            serviceId: string;
+            sampleType: components["schemas"]["LabSampleType"];
+            turnaroundHours?: number | null;
+            /** @default true */
+            isActive: boolean;
+            parameters?: components["schemas"]["LabTestParameterInput"][];
+        };
+        LabTestUpdateInput: {
+            sampleType?: components["schemas"]["LabSampleType"];
+            turnaroundHours?: number | null;
+            isActive?: boolean;
+            parameters?: components["schemas"]["LabTestParameterInput"][];
+        };
+        LabOrderSummary: {
+            /** Format: uuid */
+            id: string;
+            orderNumber: string;
+            /** Format: uuid */
+            patientId: string;
+            patientName: string;
+            uhid: string;
+            /** Format: uuid */
+            orderingDoctorId?: string | null;
+            orderingDoctorName?: string | null;
+            source: components["schemas"]["LabOrderSource"];
+            /** Format: uuid */
+            sourceId?: string | null;
+            status: components["schemas"]["LabOrderStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            verifiedAt?: string | null;
+            /** Format: uuid */
+            billId?: string | null;
+            itemCount: number;
+            /** @default false */
+            hasAbnormal: boolean;
+            /** @default false */
+            hasCritical: boolean;
+        };
+        LabResultDetail: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            orderItemId: string;
+            /** Format: uuid */
+            parameterId: string;
+            parameterName: string;
+            value: string;
+            numericValue?: number | null;
+            unit?: string | null;
+            referenceRange?: string | null;
+            flag?: components["schemas"]["LabResultFlag"];
+            notes?: string | null;
+            isCorrected: boolean;
+            correctionReason?: string | null;
+            /** Format: date-time */
+            enteredAt: string;
+            enteredBy?: {
+                /** Format: uuid */
+                id?: string;
+                name?: string;
+            } | null;
+        };
+        LabSampleDetail: {
+            /** Format: uuid */
+            id: string;
+            sampleNumber: string;
+            sampleType: components["schemas"]["LabSampleType"];
+            /** Format: date-time */
+            collectedAt: string;
+            collectedBy?: {
+                /** Format: uuid */
+                id?: string;
+                name?: string;
+            } | null;
+        };
+        LabOrderItemDetail: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            testId: string;
+            /** Format: uuid */
+            serviceId: string;
+            testName: string;
+            /** Format: uuid */
+            sampleId?: string | null;
+            sampleNumber?: string | null;
+            status: components["schemas"]["LabOrderStatus"];
+            results: components["schemas"]["LabResultDetail"][];
+        };
+        LabOrderDetail: components["schemas"]["LabOrderSummary"] & {
+            version: number;
+            patient: {
+                gender: components["schemas"]["Gender"];
+                /** Format: date */
+                dateOfBirth: string;
+                phone?: string | null;
+            };
+            cancelReason?: string | null;
+            /** Format: date-time */
+            cancelledAt?: string | null;
+            items: components["schemas"]["LabOrderItemDetail"][];
+            samples: components["schemas"]["LabSampleDetail"][];
+        };
+        CreateLabOrderInput: {
+            /** Format: uuid */
+            patientId: string;
+            /** @default WALK_IN */
+            source: components["schemas"]["LabOrderSource"];
+            /** Format: uuid */
+            sourceId?: string | null;
+            /** Format: uuid */
+            orderingDoctorId?: string | null;
+            testIds: string[];
+        };
+        EnterResultItemInput: {
+            /** Format: uuid */
+            orderItemId: string;
+            /** Format: uuid */
+            parameterId: string;
+            value: string;
+            notes?: string | null;
+        };
+        PharmacyOverview: {
+            totalMedicines: number;
+            lowStockCount: number;
+            nearExpiryCount: number;
+            expiredCount: number;
+            totalStockValueMinor: number;
+            todaySalesCount: number;
+            todaySalesMinor: number;
+        };
+        PharmacyMedicineSummary: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            genericName?: string | null;
+            category?: string | null;
+            form: string;
+            strength?: string | null;
+            unit: string;
+            priceMinor: number;
+            taxPercent: number;
+            reorderLevel: number;
+            quantityOnHand: number;
+            isActive: boolean;
+            batchesCount: number;
+        };
+        PharmacyBatchSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            medicineId: string;
+            medicineName: string;
+            medicineCode: string;
+            batchNumber: string;
+            /** Format: date */
+            expiryDate: string;
+            quantity: number;
+            unitCostMinor: number;
+            mrpMinor: number;
+            /** Format: date-time */
+            receivedAt: string;
+            isExpired: boolean;
+            isNearExpiry: boolean;
+        };
+        PharmacyBatchDetail: {
+            /** Format: uuid */
+            id: string;
+            batchNumber: string;
+            /** Format: date */
+            expiryDate: string;
+            quantity: number;
+            unitCostMinor: number;
+            mrpMinor: number;
+            /** Format: date-time */
+            receivedAt: string;
+            isExpired?: boolean;
+            isNearExpiry?: boolean;
+        };
+        PharmacyMedicineDetail: components["schemas"]["PharmacyMedicineSummary"] & {
+            version: number;
+            batches: components["schemas"]["PharmacyBatchDetail"][];
+        };
+        CreatePharmacyMedicineInput: {
+            code: string;
+            name: string;
+            genericName?: string | null;
+            category?: string | null;
+            form: string;
+            strength?: string | null;
+            /** @default unit */
+            unit: string;
+            priceMinor: number;
+            /** @default 0 */
+            taxPercent: number;
+            /** @default 0 */
+            reorderLevel: number;
+        };
+        UpdatePharmacyMedicineInput: {
+            version: number;
+            name?: string;
+            genericName?: string | null;
+            category?: string | null;
+            form?: string;
+            strength?: string | null;
+            unit?: string;
+            priceMinor?: number;
+            taxPercent?: number;
+            reorderLevel?: number;
+            isActive?: boolean;
+        };
+        PharmacyPurchaseSummary: {
+            /** Format: uuid */
+            id: string;
+            purchaseNumber: string;
+            /** Format: uuid */
+            supplierId: string;
+            supplierName: string;
+            supplierInvoiceNumber?: string | null;
+            /** Format: date */
+            invoiceDate?: string | null;
+            /** Format: date-time */
+            receivedAt: string;
+            totalMinor: number;
+            lineCount: number;
+        };
+        PharmacyPurchaseLineDetail: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            medicineId: string;
+            medicineName: string;
+            batchNumber: string;
+            /** Format: date */
+            expiryDate: string;
+            quantity: number;
+            unitCostMinor: number;
+            mrpMinor: number;
+            lineTotalMinor: number;
+        };
+        PharmacyPurchaseDetail: components["schemas"]["PharmacyPurchaseSummary"] & {
+            note?: string | null;
+            lines: components["schemas"]["PharmacyPurchaseLineDetail"][];
+        };
+        CreatePharmacyPurchaseLineInput: {
+            /** Format: uuid */
+            medicineId: string;
+            batchNumber: string;
+            /** Format: date */
+            expiryDate: string;
+            quantity: number;
+            unitCostMinor: number;
+            /** @default 0 */
+            mrpMinor: number;
+        };
+        CreatePharmacyPurchaseInput: {
+            /** Format: uuid */
+            supplierId: string;
+            supplierInvoiceNumber?: string | null;
+            /** Format: date */
+            invoiceDate?: string | null;
+            note?: string | null;
+            lines: components["schemas"]["CreatePharmacyPurchaseLineInput"][];
+        };
+        CreatePharmacyAdjustmentInput: {
+            /** Format: uuid */
+            medicineId: string;
+            /** Format: uuid */
+            batchId?: string | null;
+            /** @enum {string} */
+            kind: "ADD" | "REMOVE" | "COUNT" | "WRITE_OFF_EXPIRED";
+            reason: string;
+            quantityChange: number;
+            note?: string | null;
+        };
+        PharmacyAdjustmentDetail: {
+            /** Format: uuid */
+            id: string;
+            adjustmentNumber: string;
+            /** Format: uuid */
+            medicineId: string;
+            medicineName: string;
+            /** Format: uuid */
+            batchId?: string | null;
+            kind: string;
+            reason: string;
+            quantityChange: number;
+            note?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        PharmacyPrescriptionSummary: {
+            /** Format: uuid */
+            visitId: string;
+            visitNumber: string;
+            /** Format: uuid */
+            patientId: string;
+            patientName: string;
+            uhid: string;
+            /** Format: uuid */
+            doctorId: string;
+            doctorName: string;
+            /** Format: date-time */
+            completedAt: string;
+            itemCount: number;
+            /** @enum {string} */
+            status: "PENDING" | "PARTIALLY_DISPENSED" | "DISPENSED";
+        };
+        PharmacyPrescriptionItemDetail: {
+            /** Format: uuid */
+            id: string;
+            medicine: string;
+            /** Format: uuid */
+            medicineId?: string | null;
+            dose: string;
+            frequency: string;
+            duration: string;
+            instructions?: string | null;
+            availableStock: number;
+            availableBatches: components["schemas"]["PharmacyBatchSummary"][];
+        };
+        PharmacyPrescriptionDetail: {
+            /** Format: uuid */
+            visitId: string;
+            visitNumber: string;
+            /** Format: uuid */
+            patientId: string;
+            patientName: string;
+            uhid: string;
+            gender: components["schemas"]["Gender"];
+            age: string;
+            allergies: string[];
+            /** Format: uuid */
+            doctorId: string;
+            doctorName: string;
+            /** Format: date-time */
+            completedAt: string;
+            diagnosis?: string | null;
+            items: components["schemas"]["PharmacyPrescriptionItemDetail"][];
+        };
+        /** @description Priced by the API from the medicine master; the line keeps that price and tax. */
+        DispenseItemInput: {
+            /** Format: uuid */
+            prescriptionItemId?: string | null;
+            /** Format: uuid */
+            medicineId: string;
+            /** Format: uuid */
+            batchId: string;
+            quantity: number;
+            /** @description Required when the medicine differs from the prescribed one */
+            substitutionReason?: string | null;
+        };
+        DispensePrescriptionInput: {
+            /** Format: uuid */
+            visitId: string;
+            /** Format: uuid */
+            patientId: string;
+            note?: string | null;
+            /** @description Required when a medicine matches the patient's recorded drug allergy; without it the API answers 422 ALLERGY_WARNING with details.allergyWarnings */
+            allergyOverrideReason?: string | null;
+            items: components["schemas"]["DispenseItemInput"][];
+        };
+        /** @description Priced by the API from the medicine master; the line keeps that price and tax. */
+        CreatePharmacySaleItemInput: {
+            /** Format: uuid */
+            medicineId: string;
+            /** Format: uuid */
+            batchId: string;
+            quantity: number;
+        };
+        CreatePharmacySaleInput: {
+            /** Format: uuid */
+            patientId?: string | null;
+            note?: string | null;
+            /** @description Required when a medicine matches the patient's recorded drug allergy; without it the API answers 422 ALLERGY_WARNING with details.allergyWarnings */
+            allergyOverrideReason?: string | null;
+            items: components["schemas"]["CreatePharmacySaleItemInput"][];
+        };
+        PharmacySaleLineDetail: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            medicineId: string;
+            medicineName: string;
+            /** Format: uuid */
+            batchId: string;
+            batchNumber: string;
+            /** Format: date */
+            expiryDate: string;
+            quantity: number;
+            unitPriceMinor: number;
+            taxPercent: number;
+            taxMinor: number;
+            totalMinor: number;
+            substitutionReason?: string | null;
+        };
+        PharmacySaleSummary: {
+            /** Format: uuid */
+            id: string;
+            saleNumber: string;
+            /** Format: uuid */
+            patientId?: string | null;
+            patientName?: string | null;
+            uhid?: string | null;
+            /** Format: uuid */
+            prescriptionId?: string | null;
+            /** Format: uuid */
+            billId?: string | null;
+            status: string;
+            subtotalMinor: number;
+            taxMinor: number;
+            totalMinor: number;
+            itemCount: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        PharmacySaleDetail: components["schemas"]["PharmacySaleSummary"] & {
+            note?: string | null;
+            billNumber?: string | null;
+            lines: components["schemas"]["PharmacySaleLineDetail"][];
+        };
+        CreatePharmacyReturnItemInput: {
+            /** Format: uuid */
+            medicineId: string;
+            /** Format: uuid */
+            batchId: string;
+            /** @description At most what was sold on this line less what was already returned */
+            quantity: number;
+        };
+        /** @description A return against a sale. The refund is the returned share of each line total; only unexpired stock goes back on the shelf. The cashier pays the refund through billing. */
+        CreatePharmacyReturnInput: {
+            /** Format: uuid */
+            saleId: string;
+            reason: string;
+            items: components["schemas"]["CreatePharmacyReturnItemInput"][];
+        };
+        PharmacyReturnLineDetail: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            medicineId: string;
+            medicineName: string;
+            /** Format: uuid */
+            batchId: string;
+            batchNumber: string;
+            quantity: number;
+            refundMinor: number;
+        };
+        PharmacyReturnDetail: {
+            /** Format: uuid */
+            id: string;
+            returnNumber: string;
+            /** Format: uuid */
+            saleId?: string | null;
+            /** Format: uuid */
+            patientId?: string | null;
+            totalMinor: number;
+            reason: string;
+            /** Format: date-time */
+            createdAt: string;
+            lines: components["schemas"]["PharmacyReturnLineDetail"][];
+        };
+        BedOccupantSummary: {
+            /** Format: uuid */
+            admissionId: string;
+            /** Format: uuid */
+            patientId: string;
+            patientName: string;
+            uhid: string;
+            gender?: string;
+            age?: string;
+            /** Format: date-time */
+            admittedAt: string;
+        };
+        BedSummary: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            /** @enum {string} */
+            bedType: "GENERAL" | "SEMI_PRIVATE" | "PRIVATE" | "ICU";
+            /** @enum {string} */
+            status: "FREE" | "OCCUPIED" | "RESERVED" | "CLEANING";
+            notes?: string | null;
+            /** Format: uuid */
+            wardId: string;
+            wardName: string;
+            /** Format: uuid */
+            roomId: string;
+            roomName: string;
+            isActive: boolean;
+            occupant?: components["schemas"]["BedOccupantSummary"];
+        };
+        BedAssignmentDetail: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            bedId: string;
+            /** Format: uuid */
+            admissionId: string;
+            /** Format: uuid */
+            patientId: string;
+            patientName?: string;
+            uhid?: string;
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to?: string | null;
+            notes?: string | null;
+        };
+        BedDetail: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            /** @enum {string} */
+            bedType: "GENERAL" | "SEMI_PRIVATE" | "PRIVATE" | "ICU";
+            /** @enum {string} */
+            status: "FREE" | "OCCUPIED" | "RESERVED" | "CLEANING";
+            notes?: string | null;
+            /** Format: uuid */
+            wardId: string;
+            wardName: string;
+            /** Format: uuid */
+            roomId: string;
+            roomName: string;
+            isActive: boolean;
+            version: number;
+            activeAssignment?: components["schemas"]["BedAssignmentDetail"];
+        };
+        RoomSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            wardId: string;
+            name: string;
+            code: string;
+            roomType?: string | null;
+            isActive: boolean;
+            bedCount?: number;
+        };
+        WardSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            code: string;
+            floor?: string | null;
+            description?: string | null;
+            isActive: boolean;
+            roomCount?: number;
+            bedCount?: number;
+            rooms: components["schemas"]["RoomSummary"][];
+        };
+        BedTariffSummary: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            bedType: "GENERAL" | "SEMI_PRIVATE" | "PRIVATE" | "ICU";
+            dailyRateMinor: number;
+            taxPercent: number;
+            /** Format: date */
+            effectiveFrom: string;
+            /** Format: date */
+            effectiveTo?: string | null;
+        };
+        UpdateBedStatusInput: {
+            /** @enum {string} */
+            status: "FREE" | "RESERVED" | "CLEANING";
+            notes?: string | null;
+        };
+        CreateWardInput: {
+            name: string;
+            code: string;
+            floor?: string | null;
+            description?: string | null;
+        };
+        UpdateWardInput: {
+            name?: string;
+            floor?: string | null;
+            description?: string | null;
+            isActive?: boolean;
+        };
+        CreateRoomInput: {
+            /** Format: uuid */
+            wardId: string;
+            name: string;
+            code: string;
+            roomType?: string | null;
+        };
+        CreateBedInput: {
+            /** Format: uuid */
+            roomId: string;
+            code: string;
+            /** @enum {string} */
+            bedType: "GENERAL" | "SEMI_PRIVATE" | "PRIVATE" | "ICU";
+            notes?: string | null;
+        };
+        UpdateBedInput: {
+            code?: string;
+            /** @enum {string} */
+            bedType?: "GENERAL" | "SEMI_PRIVATE" | "PRIVATE" | "ICU";
+            notes?: string | null;
+            isActive?: boolean;
+        };
+        CreateBedTariffInput: {
+            /** @enum {string} */
+            bedType: "GENERAL" | "SEMI_PRIVATE" | "PRIVATE" | "ICU";
+            dailyRateMinor: number;
+            taxPercent?: number;
+            /** Format: date */
+            effectiveFrom: string;
+        };
+        IpdAdmissionSummary: {
+            /** Format: uuid */
+            id: string;
+            admissionNumber: string;
+            /** Format: uuid */
+            patientId: string;
+            patientName: string;
+            uhid: string;
+            gender?: string | null;
+            age?: string | null;
+            /** Format: uuid */
+            admittingDoctorId: string;
+            admittingDoctorName: string;
+            /** Format: uuid */
+            bedId: string;
+            bedCode: string;
+            wardName: string;
+            roomName: string;
+            /** @enum {string} */
+            status: "ADMITTED" | "DISCHARGED";
+            reason: string;
+            /** Format: date-time */
+            admittedAt: string;
+            /** Format: date-time */
+            dischargedAt?: string | null;
+        };
+        IpdAdmissionDetail: components["schemas"]["IpdAdmissionSummary"] & {
+            source?: string;
+            /** Format: uuid */
+            sourceVisitId?: string | null;
+            /** Format: uuid */
+            departmentId?: string | null;
+            departmentName?: string | null;
+            /** Format: uuid */
+            billId?: string | null;
+            dischargeReason?: string | null;
+            notesCount?: number;
+            medicationsCount?: number;
+            dischargeSummary?: components["schemas"]["IpdDischargeSummaryDetail"];
+        };
+        CreateIpdAdmissionInput: {
+            /** Format: uuid */
+            patientId: string;
+            /** Format: uuid */
+            admittingDoctorId: string;
+            /** Format: uuid */
+            departmentId?: string | null;
+            /** Format: uuid */
+            bedId: string;
+            reason: string;
+            /** @default DIRECT */
+            source: string;
+            /** Format: uuid */
+            sourceVisitId?: string | null;
+            depositMinor?: number;
+            /** @enum {string} */
+            depositMode?: "CASH" | "CARD" | "UPI" | "BANK_TRANSFER";
+        };
+        TransferIpdBedInput: {
+            /** Format: uuid */
+            toBedId: string;
+            notes?: string | null;
+        };
+        IpdNoteDetail: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            admissionId: string;
+            /** @enum {string} */
+            kind: "ROUND" | "PROGRESS" | "NURSING";
+            note: string;
+            /** Format: uuid */
+            authorId: string;
+            authorName: string;
+            isEnteredInError: boolean;
+            errorReason?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CreateIpdNoteInput: {
+            /** @enum {string} */
+            kind: "ROUND" | "PROGRESS" | "NURSING";
+            note: string;
+        };
+        MarkIpdNoteErrorInput: {
+            reason: string;
+        };
+        IpdMedicationDoseDetail: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            orderId: string;
+            /** Format: date-time */
+            dueTime: string;
+            /** @enum {string} */
+            status: "GIVEN" | "HELD" | "MISSED";
+            /** Format: date-time */
+            givenAt?: string | null;
+            /** Format: uuid */
+            givenBy?: string | null;
+            givenByName?: string | null;
+            notes?: string | null;
+            isEnteredInError: boolean;
+        };
+        IpdMedicationOrderDetail: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            admissionId: string;
+            /** Format: uuid */
+            medicineId?: string | null;
+            medicine: string;
+            dose: string;
+            route: string;
+            frequency: string;
+            instructions?: string | null;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            stopDate?: string | null;
+            isStopped: boolean;
+            /** Format: date-time */
+            stoppedAt?: string | null;
+            /** Format: uuid */
+            stoppedBy?: string | null;
+            stopReason?: string | null;
+            /** Format: uuid */
+            orderedBy: string;
+            orderedByName: string;
+            /** Format: date-time */
+            createdAt: string;
+            doses?: components["schemas"]["IpdMedicationDoseDetail"][];
+        };
+        CreateIpdMedicationOrderInput: {
+            /** Format: uuid */
+            medicineId?: string | null;
+            medicine: string;
+            dose: string;
+            /** @default Oral */
+            route: string;
+            frequency: string;
+            instructions?: string | null;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            stopDate?: string | null;
+        };
+        StopIpdMedicationOrderInput: {
+            reason: string;
+        };
+        RecordIpdMedicationDoseInput: {
+            /** Format: date-time */
+            dueTime: string;
+            /** @enum {string} */
+            status: "GIVEN" | "HELD" | "MISSED";
+            notes?: string | null;
+        };
+        IpdRunningBillDetail: {
+            /** Format: uuid */
+            admissionId: string;
+            /** Format: uuid */
+            patientId: string;
+            /** Format: uuid */
+            billId?: string | null;
+            billNumber?: string | null;
+            roomCharges: {
+                bedCode: string;
+                bedType: string;
+                wardName: string;
+                /** Format: date-time */
+                from: string;
+                /** Format: date-time */
+                to: string;
+                days: number;
+                dailyRateMinor: number;
+                amountMinor: number;
+            }[];
+            roomChargesTotalMinor: number;
+            depositBalanceMinor: number;
+            estimatedTotalMinor: number;
+        };
+        IpdDischargeSummaryDetail: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            admissionId: string;
+            finalDiagnosis: string;
+            treatmentGiven: string;
+            conditionAtDischarge: string;
+            followUpAdvice?: string | null;
+            medicinesAdvice?: string | null;
+            /** Format: uuid */
+            signedBy: string;
+            signedByName: string;
+            /** Format: date-time */
+            signedAt: string;
+        };
+        CreateIpdDischargeSummaryInput: {
+            finalDiagnosis: string;
+            treatmentGiven: string;
+            conditionAtDischarge: string;
+            followUpAdvice?: string | null;
+            medicinesAdvice?: string | null;
+        };
+        DischargeIpdAdmissionInput: {
+            reason?: string | null;
+        };
+        EmergencyCaseSummary: {
+            /** Format: uuid */
+            id: string;
+            caseNumber: string;
+            /** Format: uuid */
+            patientId: string;
+            patientName: string;
+            uhid: string;
+            gender?: string | null;
+            age?: string | null;
+            /** Format: date-time */
+            arrivalTime: string;
+            triageLevel: number;
+            chiefComplaint: string;
+            /** Format: uuid */
+            assignedDoctorId?: string | null;
+            assignedDoctorName?: string | null;
+            /** @enum {string} */
+            status: "WAITING" | "IN_TREATMENT" | "ADMITTED" | "DISCHARGED" | "TRANSFERRED";
+            disposition?: string | null;
+            /** Format: date-time */
+            dischargedAt?: string | null;
+        };
+        EmergencyCaseDetail: components["schemas"]["EmergencyCaseSummary"] & {
+            triageNotes?: string | null;
+            /** Format: date-time */
+            triagedAt?: string | null;
+            /** Format: uuid */
+            triagedBy?: string | null;
+            triagedByName?: string | null;
+            dispositionNotes?: string | null;
+            notes?: components["schemas"]["EmergencyNoteDetail"][];
+        };
+        CreateEmergencyCaseInput: {
+            /** Format: uuid */
+            patientId: string;
+            chiefComplaint: string;
+            /** @default 3 */
+            triageLevel: number;
+            triageNotes?: string | null;
+            /** Format: uuid */
+            assignedDoctorId?: string | null;
+        };
+        UpdateEmergencyTriageInput: {
+            triageLevel: number;
+            triageNotes?: string | null;
+        };
+        EmergencyNoteDetail: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            caseId: string;
+            note: string;
+            /** Format: uuid */
+            authorId: string;
+            authorName: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CreateEmergencyNoteInput: {
+            note: string;
+        };
+        UpdateEmergencyDispositionInput: {
+            /** @enum {string} */
+            status: "IN_TREATMENT" | "ADMITTED" | "DISCHARGED" | "TRANSFERRED";
+            disposition: string;
+            dispositionNotes?: string | null;
+        };
+        DailySummaryReport: {
+            /** Format: date */
+            date: string;
+            /** @description OPD visits started on the day */
+            opdVisits: number;
+            /** @description Of those */
+            opdCompleted: number;
+            admissions: number;
+            discharges: number;
+            collections: components["schemas"]["Collections"];
+        };
+        RevenueGroup: {
+            /**
+             * Format: uuid
+             * @description Department or doctor; null for "none"
+             */
+            id: string | null;
+            name: string;
+            billCount: number;
+            totalMinor: number;
+        };
+        RevenueService: {
+            /**
+             * Format: uuid
+             * @description Null for lines with no service
+             */
+            serviceId: string | null;
+            code: string;
+            name: string;
+            category: string;
+            quantity: number;
+            totalMinor: number;
+        };
+        RevenueReport: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            billCount: number;
+            totalMinor: number;
+            byDepartment: components["schemas"]["RevenueGroup"][];
+            byDoctor: components["schemas"]["RevenueGroup"][];
+            byService: components["schemas"]["RevenueService"][];
+        };
+        BedCounts: {
+            totalBeds: number;
+            occupiedBeds: number;
+            freeBeds: number;
+            reservedBeds: number;
+            cleaningBeds: number;
+            /** @description Occupied of total, 0 to 100, one decimal */
+            occupancyPercent: number;
+        };
+        WardOccupancy: components["schemas"]["BedCounts"] & {
+            /** Format: uuid */
+            wardId: string;
+            wardName: string;
+        };
+        BedOccupancyReport: components["schemas"]["BedCounts"] & {
+            /** Format: date-time */
+            at: string;
+            byWard: components["schemas"]["WardOccupancy"][];
+        };
+        PharmacyMedicineSales: {
+            /** Format: uuid */
+            medicineId: string;
+            code: string;
+            name: string;
+            quantity: number;
+            totalMinor: number;
+        };
+        PharmacyReport: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            saleCount: number;
+            /** @description Completed sales including tax */
+            salesMinor: number;
+            taxMinor: number;
+            /** @description Refunded on returns in the range */
+            returnsMinor: number;
+            netMinor: number;
+            /** @description Up to 200 medicines that sold most */
+            byMedicine: components["schemas"]["PharmacyMedicineSales"][];
+            stock: {
+                /** @description Batches with stock */
+                batchCount: number;
+                /** @description Quantity times unit cost */
+                costValueMinor: number;
+                mrpValueMinor: number;
+                /** @description Part of the cost value already past expiry */
+                expiredCostValueMinor: number;
+            };
+        };
+        PendingDue: {
+            /** Format: uuid */
+            billId: string;
+            billNumber: string;
+            patient: components["schemas"]["PatientRef"];
+            /** Format: date-time */
+            finalisedAt: string;
+            totalMinor: number;
+            paidMinor: number;
+            dueMinor: number;
+            /** @description Whole days since the bill was finalised */
+            daysOutstanding: number;
+        };
+        PendingDuesSummary: {
+            billCount: number;
+            dueMinor: number;
         };
     };
     responses: {

@@ -7,4 +7,5 @@ export { PatientPicker, type PickedPatient } from "./components/patient-picker";
 export { PatientCardPage } from "./components/patient-card-page";
 export { PatientCountStat, RecentPatientsCard } from "./components/patient-home-cards";
 export { usePatient, usePatientSearch } from "./hooks/use-patients";
+export { patientsApi } from "./api/patients-api";
 export type { Patient, PatientSummary } from "./types";

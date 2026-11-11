@@ -44,6 +44,9 @@ if (showLoading || query.isPending) return <PageSkeleton />;            // varia
 
 import { toast } from "@/shared/lib/toast";
 toast("Vitals saved");                                                 // success; errors stay inline
+
+import { PrintLayout } from "@/shared/components/print-layout";
+<PrintLayout hospital={hospital} title="Prescription" backHref="/opd">...</PrintLayout>
 ```
 
 `DataTable` has its own full example at the top of `data-table.tsx`.

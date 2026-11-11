@@ -20,6 +20,14 @@ import { billingRoutes } from './modules/billing/billing.routes.ts';
 import { appointmentsRoutes } from './modules/appointments/appointments.routes.ts';
 import { portalRoutes } from './modules/portal/portal.routes.ts';
 import { opdRoutes } from './modules/opd/opd.routes.ts';
+import { labRoutes, registerOpdVisitCompletedHandler } from './modules/lab/index.ts';
+import { pharmacyRoutes } from './modules/pharmacy/index.ts';
+import { bedsRoutes } from './modules/beds/beds.routes.ts';
+import { ipdRoutes } from './modules/ipd/index.ts';
+import { emergencyRoutes } from './modules/emergency/index.ts';
+import { reportsRoutes } from './modules/reports/index.ts';
+import { notificationsRoutes } from './modules/notifications/notifications.routes.ts';
+import { registerNotificationHandlers } from './modules/notifications/index.ts';
 import { staffRoutes } from './modules/staff/staff.routes.ts';
 import { settingsRoutes } from './modules/settings/settings.routes.ts';
 
@@ -66,7 +74,17 @@ export function createApp(): Express {
   v1.use(appointmentsRoutes);
   v1.use(portalRoutes);
   v1.use(opdRoutes);
+  v1.use(labRoutes);
+  v1.use(pharmacyRoutes);
+  v1.use(bedsRoutes);
+  v1.use(ipdRoutes);
+  v1.use(emergencyRoutes);
+  v1.use(reportsRoutes);
+  v1.use(notificationsRoutes);
   app.use('/api/v1', v1);
+
+  registerOpdVisitCompletedHandler();
+  registerNotificationHandlers();
 
   app.use(notFoundHandler);
   app.use(errorHandler);

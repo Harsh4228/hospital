@@ -107,6 +107,13 @@ export const staffService = {
     return new Map(rows.map((r) => [r.id, r.fullName]));
   },
 
+  // For reports: id -> name and department id.
+  async namesWithDepartment(ctx: AuthedContext, ids: string[]) {
+    const unique = [...new Set(ids)];
+    const rows = unique.length > 0 ? await repo.findNames(ctx.user.hospitalId, unique) : [];
+    return new Map(rows.map((r) => [r.id, { name: r.fullName, departmentId: r.departmentId }]));
+  },
+
   async list(ctx: AuthedContext, query: ListStaffQuery) {
     const { rows, total } = await repo.list(ctx.user.hospitalId, query);
     const departments = await settingsService.departmentNames(ctx, rows.flatMap((r) => (r.departmentId ? [r.departmentId] : [])));
