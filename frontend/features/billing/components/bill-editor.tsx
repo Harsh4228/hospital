@@ -58,7 +58,8 @@ function ServicePicker({ onPick }: { onPick: (line: BillLineInput) => void }) {
 
 export function linesOf(bill: BillDetail): BillLineInput[] {
   return bill.items.map((i) => ({
-    serviceId: i.serviceId ?? "",
+    serviceId: i.serviceId ?? undefined,
+    lineId: i.serviceId ? undefined : i.id,
     name: i.name,
     unitPriceMinor: i.unitPriceMinor,
     taxRateBasisPoints: i.taxRateBasisPoints,

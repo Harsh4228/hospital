@@ -25,6 +25,7 @@ vi.mock('../appointments/index.ts', () => ({
   appointmentsService: { beginConsultation: vi.fn(async () => ({ patientId: 'patient-1', doctorId: 'doc-1', visitType: 'NEW' })), finishConsultation: vi.fn() },
 }));
 vi.mock('../billing/index.ts', () => ({ billingService: { createVisitBill: vi.fn(async () => 'bill-1') } }));
+vi.mock('../../common/events.ts', () => ({ publish: vi.fn() }));
 vi.mock('./opd.repository.ts', () => ({
   opdRepository: {
     lockAppointment: vi.fn(),
@@ -45,6 +46,7 @@ const { billingService } = await import('../billing/index.ts');
 const { settingsService } = await import('../settings/index.ts');
 const { staffService } = await import('../staff/index.ts');
 const { auditService } = await import('../../audit/index.ts');
+const { publish } = await import('../../common/events.ts');
 
 const doctor = makeCtx(['opd.consult', 'opd.read']);
 const desk = makeCtx(['opd.visits.bill']);
@@ -139,12 +141,28 @@ describe('finishing', () => {
     expect(appointmentsService.finishConsultation).toHaveBeenCalledWith(doctor, 'appt-1', expect.anything());
   });
 
+  it('publishes OpdVisitCompleted with the ordered service ids, not the opd_order row ids', async () => {
+    found({
+      orders: [
+        { id: 'opd-order-1', serviceId: 'svc-cbc', code: 'CBC', name: 'CBC', category: 'LAB_TEST' },
+        { id: 'opd-order-2', serviceId: 'svc-xray', code: 'XR', name: 'X-ray', category: 'IMAGING' },
+      ],
+    });
+    await opdService.complete(doctor, 'visit-1', { version: 2 });
+    expect(publish).toHaveBeenCalledWith(
+      doctor,
+      expect.objectContaining({ name: 'OpdVisitCompleted', visitId: 'visit-1', patientId: 'patient-1', doctorId: 'doc-1', serviceIds: ['svc-cbc', 'svc-xray'] }),
+      expect.anything(),
+    );
+  });
+
   it('needs a diagnosis, and a reason for advising admission', async () => {
     found({ diagnosis: null });
     await expect(opdService.complete(doctor, 'visit-1', { version: 2 })).rejects.toMatchObject({ code: 'DIAGNOSIS_REQUIRED' });
     found({ admissionAdvised: true });
     await expect(opdService.complete(doctor, 'visit-1', { version: 2 })).rejects.toMatchObject({ code: 'ADMISSION_REASON_REQUIRED' });
     expect(appointmentsService.finishConsultation).not.toHaveBeenCalled();
+    expect(publish).not.toHaveBeenCalled();
   });
 });
 

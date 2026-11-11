@@ -56,6 +56,7 @@ model OpdPrescriptionItem {
   hospitalId   String    @map("hospital_id") @db.Uuid
   branchId     String    @map("branch_id") @db.Uuid
   visitId      String    @map("visit_id") @db.Uuid
+  medicineId   String?   @map("medicine_id") @db.Uuid
   medicine     String
   dose         String
   frequency    String

@@ -1,11 +1,12 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import Link from "next/link";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 import { Alert } from "@/shared/components/alert";
-import { Button } from "@/shared/components/button";
+import { Button, buttonClass } from "@/shared/components/button";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input } from "@/shared/components/field";
 import { usePermission } from "@/shared/hooks/use-permission";
@@ -141,6 +142,7 @@ function RescheduleDialog({ appointment, open, onClose }: { appointment: Appoint
 export function AppointmentActions({ appointment }: { appointment: Appointment }) {
   const canBook = usePermission("appointments.book");
   const canConsult = usePermission("appointments.consult");
+  const canOpdConsult = usePermission("opd.consult");
   const change = useChangeStatus();
   const [cancelling, setCancelling] = useState(false);
   const [moving, setMoving] = useState(false);
@@ -173,11 +175,16 @@ export function AppointmentActions({ appointment }: { appointment: Appointment }
           Call in
         </Button>
       )}
-      {a.status === "IN_CONSULTATION" && canConsult && (
-        <Button size="sm" disabled={change.isPending} onClick={() => step("COMPLETED")}>
-          Complete visit
-        </Button>
-      )}
+      {a.status === "IN_CONSULTATION" &&
+        (canOpdConsult ? (
+          <Link href={`/opd/consult/${a.id}`} className={buttonClass("primary", "sm")}>
+            Open consultation
+          </Link>
+        ) : canConsult ? (
+          <Button size="sm" disabled={change.isPending} onClick={() => step("COMPLETED")}>
+            Complete visit
+          </Button>
+        ) : null)}
       {(a.status === "BOOKED" || a.status === "CHECKED_IN") && canBook && (
         <Button size="sm" variant="ghost" onClick={() => setCancelling(true)}>
           Cancel

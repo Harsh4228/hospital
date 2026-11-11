@@ -1,5 +1,6 @@
 import { auditService } from '../../audit/index.ts';
 import { businessRule, notFound } from '../../common/errors.ts';
+import { publish } from '../../common/events.ts';
 import { toPage } from '../../common/pagination.ts';
 import type { AuthedContext } from '../../common/request-context.ts';
 import { assertVersion } from '../../common/optimistic-lock.ts';
@@ -168,6 +169,20 @@ export const opdService = {
       const after = await repo.update(id, { status: 'COMPLETED', completedAt: new Date(), completedBy: ctx.user.id, updatedBy: ctx.user.id }, tx, input.version);
       await appointmentsService.finishConsultation(ctx, before.appointmentId, tx);
       await auditService.record(ctx, { action: 'update', entity: 'opd_visit', entityId: id, patientId: before.patientId, summary: `Finished OPD visit ${before.visitNumber}`, changes: { status: { from: 'IN_PROGRESS', to: 'COMPLETED' } } }, tx);
+      await publish(
+        ctx,
+        {
+          name: 'OpdVisitCompleted',
+          visitId: id,
+          patientId: before.patientId,
+          doctorId: before.doctorId,
+          branchId: ctx.user.branchId,
+          hospitalId: ctx.user.hospitalId,
+          // Service ids, not opd_order ids: Lab matches them against lab_test.service_id.
+          serviceIds: before.orders.map((o) => o.serviceId),
+        },
+        tx,
+      );
       return present(ctx, after, tx);
     });
   },
@@ -191,5 +206,19 @@ export const opdService = {
       await auditService.record(ctx, { action: 'update', entity: 'opd_visit', entityId: id, patientId: visit.patientId, summary: `Made a draft bill for OPD visit ${visit.visitNumber}` }, tx);
       return { billId };
     });
+  },
+
+  // ---- For reports (read-only aggregates, no patient data) ----
+
+  // Visits started in [start, end), and how many of them are finished.
+  async visitCounts(ctx: AuthedContext, range: { start: Date; end: Date }) {
+    return repo.countStarted(ctx.user.branchId, range);
+  },
+
+  // billId -> the visit's doctor, for bills made from OPD visits.
+  async doctorsForBills(ctx: AuthedContext, billIds: string[]) {
+    const unique = [...new Set(billIds)];
+    const rows = unique.length > 0 ? await repo.doctorsForBills(ctx.user.branchId, unique) : [];
+    return new Map(rows.flatMap((r) => (r.billId ? [[r.billId, r.doctorId] as const] : [])));
   },
 };

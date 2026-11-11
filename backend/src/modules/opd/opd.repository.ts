@@ -70,4 +70,19 @@ export const opdRepository = {
     ]);
     return { rows, total };
   },
+
+  // ---- For reports (read-only) ----
+
+  async countStarted(branchId: string, range: Required<DateRange>) {
+    const started = { gte: range.start, lt: range.end };
+    const [visits, completed] = await Promise.all([
+      prisma.opdVisit.count({ where: { branchId, startedAt: started } }),
+      prisma.opdVisit.count({ where: { branchId, startedAt: started, status: 'COMPLETED' } }),
+    ]);
+    return { visits, completed };
+  },
+
+  async doctorsForBills(branchId: string, billIds: string[]) {
+    return prisma.opdVisit.findMany({ where: { branchId, billId: { in: billIds } }, select: { billId: true, doctorId: true } });
+  },
 };

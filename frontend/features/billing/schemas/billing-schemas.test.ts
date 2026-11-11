@@ -34,6 +34,16 @@ describe("billSchema", () => {
     });
   });
 
+  it("carries lineId when a line has no serviceId (like a doctor fee on a draft)", () => {
+    const feeLine = { lineId: "line-1", name: "Doctor consultation fee", unitPriceMinor: 50000, taxRateBasisPoints: 0, quantity: "1", discount: "" };
+    const values = billSchema.parse({ lines: [feeLine], discountReason: "", note: "" });
+    expect(billFormToBody(values)).toEqual({
+      items: [{ lineId: "line-1", quantity: 1, discountMinor: 0 }],
+      discountReason: null,
+      note: null,
+    });
+  });
+
   it("needs a service, a reason for any discount, and a discount within the line", () => {
     expect(errors(billSchema.safeParse({ lines: [], discountReason: "", note: "" }))).toMatchObject({ lines: "Add at least one service" });
     expect(errors(billSchema.safeParse({ lines: [dressing], discountReason: "", note: "" }))).toMatchObject({ discountReason: "Give the reason for the discount" });

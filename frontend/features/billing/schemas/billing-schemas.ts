@@ -29,19 +29,26 @@ const rupees = (emptyIsZero: boolean) =>
 
 // One bill line as the form holds it: the service's name, price and tax ride along for the
 // running total, but only the service, quantity and discount are sent; the API prices the line.
-const lineSchema = z.object({
-  serviceId: z.string().min(1),
-  name: z.string(),
-  unitPriceMinor: z.number(),
-  taxRateBasisPoints: z.number(),
-  quantity: z
-    .string()
-    .trim()
-    .regex(/^\d+$/, "Enter a whole number")
-    .transform(Number)
-    .refine((n) => n >= 1 && n <= 1000, "Enter 1 to 1000"),
-  discount: rupees(true),
-});
+// A line already on the draft without a service (like a doctor's fee) keeps its lineId instead.
+const lineSchema = z
+  .object({
+    serviceId: z.string().optional(),
+    lineId: z.string().optional(),
+    name: z.string(),
+    unitPriceMinor: z.number(),
+    taxRateBasisPoints: z.number(),
+    quantity: z
+      .string()
+      .trim()
+      .regex(/^\d+$/, "Enter a whole number")
+      .transform(Number)
+      .refine((n) => n >= 1 && n <= 1000, "Enter 1 to 1000"),
+    discount: rupees(true),
+  })
+  .refine((line) => Boolean(line.serviceId) !== Boolean(line.lineId), {
+    message: "Choose a service",
+    path: ["serviceId"],
+  });
 
 export const billSchema = z
   .object({
@@ -65,14 +72,19 @@ export type BillFormValues = z.output<typeof billSchema>;
 export type BillLineInput = z.input<typeof lineSchema>;
 
 export interface BillBody {
-  items: { serviceId: string; quantity: number; discountMinor: number }[];
+  items: { serviceId?: string; lineId?: string; quantity: number; discountMinor: number }[];
   discountReason: string | null;
   note: string | null;
 }
 
 export function billFormToBody(values: BillFormValues): BillBody {
   return {
-    items: values.lines.map((l) => ({ serviceId: l.serviceId, quantity: l.quantity, discountMinor: l.discount })),
+    items: values.lines.map((l) => ({
+      serviceId: l.serviceId || undefined,
+      lineId: l.lineId || undefined,
+      quantity: l.quantity,
+      discountMinor: l.discount,
+    })),
     discountReason: values.discountReason,
     note: values.note,
   };
