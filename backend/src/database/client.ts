@@ -12,4 +12,5 @@ export const prisma = new PrismaClient({
 // repository calls inside one transaction.
 export type Db = typeof prisma | Prisma.TransactionClient;
 
+export * from './generated/enums.ts';
 export { Prisma };
