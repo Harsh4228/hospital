@@ -222,11 +222,53 @@ export const patientsService = {
     return toProfile(await profileOrThrow(ctx, created.id));
   },
 
+  // Emergency quick registration, for a patient who may be unconscious or unidentified. Whatever
+  // is known is saved: an unknown name gets the given placeholder, an unknown phone is stored
+  // empty, and the date of birth is estimated from an approximate age. No duplicate check: the
+  // desk completes the details later with update(), and the emergency case records that they are
+  // incomplete until then. Runs in the caller's transaction.
+  async registerEmergency(
+    ctx: AuthedContext,
+    input: { firstName: string | null; lastName: string | null; gender: RegisterPatientInput['gender']; ageYears: number; phone: string | null; placeholderName: string },
+    db: Db,
+  ) {
+    const firstName = input.firstName || input.placeholderName;
+    const lastName = input.firstName ? input.lastName : null;
+    const mrn = await settingsService.nextId(ctx, 'patient_mrn', db);
+    const patient = await repo.create(
+      {
+        hospitalId: ctx.user.hospitalId,
+        branchId: ctx.user.branchId,
+        mrn,
+        firstName,
+        lastName,
+        fullName: fullNameOf(firstName, null, lastName),
+        gender: input.gender,
+        ...birthDate({ ageYears: input.ageYears })!,
+        phone: input.phone ?? '',
+        createdBy: ctx.user.id,
+        updatedBy: ctx.user.id,
+      },
+      db,
+    );
+    await auditService.record(
+      ctx,
+      { action: 'create', entity: 'patient', entityId: patient.id, patientId: patient.id, summary: `Registered ${patient.fullName} (${mrn}) from emergency, details incomplete` },
+      db,
+    );
+    return { id: patient.id, mrn: patient.mrn, fullName: patient.fullName, version: patient.version };
+  },
+
   // Every view of a patient record is audited.
   async getProfile(ctx: AuthedContext, id: string) {
     const row = await profileOrThrow(ctx, id);
     await auditService.record(ctx, { action: 'read', entity: 'patient', entityId: id, patientId: id, summary: `Viewed ${row.fullName} (${row.mrn})` });
     return toProfile(row);
+  },
+
+  async allergies(ctx: AuthedContext, id: string): Promise<string[]> {
+    const row = await repo.findProfile(ctx.user.hospitalId, id);
+    return row ? row.allergies.map((a: { allergen: string }) => a.allergen) : [];
   },
 
   async update(ctx: AuthedContext, id: string, input: UpdatePatientInput) {

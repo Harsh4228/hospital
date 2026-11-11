@@ -135,6 +135,23 @@ describe('patientsService.register', () => {
   });
 });
 
+describe('patientsService.registerEmergency', () => {
+  it('registers an unknown patient with a placeholder name, no phone and an estimated birth date', async () => {
+    vi.mocked(repo.create).mockImplementationOnce(async (data) => ({ id: 'p9', version: 1, ...data }) as never);
+    const tx = { __tx: true } as never;
+    const res = await patientsService.registerEmergency(
+      ctx,
+      { firstName: null, lastName: null, gender: 'UNKNOWN', ageYears: 40, phone: null, placeholderName: 'Unknown ER-000001' },
+      tx,
+    );
+    const data = vi.mocked(repo.create).mock.calls.at(-1)![0];
+    expect(data).toMatchObject({ firstName: 'Unknown ER-000001', fullName: 'Unknown ER-000001', gender: 'UNKNOWN', phone: '', dobIsEstimated: true });
+    expect(vi.mocked(repo.create).mock.calls.at(-1)![1]).toBe(tx);
+    expect(res).toMatchObject({ id: 'p9', mrn: 'MRN-2026-000042' });
+    expect(auditService.record).toHaveBeenCalledWith(ctx, expect.objectContaining({ entity: 'patient', patientId: 'p9' }), tx);
+  });
+});
+
 describe('patientsService.getProfile', () => {
   it('audits every view of the record', async () => {
     await patientsService.getProfile(ctx, 'p1');

@@ -1,0 +1,74 @@
+// emergency: quick registration, triage levels 1 to 5, clinical notes, and disposition.
+
+enum EmergencyCaseStatus {
+  WAITING
+  IN_TREATMENT
+  ADMITTED
+  DISCHARGED
+  TRANSFERRED
+
+  @@map("emergency_case_status")
+}
+
+model EmergencyCase {
+  id                 String              @id @default(uuid(7)) @db.Uuid
+  hospitalId         String              @map("hospital_id") @db.Uuid
+  branchId           String              @map("branch_id") @db.Uuid
+  caseNumber         String              @map("case_number")
+  patientId          String              @map("patient_id") @db.Uuid
+  arrivalTime        DateTime            @default(now()) @map("arrival_time") @db.Timestamptz(3)
+  triageLevel        Int                 @default(3) @map("triage_level")
+  triageNotes        String?             @map("triage_notes")
+  triagedAt          DateTime?           @map("triaged_at") @db.Timestamptz(3)
+  triagedBy          String?             @map("triaged_by") @db.Uuid
+  chiefComplaint     String              @map("chief_complaint")
+  assignedDoctorId   String?             @map("assigned_doctor_id") @db.Uuid
+  status             EmergencyCaseStatus @default(WAITING)
+  // Quick registration: the patient was registered with placeholder details (no name, phone or
+  // date of birth known). The desk completes them later, which clears this.
+  detailsIncomplete  Boolean             @default(false) @map("details_incomplete")
+  // When a doctor started treating; the triage target is met from then on.
+  treatmentStartedAt DateTime?           @map("treatment_started_at") @db.Timestamptz(3)
+  // ipd_admission (owned by ipd), when the case ended in an admission.
+  admissionId        String?             @map("admission_id") @db.Uuid
+  disposition        String?
+  dispositionNotes   String?             @map("disposition_notes")
+  dischargedAt       DateTime?           @map("discharged_at") @db.Timestamptz(3)
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version            Int                 @default(1)
+  createdBy          String?             @map("created_by") @db.Uuid
+  updatedBy          String?             @map("updated_by") @db.Uuid
+
+  notes EmergencyNote[]
+
+  @@unique([branchId, caseNumber])
+  @@index([branchId, status, triageLevel])
+  @@index([branchId, patientId])
+  @@map("emergency_case")
+}
+
+model EmergencyNote {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  hospitalId       String    @map("hospital_id") @db.Uuid
+  branchId         String    @map("branch_id") @db.Uuid
+  caseId           String    @map("case_id") @db.Uuid
+  note             String
+  authorId         String    @map("author_id") @db.Uuid
+  authorName       String    @map("author_name")
+  // Notes are never edited or deleted: a wrong note is marked entered in error, with a reason.
+  isEnteredInError Boolean   @default(false) @map("is_entered_in_error")
+  errorReason      String?   @map("error_reason")
+  errorMarkedBy    String?   @map("error_marked_by") @db.Uuid
+  errorMarkedAt    DateTime? @map("error_marked_at") @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version          Int       @default(1)
+  createdBy        String?   @map("created_by") @db.Uuid
+  updatedBy        String?   @map("updated_by") @db.Uuid
+
+  case EmergencyCase @relation(fields: [caseId], references: [id])
+
+  @@index([branchId, caseId, createdAt])
+  @@map("emergency_note")
+}
