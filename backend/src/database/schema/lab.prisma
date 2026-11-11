@@ -1,0 +1,224 @@
+// lab: test master, orders, sample collection, result entry and verification.
+// Test prices come from the service master (category LAB_TEST). Verified results are locked and
+// never overwritten; corrections create a new version with a reason.
+
+enum LabSampleType {
+  BLOOD
+  SERUM
+  PLASMA
+  URINE
+  STOOL
+  CSF
+  SWAB
+  SPUTUM
+  OTHER
+
+  @@map("lab_sample_type")
+}
+
+enum LabOrderStatus {
+  ORDERED
+  COLLECTED
+  RESULT_ENTERED
+  VERIFIED
+  CANCELLED
+
+  @@map("lab_order_status")
+}
+
+enum LabOrderSource {
+  OPD
+  IPD
+  WALK_IN
+
+  @@map("lab_order_source")
+}
+
+enum LabResultFlag {
+  NORMAL
+  L
+  H
+  LL
+  HH
+
+  @@map("lab_result_flag")
+}
+
+model LabTest {
+  id              String        @id @default(uuid(7)) @db.Uuid
+  hospitalId      String        @map("hospital_id") @db.Uuid
+  branchId        String        @map("branch_id") @db.Uuid
+  serviceId       String        @unique @map("service_id") @db.Uuid
+  sampleType      LabSampleType @map("sample_type")
+  turnaroundHours Int?          @map("turnaround_hours")
+  isActive        Boolean       @default(true) @map("is_active")
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version         Int           @default(1)
+  createdBy       String?       @map("created_by") @db.Uuid
+  updatedBy       String?       @map("updated_by") @db.Uuid
+
+  parameters LabTestParameter[]
+
+  @@unique([branchId, serviceId])
+  @@index([branchId, isActive])
+  @@map("lab_test")
+}
+
+model LabTestParameter {
+  id                  String   @id @default(uuid(7)) @db.Uuid
+  hospitalId          String   @map("hospital_id") @db.Uuid
+  branchId            String   @map("branch_id") @db.Uuid
+  testId              String   @map("test_id") @db.Uuid
+  name                String
+  unit                String?
+  decimalPlaces       Int      @default(1) @map("decimal_places")
+  defaultNormalLow    Float?   @map("default_normal_low")
+  defaultNormalHigh   Float?   @map("default_normal_high")
+  defaultCriticalLow  Float?   @map("default_critical_low")
+  defaultCriticalHigh Float?   @map("default_critical_high")
+  position            Int      @default(0)
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy           String?  @map("created_by") @db.Uuid
+  updatedBy           String?  @map("updated_by") @db.Uuid
+
+  test    LabTest        @relation(fields: [testId], references: [id], onDelete: Cascade)
+  ranges  LabTestRange[]
+  results LabResult[]
+
+  @@index([branchId, testId])
+  @@map("lab_test_parameter")
+}
+
+model LabTestRange {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  hospitalId   String   @map("hospital_id") @db.Uuid
+  branchId     String   @map("branch_id") @db.Uuid
+  parameterId  String   @map("parameter_id") @db.Uuid
+  gender       String   @default("ANY") // ANY, MALE, FEMALE
+  minAgeMonths Int      @default(0) @map("min_age_months")
+  maxAgeMonths Int      @default(2400) @map("max_age_months")
+  normalLow    Float?   @map("normal_low")
+  normalHigh   Float?   @map("normal_high")
+  criticalLow  Float?   @map("critical_low")
+  criticalHigh Float?   @map("critical_high")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy    String?  @map("created_by") @db.Uuid
+  updatedBy    String?  @map("updated_by") @db.Uuid
+
+  parameter LabTestParameter @relation(fields: [parameterId], references: [id], onDelete: Cascade)
+
+  @@index([branchId, parameterId])
+  @@map("lab_test_range")
+}
+
+model LabSample {
+  id           String        @id @default(uuid(7)) @db.Uuid
+  hospitalId   String        @map("hospital_id") @db.Uuid
+  branchId     String        @map("branch_id") @db.Uuid
+  sampleNumber String        @map("sample_number")
+  sampleType   LabSampleType @map("sample_type")
+  collectedBy  String        @map("collected_by") @db.Uuid
+  collectedAt  DateTime      @default(now()) @map("collected_at") @db.Timestamptz(3)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy    String?       @map("created_by") @db.Uuid
+  updatedBy    String?       @map("updated_by") @db.Uuid
+
+  orderItems LabOrderItem[]
+
+  @@unique([branchId, sampleNumber])
+  @@index([branchId, collectedAt])
+  @@map("lab_sample")
+}
+
+model LabOrder {
+  id               String         @id @default(uuid(7)) @db.Uuid
+  hospitalId       String         @map("hospital_id") @db.Uuid
+  branchId         String         @map("branch_id") @db.Uuid
+  orderNumber      String         @map("order_number")
+  patientId        String         @map("patient_id") @db.Uuid
+  orderingDoctorId String?        @map("ordering_doctor_id") @db.Uuid
+  source           LabOrderSource
+  sourceId         String?        @map("source_id") @db.Uuid
+  status           LabOrderStatus @default(ORDERED)
+  cancelReason     String?        @map("cancel_reason")
+  cancelledAt      DateTime?      @map("cancelled_at") @db.Timestamptz(3)
+  cancelledBy      String?        @map("cancelled_by") @db.Uuid
+  verifiedAt       DateTime?      @map("verified_at") @db.Timestamptz(3)
+  verifiedBy       String?        @map("verified_by") @db.Uuid
+  billId           String?        @map("bill_id") @db.Uuid
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version          Int            @default(1)
+  createdBy        String?        @map("created_by") @db.Uuid
+  updatedBy        String?        @map("updated_by") @db.Uuid
+
+  items   LabOrderItem[]
+  results LabResult[]
+
+  @@unique([branchId, orderNumber])
+  @@index([branchId, patientId, createdAt])
+  @@index([branchId, status, createdAt])
+  @@map("lab_order")
+}
+
+model LabOrderItem {
+  id         String         @id @default(uuid(7)) @db.Uuid
+  hospitalId String         @map("hospital_id") @db.Uuid
+  branchId   String         @map("branch_id") @db.Uuid
+  orderId    String         @map("order_id") @db.Uuid
+  testId     String         @map("test_id") @db.Uuid
+  serviceId  String         @map("service_id") @db.Uuid
+  testName   String         @map("test_name")
+  sampleId   String?        @map("sample_id") @db.Uuid
+  status     LabOrderStatus @default(ORDERED)
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy  String?        @map("created_by") @db.Uuid
+  updatedBy  String?        @map("updated_by") @db.Uuid
+
+  order   LabOrder    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  sample  LabSample?  @relation(fields: [sampleId], references: [id])
+  results LabResult[]
+
+  @@index([branchId, orderId])
+  @@index([branchId, sampleId])
+  @@map("lab_order_item")
+}
+
+model LabResult {
+  id               String         @id @default(uuid(7)) @db.Uuid
+  hospitalId       String         @map("hospital_id") @db.Uuid
+  branchId         String         @map("branch_id") @db.Uuid
+  orderId          String         @map("order_id") @db.Uuid
+  orderItemId      String         @map("order_item_id") @db.Uuid
+  parameterId      String         @map("parameter_id") @db.Uuid
+  parameterName    String         @map("parameter_name")
+  value            String
+  numericValue     Float?         @map("numeric_value")
+  unit             String?
+  referenceRange   String?        @map("reference_range")
+  flag             LabResultFlag?
+  notes            String?
+  isCorrected      Boolean        @default(false) @map("is_corrected")
+  correctionReason String?        @map("correction_reason")
+  previousResultId String?        @map("previous_result_id") @db.Uuid
+  enteredBy        String         @map("entered_by") @db.Uuid
+  enteredAt        DateTime       @default(now()) @map("entered_at") @db.Timestamptz(3)
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version          Int            @default(1)
+  createdBy        String?        @map("created_by") @db.Uuid
+  updatedBy        String?        @map("updated_by") @db.Uuid
+
+  order     LabOrder         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderItem LabOrderItem     @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  parameter LabTestParameter @relation(fields: [parameterId], references: [id])
+
+  @@index([branchId, orderId])
+  @@index([branchId, orderItemId])
+  @@map("lab_result")
+}
