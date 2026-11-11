@@ -110,6 +110,10 @@ export const billingRepository = {
     return { rows, total };
   },
 
+  async findPayment(branchId: string, id: string, db: Db = prisma) {
+    return db.billingPayment.findFirst({ where: { id, branchId }, include: paymentInclude });
+  },
+
   async paymentsForBill(billId: string, db: Db = prisma) {
     return db.billingPayment.findMany({ where: { billId }, include: paymentInclude, orderBy: { receivedAt: 'asc' } });
   },
@@ -187,5 +191,45 @@ export const billingRepository = {
       FROM billing_payment
       WHERE branch_id = ${branchId}::uuid AND received_at >= ${range.start} AND received_at < ${range.end}
       GROUP BY mode`;
+  },
+
+  // ---- For reports (read-only aggregates) ----
+
+  // Live lines of bills finalised in the range, summed per bill and service.
+  async revenueLines(branchId: string, range: Required<DateRange>) {
+    return prisma.$queryRaw<{ billId: string; serviceId: string | null; code: string; name: string; category: string; quantity: bigint; total: bigint }[]>`
+      SELECT i.bill_id AS "billId", i.service_id AS "serviceId", i.code, i.name, i.category,
+             SUM(i.quantity)::bigint AS quantity, SUM(i.total_minor)::bigint AS total
+      FROM billing_bill_item i
+      JOIN billing_bill b ON b.id = i.bill_id
+      WHERE b.branch_id = ${branchId}::uuid AND b.status = 'FINAL' AND i.deleted_at IS NULL
+        AND b.finalised_at >= ${range.start} AND b.finalised_at < ${range.end}
+      GROUP BY i.bill_id, i.service_id, i.code, i.name, i.category`;
+  },
+
+  // Final bills with money still due (paid_minor is payments less refunds).
+  async pendingDues(
+    branchId: string,
+    q: { skip: number; take: number; search?: string; sort?: { field: 'dueMinor' | 'finalisedAt' | 'billNumber'; direction: 'asc' | 'desc' } },
+    finalised: DateRange,
+  ) {
+    const conditions = [Prisma.sql`branch_id = ${branchId}::uuid`, Prisma.sql`status = 'FINAL'`, Prisma.sql`paid_minor < total_minor`];
+    if (q.search) conditions.push(Prisma.sql`bill_number ILIKE ${`%${q.search.replace(/[\\%_]/g, (c) => `\\${c}`)}%`}`);
+    if (finalised.start) conditions.push(Prisma.sql`finalised_at >= ${finalised.start}`);
+    if (finalised.end) conditions.push(Prisma.sql`finalised_at < ${finalised.end}`);
+    const where = Prisma.join(conditions, ' AND ');
+    const column = { dueMinor: Prisma.sql`(total_minor - paid_minor)`, finalisedAt: Prisma.sql`finalised_at`, billNumber: Prisma.sql`bill_number` }[q.sort?.field ?? 'dueMinor'];
+    const direction = Prisma.raw((q.sort?.direction ?? 'desc') === 'desc' ? 'DESC' : 'ASC');
+    const [rows, totals] = await Promise.all([
+      prisma.$queryRaw<{ id: string; billNumber: string; patientId: string; finalisedAt: Date; totalMinor: number; paidMinor: number }[]>`
+        SELECT id, bill_number AS "billNumber", patient_id AS "patientId", finalised_at AS "finalisedAt",
+               total_minor AS "totalMinor", paid_minor AS "paidMinor"
+        FROM billing_bill WHERE ${where}
+        ORDER BY ${column} ${direction}, id ASC
+        LIMIT ${q.take} OFFSET ${q.skip}`,
+      prisma.$queryRaw<{ count: bigint; due: bigint | null }[]>`
+        SELECT COUNT(*)::bigint AS count, SUM(total_minor - paid_minor)::bigint AS due FROM billing_bill WHERE ${where}`,
+    ]);
+    return { rows, total: Number(totals[0]?.count ?? 0), dueMinor: Number(totals[0]?.due ?? 0) };
   },
 };

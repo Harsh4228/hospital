@@ -16,6 +16,7 @@ export const billingApi = {
   cancelBill: (id: string, body: { version: number; reason: string }, idempotencyKey?: string) =>
     apiRequest<{ data: BillDetail }>(`/billing/bills/${id}/cancel`, { method: "POST", body, idempotencyKey }).then(unwrap),
 
+  getPayment: (id: string) => apiRequest<{ data: Payment }>(`/billing/payments/${id}`).then(unwrap),
   listPayments: (query: PaymentsQuery) => apiRequest<Page<Payment>>("/billing/payments", { query: { ...query } }),
   recordPayment: (body: PaymentBody, idempotencyKey?: string) =>
     apiRequest<{ data: Payment }>("/billing/payments", { method: "POST", body, idempotencyKey }).then(unwrap),

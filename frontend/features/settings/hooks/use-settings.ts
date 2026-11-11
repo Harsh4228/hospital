@@ -3,7 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useIdempotencyKey } from "@/shared/hooks/use-idempotency-key";
 import { settingsApi, type DepartmentBody, type IdFormatBody, type ServiceBody, type TaxBody } from "../api/settings-api";
-import type { DepartmentsQuery, ServicesQuery } from "../types";
+import type { DepartmentsQuery, Hospital, ServicesQuery } from "../types";
 
 export const settingsKeys = {
   hospital: ["settings", "hospital"] as const,
@@ -35,6 +35,28 @@ export function useUpdateHospital() {
       queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
     },
   });
+}
+
+// The logo heads prints and the public website, so both pick up the new one.
+function useLogoMutation<V>(send: (vars: V) => Promise<Hospital>, onDone?: () => void) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: send,
+    onSuccess: (hospital) => {
+      onDone?.();
+      queryClient.setQueryData(settingsKeys.hospital, hospital);
+      queryClient.invalidateQueries({ queryKey: settingsKeys.publicHospital });
+    },
+  });
+}
+
+export function useUploadLogo() {
+  const idem = useIdempotencyKey();
+  return useLogoMutation((file: File) => settingsApi.uploadLogo(file, idem.keyFor(file)), idem.reset);
+}
+
+export function useRemoveLogo() {
+  return useLogoMutation(() => settingsApi.removeLogo());
 }
 
 export function useDepartments(query: DepartmentsQuery) {

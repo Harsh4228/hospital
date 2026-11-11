@@ -22,6 +22,7 @@ export const settingsRepository = {
       orderBy: { createdAt: 'asc' },
       select: {
         name: true,
+        logoUrl: true,
         addressLine1: true,
         addressLine2: true,
         city: true,
@@ -47,6 +48,11 @@ export const settingsRepository = {
 
   async updateHospital(id: string, data: Prisma.HospitalUncheckedUpdateInput, db: Db = prisma, expectedVersion?: number) {
     return db.hospital.update({ where: { id, ...versionWhere(expectedVersion) }, data: { ...data, ...bumpVersion } });
+  },
+
+  // Only a logo some hospital uses now is served; a replaced one stops being public.
+  async findHospitalByLogoUrl(logoUrl: string) {
+    return prisma.hospital.findFirst({ where: { logoUrl }, select: { id: true } });
   },
 
   async findBranch(id: string, db: Db = prisma) {

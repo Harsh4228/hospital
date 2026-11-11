@@ -1,5 +1,6 @@
 "use client";
 
+import { Printer } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { DataTable, type Column, type DataTableProps } from "@/shared/components/data-table";
@@ -77,6 +78,15 @@ export function PaymentsTable({
       ),
     },
     { key: "by", header: "By", cell: (p) => p.receivedBy?.name ?? <span className="text-ink-muted">—</span> },
+    {
+      key: "print",
+      header: <span className="sr-only">Print</span>,
+      cell: (p) => (
+        <Link href={`/billing/payments/${p.id}/print`} className="inline-flex items-center gap-1 text-primary hover:underline" aria-label={`Print receipt ${p.receiptNumber}`}>
+          <Printer size={16} aria-hidden /> Print
+        </Link>
+      ),
+    },
   ];
   return <DataTable caption={caption} columns={columns} rows={payments} rowKey={(p) => p.id} emptyMessage={emptyMessage} {...table} />;
 }

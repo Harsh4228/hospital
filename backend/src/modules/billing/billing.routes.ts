@@ -15,6 +15,7 @@ r.post('/billing/bills/:id/finalise', makeBills, c.finaliseBill);
 r.post('/billing/bills/:id/cancel', makeBills, c.cancelBill);
 
 r.get('/billing/payments', read, c.listPayments);
+r.get('/billing/payments/:id', read, c.getPayment);
 // Refunds also need billing.refunds.create (checked by the service).
 r.post('/billing/payments', { anyPermission: ['billing.payments.record', 'billing.refunds.create'] }, c.createPayment);
 

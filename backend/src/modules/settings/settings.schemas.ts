@@ -36,7 +36,7 @@ const optionalText = (max: number) =>
 export const updateHospitalBody = z.object({
   name,
   legalName: optionalText(160),
-  logoUrl: z.url().max(500).nullish().transform((value) => value || null),
+  // The logo is set by uploading a file (POST /settings/hospital/logo), not here.
   addressLine1: z.string().trim().min(1).max(160),
   addressLine2: optionalText(160),
   city: z.string().trim().min(1).max(80),
@@ -63,6 +63,9 @@ export const updateHospitalBody = z.object({
 });
 
 export type UpdateHospitalInput = z.infer<typeof updateHospitalBody>;
+
+// Logo files are named by the API: a random UUID and the extension of the detected type.
+export const logoFileParams = z.object({ file: z.string().regex(/^[0-9a-f-]{36}\.(png|jpg)$/, 'Unknown logo file') });
 
 // ---- Departments ------------------------------------------------------------
 

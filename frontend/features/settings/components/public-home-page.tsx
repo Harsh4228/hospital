@@ -46,7 +46,17 @@ function mapsHref(h: PublicHospital) {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
 }
 
-function Logo({ name }: { name: string }) {
+// The hospital's uploaded logo when it has one; otherwise the plain cross mark.
+function Logo({ name, logoUrl }: { name: string; logoUrl?: string | null }) {
+  if (logoUrl) {
+    return (
+      <span className="flex items-center gap-2 font-semibold text-primary">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={logoUrl} alt="" className="h-9 max-w-[140px] shrink-0 object-contain" />
+        <span className="truncate text-[17px]">{name}</span>
+      </span>
+    );
+  }
   return (
     <span className="flex items-center gap-2 font-semibold text-primary">
       <span aria-hidden className="relative size-7 shrink-0 rounded-sm bg-primary motion-safe:animate-[heartbeat_1.6s_ease-in-out_infinite]">
@@ -306,7 +316,7 @@ export function PublicHomePage() {
       <header className="sticky top-0 z-20 border-b border-border bg-surface/80 backdrop-blur-xl backdrop-saturate-150">
         <div className="mx-auto flex h-16 max-w-[1280px] items-center gap-6 px-4 sm:px-8">
           <Link href="/" className="min-w-0">
-            <Logo name={h?.name ?? "Hospital"} />
+            <Logo name={h?.name ?? "Hospital"} logoUrl={h?.logoUrl} />
           </Link>
           <nav aria-label="Site" className="hidden gap-6 text-[15px] md:flex">
             <a href="#departments" className="text-ink hover:text-primary">

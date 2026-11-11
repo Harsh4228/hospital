@@ -28,6 +28,7 @@ vi.mock('./billing.repository.ts', () => ({
     lockPatientAccount: vi.fn(),
     createPayment: vi.fn(async (data: Record<string, unknown>) => ({ id: 'payment-1', ...data, bill: null, receivedAt: new Date(), createdBy: 'user-1' })),
     paymentsForBill: vi.fn(async () => []),
+    findPayment: vi.fn(),
     depositBalance: vi.fn(async () => 0),
     accountTotals: vi.fn(),
     collectionsByMode: vi.fn(),
@@ -237,5 +238,87 @@ describe('patient account and collections', () => {
     expect(day.byMode.map((m) => m.mode)).toEqual(['ADVANCE', 'CASH', 'UPI']);
     const range = vi.mocked(repo.collectionsByMode).mock.calls[0]![1];
     expect(range.start.toISOString()).toBe('2026-10-29T18:30:00.000Z');
+  });
+});
+
+describe('getPayment', () => {
+  it('returns one receipt and audits it as a read of the patient record', async () => {
+    vi.mocked(repo.findPayment).mockResolvedValueOnce({
+      id: 'payment-9', receiptNumber: 'RCPT-0009', patientId: 'patient-1', billId: 'bill-1', kind: 'PAYMENT', mode: 'UPI', amountMinor: 25000,
+      reference: null, note: null, receivedAt: new Date(), createdBy: 'user-1', bill: { id: 'bill-1', billNumber: 'BILL-26-27-00001' },
+    } as never);
+    const receipt = await billingService.getPayment(cashier, 'payment-9');
+    expect(receipt).toMatchObject({ receiptNumber: 'RCPT-0009', amountMinor: 25000, patient: { mrn: 'MRN-2026-000001' }, bill: { billNumber: 'BILL-26-27-00001' } });
+    expect(auditService.record).toHaveBeenCalledWith(cashier, expect.objectContaining({ action: 'read', entity: 'payment', patientId: 'patient-1' }));
+  });
+
+  it('is a 404 for a receipt of another branch', async () => {
+    vi.mocked(repo.findPayment).mockResolvedValueOnce(null);
+    await expect(billingService.getPayment(cashier, 'nope')).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('the inpatient running bill (for IPD)', () => {
+  const tx = { __tx: true } as never;
+
+  it('takes an advance deposit inside the caller transaction', async () => {
+    const res = await billingService.takeDeposit(cashier, { patientId: 'patient-1', amountMinor: 200000, mode: 'CASH', note: 'Advance' }, tx);
+    expect(res.receiptNumber).toBe('RCPT-26-27-000001');
+    expect(repo.lockPatientAccount).toHaveBeenCalledWith('patient-1', tx);
+    expect(repo.createPayment).toHaveBeenCalledWith(expect.objectContaining({ kind: 'DEPOSIT', mode: 'CASH', billId: null, amountMinor: 200000 }), tx);
+    expect(auditService.record).toHaveBeenCalledWith(cashier, expect.objectContaining({ patientId: 'patient-1' }), tx);
+  });
+
+  it('finalises keeping other lines, replacing room lines, with a bill number', async () => {
+    const room = { ...priceLine({ id: null, code: 'ROOM-GENERAL', name: 'old', category: 'ROOM', priceMinor: 1, tax: null }, 1, 0), id: 'line-room' };
+    vi.mocked(repo.findBill)
+      .mockResolvedValueOnce(bill({ items: [{ ...priceLine(consult, 1, 0), id: 'line-1' }, room] }) as never)
+      .mockResolvedValueOnce(bill({ status: 'FINAL', billNumber: 'BILL-26-27-00001', totalMinor: 450000 }) as never);
+    vi.mocked(repo.updateBill).mockResolvedValueOnce(bill({ status: 'FINAL', totalMinor: 450000 }) as never);
+
+    const res = await billingService.finaliseRunningBill(cashier, 'bill-1', [{ code: 'ROOM-GENERAL', name: 'Room', quantity: 4, unitPriceMinor: 100000, tax: null }], tx);
+
+    const lines = vi.mocked(repo.replaceItems).mock.calls[0]![1];
+    expect(lines.map((l) => [l.code, l.totalMinor])).toEqual([['CONS', 50000], ['ROOM-GENERAL', 400000]]);
+    expect(repo.updateBill).toHaveBeenCalledWith('bill-1', expect.objectContaining({ status: 'FINAL', billNumber: 'BILL-26-27-00001', totalMinor: 450000 }), tx, 2);
+    expect(res.billNumber).toBe('BILL-26-27-00001');
+  });
+
+  it('refuses to finalise a bill that is not a draft', async () => {
+    vi.mocked(repo.findBill).mockResolvedValueOnce(bill({ status: 'FINAL' }) as never);
+    await expect(billingService.finaliseRunningBill(cashier, 'bill-1', [], tx)).rejects.toMatchObject({ code: 'BILL_NOT_DRAFT' });
+  });
+
+  it('applies as much of the deposit as is due, with its own receipt', async () => {
+    vi.mocked(repo.findBill).mockResolvedValueOnce(bill({ status: 'FINAL', billNumber: 'BILL-1', totalMinor: 450000, paidMinor: 0 }) as never);
+    vi.mocked(repo.depositBalance).mockResolvedValueOnce(300000);
+
+    const applied = await billingService.applyDeposit(cashier, 'bill-1', tx);
+
+    expect(applied).toBe(300000);
+    expect(repo.changePaid).toHaveBeenCalledWith('bill-1', 300000, tx);
+    expect(repo.createPayment).toHaveBeenCalledWith(expect.objectContaining({ kind: 'PAYMENT', mode: 'ADVANCE', billId: 'bill-1', amountMinor: 300000 }), tx);
+  });
+
+  it('uses no more of the deposit than the bill owes, and nothing when the deposit is empty', async () => {
+    vi.mocked(repo.findBill).mockResolvedValueOnce(bill({ status: 'FINAL', billNumber: 'BILL-1', totalMinor: 100000, paidMinor: 40000 }) as never);
+    vi.mocked(repo.depositBalance).mockResolvedValueOnce(300000);
+    expect(await billingService.applyDeposit(cashier, 'bill-1', tx)).toBe(60000);
+
+    vi.mocked(repo.findBill).mockResolvedValueOnce(bill({ status: 'FINAL', billNumber: 'BILL-1', totalMinor: 100000, paidMinor: 0 }) as never);
+    vi.mocked(repo.depositBalance).mockResolvedValueOnce(0);
+    vi.mocked(repo.createPayment).mockClear();
+    expect(await billingService.applyDeposit(cashier, 'bill-1', tx)).toBe(0);
+    expect(repo.createPayment).not.toHaveBeenCalled();
+  });
+
+  it('reports how much of the bill the deposit paid', async () => {
+    vi.mocked(repo.findBill).mockResolvedValueOnce(bill({ status: 'FINAL', billNumber: 'BILL-1', totalMinor: 100000, paidMinor: 100000 }) as never);
+    vi.mocked(repo.paymentsForBill).mockResolvedValueOnce([
+      { kind: 'PAYMENT', mode: 'ADVANCE', amountMinor: 70000 },
+      { kind: 'PAYMENT', mode: 'CASH', amountMinor: 30000 },
+    ] as never);
+    const res = await billingService.runningBill(cashier, 'bill-1');
+    expect(res).toMatchObject({ depositAppliedMinor: 70000, dueMinor: 0, status: 'FINAL' });
   });
 });

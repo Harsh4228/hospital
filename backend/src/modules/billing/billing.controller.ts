@@ -44,6 +44,10 @@ export const billingController = {
     res.json(await billingService.listPayments(authed(req.ctx), req.valid.query));
   }),
 
+  getPayment: validate({ params: idParams }, async (req, res) => {
+    res.json({ data: await billingService.getPayment(authed(req.ctx), req.valid.params.id) });
+  }),
+
   createPayment: validate({ body: createPaymentBody }, async (req, res) => {
     res.status(201).json({ data: await billingService.recordPayment(authed(req.ctx), req.valid.body) });
   }),

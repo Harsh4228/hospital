@@ -51,6 +51,10 @@ export function useBill(id: string) {
   return useQuery({ queryKey: billingKeys.bill(id), queryFn: () => billingApi.getBill(id) });
 }
 
+export function usePayment(id: string) {
+  return useQuery({ queryKey: [...billingKeys.payments, "one", id], queryFn: () => billingApi.getPayment(id) });
+}
+
 export function useCreateBill() {
   return useBillMutation((body: BillBody & { patientId: string }, key) => billingApi.createBill(body, key));
 }

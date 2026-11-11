@@ -15,6 +15,7 @@ import { formatDateTime } from "@/shared/lib/format";
 import { useHospital, useUpdateHospital } from "../hooks/use-settings";
 import { hospitalSchema, type HospitalFormInput, type HospitalValues } from "../schemas/settings-schemas";
 import type { Hospital } from "../types";
+import { LogoUpload } from "./logo-upload";
 
 const TIME_ZONES = Intl.supportedValuesOf("timeZone");
 const FIELDS = Object.keys(hospitalSchema.shape);
@@ -23,7 +24,6 @@ function toFormValues(h: Hospital): HospitalFormInput {
   return {
     name: h.name,
     legalName: h.legalName ?? "",
-    logoUrl: h.logoUrl ?? "",
     addressLine1: h.addressLine1,
     addressLine2: h.addressLine2 ?? "",
     city: h.city,
@@ -93,9 +93,6 @@ function HospitalForm({ hospital, canEdit }: { hospital: Hospital; canEdit: bool
         </Field>
         <Field label="Legal name (optional)" htmlFor="legalName" hint="If different from the name above." error={errors.legalName?.message}>
           <Input {...field("legalName")} />
-        </Field>
-        <Field label="Logo URL (optional)" htmlFor="logoUrl" hint="Logo upload comes with file storage." error={errors.logoUrl?.message}>
-          <Input type="url" {...field("logoUrl")} />
         </Field>
         <Field label="Tax number (optional)" htmlFor="taxNumber" hint="For example a GSTIN." error={errors.taxNumber?.message}>
           <Input className="font-mono" {...field("taxNumber")} />
@@ -189,7 +186,12 @@ export function HospitalProfilePage() {
       {!canEdit && <Alert tone="info" title="View only">Only an admin can change the hospital profile.</Alert>}
       {hospital.isError && <Alert tone="critical" title="Hospital profile could not load">{hospital.error.message}</Alert>}
       {showLoading && <ContentSkeleton />}
-      {hospital.data && !showLoading && <HospitalForm hospital={hospital.data} canEdit={canEdit} />}
+      {hospital.data && !showLoading && (
+        <>
+          <LogoUpload hospital={hospital.data} canEdit={canEdit} />
+          <HospitalForm hospital={hospital.data} canEdit={canEdit} />
+        </>
+      )}
     </>
   );
 }

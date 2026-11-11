@@ -8,6 +8,7 @@ import {
   listDepartmentsQuery,
   listServicesQuery,
   listTaxesQuery,
+  logoFileParams,
   updateDepartmentBody,
   updateHospitalBody,
   updateIdFormatBody,
@@ -29,6 +30,23 @@ export const settingsController = {
 
   updateHospital: validate({ body: updateHospitalBody }, async (req, res) => {
     res.json({ data: await settingsService.updateHospital(authed(req.ctx), req.valid.body) });
+  }),
+
+  // multipart/form-data with the file in "file" (parsed by multer in the route).
+  uploadLogo: validate({}, async (req, res) => {
+    res.json({ data: await settingsService.uploadLogo(authed(req.ctx), req.file) });
+  }),
+
+  removeLogo: validate({}, async (req, res) => {
+    res.json({ data: await settingsService.removeLogo(authed(req.ctx)) });
+  }),
+
+  openLogo: validate({ params: logoFileParams }, async (req, res) => {
+    const logo = await settingsService.openLogo(req.valid.params.file);
+    res.setHeader('Content-Type', logo.mimeType);
+    // A new upload gets a new name, so a file never changes once served.
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    logo.stream.pipe(res);
   }),
 
   listDepartments: validate({ query: listDepartmentsQuery }, async (req, res) => {

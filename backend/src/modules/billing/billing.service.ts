@@ -248,6 +248,80 @@ export const billingService = {
     return bill.id;
   },
 
+  // For Pharmacy, inside its transaction: a draft bill for a sale/dispense.
+  async createSaleBill(
+    ctx: AuthedContext,
+    input: {
+      patientId: string;
+      note: string;
+      items: Array<{
+        code: string;
+        name: string;
+        category?: string;
+        quantity: number;
+        unitPriceMinor: number;
+        discountMinor?: number;
+        taxName?: string | null;
+        taxRateBasisPoints?: number;
+        taxMinor: number;
+        totalMinor: number;
+      }>;
+    },
+    tx: Db,
+  ) {
+    const lines = input.items.map((i, position) => ({
+      serviceId: null,
+      code: i.code,
+      name: i.name,
+      category: i.category ?? 'PHARMACY',
+      quantity: i.quantity,
+      unitPriceMinor: i.unitPriceMinor,
+      discountMinor: i.discountMinor ?? 0,
+      taxName: i.taxName ?? null,
+      taxRateBasisPoints: i.taxRateBasisPoints ?? 0,
+      taxMinor: i.taxMinor,
+      totalMinor: i.totalMinor,
+      position,
+    }));
+    const subtotalMinor = lines.reduce((sum, l) => sum + l.quantity * l.unitPriceMinor, 0);
+    const discountMinor = lines.reduce((sum, l) => sum + l.discountMinor, 0);
+    const taxMinor = lines.reduce((sum, l) => sum + l.taxMinor, 0);
+    const totalMinor = subtotalMinor - discountMinor + taxMinor;
+
+    const bill = await repo.createBill(
+      {
+        ...scope(ctx),
+        ...stamp(ctx),
+        patientId: input.patientId,
+        note: input.note,
+        subtotalMinor,
+        discountMinor,
+        taxMinor,
+        totalMinor,
+        items: {
+          create: lines.map((l) => ({
+            ...scope(ctx),
+            ...stamp(ctx),
+            ...l,
+          })),
+        },
+      },
+      tx,
+    );
+    await auditService.record(
+      ctx,
+      {
+        action: 'create',
+        entity: 'bill',
+        entityId: bill.id,
+        patientId: input.patientId,
+        summary: `Made a draft bill of ${rupees(bill.totalMinor)} for pharmacy sale from ${input.note}`,
+      },
+      tx,
+    );
+    return bill.id;
+  },
+
   async updateBill(ctx: AuthedContext, id: string, input: UpdateBillInput) {
     return prisma.$transaction(async (tx) => {
       const before = await billOrThrow(ctx, id, tx);
@@ -434,6 +508,22 @@ export const billingService = {
     return toPage(rows.map((r) => toPayment(r, patients, names)), total, query);
   },
 
+  // One receipt, for printing. A read of the patient's record, so it is audited.
+  async getPayment(ctx: AuthedContext, id: string) {
+    const payment = await repo.findPayment(ctx.user.branchId, id);
+    if (!payment) throw notFound('Receipt');
+    const [patients, names] = await Promise.all([patientsService.briefs(ctx, [payment.patientId]), usersService.names(ctx, [payment.createdBy])]);
+    const result = toPayment(payment, patients, names);
+    await auditService.record(ctx, {
+      action: 'read',
+      entity: 'payment',
+      entityId: id,
+      patientId: payment.patientId,
+      summary: `Viewed receipt ${payment.receiptNumber} of ${result.patient.fullName} (${result.patient.mrn})`,
+    });
+    return result;
+  },
+
   // ---- A patient's account ----
 
   async patientAccount(ctx: AuthedContext, patientId: string) {
@@ -470,6 +560,140 @@ export const billingService = {
     };
   },
 
+  // ---- For IPD: the running bill of an admission, always inside IPD's transaction ----
+
+  // An advance deposit taken at admission, saved in the admission's transaction so the admission,
+  // the bed and the deposit stand or fall together.
+  async takeDeposit(ctx: AuthedContext, input: { patientId: string; amountMinor: number; mode: 'CASH' | 'CARD' | 'UPI' | 'BANK_TRANSFER'; note: string }, tx: Db) {
+    const patient = await patientsService.brief(ctx, input.patientId, tx);
+    await repo.lockPatientAccount(patient.id, tx);
+    const receiptNumber = await settingsService.nextId(ctx, 'receipt', tx);
+    const payment = await repo.createPayment(
+      { ...scope(ctx), ...stamp(ctx), receiptNumber, patientId: patient.id, billId: null, kind: 'DEPOSIT', mode: input.mode, amountMinor: input.amountMinor, reference: null, note: input.note },
+      tx,
+    );
+    await auditService.record(
+      ctx,
+      { action: 'create', entity: 'payment', entityId: payment.id, patientId: patient.id, summary: `Took a deposit of ${rupees(input.amountMinor)} (${receiptNumber}, ${input.mode.toLowerCase().replace('_', ' ')}) for ${patient.fullName} (${patient.mrn})` },
+      tx,
+    );
+    return { id: payment.id, receiptNumber };
+  },
+
+  async depositBalance(ctx: AuthedContext, patientId: string, db: Db = prisma) {
+    return repo.depositBalance(ctx.user.branchId, patientId, db);
+  },
+
+  // The bill with its live lines, what was paid and how much of that came from the deposit.
+  // The caller audits the read of the patient record.
+  async runningBill(ctx: AuthedContext, billId: string, db: Db = prisma) {
+    const bill = await billOrThrow(ctx, billId, db);
+    const payments = await repo.paymentsForBill(bill.id, db);
+    const depositAppliedMinor = payments.reduce(
+      (sum, p) => (p.mode !== 'ADVANCE' ? sum : p.kind === 'PAYMENT' ? sum + p.amountMinor : p.kind === 'REFUND' ? sum - p.amountMinor : sum),
+      0,
+    );
+    return {
+      id: bill.id,
+      patientId: bill.patientId,
+      billNumber: bill.billNumber,
+      status: bill.status,
+      items: bill.items.map((i) => ({ id: i.id, code: i.code, name: i.name, category: i.category, quantity: i.quantity, unitPriceMinor: i.unitPriceMinor, taxMinor: i.taxMinor, totalMinor: i.totalMinor })),
+      subtotalMinor: bill.subtotalMinor,
+      discountMinor: bill.discountMinor,
+      taxMinor: bill.taxMinor,
+      totalMinor: bill.totalMinor,
+      paidMinor: bill.paidMinor,
+      dueMinor: dueOf(bill),
+      depositAppliedMinor,
+      version: bill.version,
+    };
+  },
+
+  // Replaces the room-charge lines (category ROOM) of a draft running bill with the ones given,
+  // keeps every other line (tests, medicines ...), and finalises it with a bill number.
+  async finaliseRunningBill(
+    ctx: AuthedContext,
+    billId: string,
+    roomLines: { code: string; name: string; quantity: number; unitPriceMinor: number; tax: { name: string; rateBasisPoints: number } | null }[],
+    tx: Db,
+  ) {
+    const before = await billOrThrow(ctx, billId, tx);
+    if (before.status !== 'DRAFT') throw businessRule('BILL_NOT_DRAFT', 'This bill is already final or cancelled.');
+    const kept = before.items.filter((i) => i.category !== 'ROOM');
+    const rooms = roomLines.map((r) => priceLine({ id: null, code: r.code, name: r.name, category: 'ROOM', priceMinor: r.unitPriceMinor, tax: r.tax }, r.quantity, 0));
+    const lines = [...kept, ...rooms];
+    const totals = billTotals(lines);
+    const discounted = totals.discountMinor > 0;
+    if (discounted && !ctx.user.permissions.has('billing.discount.approve')) {
+      throw new AppError(403, 'DISCOUNT_APPROVAL_REQUIRED', `This bill has a discount of ${rupees(totals.discountMinor)}. Ask someone who can approve discounts to finalise it.`);
+    }
+    await repo.replaceItems(
+      billId,
+      lines.map((l, position) => ({
+        ...scope(ctx),
+        ...stamp(ctx),
+        billId,
+        position,
+        serviceId: l.serviceId,
+        code: l.code,
+        name: l.name,
+        category: l.category,
+        quantity: l.quantity,
+        unitPriceMinor: l.unitPriceMinor,
+        discountMinor: l.discountMinor,
+        taxName: l.taxName,
+        taxRateBasisPoints: l.taxRateBasisPoints,
+        taxMinor: l.taxMinor,
+        totalMinor: l.totalMinor,
+      })),
+      tx,
+    );
+    const billNumber = await settingsService.nextId(ctx, 'bill', tx);
+    const after = await repo.updateBill(
+      billId,
+      { ...totals, status: 'FINAL', billNumber, finalisedAt: new Date(), finalisedBy: ctx.user.id, discountApprovedBy: discounted ? ctx.user.id : null, updatedBy: ctx.user.id },
+      tx,
+      before.version,
+    );
+    await auditService.record(
+      ctx,
+      {
+        action: 'update',
+        entity: 'bill',
+        entityId: billId,
+        patientId: before.patientId,
+        summary: `Finalised the inpatient bill ${billNumber} for ${rupees(after.totalMinor)}`,
+        changes: { status: { from: 'DRAFT', to: 'FINAL' }, billNumber: { from: null, to: billNumber } },
+      },
+      tx,
+    );
+    return this.runningBill(ctx, billId, tx);
+  },
+
+  // Pays as much of a final bill as the patient's deposit holds (mode ADVANCE, its own receipt).
+  // Returns the amount applied; 0 when nothing is due or the deposit is empty.
+  async applyDeposit(ctx: AuthedContext, billId: string, tx: Db) {
+    const bill = await billOrThrow(ctx, billId, tx);
+    await repo.lockPatientAccount(bill.patientId, tx);
+    if (bill.status !== 'FINAL') throw businessRule('BILL_NOT_FINAL', 'Finalise the bill before using the deposit on it.');
+    const balance = await repo.depositBalance(ctx.user.branchId, bill.patientId, tx);
+    const amountMinor = Math.min(balance, dueOf(bill));
+    if (amountMinor <= 0) return 0;
+    if (!(await repo.changePaid(bill.id, amountMinor, tx))) throw businessRule('AMOUNT_OVER_BALANCE', 'The bill changed while the deposit was being used. Try again.');
+    const receiptNumber = await settingsService.nextId(ctx, 'receipt', tx);
+    const payment = await repo.createPayment(
+      { ...scope(ctx), ...stamp(ctx), receiptNumber, patientId: bill.patientId, billId: bill.id, kind: 'PAYMENT', mode: 'ADVANCE', amountMinor, reference: null, note: `Deposit used on ${bill.billNumber}` },
+      tx,
+    );
+    await auditService.record(
+      ctx,
+      { action: 'create', entity: 'payment', entityId: payment.id, patientId: bill.patientId, summary: `Used ${rupees(amountMinor)} of the deposit on ${bill.billNumber} (${receiptNumber})` },
+      tx,
+    );
+    return amountMinor;
+  },
+
   // ---- Daily collection ----
 
   // What each payment mode took in and paid out on a day, for closing the cash drawer.
@@ -488,5 +712,36 @@ export const billingService = {
     const receivedMinor = money.reduce((sum, m) => sum + m.receivedMinor, 0);
     const refundedMinor = money.reduce((sum, m) => sum + m.refundedMinor, 0);
     return { date, byMode, receivedMinor, refundedMinor, netMinor: receivedMinor - refundedMinor };
+  },
+
+  // ---- For reports (read-only; the reports module audits what it shows) ----
+
+  // Revenue lines of bills finalised in [start, end), summed per bill and service.
+  async revenueLines(ctx: AuthedContext, range: Required<DateRange>) {
+    const rows = await repo.revenueLines(ctx.user.branchId, range);
+    return rows.map((r) => ({ billId: r.billId, serviceId: r.serviceId, code: r.code, name: r.name, category: r.category, quantity: Number(r.quantity), totalMinor: Number(r.total) }));
+  },
+
+  // Final bills with a balance, from the bills' own paid amounts, with the patient.
+  async pendingDues(
+    ctx: AuthedContext,
+    query: { page: number; pageSize: number; search?: string; sort?: { field: 'dueMinor' | 'finalisedAt' | 'billNumber'; direction: 'asc' | 'desc' } },
+    finalised: DateRange,
+  ) {
+    const { rows, total, dueMinor } = await repo.pendingDues(ctx.user.branchId, { ...query, skip: (query.page - 1) * query.pageSize, take: query.pageSize }, finalised);
+    const patients = await patientsService.briefs(ctx, rows.map((r) => r.patientId));
+    return {
+      rows: rows.map((r) => ({
+        billId: r.id,
+        billNumber: r.billNumber,
+        patient: patientRef(r.patientId, patients),
+        finalisedAt: r.finalisedAt,
+        totalMinor: r.totalMinor,
+        paidMinor: r.paidMinor,
+        dueMinor: r.totalMinor - r.paidMinor,
+      })),
+      total,
+      dueMinor,
+    };
   },
 };

@@ -18,11 +18,19 @@ vi.mock('./settings.repository.ts', () => ({
     findIdSequence: vi.fn(),
     updateIdSequence: vi.fn(),
     takeNextValue: vi.fn(),
+    updateHospital: vi.fn(),
+    findHospitalByLogoUrl: vi.fn(),
   },
 }));
+vi.mock('../../common/file-storage.ts', async () => {
+  const actual = await vi.importActual<typeof import('../../common/file-storage.ts')>('../../common/file-storage.ts');
+  return { detectFileType: actual.detectFileType, fileStorage: { put: vi.fn(), read: vi.fn() } };
+});
 
 const { settingsService } = await import('./settings.service.ts');
 const { settingsRepository: repo } = await import('./settings.repository.ts');
+const { fileStorage } = await import('../../common/file-storage.ts');
+const { auditService } = await import('../../audit/index.ts');
 
 const ctx = makeCtx(['settings.masters.manage']);
 
@@ -196,5 +204,86 @@ describe('settingsService.getPublicHospital', () => {
   it('is a 404 before the hospital is set up', async () => {
     vi.mocked(repo.findPublicHospital).mockResolvedValue(null);
     await expect(settingsService.getPublicHospital()).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('settingsService.uploadLogo', () => {
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(200)]);
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200)]);
+  const hospital = { id: 'h1', name: 'City Hospital', logoUrl: null, version: 3 };
+  const logoCtx = makeCtx(['settings.hospital.update']);
+
+  function setUp() {
+    vi.clearAllMocks();
+    vi.mocked(repo.findHospital).mockResolvedValue(hospital as never);
+    vi.mocked(repo.updateHospital).mockImplementation(async (_id, data) => ({ ...hospital, ...data, version: 4 }) as never);
+  }
+
+  it('stores a PNG and points the profile at the public logo route, audited', async () => {
+    setUp();
+    const result = await settingsService.uploadLogo(logoCtx, { buffer: png, size: png.length });
+    expect(result.logoUrl).toMatch(/^\/api\/v1\/public\/hospital\/logo\/[0-9a-f-]{36}\.png$/);
+    const [key, data, type] = vi.mocked(fileStorage.put).mock.calls[0]!;
+    expect(key).toBe(`hospital-logos/${result.logoUrl!.split('/').pop()}`);
+    expect(data).toBe(png);
+    expect(type).toBe('image/png');
+    expect(auditService.record).toHaveBeenCalledWith(
+      logoCtx,
+      expect.objectContaining({ action: 'update', entity: 'hospital', entityId: 'h1', summary: 'Uploaded hospital logo', changes: expect.objectContaining({ logoUrl: expect.anything() }) }),
+      expect.anything(),
+    );
+  });
+
+  it('accepts a JPEG', async () => {
+    setUp();
+    const result = await settingsService.uploadLogo(logoCtx, { buffer: jpeg, size: jpeg.length });
+    expect(result.logoUrl).toMatch(/\.jpg$/);
+  });
+
+  it('refuses a file that is not PNG or JPEG by its contents, whatever its name', async () => {
+    setUp();
+    const pdf = Buffer.from('%PDF-1.7 pretending to be logo.png');
+    await expect(settingsService.uploadLogo(logoCtx, { buffer: pdf, size: pdf.length })).rejects.toMatchObject({ code: 'UNSUPPORTED_FILE_TYPE' });
+    const text = Buffer.from('just some text, not an image at all');
+    await expect(settingsService.uploadLogo(logoCtx, { buffer: text, size: text.length })).rejects.toMatchObject({ code: 'UNSUPPORTED_FILE_TYPE' });
+    expect(fileStorage.put).not.toHaveBeenCalled();
+    expect(repo.updateHospital).not.toHaveBeenCalled();
+  });
+
+  it('refuses a logo over 1 MB', async () => {
+    setUp();
+    const big = Buffer.concat([png, Buffer.alloc(1024 * 1024)]);
+    await expect(settingsService.uploadLogo(logoCtx, { buffer: big, size: big.length })).rejects.toMatchObject({ code: 'FILE_TOO_LARGE' });
+    expect(fileStorage.put).not.toHaveBeenCalled();
+  });
+
+  it('asks for a file when none is sent', async () => {
+    setUp();
+    await expect(settingsService.uploadLogo(logoCtx, undefined)).rejects.toMatchObject({ code: 'FILE_REQUIRED' });
+  });
+
+  it('removes the logo, audited', async () => {
+    setUp();
+    vi.mocked(repo.findHospital).mockResolvedValue({ ...hospital, logoUrl: '/api/v1/public/hospital/logo/x.png' } as never);
+    const result = await settingsService.removeLogo(logoCtx);
+    expect(result.logoUrl).toBeNull();
+    expect(auditService.record).toHaveBeenCalledWith(logoCtx, expect.objectContaining({ summary: 'Removed hospital logo' }), expect.anything());
+  });
+});
+
+describe('settingsService.openLogo', () => {
+  const file = '0193f7c2-6a1e-7b3d-9c4f-2e8a5d1b7c90.png';
+
+  it('serves only a logo a hospital uses now', async () => {
+    vi.mocked(repo.findHospitalByLogoUrl).mockResolvedValueOnce(null);
+    await expect(settingsService.openLogo(file)).rejects.toMatchObject({ status: 404 });
+    expect(repo.findHospitalByLogoUrl).toHaveBeenCalledWith(`/api/v1/public/hospital/logo/${file}`);
+  });
+
+  it('streams the stored file with its type', async () => {
+    vi.mocked(repo.findHospitalByLogoUrl).mockResolvedValueOnce({ id: 'h1' });
+    vi.mocked(fileStorage.read).mockResolvedValueOnce('stream' as never);
+    await expect(settingsService.openLogo(file)).resolves.toEqual({ stream: 'stream', mimeType: 'image/png' });
+    expect(fileStorage.read).toHaveBeenCalledWith(`hospital-logos/${file}`);
   });
 });

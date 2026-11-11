@@ -3,6 +3,8 @@
 // What the public website shows: GET /public/hospital (no login).
 export interface PublicHospital {
   name: string;
+  // Same-origin path to the logo image, or null when none is uploaded.
+  logoUrl: string | null;
   addressLine1: string;
   addressLine2: string | null;
   city: string;

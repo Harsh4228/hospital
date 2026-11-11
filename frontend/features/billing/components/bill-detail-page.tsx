@@ -8,7 +8,7 @@ import { useForm } from "react-hook-form";
 import type { z } from "zod";
 import { PatientHeader } from "@/features/patients";
 import { Alert } from "@/shared/components/alert";
-import { Button } from "@/shared/components/button";
+import { Button, buttonClass } from "@/shared/components/button";
 import { Card } from "@/shared/components/card";
 import { DataTable, type Column } from "@/shared/components/data-table";
 import { Dialog } from "@/shared/components/dialog";
@@ -206,10 +206,10 @@ export function BillDetailPage({ billId }: { billId: string }) {
                 <Undo2 size={18} aria-hidden /> Refund
               </Button>
             )}
-            {b.status === "FINAL" && (
-              <Button variant="secondary" onClick={() => window.print()}>
+            {b.status !== "DRAFT" && (
+              <Link href={`/billing/${b.id}/print`} className={buttonClass("secondary")}>
                 <Printer size={18} aria-hidden /> Print bill
-              </Button>
+              </Link>
             )}
             {canCancel && (
               <Button variant="ghost" onClick={() => setCancelling(true)}>

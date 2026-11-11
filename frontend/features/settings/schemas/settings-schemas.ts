@@ -26,7 +26,6 @@ const code = z
 export const hospitalSchema = z.object({
   name: z.string().trim().min(1, "Enter the hospital name").max(120),
   legalName: optional(160),
-  logoUrl: optionalUrl,
   addressLine1: z.string().trim().min(1, "Enter the address").max(160),
   addressLine2: optional(160),
   city: z.string().trim().min(1, "Enter the city").max(80),

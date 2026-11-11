@@ -42,6 +42,12 @@ export const settingsApi = {
   getPublicHospital: () => apiRequest<{ data: PublicHospital }>("/public/hospital").then(unwrap),
   getHospital: () => apiRequest<{ data: Hospital }>("/settings/hospital").then(unwrap),
   updateHospital: (body: Versioned<HospitalValues>) => apiRequest<{ data: Hospital }>("/settings/hospital", { method: "PUT", body }).then(unwrap),
+  uploadLogo: (file: File, idempotencyKey?: string) => {
+    const form = new FormData();
+    form.set("file", file);
+    return apiRequest<{ data: Hospital }>("/settings/hospital/logo", { method: "POST", body: form, idempotencyKey }).then(unwrap);
+  },
+  removeLogo: () => apiRequest<{ data: Hospital }>("/settings/hospital/logo", { method: "DELETE" }).then(unwrap),
 
   listDepartments: (query: DepartmentsQuery) => apiRequest<Page<Department>>("/settings/departments", { query: { ...query } }),
   createDepartment: (body: DepartmentBody, idempotencyKey?: string) =>

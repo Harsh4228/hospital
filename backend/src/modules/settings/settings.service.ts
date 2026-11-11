@@ -1,5 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import { auditService, diffChanges } from '../../audit/index.ts';
 import { businessRule, notFound } from '../../common/errors.ts';
+import { detectFileType, fileStorage } from '../../common/file-storage.ts';
 import { assertVersion } from '../../common/optimistic-lock.ts';
 import { toPage } from '../../common/pagination.ts';
 import type { AuthedContext } from '../../common/request-context.ts';
@@ -40,6 +42,19 @@ const SERVICE_FIELDS = ['code', 'name', 'category', 'departmentId', 'priceMinor'
 const ID_FORMAT_FIELDS = ['prefix', 'includeYear', 'padding', 'resetRule', 'nextValue'] as const;
 // Fixed once the first number is issued, so every printed ID of a kind looks the same.
 const LOCKED_ONCE_USED = ['prefix', 'padding', 'includeYear'] as const;
+
+// The logo heads every print and the public website: a small PNG or JPEG is plenty.
+export const LOGO_MAX_BYTES = 1024 * 1024;
+const LOGO_TYPES = ['image/png', 'image/jpeg'];
+// Served by GET /public/hospital/logo/:file. The name is a random UUID, so the URL says nothing
+// about the hospital and cannot be guessed from another logo's.
+const LOGO_URL_PREFIX = '/api/v1/public/hospital/logo/';
+const logoKey = (file: string) => `hospital-logos/${file}`;
+
+export interface UploadedLogo {
+  buffer: Buffer;
+  size: number;
+}
 
 function stamp(ctx: AuthedContext) {
   return { hospitalId: ctx.user.hospitalId, createdBy: ctx.user.id, updatedBy: ctx.user.id };
@@ -89,6 +104,42 @@ export const settingsService = {
       }
       return after;
     });
+  },
+
+  // Checks the file by its first bytes, stores it, then points the profile at it. The file is
+  // written before the record, so a failed save leaves only an unused file behind.
+  async uploadLogo(ctx: AuthedContext, file: UploadedLogo | undefined) {
+    if (!file || file.size === 0) throw businessRule('FILE_REQUIRED', 'Choose a logo file to upload.');
+    if (file.size > LOGO_MAX_BYTES) throw businessRule('FILE_TOO_LARGE', 'The logo is larger than 1 MB. Upload a smaller PNG or JPEG.');
+    const type = detectFileType(file.buffer);
+    if (!type || !LOGO_TYPES.includes(type.mimeType)) throw businessRule('UNSUPPORTED_FILE_TYPE', 'Upload the logo as a PNG or JPEG image.');
+
+    const fileName = `${randomUUID()}.${type.extension}`;
+    await fileStorage.put(logoKey(fileName), file.buffer, type.mimeType);
+    return this.setLogo(ctx, `${LOGO_URL_PREFIX}${fileName}`, 'Uploaded hospital logo');
+  },
+
+  async removeLogo(ctx: AuthedContext) {
+    return this.setLogo(ctx, null, 'Removed hospital logo');
+  },
+
+  async setLogo(ctx: AuthedContext, logoUrl: string | null, summary: string) {
+    return prisma.$transaction(async (tx) => {
+      const before = await hospitalOrThrow(ctx, tx);
+      const after = await repo.updateHospital(before.id, { logoUrl, updatedBy: ctx.user.id }, tx);
+      const changes = diffChanges(before, after, ['logoUrl']);
+      if (changes) await auditService.record(ctx, { action: 'update', entity: 'hospital', entityId: after.id, summary, changes }, tx);
+      return after;
+    });
+  },
+
+  // Public: the logo file a hospital uses now. Anything else is "not found".
+  async openLogo(file: string) {
+    const inUse = await repo.findHospitalByLogoUrl(`${LOGO_URL_PREFIX}${file}`);
+    if (!inUse) throw notFound('Logo');
+    const stream = await fileStorage.read(logoKey(file));
+    if (!stream) throw notFound('Logo');
+    return { stream, mimeType: file.endsWith('.png') ? 'image/png' : 'image/jpeg' };
   },
 
   // What other modules need about the hospital (prints, session rules, local time).
@@ -147,6 +198,13 @@ export const settingsService = {
     if (unique.length === 0) return new Map<string, string>();
     const rows = await repo.findDepartmentsByIds(ctx.user.branchId, unique);
     return new Map(rows.map((d) => [d.id, d.name]));
+  },
+
+  // For reports: service id -> its department id (or null).
+  async serviceDepartments(ctx: AuthedContext, ids: string[]) {
+    const unique = [...new Set(ids)];
+    const rows = unique.length > 0 ? await repo.findServices(ctx.user.branchId, unique) : [];
+    return new Map(rows.map((s) => [s.id, s.departmentId]));
   },
 
   // ---- Taxes ----
