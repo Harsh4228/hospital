@@ -467,6 +467,10 @@ export const inventoryService = {
 
   // ---- Suppliers ----
 
+  async findSupplier(hospitalId: string, supplierId: string, tx: Db = prisma) {
+    return repo.findSupplier(hospitalId, supplierId, tx);
+  },
+
   async listSuppliers(ctx: AuthedContext, query: ListSuppliersQuery) {
     const { rows, total } = await repo.listSuppliers(ctx.user.hospitalId, query);
     return toPage(rows, total, query);
