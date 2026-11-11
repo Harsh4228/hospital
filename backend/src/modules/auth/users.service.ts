@@ -63,6 +63,11 @@ export const usersService = {
     return new Map(rows.map((u) => [u.id, u.fullName]));
   },
 
+  // For other modules (notifications): ids of the active users in a branch who hold a permission.
+  idsWithPermission(ctx: AuthedContext, branchId: string, permission: string, db?: Db) {
+    return repo.findUserIdsWithPermission(ctx.user.hospitalId, branchId, permission, db);
+  },
+
   // Creates a login account. Without a temporary password one is generated; it is returned once
   // and never stored in clear. Pass a transaction to create the account as part of a larger change
   // (the staff module does, to create and link in one step).

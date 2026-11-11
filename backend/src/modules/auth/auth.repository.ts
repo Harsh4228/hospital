@@ -144,6 +144,15 @@ export const authRepository = {
     return prisma.user.findMany({ where: { hospitalId, id: { in: ids } }, select: { id: true, fullName: true } });
   },
 
+  // Active users of a branch holding a permission through any of their roles.
+  async findUserIdsWithPermission(hospitalId: string, branchId: string, permissionKey: string, db: Db = prisma) {
+    const rows = await db.user.findMany({
+      where: { hospitalId, branchId, isActive: true, roles: { some: { role: { permissions: { some: { permissionKey } } } } } },
+      select: { id: true },
+    });
+    return rows.map((r) => r.id);
+  },
+
   // Holds the role row until the transaction ends, so two requests that each remove an Admin
   // run one after the other and the second one sees the first one's change.
   async lockRole(roleId: string, db: Db) {

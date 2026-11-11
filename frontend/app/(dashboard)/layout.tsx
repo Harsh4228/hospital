@@ -1,10 +1,13 @@
 import { SessionGate, UserMenu } from "@/features/auth";
+import { NotificationBell } from "@/features/notifications";
 import { StaffShell } from "@/shared/components/staff-shell";
 
 export default function DashboardLayout({ children }: LayoutProps<"/">) {
   return (
     <SessionGate>
-      <StaffShell userMenu={<UserMenu />}>{children}</StaffShell>
+      <StaffShell userMenu={<UserMenu />} notifications={<NotificationBell />}>
+        {children}
+      </StaffShell>
     </SessionGate>
   );
 }

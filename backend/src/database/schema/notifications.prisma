@@ -1,0 +1,29 @@
+// notifications: in-app alerts for one staff user, made by handlers of other modules' domain events.
+// A user sees only their own. Critical alerts stay on top until the user acknowledges them.
+
+model NotificationsNotification {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  hospitalId     String    @map("hospital_id") @db.Uuid
+  branchId       String    @map("branch_id") @db.Uuid
+  // The recipient (auth_user id).
+  userId         String    @map("user_id") @db.Uuid
+  // LAB_RESULT, LAB_CRITICAL, PHARMACY_STOCK_LOW, INVENTORY_STOCK_LOW, IPD_ADMISSION.
+  kind           String
+  title          String
+  body           String?
+  // An app path, e.g. /lab/orders/<id>.
+  link           String?
+  patientId      String?   @map("patient_id") @db.Uuid
+  // The record the alert is about (lab order, medicine, item, admission), so repeats can be merged.
+  entityId       String?   @map("entity_id") @db.Uuid
+  readAt         DateTime? @map("read_at") @db.Timestamptz(3)
+  acknowledgedAt DateTime? @map("acknowledged_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy      String?   @map("created_by") @db.Uuid
+  updatedBy      String?   @map("updated_by") @db.Uuid
+
+  @@index([userId, readAt, createdAt])
+  @@index([userId, kind, entityId])
+  @@map("notifications_notification")
+}

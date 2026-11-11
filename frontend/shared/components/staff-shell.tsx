@@ -123,7 +123,8 @@ function Sidebar({ id, onNavigate }: { id: string; onNavigate?: () => void }) {
 
 // The frame for every staff screen: 52px top bar, 208px sidebar, main area on ground.
 // Below 1024px the sidebar opens from a menu button.
-export function StaffShell({ userMenu, children }: { userMenu: ReactNode; children: ReactNode }) {
+// `notifications` is the bell, passed in by the dashboard layout (shared never imports features).
+export function StaffShell({ userMenu, notifications, children }: { userMenu: ReactNode; notifications?: ReactNode; children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const busy = useBusy();
   const pathname = usePathname();
@@ -171,6 +172,7 @@ export function StaffShell({ userMenu, children }: { userMenu: ReactNode; childr
         </button>
         <Logo busy={busy} />
         <span className="flex-1" />
+        {notifications}
         {userMenu}
       </header>
 
