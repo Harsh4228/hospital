@@ -3,7 +3,15 @@ import type { ApiSchema, SameFields } from "@/shared/api/contract";
 import type {
   DispenseBody,
   DispenseItemBody,
+  CancelIndentBody,
+  CreateIndentBody,
+  DispenseIndentBody,
   PharmacyAdjustmentDetail,
+  PharmacyIndentAdmission,
+  PharmacyIndentDetail,
+  PharmacyIndentLineDetail,
+  PharmacyIndentMedicine,
+  PharmacyIndentSummary,
   PharmacyBatchSummary,
   PharmacyMedicineDetail,
   PharmacyMedicineSummary,
@@ -40,5 +48,13 @@ export const contract: [
   SameFields<SaleItemBody, ApiSchema<"CreatePharmacySaleItemInput">>,
   SameFields<ReturnBody, ApiSchema<"CreatePharmacyReturnInput">>,
   SameFields<ReturnItemBody, ApiSchema<"CreatePharmacyReturnItemInput">>,
-] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];
+  SameFields<PharmacyIndentSummary, ApiSchema<"PharmacyIndentSummary">>,
+  SameFields<PharmacyIndentLineDetail, ApiSchema<"PharmacyIndentLineDetail">>,
+  SameFields<PharmacyIndentDetail, ApiSchema<"PharmacyIndentDetail">>,
+  SameFields<PharmacyIndentAdmission, ApiSchema<"PharmacyIndentAdmission">>,
+  SameFields<PharmacyIndentMedicine, ApiSchema<"PharmacyIndentMedicine">>,
+  SameFields<CreateIndentBody, ApiSchema<"CreatePharmacyIndentInput">>,
+  SameFields<DispenseIndentBody, ApiSchema<"DispensePharmacyIndentInput">>,
+  SameFields<CancelIndentBody, ApiSchema<"CancelPharmacyIndentInput">>,
+] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];
 

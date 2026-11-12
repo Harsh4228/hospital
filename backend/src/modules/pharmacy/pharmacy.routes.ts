@@ -29,5 +29,14 @@ r.get('/pharmacy/sales/:id', read, c.getSale);
 
 r.post('/pharmacy/returns', { permission: 'pharmacy.returns.create' }, c.createReturn);
 
+// Ward indents: the ward asks, the pharmacist dispenses onto the running bill.
+r.get('/pharmacy/indent-medicines', { permission: 'pharmacy.indents.create' }, c.listIndentMedicines);
+r.get('/pharmacy/indent-admissions/:admissionId', { permission: 'pharmacy.indents.create' }, c.getIndentAdmission);
+r.get('/pharmacy/indents', { permission: 'pharmacy.indents.read' }, c.listIndents);
+r.post('/pharmacy/indents', { permission: 'pharmacy.indents.create' }, c.createIndent);
+r.get('/pharmacy/indents/:id', { permission: 'pharmacy.indents.read' }, c.getIndent);
+r.post('/pharmacy/indents/:id/dispense', { permission: 'pharmacy.dispense' }, c.dispenseIndent);
+r.post('/pharmacy/indents/:id/cancel', { permission: 'pharmacy.indents.create' }, c.cancelIndent);
+
 export const pharmacyRoutes = r.router;
 

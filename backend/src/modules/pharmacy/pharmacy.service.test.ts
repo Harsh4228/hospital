@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeCtx } from '../../test/context.ts';
 import { mockDbModule, tx } from '../../test/mock-db.ts';
 
@@ -21,12 +21,19 @@ vi.mock('../inventory/index.ts', () => ({
 vi.mock('../settings/index.ts', () => ({
   settingsService: {
     nextId: vi.fn(async (_ctx: unknown, seq: string) => `${seq.toUpperCase()}-0001`),
+    getHospitalSummary: vi.fn(async () => ({ timezone: 'Asia/Kolkata' })),
   },
 }));
 vi.mock('../billing/index.ts', () => ({
   billingService: {
     createSaleBill: vi.fn(async () => 'bill-1'),
     billNumber: vi.fn(async () => 'BILL-0001'),
+    changeRunningBill: vi.fn(async () => true),
+  },
+}));
+vi.mock('../ipd/index.ts', () => ({
+  ipdService: {
+    admissionBrief: vi.fn(async () => ({ id: 'adm-1', admissionNumber: 'IPD-1', patientId: 'patient-1', billId: 'run-bill-1', status: 'ADMITTED', wardName: 'Ward A', bedCode: 'A-01' })),
   },
 }));
 vi.mock('../opd/index.ts', () => ({
@@ -48,7 +55,15 @@ vi.mock('./pharmacy.repository.ts', () => ({
     findBatchById: vi.fn(),
     createBatch: vi.fn(),
     changeStock: vi.fn(async () => 0),
-    returnedBySaleLine: vi.fn(async () => new Map()),
+    returnLinesOfSale: vi.fn(async () => []),
+    lockSale: vi.fn(async () => true),
+    findAvailableBatchesForMedicine: vi.fn(async () => []),
+    listIndents: vi.fn(),
+    findIndentById: vi.fn(),
+    findIndentBySaleId: vi.fn(async () => null),
+    createIndent: vi.fn(),
+    claimIndent: vi.fn(async () => true),
+    setIndentLineDispensed: vi.fn(),
     listPurchases: vi.fn(),
     findPurchaseById: vi.fn(),
     createPurchase: vi.fn(),
@@ -63,7 +78,7 @@ vi.mock('./pharmacy.repository.ts', () => ({
   },
 }));
 
-const { pharmacyService, allocateFirstExpiry, allergyMatches } = await import('./pharmacy.service.ts');
+const { pharmacyService, allocateFirstExpiry, allergyMatches, returnedPerLine } = await import('./pharmacy.service.ts');
 const { pharmacyRepository: repo } = await import('./pharmacy.repository.ts');
 const { auditService } = await import('../../audit/index.ts');
 const { billingService } = await import('../billing/index.ts');
@@ -290,7 +305,7 @@ describe('pharmacyService', () => {
       const batch = { batchNumber: 'B-1', expiryDate: new Date('2027-01-31') };
       const saleLine = (id: string, quantity: number) => ({ id, medicineId: 'med-1', batchId: 'batch-1', quantity, unitPriceMinor: 2000, taxPercent: 5, taxMinor: 100, totalMinor: 2100, substitutionReason: null, medicine: { name: 'Paracetamol' }, batch });
       vi.mocked(repo.findSaleById).mockResolvedValue({ id: 'sale-1', saleNumber: 'PHS-1', patientId: null, billId: null, createdAt: new Date(), lines: [saleLine('l1', 2), saleLine('l2', 3)] } as never);
-      vi.mocked(repo.returnedBySaleLine).mockResolvedValue(new Map([['med-1:batch-1', 3]]));
+      vi.mocked(repo.returnLinesOfSale).mockResolvedValue([{ saleLineId: null, medicineId: 'med-1', batchId: 'batch-1', quantity: 3 }]);
       const sale = await pharmacyService.getSale(pharmacist, 'sale-1');
       expect(sale.lines.map((l) => l.returnedQuantity)).toEqual([2, 1]);
     });
@@ -301,13 +316,13 @@ describe('pharmacyService', () => {
       id: 'sale-1',
       saleNumber: 'PHS-0001',
       patientId: 'patient-1',
-      lines: [{ medicineId: 'med-1', batchId: 'batch-1', quantity: 4, totalMinor: 8400, medicine: { name: 'Paracetamol' }, batch: { batchNumber: 'B-1', expiryDate: new Date(Date.now() + 86_400_000 * 90) } }],
+      lines: [{ id: 'line-1', medicineId: 'med-1', batchId: 'batch-1', quantity: 4, unitPriceMinor: 2000, totalMinor: 8400, medicine: { name: 'Paracetamol', code: 'PCM' }, batch: { batchNumber: 'B-1', expiryDate: new Date(Date.now() + 86_400_000 * 90) } }],
     };
-    const body = (quantity: number) => ({ saleId: 'sale-1', reason: 'Course changed', items: [{ medicineId: 'med-1', batchId: 'batch-1', quantity }] });
+    const body = (quantity: number, saleLineId: string | null = null) => ({ saleId: 'sale-1', reason: 'Course changed', items: [{ saleLineId, medicineId: 'med-1', batchId: 'batch-1', quantity }] });
 
     beforeEach(() => {
       vi.mocked(repo.findSaleById).mockResolvedValue(sale as never);
-      vi.mocked(repo.returnedBySaleLine).mockResolvedValue(new Map([['med-1:batch-1', 1]]));
+      vi.mocked(repo.returnLinesOfSale).mockResolvedValue([{ saleLineId: 'line-1', medicineId: 'med-1', batchId: 'batch-1', quantity: 1 }]);
       vi.mocked(repo.changeStock).mockResolvedValue(30);
       vi.mocked(repo.createReturn).mockResolvedValue({ id: 'ret-1', returnNumber: 'R-1', createdAt: new Date(), lines: [] } as never);
     });
@@ -327,6 +342,266 @@ describe('pharmacyService', () => {
       await pharmacyService.createReturn(pharmacist, body(1));
       expect(vi.mocked(repo.createReturn).mock.calls[0]![1][0]).toMatchObject({ refundMinor: 2100 });
       expect(repo.changeStock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('returns: limits by sale line, one at a time per sale', () => {
+    const line = (id: string, quantity: number) => ({
+      id,
+      medicineId: 'med-1',
+      batchId: 'batch-1',
+      quantity,
+      unitPriceMinor: 1000,
+      totalMinor: quantity * 1000,
+      medicine: { name: 'Paracetamol', code: 'PCM' },
+      batch: { batchNumber: 'B-1', expiryDate: new Date(Date.now() + 86_400_000 * 90) },
+    });
+    const sale = { id: 'sale-1', saleNumber: 'PHS-1', patientId: 'patient-1', billId: null, lines: [line('l1', 2), line('l2', 3)] };
+    const item = (quantity: number, saleLineId: string | null = null) => ({ saleLineId, medicineId: 'med-1', batchId: 'batch-1', quantity });
+
+    beforeEach(() => {
+      vi.mocked(repo.findSaleById).mockResolvedValue(sale as never);
+      vi.mocked(repo.returnLinesOfSale).mockResolvedValue([]);
+      vi.mocked(repo.changeStock).mockResolvedValue(10);
+      vi.mocked(repo.createReturn).mockResolvedValue({ id: 'ret-1', returnNumber: 'R-1', createdAt: new Date(), lines: [] } as never);
+    });
+
+    it('locks the sale before reading what was returned', async () => {
+      const order: string[] = [];
+      vi.mocked(repo.lockSale).mockImplementationOnce(async () => (order.push('lock'), true));
+      vi.mocked(repo.returnLinesOfSale).mockImplementationOnce(async () => (order.push('read'), []));
+      await pharmacyService.createReturn(pharmacist, { saleId: 'sale-1', reason: 'Not needed', items: [item(1)] });
+      expect(order).toEqual(['lock', 'read']);
+      expect(repo.lockSale).toHaveBeenCalledWith(pharmacist.user.branchId, 'sale-1', tx);
+    });
+
+    it('is not found when the sale cannot be locked in this branch', async () => {
+      vi.mocked(repo.lockSale).mockResolvedValueOnce(false);
+      await expect(pharmacyService.createReturn(pharmacist, { saleId: 'sale-1', reason: 'x', items: [item(1)] })).rejects.toMatchObject({ status: 404 });
+      expect(repo.createReturn).not.toHaveBeenCalled();
+    });
+
+    it('counts the whole sold quantity when two lines have the same medicine and batch', async () => {
+      await pharmacyService.createReturn(pharmacist, { saleId: 'sale-1', reason: 'Not needed', items: [item(4)] });
+      const lines = vi.mocked(repo.createReturn).mock.calls[0]![1];
+      expect(lines).toEqual([expect.objectContaining({ saleLineId: 'l1', quantity: 2, refundMinor: 2000 }), expect.objectContaining({ saleLineId: 'l2', quantity: 2, refundMinor: 2000 })]);
+      await expect(pharmacyService.createReturn(pharmacist, { saleId: 'sale-1', reason: 'x', items: [item(6)] })).rejects.toMatchObject({ code: 'RETURN_OVER_SOLD' });
+    });
+
+    it('keys the limit by the sale line when one is named', async () => {
+      vi.mocked(repo.returnLinesOfSale).mockResolvedValue([{ saleLineId: 'l2', medicineId: 'med-1', batchId: 'batch-1', quantity: 3 }]);
+      await expect(pharmacyService.createReturn(pharmacist, { saleId: 'sale-1', reason: 'x', items: [item(1, 'l2')] })).rejects.toMatchObject({ code: 'RETURN_OVER_SOLD' });
+      await pharmacyService.createReturn(pharmacist, { saleId: 'sale-1', reason: 'x', items: [item(2, 'l1')] });
+      expect(vi.mocked(repo.createReturn).mock.calls[0]![1]).toEqual([expect.objectContaining({ saleLineId: 'l1', quantity: 2 })]);
+    });
+
+    it('a counter sale return is refunded by the cashier, not the running bill', async () => {
+      const ret = await pharmacyService.createReturn(pharmacist, { saleId: 'sale-1', reason: 'x', items: [item(1)] });
+      expect(ret.refundTo).toBe('CASHIER');
+      expect(billingService.changeRunningBill).not.toHaveBeenCalled();
+    });
+
+    it('a ward return on an indent comes off the draft running bill', async () => {
+      vi.mocked(repo.findSaleById).mockResolvedValue({ ...sale, billId: 'run-bill-1' } as never);
+      vi.mocked(repo.findIndentBySaleId).mockResolvedValueOnce({ id: 'ind-1', indentNumber: 'PH-IND-1', admissionId: 'adm-1' });
+      const ret = await pharmacyService.createReturn(pharmacist, { saleId: 'sale-1', reason: 'Stopped', items: [item(3)] });
+      expect(ret.refundTo).toBe('RUNNING_BILL');
+      expect(billingService.changeRunningBill).toHaveBeenCalledWith(
+        pharmacist,
+        'run-bill-1',
+        expect.objectContaining({ credit: [{ code: 'PCM', unitPriceMinor: 1000, quantity: 2 }, { code: 'PCM', unitPriceMinor: 1000, quantity: 1 }] }),
+        tx,
+      );
+    });
+
+    it('a ward return after the bill is final is refunded by the cashier', async () => {
+      vi.mocked(repo.findSaleById).mockResolvedValue({ ...sale, billId: 'run-bill-1' } as never);
+      vi.mocked(repo.findIndentBySaleId).mockResolvedValueOnce({ id: 'ind-1', indentNumber: 'PH-IND-1', admissionId: 'adm-1' });
+      vi.mocked(billingService.changeRunningBill).mockResolvedValueOnce(false);
+      expect((await pharmacyService.createReturn(pharmacist, { saleId: 'sale-1', reason: 'x', items: [item(1)] })).refundTo).toBe('CASHIER');
+    });
+  });
+
+  describe('returnedPerLine', () => {
+    const lines = [
+      { id: 'l1', medicineId: 'm', batchId: 'b', quantity: 2 },
+      { id: 'l2', medicineId: 'm', batchId: 'b', quantity: 3 },
+    ];
+    it('fills older returns without a line over the matching lines in order', () => {
+      expect([...returnedPerLine(lines, [{ saleLineId: null, medicineId: 'm', batchId: 'b', quantity: 4 }]).values()]).toEqual([2, 2]);
+    });
+    it('counts named lines first', () => {
+      const out = returnedPerLine(lines, [
+        { saleLineId: null, medicineId: 'm', batchId: 'b', quantity: 1 },
+        { saleLineId: 'l1', medicineId: 'm', batchId: 'b', quantity: 2 },
+      ]);
+      expect([...out.values()]).toEqual([2, 1]);
+    });
+  });
+
+  describe("expiry uses the hospital's date, not the server's", () => {
+    afterEach(() => vi.useRealTimers());
+    const medicine = { id: 'med-1', code: 'MED-1', name: 'Amoxicillin', genericName: null, isActive: true, priceMinor: 100, taxPercent: 0, quantityOnHand: 50, reorderLevel: 0 };
+    const sell = () => pharmacyService.createSale(pharmacist, { patientId: null, note: null, allergyOverrideReason: null, items: [{ medicineId: 'med-1', batchId: 'batch-1', quantity: 1 }] });
+
+    beforeEach(() => {
+      vi.mocked(repo.findMedicineById).mockResolvedValue(medicine as never);
+      vi.mocked(repo.findBatchById).mockResolvedValue({ id: 'batch-1', medicineId: 'med-1', batchNumber: 'B-1', expiryDate: new Date('2026-11-12T00:00:00Z'), quantity: 5 } as never);
+      vi.mocked(repo.changeStock).mockResolvedValue(4);
+      vi.mocked(repo.createSale).mockResolvedValue({ id: 'sale-1' } as never);
+      vi.mocked(repo.findSaleById).mockResolvedValue({ id: 'sale-1', saleNumber: 'S', patientId: null, createdAt: new Date(), lines: [] } as never);
+    });
+
+    it('refuses a batch that expired yesterday in India though it is still that day in UTC', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-11-12T20:00:00Z')); // 13 Nov 01:30 in Kolkata
+      await expect(sell()).rejects.toMatchObject({ code: 'EXPIRED_BATCH' });
+    });
+
+    it('sells a batch that expires today where the hospital is', async () => {
+      const { settingsService } = await import('../settings/index.ts');
+      vi.mocked(settingsService.getHospitalSummary).mockResolvedValueOnce({ timezone: 'America/New_York' } as never);
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-11-13T02:00:00Z')); // still 12 Nov in New York
+      await expect(sell()).resolves.toBeDefined();
+    });
+
+    it("lists batches against the hospital's date", async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-11-12T20:00:00Z'));
+      vi.mocked(repo.listBatches).mockResolvedValue({
+        rows: [{ id: 'b', medicineId: 'm', medicine: { name: 'A', code: 'A' }, batchNumber: 'B', expiryDate: new Date('2026-11-12T00:00:00Z'), quantity: 1, unitCostMinor: 0, mrpMinor: 0, receivedAt: new Date() }],
+        total: 1,
+      } as never);
+      const page = await pharmacyService.listBatches(pharmacist, { page: 1, pageSize: 25 } as never);
+      expect(repo.listBatches).toHaveBeenCalledWith(pharmacist.user.branchId, expect.anything(), new Date('2026-11-13T00:00:00Z'));
+      expect(page.data[0]).toMatchObject({ isExpired: true, isNearExpiry: false });
+    });
+  });
+
+  describe('ward indents', () => {
+    const med = { id: 'med-1', code: 'PCM', name: 'Paracetamol', genericName: 'Paracetamol', form: 'Tablet', strength: null, unit: 'tab', isActive: true, priceMinor: 200, taxPercent: 5, quantityOnHand: 30, reorderLevel: 0 };
+    const indent = (over: object = {}) => ({
+      id: 'ind-1',
+      indentNumber: 'PH-IND-1',
+      admissionId: 'adm-1',
+      admissionNumber: 'IPD-1',
+      patientId: 'patient-1',
+      wardName: 'Ward A',
+      bedCode: 'A-01',
+      status: 'REQUESTED',
+      note: null,
+      saleId: null,
+      dispensedAt: null,
+      dispensedBy: null,
+      cancelledAt: null,
+      cancelledBy: null,
+      cancelReason: null,
+      version: 1,
+      createdAt: new Date(),
+      createdBy: 'nurse-1',
+      lines: [{ id: 'il-1', medicineId: 'med-1', quantity: 10, dispensedQuantity: 0, note: null, medicine: med }],
+      ...over,
+    });
+    const dispense = (quantity: number, extra: object = {}) => pharmacyService.dispenseIndent(pharmacist, 'ind-1', { version: 1, note: null, allergyOverrideReason: null, items: [{ indentLineId: 'il-1', quantity }], ...extra });
+    const nurse = makeCtx(['pharmacy.indents.read', 'pharmacy.indents.create']);
+
+    beforeEach(async () => {
+      const { ipdService } = await import('../ipd/index.ts');
+      const { patientsService } = await import('../patients/index.ts');
+      vi.mocked(ipdService.admissionBrief).mockResolvedValue({ id: 'adm-1', admissionNumber: 'IPD-1', patientId: 'patient-1', billId: 'run-bill-1', status: 'ADMITTED', wardName: 'Ward A', bedCode: 'A-01' } as never);
+      vi.mocked(patientsService.allergies).mockResolvedValue([]);
+      vi.mocked(repo.findIndentById).mockResolvedValue(indent() as never);
+      vi.mocked(repo.findMedicineById).mockResolvedValue(med as never);
+      vi.mocked(repo.findBatchById).mockImplementation(async (_b, id) => ({ id, medicineId: 'med-1', batchNumber: id, expiryDate: new Date(Date.now() + 86_400_000 * 60), quantity: 20 }) as never);
+      vi.mocked(repo.findAvailableBatchesForMedicine).mockResolvedValue([
+        { id: 'b-soon', quantity: 4 },
+        { id: 'b-later', quantity: 20 },
+      ] as never);
+      vi.mocked(repo.changeStock).mockResolvedValue(20);
+      vi.mocked(repo.claimIndent).mockResolvedValue(true);
+      vi.mocked(billingService.changeRunningBill).mockResolvedValue(true);
+    });
+
+    it('raises an indent for an admitted patient with the ward and bed', async () => {
+      vi.mocked(repo.findMedicinesByIds).mockResolvedValue([med] as never);
+      vi.mocked(repo.createIndent).mockResolvedValue({ id: 'ind-1' } as never);
+      await pharmacyService.createIndent(nurse, { admissionId: 'adm-1', note: null, lines: [{ medicineId: 'med-1', quantity: 10, note: null }] });
+      expect(vi.mocked(repo.createIndent).mock.calls[0]![0]).toMatchObject({ indentNumber: 'PHARMACY_INDENT-0001', admissionId: 'adm-1', patientId: 'patient-1', wardName: 'Ward A', bedCode: 'A-01' });
+      expect(vi.mocked(auditService.record).mock.calls.at(-1)![1]).toMatchObject({ patientId: 'patient-1' });
+    });
+
+    it('refuses an indent once the patient is discharged', async () => {
+      const { ipdService } = await import('../ipd/index.ts');
+      vi.mocked(ipdService.admissionBrief).mockResolvedValueOnce({ status: 'DISCHARGED' } as never);
+      await expect(pharmacyService.createIndent(nurse, { admissionId: 'adm-1', note: null, lines: [{ medicineId: 'med-1', quantity: 1, note: null }] })).rejects.toMatchObject({ code: 'ADMISSION_NOT_ACTIVE' });
+    });
+
+    it('dispenses first expiry first and adds the cost to the running bill', async () => {
+      await dispense(10);
+      expect(repo.claimIndent).toHaveBeenCalledWith('ind-1', 1, expect.objectContaining({ status: 'DISPENSED' }), tx);
+      expect(repo.changeStock).toHaveBeenNthCalledWith(1, 'med-1', 'b-soon', -4, tx);
+      expect(repo.changeStock).toHaveBeenNthCalledWith(2, 'med-1', 'b-later', -6, tx);
+      expect(billingService.changeRunningBill).toHaveBeenCalledWith(
+        pharmacist,
+        'run-bill-1',
+        expect.objectContaining({ add: [expect.objectContaining({ code: 'PCM', quantity: 4, unitPriceMinor: 200, tax: { name: 'GST 5%', rateBasisPoints: 500 } }), expect.objectContaining({ quantity: 6 })] }),
+        tx,
+      );
+      expect(vi.mocked(repo.createSale).mock.calls[0]![0]).toMatchObject({ billId: 'run-bill-1', patientId: 'patient-1', totalMinor: 2100 });
+      expect(repo.setIndentLineDispensed).toHaveBeenCalledWith('il-1', 10, tx);
+    });
+
+    it('can dispense part of an indent, but never more than was asked for', async () => {
+      await dispense(3);
+      expect(repo.setIndentLineDispensed).toHaveBeenCalledWith('il-1', 3, tx);
+      await expect(dispense(11)).rejects.toMatchObject({ code: 'OVER_INDENT' });
+    });
+
+    it('refuses when there is not enough stock in date', async () => {
+      vi.mocked(repo.findAvailableBatchesForMedicine).mockResolvedValue([{ id: 'b-soon', quantity: 4 }] as never);
+      await expect(dispense(5)).rejects.toMatchObject({ code: 'INSUFFICIENT_STOCK' });
+      expect(billingService.changeRunningBill).not.toHaveBeenCalled();
+    });
+
+    it('stops at a recorded allergy until a reason is given', async () => {
+      const { patientsService } = await import('../patients/index.ts');
+      vi.mocked(patientsService.allergies).mockResolvedValue(['paracetamol']);
+      await expect(dispense(2)).rejects.toMatchObject({ code: 'ALLERGY_WARNING' });
+      expect(repo.changeStock).not.toHaveBeenCalled();
+      await dispense(2, { allergyOverrideReason: 'Doctor confirmed' });
+      expect(repo.changeStock).toHaveBeenCalled();
+    });
+
+    it('cannot be dispensed twice: a lost claim is refused in words', async () => {
+      vi.mocked(repo.claimIndent).mockResolvedValueOnce(false);
+      vi.mocked(repo.findIndentById).mockResolvedValueOnce(indent() as never).mockResolvedValueOnce(indent({ status: 'DISPENSED', version: 2 }) as never);
+      await expect(dispense(2)).rejects.toMatchObject({ code: 'INDENT_NOT_OPEN' });
+      expect(repo.changeStock).not.toHaveBeenCalled();
+    });
+
+    it('refuses when the running bill is already final', async () => {
+      vi.mocked(billingService.changeRunningBill).mockResolvedValueOnce(false);
+      await expect(dispense(2)).rejects.toMatchObject({ code: 'BILL_NOT_DRAFT' });
+      expect(repo.createSale).not.toHaveBeenCalled();
+    });
+
+    it('refuses after discharge', async () => {
+      const { ipdService } = await import('../ipd/index.ts');
+      vi.mocked(ipdService.admissionBrief).mockResolvedValueOnce({ status: 'DISCHARGED', billId: 'run-bill-1' } as never);
+      await expect(dispense(2)).rejects.toMatchObject({ code: 'ADMISSION_NOT_ACTIVE' });
+    });
+
+    it('the ward withdraws an open indent with a reason', async () => {
+      await pharmacyService.cancelIndent(nurse, 'ind-1', { version: 1, reason: 'Medicine stopped' });
+      expect(repo.claimIndent).toHaveBeenCalledWith('ind-1', 1, expect.objectContaining({ status: 'CANCELLED', cancelReason: 'Medicine stopped' }), tx);
+      vi.mocked(repo.findIndentById).mockResolvedValueOnce(indent({ status: 'DISPENSED' }) as never);
+      await expect(pharmacyService.cancelIndent(nurse, 'ind-1', { version: 1, reason: 'x' })).rejects.toMatchObject({ code: 'INDENT_NOT_OPEN' });
+    });
+
+    it('audits a read of the indent with the patient', async () => {
+      await pharmacyService.getIndent(pharmacist, 'ind-1');
+      expect(vi.mocked(auditService.record).mock.calls.at(-1)![1]).toMatchObject({ action: 'read', patientId: 'patient-1' });
     });
   });
 });

@@ -61,7 +61,8 @@ function returnableOf(line: PharmacySaleLineDetail) {
   return Math.max(0, line.quantity - line.returnedQuantity);
 }
 
-function ReturnForm({ sale }: { sale: PharmacySaleDetail }) {
+// Also the ward return form (`ward`): there the refund comes off the patient's running bill.
+export function ReturnForm({ sale, doneHref, ward = false }: { sale: PharmacySaleDetail; doneHref?: string; ward?: boolean }) {
   const router = useRouter();
   const { hospital } = useSessionInfo();
   const createReturn = useCreateReturn();
@@ -76,7 +77,7 @@ function ReturnForm({ sale }: { sale: PharmacySaleDetail }) {
     resolver: zodResolver(returnFormSchema),
     defaultValues: {
       reason: "",
-      items: sale.lines.map((l) => ({ medicineId: l.medicineId, batchId: l.batchId, returnable: returnableOf(l), quantity: "" })),
+      items: sale.lines.map((l) => ({ saleLineId: l.id, medicineId: l.medicineId, batchId: l.batchId, returnable: returnableOf(l), quantity: "" })),
     },
   });
   const items = useWatch({ control, name: "items" });
@@ -152,8 +153,8 @@ function ReturnForm({ sale }: { sale: PharmacySaleDetail }) {
     setFormError(null);
     createReturn.mutate(returnFormToBody(values, sale.id), {
       onSuccess: (res) => {
-        toast(`${res.returnNumber}: ${money(res.totalMinor)} to refund`);
-        router.push(`/pharmacy/sales/${sale.id}`);
+        toast(res.refundTo === "RUNNING_BILL" ? `${res.returnNumber}: ${money(res.totalMinor)} taken off the running bill` : `${res.returnNumber}: ${money(res.totalMinor)} to refund`);
+        router.push(doneHref ?? `/pharmacy/sales/${sale.id}`);
       },
       onError: (error) => setFormError(saleErrorOf(error)),
     });
@@ -176,7 +177,9 @@ function ReturnForm({ sale }: { sale: PharmacySaleDetail }) {
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
         <p>
           Refund <span className="font-mono font-semibold">{money(refundTotal)}</span>
-          <span className="block text-label text-ink-muted">Paid out by the cashier through billing.</span>
+          <span className="block text-label text-ink-muted">
+            {ward ? "Taken off the patient's running bill while the stay is open." : "Paid out by the cashier through billing."}
+          </span>
         </p>
         <Button type="submit" disabled={createReturn.isPending}>
           {createReturn.isPending ? "Recording return…" : "Record return"}

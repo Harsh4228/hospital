@@ -207,6 +207,8 @@ export interface PharmacyReturnDetail {
   patientId?: string | null;
   totalMinor: number;
   reason: string;
+  // CASHIER: paid out through billing. RUNNING_BILL: taken off an admitted patient's running bill.
+  refundTo: "CASHIER" | "RUNNING_BILL";
   createdAt: string;
   lines: PharmacyReturnLineDetail[];
 }
@@ -246,6 +248,8 @@ export interface SaleBody {
 }
 
 export interface ReturnItemBody {
+  // The sale line returned against, so two lines of one batch keep their own limits.
+  saleLineId?: string | null;
   medicineId: string;
   batchId: string;
   quantity: number;
@@ -345,4 +349,113 @@ export interface SalesQuery extends ListQuery {
   patientId?: string;
   from?: string;
   to?: string;
+}
+
+// ---- Ward indents (PharmacyIndent* in openapi.yaml) ----
+// A ward asks for an admitted patient's medicines; the pharmacist dispenses them onto the
+// admission's running bill. Ward returns are made against the indent's sale.
+
+export type PharmacyIndentStatus = "REQUESTED" | "DISPENSED" | "CANCELLED";
+
+export const INDENT_STATUS: Record<PharmacyIndentStatus, { label: string; tone: "info" | "success" | "neutral" }> = {
+  REQUESTED: { label: "Waiting", tone: "info" },
+  DISPENSED: { label: "Dispensed", tone: "success" },
+  CANCELLED: { label: "Withdrawn", tone: "neutral" },
+};
+
+export interface PharmacyIndentSummary {
+  id: string;
+  indentNumber: string;
+  status: PharmacyIndentStatus;
+  admissionId: string;
+  admissionNumber: string;
+  patientId: string;
+  patientName: string;
+  uhid: string;
+  wardName: string;
+  bedCode: string;
+  lineCount: number;
+  requestedByName?: string | null;
+  createdAt: string;
+  dispensedAt?: string | null;
+}
+
+export interface PharmacyIndentLineDetail {
+  id: string;
+  medicineId: string;
+  medicineName: string;
+  medicineCode: string;
+  genericName?: string | null;
+  form: string;
+  strength?: string | null;
+  unit: string;
+  quantity: number;
+  dispensedQuantity: number;
+  returnedQuantity: number;
+  // In stock and not expired now.
+  availableQuantity: number;
+  unitPriceMinor: number;
+  taxPercent: number;
+  note?: string | null;
+}
+
+export interface PharmacyIndentDetail extends PharmacyIndentSummary {
+  note?: string | null;
+  allergies: string[];
+  dispensedByName?: string | null;
+  cancelledAt?: string | null;
+  cancelledByName?: string | null;
+  cancelReason?: string | null;
+  saleId?: string | null;
+  saleNumber?: string | null;
+  totalMinor?: number | null;
+  version: number;
+  lines: PharmacyIndentLineDetail[];
+}
+
+export interface PharmacyIndentAdmission {
+  admissionId: string;
+  admissionNumber: string;
+  patientId: string;
+  patientName: string;
+  uhid: string;
+  wardName: string;
+  bedCode: string;
+  status: "ADMITTED" | "DISCHARGED";
+  allergies: string[];
+}
+
+export interface PharmacyIndentMedicine {
+  id: string;
+  code: string;
+  name: string;
+  genericName?: string | null;
+  form: string;
+  strength?: string | null;
+  unit: string;
+  quantityOnHand: number;
+}
+
+export interface CreateIndentBody {
+  admissionId: string;
+  note?: string | null;
+  lines: { medicineId: string; quantity: number; note?: string | null }[];
+}
+
+export interface DispenseIndentBody {
+  version: number;
+  note?: string | null;
+  allergyOverrideReason?: string | null;
+  items: { indentLineId: string; quantity: number }[];
+}
+
+export interface CancelIndentBody {
+  version: number;
+  reason: string;
+}
+
+export interface IndentsQuery extends ListQuery {
+  status?: PharmacyIndentStatus;
+  admissionId?: string;
+  sort?: string;
 }

@@ -5,6 +5,10 @@ import { useIdempotencyKey } from "@/shared/hooks/use-idempotency-key";
 import { pharmacyApi } from "../api/pharmacy-api";
 import type {
   AdjustmentBody,
+  CancelIndentBody,
+  CreateIndentBody,
+  DispenseIndentBody,
+  IndentsQuery,
   BatchesQuery,
   DispenseBody,
   MedicineBody,
@@ -32,6 +36,10 @@ export const pharmacyKeys = {
   prescription: (visitId: string) => ["pharmacy", "prescription", visitId] as const,
   sales: (query: SalesQuery) => ["pharmacy", "sales", query] as const,
   sale: (id: string) => ["pharmacy", "sale", id] as const,
+  indents: (query: IndentsQuery) => ["pharmacy", "indents", query] as const,
+  indent: (id: string) => ["pharmacy", "indent", id] as const,
+  indentMedicines: (search: string) => ["pharmacy", "indent-medicines", search] as const,
+  indentAdmission: (admissionId: string) => ["pharmacy", "indent-admission", admissionId] as const,
 };
 
 // Stock and sales move together: a sale or return changes batches, the overview and the patient's
@@ -176,6 +184,60 @@ export function useCreateReturn() {
     onSuccess: () => {
       idem.reset();
       invalidateStock(queryClient, true);
+    },
+  });
+}
+
+// ---- Ward indents ----
+
+export function useIndents(query: IndentsQuery) {
+  return useQuery({ queryKey: pharmacyKeys.indents(query), queryFn: () => pharmacyApi.listIndents(query), placeholderData: keepPreviousData });
+}
+
+export function useIndent(id: string) {
+  return useQuery({ queryKey: pharmacyKeys.indent(id), queryFn: () => pharmacyApi.getIndent(id) });
+}
+
+export function useIndentMedicines(search: string) {
+  return useQuery({ queryKey: pharmacyKeys.indentMedicines(search), queryFn: () => pharmacyApi.listIndentMedicines(search), placeholderData: keepPreviousData });
+}
+
+export function useIndentAdmission(admissionId: string) {
+  return useQuery({ queryKey: pharmacyKeys.indentAdmission(admissionId), queryFn: () => pharmacyApi.getIndentAdmission(admissionId), enabled: Boolean(admissionId) });
+}
+
+export function useCreateIndent() {
+  const queryClient = useQueryClient();
+  const idem = useIdempotencyKey();
+  return useMutation({
+    mutationFn: (body: CreateIndentBody) => pharmacyApi.createIndent(body, idem.keyFor(body)),
+    onSuccess: () => {
+      idem.reset();
+      invalidateStock(queryClient);
+    },
+  });
+}
+
+// Dispensing takes stock and adds to the running bill, so the IPD bill view refreshes too.
+export function useDispenseIndent(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: DispenseIndentBody) => pharmacyApi.dispenseIndent(id, body),
+    onSuccess: (indent) => {
+      queryClient.setQueryData(pharmacyKeys.indent(id), indent);
+      invalidateStock(queryClient, true);
+      queryClient.invalidateQueries({ queryKey: ["ipd"] });
+    },
+  });
+}
+
+export function useCancelIndent(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CancelIndentBody) => pharmacyApi.cancelIndent(id, body),
+    onSuccess: (indent) => {
+      queryClient.setQueryData(pharmacyKeys.indent(id), indent);
+      invalidateStock(queryClient);
     },
   });
 }

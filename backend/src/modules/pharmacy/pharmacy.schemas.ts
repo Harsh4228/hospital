@@ -1,12 +1,13 @@
 import { z } from 'zod';
 import { version } from '../../common/optimistic-lock.ts';
-import { booleanQuery, paginationQuery } from '../../common/pagination.ts';
+import { booleanQuery, paginationQuery, sortQuery } from '../../common/pagination.ts';
 
 const id = z.uuid();
 const day = z.iso.date('Enter a date as YYYY-MM-DD');
 
 export const idParams = z.object({ id });
 export const visitIdParams = z.object({ visitId: id });
+export const admissionIdParams = z.object({ admissionId: id });
 
 // ---- Medicine Master --------------------------------------------------------
 
@@ -135,6 +136,8 @@ export const createSaleBody = z.object({
 // ---- Returns ----------------------------------------------------------------
 
 export const createReturnItemSchema = z.object({
+  // The sale line returned against. Without it, the medicine and batch's lines are used in order.
+  saleLineId: id.nullish().transform((v) => v || null),
   medicineId: id,
   batchId: id,
   quantity: z.coerce.number().int().min(1),
@@ -145,6 +148,42 @@ export const createReturnBody = z.object({
   saleId: id,
   reason: z.string().trim().min(1).max(300),
   items: z.array(createReturnItemSchema).min(1),
+});
+
+// ---- Ward indents -------------------------------------------------------------
+
+const note = z.string().trim().max(300).nullish().transform((v) => v || null);
+
+export const listIndentsQuery = paginationQuery.extend({
+  status: z.enum(['REQUESTED', 'DISPENSED', 'CANCELLED']).optional(),
+  admissionId: id.optional(),
+  sort: sortQuery(['createdAt', 'indentNumber', 'wardName']),
+});
+
+export const indentMedicinesQuery = paginationQuery;
+
+export const createIndentBody = z.object({
+  admissionId: id,
+  note,
+  lines: z
+    .array(z.object({ medicineId: id, quantity: z.coerce.number().int().min(1).max(10_000), note: z.string().trim().max(200).nullish().transform((v) => v || null) }))
+    .min(1)
+    .max(50)
+    .refine((lines) => new Set(lines.map((l) => l.medicineId)).size === lines.length, 'Each medicine once; change its quantity instead'),
+});
+
+export const dispenseIndentBody = z.object({
+  version,
+  note,
+  // Required only when a medicine matches a recorded drug allergy (the API answers ALLERGY_WARNING).
+  allergyOverrideReason: note,
+  // Batches are chosen by the API, first to expire first.
+  items: z.array(z.object({ indentLineId: id, quantity: z.coerce.number().int().min(1) })).min(1),
+});
+
+export const cancelIndentBody = z.object({
+  version,
+  reason: z.string().trim().min(1).max(300),
 });
 
 // Types inferred
@@ -160,4 +199,8 @@ export type DispensePrescriptionBody = z.infer<typeof dispensePrescriptionBody>;
 export type ListSalesQuery = z.infer<typeof listSalesQuery>;
 export type CreateSaleBody = z.infer<typeof createSaleBody>;
 export type CreateReturnBody = z.infer<typeof createReturnBody>;
-
+export type ListIndentsQuery = z.infer<typeof listIndentsQuery>;
+export type IndentMedicinesQuery = z.infer<typeof indentMedicinesQuery>;
+export type CreateIndentBody = z.infer<typeof createIndentBody>;
+export type DispenseIndentBody = z.infer<typeof dispenseIndentBody>;
+export type CancelIndentBody = z.infer<typeof cancelIndentBody>;

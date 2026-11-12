@@ -1,6 +1,14 @@
 import { ApiError, apiRequest, type Page } from "@/shared/lib/api-client";
 import type {
   AdjustmentBody,
+  CancelIndentBody,
+  CreateIndentBody,
+  DispenseIndentBody,
+  IndentsQuery,
+  PharmacyIndentAdmission,
+  PharmacyIndentDetail,
+  PharmacyIndentMedicine,
+  PharmacyIndentSummary,
   AllergyWarning,
   BatchesQuery,
   DispenseBody,
@@ -66,6 +74,20 @@ export const pharmacyApi = {
 
   createReturn: (body: ReturnBody, idempotencyKey?: string) =>
     apiRequest<{ data: PharmacyReturnDetail }>("/pharmacy/returns", { method: "POST", body, idempotencyKey }).then(unwrap),
+
+  listIndents: (query: IndentsQuery) => apiRequest<Page<PharmacyIndentSummary>>("/pharmacy/indents", { query: { ...query } }),
+  getIndent: (id: string) => apiRequest<{ data: PharmacyIndentDetail }>(`/pharmacy/indents/${id}`).then(unwrap),
+  createIndent: (body: CreateIndentBody, idempotencyKey?: string) =>
+    apiRequest<{ data: PharmacyIndentDetail }>("/pharmacy/indents", { method: "POST", body, idempotencyKey }).then(unwrap),
+  dispenseIndent: (id: string, body: DispenseIndentBody) =>
+    apiRequest<{ data: PharmacyIndentDetail }>(`/pharmacy/indents/${id}/dispense`, { method: "POST", body }).then(unwrap),
+  cancelIndent: (id: string, body: CancelIndentBody) =>
+    apiRequest<{ data: PharmacyIndentDetail }>(`/pharmacy/indents/${id}/cancel`, { method: "POST", body }).then(unwrap),
+  // For the ward: active medicines with stock on hand, and the admission with the patient's allergies.
+  listIndentMedicines: (search: string) =>
+    apiRequest<Page<PharmacyIndentMedicine>>("/pharmacy/indent-medicines", { query: { pageSize: 100, search: search || undefined } }),
+  getIndentAdmission: (admissionId: string) =>
+    apiRequest<{ data: PharmacyIndentAdmission }>(`/pharmacy/indent-admissions/${admissionId}`).then(unwrap),
 };
 
 // The medicines and allergens the API matched when it answers 422 ALLERGY_WARNING; null for any
@@ -85,6 +107,11 @@ const STOCK_ERROR_TITLES: Record<string, string> = {
   SUBSTITUTION_REASON_REQUIRED: "Reason needed for a different medicine",
   RETURN_OVER_SOLD: "More than can be returned",
   NOT_ON_SALE: "Medicine not on this sale",
+  OVER_INDENT: "More than the ward asked for",
+  INDENT_NOT_OPEN: "Indent already closed",
+  ADMISSION_NOT_ACTIVE: "Patient discharged",
+  BILL_NOT_DRAFT: "Inpatient bill already final",
+  STALE_RECORD: "Indent changed",
 };
 
 export function saleErrorOf(error: unknown): { title: string; message: string } {

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { parseMoneyToMinor } from "@/shared/lib/format";
-import type { DispenseBody, MedicineBody, PurchaseBody, ReturnBody, SaleBody } from "../types";
+import type { CreateIndentBody, DispenseBody, DispenseIndentBody, MedicineBody, PurchaseBody, ReturnBody, SaleBody } from "../types";
 
 // Form schemas for pharmacy. Inputs arrive as strings from the form; each schema turns them into
 // the body the API expects (numbers, paise, nulls for empty fields).
@@ -215,6 +215,7 @@ export function saleFormToBody(values: SaleFormValues): SaleBody {
 
 export const returnLineSchema = z
   .object({
+    saleLineId: z.string(),
     medicineId: z.string(),
     batchId: z.string(),
     returnable: z.number(),
@@ -244,6 +245,63 @@ export function returnFormToBody(values: ReturnFormValues, saleId: string): Retu
     reason: values.reason,
     items: values.items
       .filter((i) => Number(i.quantity) > 0)
-      .map((i) => ({ medicineId: i.medicineId, batchId: i.batchId, quantity: Number(i.quantity) })),
+      .map((i) => ({ saleLineId: i.saleLineId || null, medicineId: i.medicineId, batchId: i.batchId, quantity: Number(i.quantity) })),
   };
 }
+
+// ---- Ward indent -----------------------------------------------------------
+// The ward asks for each medicine once, by quantity. The pharmacist then gives up to what was
+// asked for on each line (0 skips it); the API picks the batches, first expiry first.
+
+export const indentLineSchema = z.object({
+  medicineId: z.string().min(1, "Choose a medicine"),
+  quantity: wholeNumber(1, 10_000, "Enter 1 to 10000"),
+  note: orNull(200),
+});
+
+export const indentFormSchema = z.object({
+  note: orNull(300),
+  lines: z
+    .array(indentLineSchema)
+    .min(1, "Add at least one medicine")
+    .refine((lines) => new Set(lines.map((l) => l.medicineId)).size === lines.length, "Each medicine once; change its quantity instead"),
+});
+
+export type IndentFormInput = z.input<typeof indentFormSchema>;
+export type IndentFormValues = z.output<typeof indentFormSchema>;
+
+export function indentFormToBody(values: IndentFormValues, admissionId: string): CreateIndentBody {
+  return { admissionId, note: values.note, lines: values.lines };
+}
+
+export const indentDispenseLineSchema = z
+  .object({
+    indentLineId: z.string(),
+    asked: z.number(),
+    quantity: z.string().trim(),
+  })
+  .superRefine((line, ctx) => {
+    if (line.quantity === "") return;
+    if (!WHOLE.test(line.quantity)) ctx.addIssue({ code: "custom", path: ["quantity"], message: "Enter a whole number" });
+    else if (Number(line.quantity) > line.asked) ctx.addIssue({ code: "custom", path: ["quantity"], message: `At most ${line.asked}, as the ward asked` });
+  });
+
+export const indentDispenseSchema = z.object({
+  note: text(300),
+  allergyOverrideReason: overrideReason,
+  lines: z.array(indentDispenseLineSchema).refine((lines) => lines.some((l) => Number(l.quantity) > 0), "Enter how many to give for at least one medicine"),
+});
+
+export type IndentDispenseValues = z.infer<typeof indentDispenseSchema>;
+
+export function indentDispenseToBody(values: IndentDispenseValues, version: number): DispenseIndentBody {
+  return {
+    version,
+    note: values.note || null,
+    allergyOverrideReason: values.allergyOverrideReason || null,
+    items: values.lines.filter((l) => Number(l.quantity) > 0).map((l) => ({ indentLineId: l.indentLineId, quantity: Number(l.quantity) })),
+  };
+}
+
+export const cancelIndentSchema = z.object({ reason: required(300, "Give the reason to withdraw it") });
+export type CancelIndentValues = z.infer<typeof cancelIndentSchema>;

@@ -176,6 +176,7 @@ describe("SaleReturnPage", () => {
       patientId: "patient-1",
       totalMinor: 5250,
       reason: "Not needed",
+      refundTo: "CASHIER",
       createdAt: "2026-10-22T10:00:00.000Z",
       lines: [],
     });
@@ -194,7 +195,7 @@ describe("SaleReturnPage", () => {
     expect(screen.getByLabelText("Refund for Paracetamol 500mg")).toHaveTextContent("₹52.50");
     await user.click(screen.getByRole("button", { name: "Record return" }));
     await vi.waitFor(() =>
-      expect(create).toHaveBeenCalledWith({ saleId: "sale-1", reason: "Not needed", items: [{ medicineId: "med-1", batchId: "batch-1", quantity: 2 }] }, expect.any(String)),
+      expect(create).toHaveBeenCalledWith({ saleId: "sale-1", reason: "Not needed", items: [{ saleLineId: "sl-1", medicineId: "med-1", batchId: "batch-1", quantity: 2 }] }, expect.any(String)),
     );
   });
 });

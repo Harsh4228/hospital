@@ -1,7 +1,13 @@
 import { authed } from '../../common/request-context.ts';
 import { validate } from '../../common/validate.ts';
 import {
+  admissionIdParams,
+  cancelIndentBody,
   createAdjustmentBody,
+  createIndentBody,
+  dispenseIndentBody,
+  indentMedicinesQuery,
+  listIndentsQuery,
   createMedicineBody,
   createPurchaseBody,
   createReturnBody,
@@ -85,5 +91,32 @@ export const pharmacyController = {
   createReturn: validate({ body: createReturnBody }, async (req, res) => {
     res.status(201).json({ data: await pharmacyService.createReturn(authed(req.ctx), req.valid.body) });
   }),
-};
 
+  listIndentMedicines: validate({ query: indentMedicinesQuery }, async (req, res) => {
+    res.json(await pharmacyService.listIndentMedicines(authed(req.ctx), req.valid.query));
+  }),
+
+  getIndentAdmission: validate({ params: admissionIdParams }, async (req, res) => {
+    res.json({ data: await pharmacyService.indentAdmission(authed(req.ctx), req.valid.params.admissionId) });
+  }),
+
+  listIndents: validate({ query: listIndentsQuery }, async (req, res) => {
+    res.json(await pharmacyService.listIndents(authed(req.ctx), req.valid.query));
+  }),
+
+  getIndent: validate({ params: idParams }, async (req, res) => {
+    res.json({ data: await pharmacyService.getIndent(authed(req.ctx), req.valid.params.id) });
+  }),
+
+  createIndent: validate({ body: createIndentBody }, async (req, res) => {
+    res.status(201).json({ data: await pharmacyService.createIndent(authed(req.ctx), req.valid.body) });
+  }),
+
+  dispenseIndent: validate({ params: idParams, body: dispenseIndentBody }, async (req, res) => {
+    res.json({ data: await pharmacyService.dispenseIndent(authed(req.ctx), req.valid.params.id, req.valid.body) });
+  }),
+
+  cancelIndent: validate({ params: idParams, body: cancelIndentBody }, async (req, res) => {
+    res.json({ data: await pharmacyService.cancelIndent(authed(req.ctx), req.valid.params.id, req.valid.body) });
+  }),
+};

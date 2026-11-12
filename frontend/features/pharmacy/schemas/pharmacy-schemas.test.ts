@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   allergyMatches,
+  cancelIndentSchema,
+  indentDispenseSchema,
+  indentDispenseToBody,
+  indentFormSchema,
+  indentFormToBody,
   dispenseFormSchema,
   dispenseFormToBody,
   issuableBatches,
@@ -141,14 +146,61 @@ describe("saleFormSchema", () => {
 });
 
 describe("returnFormSchema", () => {
-  const line = { medicineId: "med-1", batchId: "batch-1", returnable: 5, quantity: "" };
+  const line = { saleLineId: "sl-1", medicineId: "med-1", batchId: "batch-1", returnable: 5, quantity: "" };
 
   it("refuses more than can be returned", () => {
     expect(errors(returnFormSchema.safeParse({ reason: "Not needed", items: [{ ...line, quantity: "6" }] }))).toMatchObject({ "items.0.quantity": "At most 5 can be returned" });
   });
 
   it("sends only the lines with a quantity, against the sale", () => {
-    const values = returnFormSchema.parse({ reason: "Not needed", items: [{ ...line, quantity: "2" }, { ...line, batchId: "batch-2" }] });
-    expect(returnFormToBody(values, "sale-1")).toEqual({ saleId: "sale-1", reason: "Not needed", items: [{ medicineId: "med-1", batchId: "batch-1", quantity: 2 }] });
+    const values = returnFormSchema.parse({ reason: "Not needed", items: [{ ...line, quantity: "2" }, { ...line, saleLineId: "sl-2", batchId: "batch-2" }] });
+    expect(returnFormToBody(values, "sale-1")).toEqual({ saleId: "sale-1", reason: "Not needed", items: [{ saleLineId: "sl-1", medicineId: "med-1", batchId: "batch-1", quantity: 2 }] });
+  });
+});
+
+describe("indentFormSchema", () => {
+  const line = { medicineId: "med-1", quantity: "10", note: "" };
+
+  it("sends the admission and whole-number quantities, with empty notes as null", () => {
+    const values = indentFormSchema.parse({ note: "", lines: [line] });
+    expect(indentFormToBody(values, "adm-1")).toEqual({ admissionId: "adm-1", note: null, lines: [{ medicineId: "med-1", quantity: 10, note: null }] });
+  });
+
+  it("needs a medicine and a quantity of 1 or more", () => {
+    expect(errors(indentFormSchema.safeParse({ note: "", lines: [{ medicineId: "", quantity: "0", note: "" }] }))).toMatchObject({
+      "lines.0.medicineId": "Choose a medicine",
+      "lines.0.quantity": "Enter 1 to 10000",
+    });
+  });
+
+  it("asks for each medicine once", () => {
+    expect(errors(indentFormSchema.safeParse({ note: "", lines: [line, line] }))).toMatchObject({ lines: "Each medicine once; change its quantity instead" });
+  });
+});
+
+describe("indentDispenseSchema", () => {
+  const line = { indentLineId: "il-1", asked: 10, quantity: "10" };
+
+  it("never gives more than the ward asked for", () => {
+    expect(errors(indentDispenseSchema.safeParse({ note: "", allergyOverrideReason: "", lines: [{ ...line, quantity: "11" }] }))).toMatchObject({
+      "lines.0.quantity": "At most 10, as the ward asked",
+    });
+  });
+
+  it("needs at least one medicine to give", () => {
+    expect(errors(indentDispenseSchema.safeParse({ note: "", allergyOverrideReason: "", lines: [{ ...line, quantity: "0" }] }))).toMatchObject({
+      lines: "Enter how many to give for at least one medicine",
+    });
+  });
+
+  it("leaves out lines given 0 or nothing, and sends the version loaded", () => {
+    const values = indentDispenseSchema.parse({ note: "", allergyOverrideReason: "", lines: [{ ...line, quantity: "4" }, { ...line, indentLineId: "il-2", quantity: "0" }, { ...line, indentLineId: "il-3", quantity: "" }] });
+    expect(indentDispenseToBody(values, 3)).toEqual({ version: 3, note: null, allergyOverrideReason: null, items: [{ indentLineId: "il-1", quantity: 4 }] });
+  });
+});
+
+describe("cancelIndentSchema", () => {
+  it("needs a reason", () => {
+    expect(errors(cancelIndentSchema.safeParse({ reason: " " }))).toMatchObject({ reason: "Give the reason to withdraw it" });
   });
 });

@@ -2,25 +2,32 @@ import { randomUUID } from 'node:crypto';
 import { auditService } from '../../audit/index.ts';
 import { businessRule, conflict, notFound } from '../../common/errors.ts';
 import { publish } from '../../common/events.ts';
-import { assertVersion } from '../../common/optimistic-lock.ts';
+import { assertVersion, staleRecord } from '../../common/optimistic-lock.ts';
 import { toPage } from '../../common/pagination.ts';
 import type { AuthedContext } from '../../common/request-context.ts';
+import { dayRangeIn, todayIn } from '../../common/time-zone.ts';
 import { prisma, type Db } from '../../database/client.ts';
 import { usersService } from '../auth/index.ts';
 import { billingService } from '../billing/index.ts';
 import { inventoryService } from '../inventory/index.ts';
+import { ipdService } from '../ipd/index.ts';
 import { opdService } from '../opd/index.ts';
 import { patientsService } from '../patients/index.ts';
 import { settingsService } from '../settings/index.ts';
 import { pharmacyRepository as repo } from './pharmacy.repository.ts';
 import type {
+  CancelIndentBody,
   CreateAdjustmentBody,
+  CreateIndentBody,
   CreateMedicineBody,
   CreatePurchaseBody,
   CreateReturnBody,
   CreateSaleBody,
+  DispenseIndentBody,
   DispensePrescriptionBody,
+  IndentMedicinesQuery,
   ListBatchesQuery,
+  ListIndentsQuery,
   ListMedicinesQuery,
   ListPurchasesQuery,
   ListSalesQuery,
@@ -29,6 +36,50 @@ import type {
 
 const stamp = (ctx: AuthedContext) => ({ createdBy: ctx.user.id, updatedBy: ctx.user.id });
 const scope = (ctx: AuthedContext) => ({ hospitalId: ctx.user.hospitalId, branchId: ctx.user.branchId });
+
+// The hospital's date today (YYYY-MM-DD), and that date as a UTC midnight, the way expiry dates
+// are stored: a batch whose expiry date is before it has expired. Never the server's own clock.
+async function hospitalToday(ctx: AuthedContext) {
+  const { timezone } = await settingsService.getHospitalSummary(ctx.user.hospitalId);
+  const day = todayIn(timezone);
+  return { timezone, day, date: new Date(`${day}T00:00:00.000Z`) };
+}
+
+const addDays = (date: Date, days: number) => {
+  const next = new Date(date);
+  next.setUTCDate(next.getUTCDate() + days);
+  return next;
+};
+
+const expiryState = (expiryDate: Date, today: Date) => ({
+  isExpired: expiryDate < today,
+  isNearExpiry: expiryDate >= today && expiryDate <= addDays(today, 30),
+});
+
+// What was already returned on each sale line. Newer return lines name their sale line; older ones
+// only the medicine and batch, so they fill that medicine and batch's lines in order. Two lines
+// of the same medicine and batch each keep their own limit.
+export function returnedPerLine(
+  lines: { id: string; medicineId: string; batchId: string; quantity: number }[],
+  returns: { saleLineId: string | null; medicineId: string; batchId: string; quantity: number }[],
+) {
+  const out = new Map(lines.map((l) => [l.id, 0]));
+  for (const r of returns) {
+    if (r.saleLineId && out.has(r.saleLineId)) out.set(r.saleLineId, out.get(r.saleLineId)! + r.quantity);
+  }
+  for (const r of returns) {
+    if (r.saleLineId && out.has(r.saleLineId)) continue;
+    let left = r.quantity;
+    for (const l of lines) {
+      if (left === 0) break;
+      if (l.medicineId !== r.medicineId || l.batchId !== r.batchId) continue;
+      const take = Math.min(left, l.quantity - out.get(l.id)!);
+      out.set(l.id, out.get(l.id)! + take);
+      left -= take;
+    }
+  }
+  return out;
+}
 
 export function allocateFirstExpiry(batches: { id: string; quantity: number }[], quantity: number) {
   const takes: { batchId: string; quantity: number }[] = [];
@@ -51,6 +102,8 @@ export function allergyMatches(allergies: string[], medicine: { name: string; ge
   return allergies.map((a) => a.trim()).filter((a) => a !== '' && names.some((n) => n.includes(a.toLowerCase())));
 }
 
+type Indent = NonNullable<Awaited<ReturnType<typeof repo.findIndentById>>>;
+
 type SaleItem = { medicineId: string; batchId: string; quantity: number; prescriptionItemId?: string | null; substitutionReason?: string | null };
 
 // The lines of a dispense or counter sale, inside the caller's transaction. Each line is priced
@@ -63,8 +116,7 @@ async function sellLines(
   opts: { allergies: string[]; allergyOverrideReason: string | null; movementType: 'DISPENSE' | 'SALE'; referenceId: string; referenceNumber: string; note: string },
   tx: Db,
 ) {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const { date: today } = await hospitalToday(ctx);
 
   const picked = [];
   for (const item of items) {
@@ -178,7 +230,8 @@ export const pharmacyService = {
   // ---- Overview -------------------------------------------------------------
 
   async getOverview(ctx: AuthedContext) {
-    return repo.overviewStats(ctx.user.branchId);
+    const { timezone, day, date } = await hospitalToday(ctx);
+    return repo.overviewStats(ctx.user.branchId, date, dayRangeIn(timezone, day));
   },
 
   // ---- Medicines ------------------------------------------------------------
@@ -207,11 +260,7 @@ export const pharmacyService = {
   async getMedicine(ctx: AuthedContext, id: string, db: Db = prisma) {
     const medicine = await repo.findMedicineById(ctx.user.branchId, id, db);
     if (!medicine) throw notFound('Medicine');
-
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const in30Days = new Date(today);
-    in30Days.setDate(in30Days.getDate() + 30);
+    const { date: today } = await hospitalToday(ctx);
 
     return {
       id: medicine.id,
@@ -237,8 +286,7 @@ export const pharmacyService = {
         unitCostMinor: b.unitCostMinor,
         mrpMinor: b.mrpMinor,
         receivedAt: b.receivedAt.toISOString(),
-        isExpired: b.expiryDate < today,
-        isNearExpiry: b.expiryDate >= today && b.expiryDate <= in30Days,
+        ...expiryState(b.expiryDate, today),
       })),
     };
   },
@@ -319,11 +367,8 @@ export const pharmacyService = {
   // ---- Batches --------------------------------------------------------------
 
   async listBatches(ctx: AuthedContext, query: ListBatchesQuery) {
-    const { rows, total } = await repo.listBatches(ctx.user.branchId, query);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const in30Days = new Date(today);
-    in30Days.setDate(in30Days.getDate() + 30);
+    const { date: today } = await hospitalToday(ctx);
+    const { rows, total } = await repo.listBatches(ctx.user.branchId, query, today);
 
     const data = rows.map((b) => ({
       id: b.id,
@@ -336,8 +381,7 @@ export const pharmacyService = {
       unitCostMinor: b.unitCostMinor,
       mrpMinor: b.mrpMinor,
       receivedAt: b.receivedAt.toISOString(),
-      isExpired: b.expiryDate < today,
-      isNearExpiry: b.expiryDate >= today && b.expiryDate <= in30Days,
+      ...expiryState(b.expiryDate, today),
     }));
 
     return toPage(data, total, query);
@@ -658,10 +702,7 @@ export const pharmacyService = {
     ]);
 
     // Match each prescription item to medicines in stock
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const in30Days = new Date(today);
-    in30Days.setDate(in30Days.getDate() + 30);
+    const { date: today } = await hospitalToday(ctx);
 
     const items = await Promise.all(
       visit.medicines.map(async (item: { id: string; medicineId: string | null; medicine: string; dose: string; frequency: string; duration: string; instructions: string | null }) => {
@@ -700,8 +741,7 @@ export const pharmacyService = {
             unitCostMinor: b.unitCostMinor,
             mrpMinor: b.mrpMinor,
             receivedAt: b.receivedAt.toISOString(),
-            isExpired: b.expiryDate < today,
-            isNearExpiry: b.expiryDate >= today && b.expiryDate <= in30Days,
+            ...expiryState(b.expiryDate, today),
           })),
         };
       }),
@@ -838,12 +878,7 @@ export const pharmacyService = {
     }
 
     // What each line has already had returned, so the return form can cap it.
-    const returned = await repo.returnedBySaleLine(sale.id, db);
-    const returnedFor = (key: string, quantity: number) => {
-      const qty = Math.min(quantity, returned.get(key) ?? 0);
-      returned.set(key, (returned.get(key) ?? 0) - qty);
-      return qty;
-    };
+    const returned = returnedPerLine(sale.lines, await repo.returnLinesOfSale(sale.id, db));
 
     return {
       id: sale.id,
@@ -869,7 +904,7 @@ export const pharmacyService = {
         batchNumber: l.batch.batchNumber,
         expiryDate: l.batch.expiryDate.toISOString().slice(0, 10),
         quantity: l.quantity,
-        returnedQuantity: returnedFor(`${l.medicineId}:${l.batchId}`, l.quantity),
+        returnedQuantity: returned.get(l.id) ?? 0,
         unitPriceMinor: l.unitPriceMinor,
         taxPercent: l.taxPercent,
         taxMinor: l.taxMinor,
@@ -928,35 +963,47 @@ export const pharmacyService = {
 
   // ---- Returns --------------------------------------------------------------
 
-  // A return is made against a sale: each line can give back at most what was sold less what was
-  // already returned, the refund is that share of the line's total, and only unexpired stock goes
-  // back on the shelf. The cashier pays the refund through billing.
+  // A return is made against a sale: each line can give back at most what was sold on it less what
+  // was already returned on it, the refund is that share of the line's total, and only unexpired
+  // stock goes back on the shelf. Returns on one sale run one after the other (the sale row is
+  // locked first), so two at once cannot both pass the limit. The cashier pays the refund through
+  // billing; a ward return on an indent is taken off the admission's running bill instead.
   async createReturn(ctx: AuthedContext, input: CreateReturnBody) {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const { date: today } = await hospitalToday(ctx);
 
     return prisma.$transaction(async (tx) => {
+      if (!(await repo.lockSale(ctx.user.branchId, input.saleId, tx))) throw notFound('Pharmacy sale');
       const sale = await repo.findSaleById(ctx.user.branchId, input.saleId, tx);
       if (!sale) throw notFound('Pharmacy sale');
-      const returned = await repo.returnedBySaleLine(sale.id, tx);
+      const returned = returnedPerLine(sale.lines, await repo.returnLinesOfSale(sale.id, tx));
       const returnNumber = await settingsService.nextId(ctx, 'pharmacy_return', tx);
 
       let totalMinor = 0;
       const returnLinesData = [];
       const restock = [];
+      const credit = [];
       for (const item of input.items) {
-        const key = `${item.medicineId}:${item.batchId}`;
-        const line = sale.lines.find((l) => `${l.medicineId}:${l.batchId}` === key);
-        if (!line) throw businessRule('NOT_ON_SALE', 'Only medicines on this sale can be returned against it.');
-        const left = line.quantity - (returned.get(key) ?? 0);
+        const lines = sale.lines.filter(
+          (l) => l.medicineId === item.medicineId && l.batchId === item.batchId && (!item.saleLineId || l.id === item.saleLineId),
+        );
+        if (lines.length === 0) throw businessRule('NOT_ON_SALE', 'Only medicines on this sale can be returned against it.');
+        const left = lines.reduce((sum, l) => sum + l.quantity - returned.get(l.id)!, 0);
         if (item.quantity > left) {
-          throw businessRule('RETURN_OVER_SOLD', `Only ${left} of ${line.medicine.name} (batch ${line.batch.batchNumber}) can still be returned on this sale.`);
+          throw businessRule('RETURN_OVER_SOLD', `Only ${left} of ${lines[0]!.medicine.name} (batch ${lines[0]!.batch.batchNumber}) can still be returned on this sale.`);
         }
-        returned.set(key, (returned.get(key) ?? 0) + item.quantity);
-        const refundMinor = Math.round((line.totalMinor * item.quantity) / line.quantity);
-        totalMinor += refundMinor;
-        returnLinesData.push({ ...scope(ctx), medicineId: line.medicineId, batchId: line.batchId, quantity: item.quantity, refundMinor });
-        if (line.batch.expiryDate >= today) restock.push({ line, quantity: item.quantity });
+        let quantity = item.quantity;
+        for (const line of lines) {
+          const take = Math.min(quantity, line.quantity - returned.get(line.id)!);
+          if (take <= 0) continue;
+          quantity -= take;
+          returned.set(line.id, returned.get(line.id)! + take);
+          const refundMinor = Math.round((line.totalMinor * take) / line.quantity);
+          totalMinor += refundMinor;
+          returnLinesData.push({ ...scope(ctx), saleLineId: line.id, medicineId: line.medicineId, batchId: line.batchId, quantity: take, refundMinor });
+          credit.push({ code: line.medicine.code, unitPriceMinor: line.unitPriceMinor, quantity: take });
+          if (line.batch.expiryDate >= today) restock.push({ line, quantity: take });
+          if (quantity === 0) break;
+        }
       }
 
       const ret = await repo.createReturn(
@@ -984,6 +1031,13 @@ export const pharmacyService = {
         );
       }
 
+      // Medicines given to an admitted patient are not paid yet: while the running bill is a draft
+      // they come off it. After the bill is final, the cashier refunds as for any sale.
+      const indent = sale.billId ? await repo.findIndentBySaleId(sale.id, tx) : null;
+      const credited = indent
+        ? await billingService.changeRunningBill(ctx, sale.billId!, { summary: `Ward return ${returnNumber} on indent ${indent.indentNumber}`, credit }, tx)
+        : false;
+
       await auditService.record(
         ctx,
         {
@@ -991,7 +1045,7 @@ export const pharmacyService = {
           entity: 'pharmacy_return',
           entityId: ret.id,
           patientId: sale.patientId ?? undefined,
-          summary: `Return ${returnNumber} on ${sale.saleNumber} (₹${(totalMinor / 100).toFixed(2)}${restock.length < input.items.length ? ', expired stock not put back' : ''}): ${input.reason}`,
+          summary: `Return ${returnNumber} on ${sale.saleNumber} (₹${(totalMinor / 100).toFixed(2)}${credited ? ', taken off the running bill' : ''}${restock.length < returnLinesData.length ? ', expired stock not put back' : ''}): ${input.reason}`,
         },
         tx,
       );
@@ -1003,6 +1057,7 @@ export const pharmacyService = {
         patientId: ret.patientId,
         totalMinor: ret.totalMinor,
         reason: ret.reason,
+        refundTo: credited ? ('RUNNING_BILL' as const) : ('CASHIER' as const),
         createdAt: ret.createdAt.toISOString(),
         lines: ret.lines.map((l) => ({
           id: l.id,
@@ -1014,6 +1069,319 @@ export const pharmacyService = {
           refundMinor: l.refundMinor,
         })),
       };
+    });
+  },
+
+  // ---- Ward indents ---------------------------------------------------------
+  // A ward asks for an admitted patient's medicines; the pharmacist dispenses them first expiry
+  // first, and the cost goes on the admission's running bill. Ward returns go through createReturn.
+
+  // Active medicines a ward can ask for, with what is in stock (no prices or batches).
+  async listIndentMedicines(ctx: AuthedContext, query: IndentMedicinesQuery) {
+    const { rows, total } = await repo.listMedicines(ctx.user.branchId, { ...query, isActive: true, lowStock: undefined, category: undefined });
+    const data = rows.map((m) => ({ id: m.id, code: m.code, name: m.name, genericName: m.genericName, form: m.form, strength: m.strength, unit: m.unit, quantityOnHand: m.quantityOnHand }));
+    return toPage(data, total, query);
+  },
+
+  // The admission a ward is asking for, with the patient's allergies. Audited as a patient read.
+  async indentAdmission(ctx: AuthedContext, admissionId: string) {
+    const admission = await ipdService.admissionBrief(ctx, admissionId);
+    const [patient, allergies] = await Promise.all([patientsService.brief(ctx, admission.patientId), patientsService.allergies(ctx, admission.patientId)]);
+    await auditService.record(ctx, {
+      action: 'read',
+      entity: 'ipd_admission',
+      entityId: admission.id,
+      patientId: admission.patientId,
+      summary: `Opened admission ${admission.admissionNumber} to ask the pharmacy for medicines`,
+    });
+    return {
+      admissionId: admission.id,
+      admissionNumber: admission.admissionNumber,
+      patientId: admission.patientId,
+      patientName: patient.fullName,
+      uhid: patient.mrn,
+      wardName: admission.wardName,
+      bedCode: admission.bedCode,
+      status: admission.status,
+      allergies,
+    };
+  },
+
+  async listIndents(ctx: AuthedContext, query: ListIndentsQuery) {
+    const { rows, total } = await repo.listIndents(ctx.user.branchId, query);
+    const [patients, names] = await Promise.all([
+      patientsService.briefs(ctx, rows.map((r) => r.patientId)),
+      usersService.names(ctx, rows.map((r) => r.createdBy)),
+    ]);
+    const data = rows.map((r) => {
+      const p = patients.get(r.patientId);
+      return {
+        id: r.id,
+        indentNumber: r.indentNumber,
+        status: r.status,
+        admissionId: r.admissionId,
+        admissionNumber: r.admissionNumber,
+        patientId: r.patientId,
+        patientName: p?.fullName ?? 'Unknown patient',
+        uhid: p?.mrn ?? '',
+        wardName: r.wardName,
+        bedCode: r.bedCode,
+        lineCount: r._count.lines,
+        requestedByName: r.createdBy ? (names.get(r.createdBy) ?? null) : null,
+        createdAt: r.createdAt.toISOString(),
+        dispensedAt: r.dispensedAt?.toISOString() ?? null,
+      };
+    });
+    return toPage(data, total, query);
+  },
+
+  async getIndent(ctx: AuthedContext, id: string) {
+    const indent = await repo.findIndentById(ctx.user.branchId, id);
+    if (!indent) throw notFound('Ward indent');
+    const data = await this.indentDetail(ctx, indent);
+    await auditService.record(ctx, {
+      action: 'read',
+      entity: 'pharmacy_indent',
+      entityId: indent.id,
+      patientId: indent.patientId,
+      summary: `Viewed ward indent ${indent.indentNumber}`,
+    });
+    return data;
+  },
+
+  async indentDetail(ctx: AuthedContext, indent: Indent, db: Db = prisma) {
+    const { date: today } = await hospitalToday(ctx);
+    const [patient, allergies, names, sale, available] = await Promise.all([
+      patientsService.brief(ctx, indent.patientId, db),
+      patientsService.allergies(ctx, indent.patientId),
+      usersService.names(ctx, [indent.createdBy, indent.dispensedBy, indent.cancelledBy]),
+      indent.saleId ? repo.findSaleById(ctx.user.branchId, indent.saleId, db) : Promise.resolve(null),
+      Promise.all(indent.lines.map(async (l) => (await repo.findAvailableBatchesForMedicine(ctx.user.branchId, l.medicineId, today, db)).reduce((sum, b) => sum + b.quantity, 0))),
+    ]);
+    // Returned per medicine: each medicine is on an indent once, so its sale lines add up to it.
+    const returnedByMedicine = new Map<string, number>();
+    if (sale) {
+      const perLine = returnedPerLine(sale.lines, await repo.returnLinesOfSale(sale.id, db));
+      for (const l of sale.lines) returnedByMedicine.set(l.medicineId, (returnedByMedicine.get(l.medicineId) ?? 0) + (perLine.get(l.id) ?? 0));
+    }
+    const nameOf = (userId: string | null) => (userId ? (names.get(userId) ?? null) : null);
+    return {
+      id: indent.id,
+      indentNumber: indent.indentNumber,
+      status: indent.status,
+      admissionId: indent.admissionId,
+      admissionNumber: indent.admissionNumber,
+      patientId: indent.patientId,
+      patientName: patient.fullName,
+      uhid: patient.mrn,
+      wardName: indent.wardName,
+      bedCode: indent.bedCode,
+      lineCount: indent.lines.length,
+      requestedByName: nameOf(indent.createdBy),
+      createdAt: indent.createdAt.toISOString(),
+      dispensedAt: indent.dispensedAt?.toISOString() ?? null,
+      note: indent.note,
+      allergies,
+      dispensedByName: nameOf(indent.dispensedBy),
+      cancelledAt: indent.cancelledAt?.toISOString() ?? null,
+      cancelledByName: nameOf(indent.cancelledBy),
+      cancelReason: indent.cancelReason,
+      saleId: indent.saleId,
+      saleNumber: sale?.saleNumber ?? null,
+      totalMinor: sale?.totalMinor ?? null,
+      version: indent.version,
+      lines: indent.lines.map((l, idx) => ({
+        id: l.id,
+        medicineId: l.medicineId,
+        medicineName: l.medicine.name,
+        medicineCode: l.medicine.code,
+        genericName: l.medicine.genericName,
+        form: l.medicine.form,
+        strength: l.medicine.strength,
+        unit: l.medicine.unit,
+        quantity: l.quantity,
+        dispensedQuantity: l.dispensedQuantity,
+        returnedQuantity: returnedByMedicine.get(l.medicineId) ?? 0,
+        availableQuantity: available[idx] ?? 0,
+        unitPriceMinor: l.medicine.priceMinor,
+        taxPercent: l.medicine.taxPercent,
+        note: l.note,
+      })),
+    };
+  },
+
+  async createIndent(ctx: AuthedContext, input: CreateIndentBody) {
+    const admission = await ipdService.admissionBrief(ctx, input.admissionId);
+    if (admission.status !== 'ADMITTED') {
+      throw businessRule('ADMISSION_NOT_ACTIVE', 'This patient has been discharged. Medicines are asked for from the ward only during the stay.');
+    }
+    const ids = input.lines.map((l) => l.medicineId);
+    const medicines = await repo.findMedicinesByIds(ctx.user.branchId, ids);
+    if (medicines.length !== ids.length || medicines.some((m) => !m.isActive)) {
+      throw businessRule('INVALID_MEDICINE', 'One of the medicines is inactive or not found.');
+    }
+
+    return prisma.$transaction(async (tx) => {
+      const indentNumber = await settingsService.nextId(ctx, 'pharmacy_indent', tx);
+      const indent = await repo.createIndent(
+        {
+          ...scope(ctx),
+          ...stamp(ctx),
+          indentNumber,
+          admissionId: admission.id,
+          admissionNumber: admission.admissionNumber,
+          patientId: admission.patientId,
+          wardName: admission.wardName,
+          bedCode: admission.bedCode,
+          note: input.note,
+        },
+        input.lines.map((l) => ({ ...scope(ctx), medicineId: l.medicineId, quantity: l.quantity, note: l.note })),
+        tx,
+      );
+      await auditService.record(
+        ctx,
+        {
+          action: 'create',
+          entity: 'pharmacy_indent',
+          entityId: indent.id,
+          patientId: admission.patientId,
+          summary: `Ward indent ${indentNumber} for admission ${admission.admissionNumber} (${input.lines.length} medicines) from ${admission.wardName}`,
+        },
+        tx,
+      );
+      return this.indentDetail(ctx, (await repo.findIndentById(ctx.user.branchId, indent.id, tx))!, tx);
+    });
+  },
+
+  // Dispenses an indent once, in part when stock is short: each line takes from unexpired batches
+  // first expiry first, a recorded drug allergy stops it until a reason is given, stock is taken
+  // with conditional updates, and the medicines go on the admission's running bill, all in one
+  // transaction. The indent is claimed first, so two pharmacists cannot both dispense it.
+  async dispenseIndent(ctx: AuthedContext, id: string, input: DispenseIndentBody) {
+    const indent = await repo.findIndentById(ctx.user.branchId, id);
+    if (!indent) throw notFound('Ward indent');
+    const notOpen = (status: string) =>
+      businessRule('INDENT_NOT_OPEN', status === 'DISPENSED' ? `Indent ${indent.indentNumber} has already been dispensed.` : `Indent ${indent.indentNumber} was withdrawn by the ward.`);
+    if (indent.status !== 'REQUESTED') throw notOpen(indent.status);
+    assertVersion('ward indent', indent, input.version);
+
+    const asked = new Map(indent.lines.map((l) => [l.id, l]));
+    const perLine = new Map<string, number>();
+    for (const item of input.items) {
+      const line = asked.get(item.indentLineId);
+      if (!line) throw businessRule('INVALID_INDENT_LINE', 'A dispensed line does not belong to this indent.');
+      const total = (perLine.get(line.id) ?? 0) + item.quantity;
+      if (total > line.quantity) throw businessRule('OVER_INDENT', `The ward asked for ${line.quantity} of ${line.medicine.name}. Give at most that.`);
+      perLine.set(line.id, total);
+    }
+
+    const admission = await ipdService.admissionBrief(ctx, indent.admissionId);
+    if (admission.status !== 'ADMITTED' || !admission.billId) {
+      throw businessRule('ADMISSION_NOT_ACTIVE', 'This patient has been discharged. Withdraw the indent; medicines to take home are sold at the counter.');
+    }
+    const billId = admission.billId;
+    const [{ date: today }, allergies] = await Promise.all([hospitalToday(ctx), patientsService.allergies(ctx, indent.patientId)]);
+
+    return prisma.$transaction(async (tx) => {
+      const saleId = randomUUID();
+      const claimed = await repo.claimIndent(id, input.version, { status: 'DISPENSED', saleId, dispensedAt: new Date(), dispensedBy: ctx.user.id, updatedBy: ctx.user.id }, tx);
+      if (!claimed) {
+        const now = await repo.findIndentById(ctx.user.branchId, id, tx);
+        if (now && now.status !== 'REQUESTED') throw notOpen(now.status);
+        throw staleRecord('ward indent', now?.version);
+      }
+
+      const items: SaleItem[] = [];
+      for (const [lineId, quantity] of perLine) {
+        const line = asked.get(lineId)!;
+        const batches = await repo.findAvailableBatchesForMedicine(ctx.user.branchId, line.medicineId, today, tx);
+        const takes = allocateFirstExpiry(batches, quantity);
+        if (!takes) {
+          const inDate = batches.reduce((sum, b) => sum + b.quantity, 0);
+          throw businessRule('INSUFFICIENT_STOCK', `Not enough ${line.medicine.name} in date: ${inDate} left, ${quantity} asked for. Give less, or receive more stock first.`);
+        }
+        items.push(...takes.map((t) => ({ medicineId: line.medicineId, batchId: t.batchId, quantity: t.quantity })));
+      }
+
+      const saleNumber = await settingsService.nextId(ctx, 'pharmacy_sale', tx);
+      const lines = await sellLines(
+        ctx,
+        items,
+        { allergies, allergyOverrideReason: input.allergyOverrideReason, movementType: 'DISPENSE', referenceId: saleId, referenceNumber: saleNumber, note: `Ward indent ${indent.indentNumber}` },
+        tx,
+      );
+      const billed = await billingService.changeRunningBill(
+        ctx,
+        billId,
+        {
+          summary: `Added medicines from ward indent ${indent.indentNumber} (${saleNumber})`,
+          add: lines.billItems.map((b) => ({
+            code: b.code,
+            name: b.name,
+            quantity: b.quantity,
+            unitPriceMinor: b.unitPriceMinor,
+            tax: b.taxName ? { name: b.taxName, rateBasisPoints: b.taxRateBasisPoints } : null,
+          })),
+        },
+        tx,
+      );
+      if (!billed) throw businessRule('BILL_NOT_DRAFT', 'The inpatient bill is already final, so nothing more can be added to it. Ask the billing desk.');
+
+      await repo.createSale(
+        {
+          ...scope(ctx),
+          ...stamp(ctx),
+          id: saleId,
+          saleNumber,
+          patientId: indent.patientId,
+          billId,
+          status: 'COMPLETED',
+          subtotalMinor: lines.subtotalMinor,
+          taxMinor: lines.taxMinor,
+          totalMinor: lines.totalMinor,
+          note: `Ward indent ${indent.indentNumber}${input.note ? `: ${input.note}` : ''}`,
+        },
+        lines.saleLines,
+        tx,
+      );
+      for (const [lineId, quantity] of perLine) await repo.setIndentLineDispensed(lineId, quantity, tx);
+
+      await auditService.record(
+        ctx,
+        {
+          action: 'update',
+          entity: 'pharmacy_indent',
+          entityId: indent.id,
+          patientId: indent.patientId,
+          summary: `Dispensed ward indent ${indent.indentNumber} (${saleNumber}, ₹${(lines.totalMinor / 100).toFixed(2)} on the running bill)${allergyNote(lines.allergyWarnings, input.allergyOverrideReason)}`,
+        },
+        tx,
+      );
+      return this.indentDetail(ctx, (await repo.findIndentById(ctx.user.branchId, id, tx))!, tx);
+    });
+  },
+
+  // The ward withdraws an indent the pharmacy has not dispensed yet.
+  async cancelIndent(ctx: AuthedContext, id: string, input: CancelIndentBody) {
+    const indent = await repo.findIndentById(ctx.user.branchId, id);
+    if (!indent) throw notFound('Ward indent');
+    if (indent.status !== 'REQUESTED') {
+      throw businessRule(
+        'INDENT_NOT_OPEN',
+        indent.status === 'DISPENSED' ? `Indent ${indent.indentNumber} has already been dispensed. Return the medicines instead.` : `Indent ${indent.indentNumber} was already withdrawn.`,
+      );
+    }
+    assertVersion('ward indent', indent, input.version);
+
+    return prisma.$transaction(async (tx) => {
+      const claimed = await repo.claimIndent(id, input.version, { status: 'CANCELLED', cancelledAt: new Date(), cancelledBy: ctx.user.id, cancelReason: input.reason, updatedBy: ctx.user.id }, tx);
+      if (!claimed) throw staleRecord('ward indent');
+      await auditService.record(
+        ctx,
+        { action: 'update', entity: 'pharmacy_indent', entityId: indent.id, patientId: indent.patientId, summary: `Withdrew ward indent ${indent.indentNumber}: ${input.reason}` },
+        tx,
+      );
+      return this.indentDetail(ctx, (await repo.findIndentById(ctx.user.branchId, id, tx))!, tx);
     });
   },
 };
