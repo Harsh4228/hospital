@@ -45,8 +45,11 @@ const validators = new Map<string, ReturnType<typeof ajv.compile>>();
 export function assertMatchesContract(method: string, pathTemplate: string, status: number, body: unknown) {
   const op = spec.paths[pathTemplate]?.[method.toLowerCase()];
   if (!op) throw new Error(`openapi.yaml has no ${method} ${pathTemplate}`);
-  const response = op.responses?.[String(status)] ?? op.responses?.default;
-  if (!response) throw new Error(`openapi.yaml documents no ${status} response for ${method} ${pathTemplate}`);
+  let response = op.responses?.[String(status)] ?? op.responses?.default;
+  // A shared response ('#/components/responses/Error') is a reference; follow it.
+  const ref = (response as { $ref?: string } | undefined)?.$ref;
+  if (ref?.startsWith('#/components/responses/')) response = (spec.components['responses'] as Record<string, typeof response>)[ref.slice(23)];
+  if (!response) throw new Error(`openapi.yaml documents no ${status} response for ${method} ${pathTemplate} (got ${JSON.stringify(body).slice(0, 300)})`);
   const schema = response.content?.['application/json']?.schema;
   if (!schema) {
     if (body === null || body === '' || body === undefined) return;

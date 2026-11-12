@@ -6108,7 +6108,7 @@ export interface paths {
         put?: never;
         /**
          * Verify results and release report
-         * @description Permission: lab.results.verify. Publishes LabResultVerified and LabCriticalResult if abnormal.
+         * @description Permission: lab.results.verify. The verifier must not have entered any of the order's results (422 SAME_PERSON_VERIFY), and every test needs a result (422 RESULTS_INCOMPLETE). Publishes LabResultVerified, and LabCriticalResult for each LL/HH result.
          */
         post: {
             parameters: {
@@ -6139,6 +6139,8 @@ export interface paths {
                         };
                     };
                 };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -6833,6 +6835,8 @@ export interface paths {
                         };
                     };
                 };
+                400: components["responses"]["ValidationError"];
+                422: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -6926,6 +6930,9 @@ export interface paths {
                         };
                     };
                 };
+                400: components["responses"]["ValidationError"];
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -7859,6 +7866,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ipd/admissions/{id}/medications/{orderId}/doses/{doseId}/error": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a dose record entered in error
+         * @description Permission: ipd.medications.give. Dose records are never edited or deleted; a wrong one is marked entered in error with a reason, once.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                    orderId: string;
+                    doseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MarkIpdDoseErrorInput"];
+                };
+            };
+            responses: {
+                /** @description Dose record marked entered in error */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["IpdMedicationDoseDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ipd/admissions/{id}/bill": {
         parameters: {
             query?: never;
@@ -7896,6 +7952,67 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ipd/admissions/{id}/bill/finalise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make the final bill of a stay
+         * @description Permission: ipd.discharge.clear. Needs the signed discharge summary. Adds room charges up to now to the running bill, finalises it with a bill number and uses the advance deposit on it, in one transaction on the admission version the user loaded.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FinaliseIpdBillInput"];
+                };
+            };
+            responses: {
+                /** @description The final bill, with the deposit applied */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["IpdRunningBillDetail"];
+                        };
+                    };
+                };
+                /** @description STALE_RECORD: the admission changed since it was loaded. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description DISCHARGE_SUMMARY_REQUIRED, ALREADY_DISCHARGED, BILL_CANCELLED or DISCOUNT_APPROVAL_REQUIRED. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -7960,7 +8077,7 @@ export interface paths {
         put?: never;
         /**
          * Discharge patient from hospital
-         * @description Permission: ipd.discharge.clear. Finalizes stay, releases bed to CLEANING status.
+         * @description Permission: ipd.discharge.clear. In one transaction on the admission version the user loaded: needs the signed summary, finalises the running bill with room charges if it is still a draft, uses the deposit, then clears the patient and releases the bed to cleaning. A balance still unpaid is refused (UNPAID_BALANCE, details.dueMinor) unless unpaidReason is given; the reason is kept and audited.
          */
         post: {
             parameters: {
@@ -7971,7 +8088,7 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: {
+            requestBody: {
                 content: {
                     "application/json": components["schemas"]["DischargeIpdAdmissionInput"];
                 };
@@ -7988,6 +8105,8 @@ export interface paths {
                         };
                     };
                 };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -8004,15 +8123,16 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List emergency department cases
-         * @description Permission: emergency.read. Queue sorted by triage level (urgency) and arrival time.
+         * The emergency board
+         * @description Permission: emergency.read. Open cases (waiting or in treatment) unless a status is given. Sorted by triage level, then the longest wait; `sort=triageLevel|-triageLevel|arrivalTime|-arrivalTime` changes it. Each case carries its wait, its target and, when a waiting patient is past the target, `overdue` with `overdueText` in words. Search matches case number, complaint, patient name or MRN.
          */
         get: {
             parameters: {
                 query?: {
-                    status?: "WAITING" | "IN_TREATMENT" | "ADMITTED" | "DISCHARGED" | "TRANSFERRED";
+                    status?: "OPEN" | "ALL" | "WAITING" | "IN_TREATMENT" | "ADMITTED" | "DISCHARGED" | "TRANSFERRED";
                     triageLevel?: number;
-                    search?: string;
+                    sort?: "triageLevel" | "-triageLevel" | "arrivalTime" | "-arrivalTime";
+                    search?: components["parameters"]["search"];
                     page?: components["parameters"]["page"];
                     pageSize?: components["parameters"]["pageSize"];
                 };
@@ -8022,31 +8142,32 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Emergency queue cases */
+                /** @description OK */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
+                        "application/json": components["schemas"]["PageMeta"] & {
                             data: components["schemas"]["EmergencyCaseSummary"][];
-                            page: number;
-                            pageSize: number;
-                            total: number;
                         };
                     };
                 };
+                403: components["responses"]["Error"];
             };
         };
         put?: never;
         /**
-         * Quick-register an emergency case
-         * @description Permission: emergency.manage. Creates emergency record with initial complaint and triage.
+         * Quick registration
+         * @description Permission: emergency.register. Either `patientId` of a registered patient, or `newPatient` with whatever is known: for an unconscious patient only gender and an approximate age. A new patient without a name gets the placeholder "Unknown ER-000123", no phone, and a birth date estimated from the age; the case then has `detailsIncomplete` until the desk completes them.
          */
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -8083,8 +8204,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get emergency case details
-         * @description Permission: emergency.read. Patient info, triage history, notes, and disposition.
+         * One emergency case
+         * @description Permission: emergency.read. The case, its triage, status and notes (notes entered in error are kept and marked). Audited as a read of the patient record.
          */
         get: {
             parameters: {
@@ -8132,8 +8253,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Update triage level and assessment
-         * @description Permission: emergency.triage. Sets triage level (1 Resuscitation to 5 Non-urgent).
+         * Change the triage level
+         * @description Permission: emergency.triage. Manchester triage: 1 Immediate (0 min), 2 Very urgent (10), 3 Urgent (60), 4 Standard (120), 5 Non-urgent (240). Open cases only. Send the `version` you loaded; 409 STALE_RECORD if someone changed the case. 422 CASE_CLOSED.
          */
         patch: {
             parameters: {
@@ -8175,13 +8296,16 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Add clinical note to emergency case
-         * @description Permission: emergency.manage. Doctors and nurses add emergency interventions and progress.
+         * Add a case note
+         * @description Permission: emergency.notes.write. Notes are never edited or deleted; a wrong one is marked entered in error.
          */
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
                 path: {
                     id: components["parameters"]["id"];
                 };
@@ -8212,7 +8336,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/emergency/cases/{id}/disposition": {
+    "/emergency/cases/{id}/notes/{noteId}/entered-in-error": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a case note entered in error
+         * @description Permission: emergency.notes.write. The note stays, with the reason, who and when. 422 ALREADY_IN_ERROR; 409 STALE_RECORD.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                    noteId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MarkEmergencyNoteErrorInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["EmergencyNoteDetail"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/emergency/cases/{id}/complete-details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete a quick registration
+         * @description Permission: emergency.register. Saves the real name, gender, age or date of birth and phone on the patient record, and clears `detailsIncomplete` (it stays set while there is no phone). Send the case `version`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CompleteEmergencyDetailsInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["EmergencyCaseDetail"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/emergency/cases/{id}/status": {
         parameters: {
             query?: never;
             header?: never;
@@ -8226,8 +8454,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Set emergency case disposition
-         * @description Permission: emergency.manage. Discharged, admitted to IPD, transferred, or completed treatment.
+         * Start treatment, discharge or transfer
+         * @description Permission: emergency.disposition. WAITING -> IN_TREATMENT -> DISCHARGED or TRANSFERRED (a waiting patient may also leave directly). Closed cases cannot reopen: 422 INVALID_STATUS_CHANGE. Discharge and transfer need a `disposition`. Admission uses /admit.
          */
         patch: {
             parameters: {
@@ -8240,11 +8468,11 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["UpdateEmergencyDispositionInput"];
+                    "application/json": components["schemas"]["UpdateEmergencyStatusInput"];
                 };
             };
             responses: {
-                /** @description Disposition updated */
+                /** @description OK */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -8255,8 +8483,108 @@ export interface paths {
                         };
                     };
                 };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
+        trace?: never;
+    };
+    "/emergency/cases/{id}/admit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admit an emergency patient
+         * @description Permission: emergency.disposition. Creates the IPD admission (source EMERGENCY, bed assigned by IPD) and closes the case as ADMITTED with its `admissionId`. IPD errors such as PATIENT_ALREADY_ADMITTED or a bed that is not free pass through.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AdmitEmergencyCaseInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["EmergencyCaseDetail"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/nursing/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Nurse tasks for a shift
+         * @description Permission: nursing.tasks.read. Doses due and vitals due for every admitted patient, grouped by ward, for one shift (Morning 08:00-14:00, Evening 14:00-20:00, Night 20:00-08:00, hospital time). Derived from IPD medication orders and charted doses, and from the last vitals reading (every 4 hours); nothing is stored. Defaults to the shift running now.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    wardId?: string;
+                    shift?: "MORNING" | "EVENING" | "NIGHT";
+                    /** @description Local date the shift starts on */
+                    date?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["NurseTasks"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/reports/daily-summary": {
@@ -9203,6 +9531,8 @@ export interface components {
             priceMinor: number;
             /** Format: uuid */
             taxId?: string | null;
+            /** @description HSN or SAC code printed on GST bills, 4 to 8 digits (e.g. 999312) */
+            hsnSac?: string | null;
         };
         Service: components["schemas"]["ServiceInput"] & {
             /** Format: uuid */
@@ -10105,6 +10435,8 @@ export interface components {
             code?: string;
             name?: string;
             category?: components["schemas"]["ServiceCategory"];
+            /** @description HSN or SAC code copied from the service when the line was added */
+            hsnSac?: string | null;
             quantity?: number;
             /** @description Before tax */
             unitPriceMinor?: number;
@@ -10699,10 +11031,12 @@ export interface components {
             numericValue?: number | null;
             unit?: string | null;
             referenceRange?: string | null;
-            flag?: components["schemas"]["LabResultFlag"];
+            flag?: components["schemas"]["LabResultFlag"] | null;
             notes?: string | null;
             isCorrected: boolean;
             correctionReason?: string | null;
+            /** @description For a correction, the value it replaced. Only results in force are listed; replaced rows are kept as history. */
+            previousValue?: string | null;
             /** Format: date-time */
             enteredAt: string;
             enteredBy?: {
@@ -11040,6 +11374,8 @@ export interface components {
             /** Format: date */
             expiryDate: string;
             quantity: number;
+            /** @description Already returned on this line; at most quantity minus this can still be returned */
+            returnedQuantity: number;
             unitPriceMinor: number;
             taxPercent: number;
             taxMinor: number;
@@ -11176,6 +11512,7 @@ export interface components {
             roomName: string;
             isActive: boolean;
             version: number;
+            /** @description Only while a patient holds the bed */
             activeAssignment?: components["schemas"]["BedAssignmentDetail"];
         };
         RoomSummary: {
@@ -11298,6 +11635,9 @@ export interface components {
             dischargeReason?: string | null;
             notesCount?: number;
             medicationsCount?: number;
+            /** @description Send back on finalise and discharge (optimistic locking). */
+            version: number;
+            /** @description Only once the doctor has signed it */
             dischargeSummary?: components["schemas"]["IpdDischargeSummaryDetail"];
         };
         CreateIpdAdmissionInput: {
@@ -11361,8 +11701,13 @@ export interface components {
             /** Format: uuid */
             givenBy?: string | null;
             givenByName?: string | null;
+            /** @description The reason, for a held or missed dose. */
             notes?: string | null;
             isEnteredInError: boolean;
+            errorReason?: string | null;
+        };
+        MarkIpdDoseErrorInput: {
+            reason: string;
         };
         IpdMedicationOrderDetail: {
             /** Format: uuid */
@@ -11415,31 +11760,66 @@ export interface components {
             dueTime: string;
             /** @enum {string} */
             status: "GIVEN" | "HELD" | "MISSED";
+            /** @description Required for HELD and MISSED: the reason. */
             notes?: string | null;
         };
+        /** @description Before the bill is final: lines on the running bill, room charges counted up to now (one day per midnight in a bed, minimum one, tariff of that day), and the deposit that would be used. Once final: the bill as finalised and the deposit actually used. */
         IpdRunningBillDetail: {
             /** Format: uuid */
             admissionId: string;
             /** Format: uuid */
             patientId: string;
+            admissionVersion: number;
             /** Format: uuid */
             billId?: string | null;
             billNumber?: string | null;
+            /** @enum {string} */
+            billStatus: "NONE" | "DRAFT" | "FINAL" | "CANCELLED";
+            /** @description Lines other than room charges: tests, medicines, procedures. */
+            items: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+                name: string;
+                category: string;
+                quantity: number;
+                unitPriceMinor: number;
+                totalMinor: number;
+            }[];
+            itemsTotalMinor: number;
             roomCharges: {
                 bedCode: string;
                 bedType: string;
                 wardName: string;
-                /** Format: date-time */
+                /**
+                 * Format: date
+                 * @description First day charged (hospital time).
+                 */
                 from: string;
-                /** Format: date-time */
+                /**
+                 * Format: date
+                 * @description Last day charged.
+                 */
                 to: string;
                 days: number;
                 dailyRateMinor: number;
+                taxPercent: number;
+                /** @description No tariff was in force for this bed type: charged at 0. */
+                tariffMissing: boolean;
                 amountMinor: number;
             }[];
             roomChargesTotalMinor: number;
-            depositBalanceMinor: number;
+            /** @description The bill total (final) or the total so far (draft). */
             estimatedTotalMinor: number;
+            paidMinor: number;
+            /** @description Deposit the patient still holds. */
+            depositBalanceMinor: number;
+            /** @description Deposit used on the final bill, or that would be used (draft). */
+            depositAppliedMinor: number;
+            balanceDueMinor: number;
+        };
+        FinaliseIpdBillInput: {
+            version: number;
         };
         IpdDischargeSummaryDetail: {
             /** Format: uuid */
@@ -11465,75 +11845,203 @@ export interface components {
             medicinesAdvice?: string | null;
         };
         DischargeIpdAdmissionInput: {
-            reason?: string | null;
+            version: number;
+            /** @description Why the patient is cleared with a balance unpaid. Needed only then. */
+            unpaidReason?: string | null;
         };
+        /** @enum {string} */
+        EmergencyCaseStatus: "WAITING" | "IN_TREATMENT" | "ADMITTED" | "DISCHARGED" | "TRANSFERRED";
         EmergencyCaseSummary: {
             /** Format: uuid */
             id: string;
             caseNumber: string;
+            version: number;
             /** Format: uuid */
             patientId: string;
             patientName: string;
-            uhid: string;
-            gender?: string | null;
-            age?: string | null;
+            mrn: string;
+            /** @description Quick registration with placeholder details; the desk still has to complete them. */
+            detailsIncomplete: boolean;
             /** Format: date-time */
             arrivalTime: string;
             triageLevel: number;
+            /** @enum {string} */
+            triageName: "Immediate" | "Very urgent" | "Urgent" | "Standard" | "Non-urgent";
+            /** @description Longest wait for this level: 0, 10, 60, 120 or 240. */
+            targetMinutes: number;
+            /** @description Minutes since arrival, or until treatment started. */
+            waitMinutes: number;
+            /** @description Still waiting and past the target. */
+            overdue: boolean;
+            /** @description e.g. "Past target by 15 min". */
+            overdueText: string | null;
             chiefComplaint: string;
             /** Format: uuid */
-            assignedDoctorId?: string | null;
-            assignedDoctorName?: string | null;
-            /** @enum {string} */
-            status: "WAITING" | "IN_TREATMENT" | "ADMITTED" | "DISCHARGED" | "TRANSFERRED";
-            disposition?: string | null;
+            assignedDoctorId: string | null;
+            assignedDoctorName: string | null;
+            status: components["schemas"]["EmergencyCaseStatus"];
             /** Format: date-time */
-            dischargedAt?: string | null;
+            treatmentStartedAt: string | null;
+            disposition: string | null;
+            /** Format: date-time */
+            dischargedAt: string | null;
+            /** Format: uuid */
+            admissionId: string | null;
         };
         EmergencyCaseDetail: components["schemas"]["EmergencyCaseSummary"] & {
-            triageNotes?: string | null;
+            triageNotes: string | null;
             /** Format: date-time */
-            triagedAt?: string | null;
-            /** Format: uuid */
-            triagedBy?: string | null;
-            triagedByName?: string | null;
-            dispositionNotes?: string | null;
-            notes?: components["schemas"]["EmergencyNoteDetail"][];
+            triagedAt: string | null;
+            triagedByName: string | null;
+            dispositionNotes: string | null;
+            notes: components["schemas"]["EmergencyNoteDetail"][];
         };
+        /** @description Exactly one of patientId and newPatient. */
         CreateEmergencyCaseInput: {
             /** Format: uuid */
-            patientId: string;
+            patientId?: string | null;
+            newPatient?: {
+                firstName?: string | null;
+                lastName?: string | null;
+                /**
+                 * @default UNKNOWN
+                 * @enum {string}
+                 */
+                gender: "MALE" | "FEMALE" | "OTHER" | "UNKNOWN";
+                /** @description Approximate age; the birth date is estimated from it. */
+                ageYears: number;
+                phone?: string | null;
+            } | null;
             chiefComplaint: string;
-            /** @default 3 */
             triageLevel: number;
             triageNotes?: string | null;
-            /** Format: uuid */
-            assignedDoctorId?: string | null;
+        };
+        /** @description At most one of dateOfBirth and ageYears. */
+        CompleteEmergencyDetailsInput: {
+            firstName: string;
+            lastName?: string | null;
+            /** @enum {string} */
+            gender: "MALE" | "FEMALE" | "OTHER" | "UNKNOWN";
+            /** Format: date */
+            dateOfBirth?: string;
+            ageYears?: number;
+            phone?: string | null;
+            version: number;
         };
         UpdateEmergencyTriageInput: {
             triageLevel: number;
             triageNotes?: string | null;
+            version: number;
         };
         EmergencyNoteDetail: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
             caseId: string;
+            version: number;
             note: string;
             /** Format: uuid */
             authorId: string;
             authorName: string;
             /** Format: date-time */
             createdAt: string;
+            isEnteredInError: boolean;
+            errorReason: string | null;
+            errorMarkedByName: string | null;
+            /** Format: date-time */
+            errorMarkedAt: string | null;
         };
         CreateEmergencyNoteInput: {
             note: string;
         };
-        UpdateEmergencyDispositionInput: {
+        MarkEmergencyNoteErrorInput: {
+            reason: string;
+            version: number;
+        };
+        UpdateEmergencyStatusInput: {
             /** @enum {string} */
-            status: "IN_TREATMENT" | "ADMITTED" | "DISCHARGED" | "TRANSFERRED";
-            disposition: string;
+            status: "IN_TREATMENT" | "DISCHARGED" | "TRANSFERRED";
+            /** @description Required for DISCHARGED and TRANSFERRED. */
+            disposition?: string | null;
             dispositionNotes?: string | null;
+            version: number;
+        };
+        AdmitEmergencyCaseInput: {
+            /** Format: uuid */
+            admittingDoctorId: string;
+            /** Format: uuid */
+            bedId: string;
+            /** Format: uuid */
+            departmentId?: string | null;
+            reason: string;
+            version: number;
+        };
+        /** @enum {string} */
+        NurseTaskState: "GIVEN" | "HELD" | "MISSED" | "OVERDUE" | "DUE" | "UPCOMING";
+        NurseTasks: {
+            /** @enum {string} */
+            shift: "MORNING" | "EVENING" | "NIGHT";
+            shiftLabel: string;
+            /** Format: date */
+            date: string;
+            /** Format: date-time */
+            shiftStart: string;
+            /** Format: date-time */
+            shiftEnd: string;
+            wards: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            }[];
+            groups: {
+                /** Format: uuid */
+                wardId: string | null;
+                wardName: string;
+                patients: components["schemas"]["NurseTaskPatient"][];
+            }[];
+        };
+        NurseTaskPatient: {
+            /** Format: uuid */
+            wardId?: string | null;
+            wardName?: string;
+            /** Format: uuid */
+            admissionId: string;
+            admissionNumber: string;
+            /** Format: uuid */
+            patientId: string;
+            patientName: string;
+            mrn: string;
+            bedCode: string;
+            doses: {
+                /** Format: uuid */
+                orderId: string;
+                medicine: string;
+                dose: string;
+                route: string;
+                frequency: string;
+                /** Format: date-time */
+                dueTime: string;
+                state: components["schemas"]["NurseTaskState"];
+            }[];
+            /** @description As-needed orders, and orders whose frequency could not be read. */
+            unscheduled: {
+                /** Format: uuid */
+                orderId: string;
+                medicine: string;
+                dose: string;
+                frequency: string;
+                reason: string;
+            }[];
+            vitals: {
+                /** Format: date-time */
+                lastRecordedAt: string | null;
+                intervalHours: number;
+                due: {
+                    /** Format: date-time */
+                    dueTime: string;
+                    state: components["schemas"]["NurseTaskState"];
+                }[];
+            };
         };
         DailySummaryReport: {
             /** Format: date */

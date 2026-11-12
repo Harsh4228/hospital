@@ -389,6 +389,237 @@ describe('from booking to bill, consent and the patient link', () => {
   });
 });
 
+describe('pharmacy: stock in, sold once, returned within limits', () => {
+  let medicine: { id: string };
+  let batchId: string;
+  let patientId: string;
+
+  it('receives stock against a purchase from a store supplier', async () => {
+    const supplier = await admin('POST', '/inventory/suppliers', { body: { name: `Pharma Supplier ${stamp}` } });
+    expect(supplier.status).toBe(201);
+    let r = await admin('POST', '/pharmacy/medicines', {
+      body: { code: `SMX${stamp.slice(-6)}`, name: `Sulfamethoxazole ${stamp}`, genericName: 'Sulfamethoxazole', form: 'TABLET', priceMinor: 1500, taxPercent: 12, reorderLevel: 1 },
+    });
+    expect(r.status).toBe(201);
+    medicine = r.body.data;
+    r = await admin('POST', '/pharmacy/purchases', {
+      body: { supplierId: supplier.body.data.id, lines: [{ medicineId: medicine.id, batchNumber: `B${stamp}`, expiryDate: '2030-12-31', quantity: 3, unitCostMinor: 800, mrpMinor: 1500 }] },
+    });
+    expect(r.status).toBe(201);
+    r = await admin('GET', '/pharmacy/batches', { query: `medicineId=${medicine.id}` });
+    expect(r.status).toBe(200);
+    batchId = r.body.data[0].id;
+  });
+
+  it('never sells the same units twice when two counters sell the last stock at once', async () => {
+    const sell = (contract: boolean) => admin('POST', '/pharmacy/sales', { body: { items: [{ medicineId: medicine.id, batchId, quantity: 2 }] }, contract });
+    const results = await Promise.all([sell(true), sell(false)]);
+    expect(results.map((r) => r.status).sort()).toEqual([201, 422]);
+    expect(results.find((r) => r.status === 422)!.body.code).toBe('INSUFFICIENT_STOCK');
+    const sale = results.find((r) => r.status === 201)!.body.data;
+    // Priced from the medicine master: 2 x ₹15 = ₹30, 12% tax = ₹3.60.
+    expect(sale).toMatchObject({ subtotalMinor: 3000, taxMinor: 360, totalMinor: 3360 });
+    const med = await admin('GET', '/pharmacy/medicines/{id}', { params: { id: medicine.id } });
+    expect(med.body.data.quantityOnHand).toBe(1);
+
+    let r = await admin('POST', '/pharmacy/returns', { body: { saleId: sale.id, reason: 'Not needed', items: [{ medicineId: medicine.id, batchId, quantity: 3 }] } });
+    expect(r.status).toBe(422);
+    expect(r.body.code).toBe('RETURN_OVER_SOLD');
+    r = await admin('POST', '/pharmacy/returns', { body: { saleId: sale.id, reason: 'Not needed', items: [{ medicineId: medicine.id, batchId, quantity: 1 }] } });
+    expect(r.status).toBe(201);
+    expect(r.body.data.totalMinor).toBe(1680);
+    r = await admin('GET', '/pharmacy/sales/{id}', { params: { id: sale.id } });
+    expect(r.body.data.lines[0]).toMatchObject({ quantity: 2, returnedQuantity: 1 });
+  });
+
+  it('stops a sale that matches a recorded drug allergy until a reason is given', async () => {
+    let r = await admin('POST', '/patients', {
+      body: { firstName: 'Allergy', lastName: stamp, gender: 'MALE', ageYears: 40, phone: `95${stamp.padStart(8, '0').slice(-8)}`, confirmNotDuplicate: true },
+    });
+    patientId = r.body.data.id;
+    const version = r.body.data.version;
+    r = await admin('PUT', '/patients/{id}/medical-history', {
+      params: { id: patientId },
+      body: { bloodGroup: null, noKnownAllergies: false, allergies: [{ kind: 'DRUG', allergen: 'Sulfa', reaction: 'Rash', severity: 'MODERATE' }], conditions: [], surgeries: [], version },
+    });
+    expect(r.status).toBe(200);
+    const body = { patientId, items: [{ medicineId: medicine.id, batchId, quantity: 1 }] };
+    r = await admin('POST', '/pharmacy/sales', { body });
+    expect(r.status).toBe(422);
+    expect(r.body.code).toBe('ALLERGY_WARNING');
+    r = await admin('POST', '/pharmacy/sales', { body: { ...body, allergyOverrideReason: 'Doctor confirmed after review' } });
+    expect(r.status).toBe(201);
+    expect(r.body.data.billId).toBeTruthy();
+  });
+});
+
+describe('lab, OPD to lab, IPD, emergency, reports and notifications', () => {
+  let today: string;
+  let doctor: Awaited<ReturnType<typeof newUser>>;
+  let doctorStaffId: string;
+  let labTest: { id: string; serviceId: string; parameters: { id: string }[] };
+  const unique = () => `${Date.now() % 1e6}${Math.floor(Math.random() * 100)}`.padStart(8, '0').slice(-8);
+  const has = (list: { kind: string; patientId: string | null }[], kind: string, patientId: string) => list.some((n) => n.kind === kind && n.patientId === patientId);
+
+  async function newPatient(firstName: string) {
+    const r = await admin('POST', '/patients', { body: { firstName, lastName: stamp, gender: 'MALE', dateOfBirth: '1985-03-10', phone: `94${unique()}`, confirmNotDuplicate: true } });
+    expect(r.status).toBe(201);
+    return r.body.data.id as string;
+  }
+
+  beforeAll(async () => {
+    const { timezone } = (await admin('GET', '/settings/hospital')).body.data;
+    today = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(Date.now());
+
+    // A doctor with a login, so results and admissions reach them as notifications.
+    doctor = await newUser(['doctor'], 'doctor');
+    let r = await admin('POST', '/staff', { body: { fullName: `Dr Lab ${stamp}`, staffType: 'DOCTOR', qualifications: 'MD', userId: doctor.id }, contract: false });
+    expect(r.status).toBe(201);
+    doctorStaffId = r.body.data.id;
+    r = await admin('PUT', '/staff/{id}/schedule', {
+      params: { id: doctorStaffId },
+      body: { sessions: [0, 1, 2, 3, 4, 5, 6].map((dayOfWeek) => ({ dayOfWeek, startTime: '00:00', endTime: '23:45', slotMinutes: 15, room: null })), version: r.body.data.version },
+      contract: false,
+    });
+    expect(r.status).toBe(200);
+
+    r = await admin('POST', '/settings/services', { body: { code: `HB${stamp}`, name: `Haemoglobin ${stamp}`, category: 'LAB_TEST', departmentId: null, priceMinor: 15000, taxId: null }, contract: false });
+    expect(r.status).toBe(201);
+    r = await admin('POST', '/lab/tests', {
+      body: { serviceId: r.body.data.id, sampleType: 'BLOOD', turnaroundHours: 4, parameters: [{ name: 'Haemoglobin', unit: 'g/dL', decimalPlaces: 1, defaultNormalLow: 12, defaultNormalHigh: 16 }] },
+    });
+    expect(r.status).toBe(201);
+    labTest = r.body.data;
+  });
+
+  it('lab: walk-in order, sample, results, and a second person verifies', async () => {
+    const patientId = await newPatient('Lab');
+    let r = await admin('POST', '/lab/orders', { body: { patientId, source: 'WALK_IN', orderingDoctorId: doctorStaffId, testIds: [labTest.id] } });
+    expect(r.status).toBe(201);
+    expect(r.body.data.status).toBe('ORDERED');
+    const id = r.body.data.id as string;
+    const itemId = r.body.data.items[0].id as string;
+
+    r = await admin('POST', '/lab/orders/{id}/collect', { params: { id }, body: { sampleType: 'BLOOD', version: r.body.data.version } });
+    expect(r.status).toBe(200);
+    expect(r.body.data.status).toBe('COLLECTED');
+    expect(r.body.data.samples).toHaveLength(1);
+    r = await admin('POST', '/lab/orders/{id}/results', {
+      params: { id },
+      body: { results: [{ orderItemId: itemId, parameterId: labTest.parameters[0]!.id, value: '10.4' }], version: r.body.data.version },
+    });
+    expect(r.status).toBe(200);
+    expect(r.body.data.status).toBe('RESULT_ENTERED');
+    expect(r.body.data.items[0].results[0]).toMatchObject({ value: '10.4', flag: 'L' });
+    const version = r.body.data.version as number;
+
+    // The person who entered the results may not verify them.
+    r = await admin('POST', '/lab/orders/{id}/verify', { params: { id }, body: { version } });
+    expect([r.status, r.body.code]).toEqual([422, 'SAME_PERSON_VERIFY']);
+    const lab = await newUser(['lab'], 'lab');
+    r = await lab.call('POST', '/lab/orders/{id}/verify', { params: { id }, body: { version } });
+    expect(r.status).toBe(200);
+    expect(r.body.data).toMatchObject({ status: 'VERIFIED', hasAbnormal: true });
+    r = await lab.call('POST', '/lab/orders/{id}/verify', { params: { id }, body: { version: r.body.data.version } });
+    expect(r.status).toBe(409);
+
+    // The ordering doctor hears about it.
+    r = await doctor.call('GET', '/notifications', { query: 'unread=true' });
+    expect(r.status).toBe(200);
+    expect(has(r.body.data, 'LAB_RESULT', patientId)).toBe(true);
+  });
+
+  it('OPD to lab: a finished visit with a lab test ordered makes the lab order', async () => {
+    const patientId = await newPatient('Opdlab');
+    let r = await admin('POST', '/appointments', { body: { patientId, doctorId: doctorStaffId, date: today, time: null, kind: 'WALK_IN', visitType: 'NEW', reason: 'Tiredness' } });
+    expect(r.status).toBe(201);
+    r = await admin('POST', '/opd/visits', { body: { appointmentId: r.body.data.id } });
+    expect(r.status).toBe(201);
+    const params = { id: r.body.data.id as string };
+    r = await admin('PATCH', '/opd/visits/{id}', { params, body: { complaints: 'Tired', diagnosis: 'Anaemia, to confirm', orders: [{ serviceId: labTest.serviceId }], version: r.body.data.version } });
+    expect(r.status).toBe(200);
+    r = await admin('POST', '/opd/visits/{id}/complete', { params, body: { version: r.body.data.version } });
+    expect(r.status).toBe(200);
+
+    r = await admin('GET', '/lab/orders', { query: `patientId=${patientId}&source=OPD` });
+    expect(r.status).toBe(200);
+    expect(r.body.meta.total).toBe(1);
+    expect(r.body.data[0]).toMatchObject({ sourceId: params.id, status: 'ORDERED' });
+  });
+
+  it('IPD: admits to a bed, refuses an unpaid discharge, then clears it with a reason', async () => {
+    const patientId = await newPatient('Ipd');
+    const code = stamp.slice(-6);
+    let r = await admin('POST', '/beds/wards', { body: { name: `Ward ${stamp}`, code: `W${code}` } });
+    expect(r.status).toBe(201);
+    r = await admin('POST', '/beds/rooms', { body: { wardId: r.body.data.id, name: `Room ${stamp}`, code: `R${code}` } });
+    expect(r.status).toBe(201);
+    r = await admin('POST', '/beds/beds', { body: { roomId: r.body.data.id, code: `B${code}`, bedType: 'PRIVATE' } });
+    expect(r.status).toBe(201);
+    const bedId = r.body.data.id as string;
+    r = await admin('POST', '/beds/tariffs', { body: { bedType: 'PRIVATE', dailyRateMinor: 250000, taxPercent: 0, effectiveFrom: '2020-01-01' } });
+    expect(r.status).toBe(201);
+
+    r = await admin('POST', '/ipd/admissions', { body: { patientId, admittingDoctorId: doctor.id, bedId, reason: 'Observation', source: 'DIRECT' } });
+    expect(r.status).toBe(201);
+    const params = { id: r.body.data.id as string };
+    r = await admin('GET', '/beds/{id}', { params: { id: bedId } });
+    expect(r.body.data.status).toBe('OCCUPIED');
+    r = await admin('GET', '/ipd/admissions/{id}/bill', { params });
+    expect(r.status).toBe(200);
+    expect(r.body.data.balanceDueMinor).toBeGreaterThan(0);
+
+    r = await admin('POST', '/ipd/admissions/{id}/discharge-summary', { params, body: { finalDiagnosis: 'Viral fever', treatmentGiven: 'Fluids', conditionAtDischarge: 'Stable' } });
+    expect(r.status).toBe(201);
+    let version = (await admin('GET', '/ipd/admissions/{id}', { params })).body.data.version as number;
+    r = await admin('POST', '/ipd/admissions/{id}/discharge', { params, body: { version } });
+    expect([r.status, r.body.code]).toEqual([422, 'UNPAID_BALANCE']);
+    expect(r.body.details.dueMinor).toBeGreaterThanOrEqual(250000);
+    r = await admin('GET', '/ipd/admissions/{id}', { params });
+    expect(r.body.data.status).toBe('ADMITTED');
+    version = r.body.data.version;
+    r = await admin('POST', '/ipd/admissions/{id}/discharge', { params, body: { version, unpaidReason: 'Insurance claim pending' } });
+    expect(r.status).toBe(200);
+    expect(r.body.data.status).toBe('DISCHARGED');
+    r = await admin('GET', '/beds/{id}', { params: { id: bedId } });
+    expect(r.body.data.status).toBe('CLEANING');
+
+    r = await doctor.call('GET', '/notifications');
+    expect(has(r.body.data, 'IPD_ADMISSION', patientId)).toBe(true);
+  });
+
+  it('emergency: registers an unknown patient in seconds and changes the triage', async () => {
+    let r = await admin('POST', '/emergency/cases', { body: { newPatient: { gender: 'MALE', ageYears: 40 }, chiefComplaint: 'Unconscious after a fall', triageLevel: 2 } });
+    expect(r.status).toBe(201);
+    expect(r.body.data).toMatchObject({ status: 'WAITING', triageLevel: 2 });
+    const params = { id: r.body.data.id as string };
+    r = await admin('PATCH', '/emergency/cases/{id}/triage', { params, body: { triageLevel: 1, triageNotes: 'GCS dropping', version: r.body.data.version } });
+    expect(r.status).toBe(200);
+    expect(r.body.data.triageLevel).toBe(1);
+    r = await admin('GET', '/emergency/cases', { query: 'sort=triageLevel' });
+    expect(r.status).toBe(200);
+    expect(r.body.data.some((c: { id: string }) => c.id === params.id)).toBe(true);
+  });
+
+  it('reports: the daily summary counts today', async () => {
+    const r = await admin('GET', '/reports/daily-summary', { query: `date=${today}` });
+    expect(r.status).toBe(200);
+    expect(r.body.data.date).toBe(today);
+    expect(r.body.data.admissions).toBeGreaterThanOrEqual(1);
+    expect(r.body.data.discharges).toBeGreaterThanOrEqual(1);
+  });
+
+  it('notifications: the unread count goes down when read', async () => {
+    let r = await doctor.call('GET', '/notifications/unread-count');
+    expect(r.status).toBe(200);
+    expect(r.body.data.unread).toBeGreaterThanOrEqual(2);
+    r = await doctor.call('POST', '/notifications/read-all');
+    expect(r.status).toBe(200);
+    r = await doctor.call('GET', '/notifications/unread-count');
+    expect(r.body.data.unread).toBe(0);
+  });
+});
+
 describe('under concurrency', () => {
   it('gives ten patients registered at once ten different MRNs', async () => {
     const results = await Promise.all(

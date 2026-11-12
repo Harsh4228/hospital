@@ -1,10 +1,14 @@
 import {
+  BarChart3,
+  Bed,
   Boxes,
   Building2,
   CalendarPlus,
   CalendarClock,
+  ClipboardCheck,
   ClipboardList,
   FilePlus2,
+  FlaskConical,
   Hash,
   Home,
   Layers,
@@ -12,12 +16,16 @@ import {
   ListOrdered,
   PackageCheck,
   Percent,
+  Pill,
   Receipt,
   ReceiptText,
   ScrollText,
   ShieldCheck,
+  ShoppingCart,
+  Siren,
   Stethoscope,
   Truck,
+  Undo2,
   UserPlus,
   Users,
   UsersRound,
@@ -57,6 +65,48 @@ export const NAVIGATION: NavGroup[] = [
       { href: "/patients/new", label: "Register patient", icon: UserPlus, description: "Give a new patient an MRN and card", permission: "patients.create" },
       { href: "/appointments", label: "Today's queue", icon: ListOrdered, description: "Appointments and walk-ins in token order, check in and call in", permission: "appointments.read" },
       { href: "/appointments/new", label: "Book appointment", icon: CalendarPlus, description: "A time with a doctor, or a walk-in for today", permission: "appointments.book" },
+      { href: "/opd", label: "OPD visits", icon: ClipboardCheck, description: "Consultations, prescriptions, orders and bills", permission: "opd.visits.list" },
+    ],
+  },
+  {
+    label: "Laboratory",
+    items: [
+      { href: "/lab", label: "Lab worklist", icon: FlaskConical, description: "Specimens, orders, results and verified reports", permission: "lab.read" },
+      { href: "/lab/orders/new", label: "New walk-in order", icon: FilePlus2, description: "Order lab tests for walk-in patients", permission: "lab.orders.create" },
+      { href: "/lab/tests", label: "Test master", icon: ListOrdered, description: "Catalog of tests, specimens and normal ranges", permission: "lab.tests.manage" },
+    ],
+  },
+  {
+    label: "Pharmacy",
+    items: [
+      { href: "/pharmacy", label: "Pharmacy", icon: LayoutGrid, description: "Today's sales, what to order and what is expiring", permission: "pharmacy.read" },
+      { href: "/pharmacy/dispense", label: "Dispense", icon: Pill, description: "Medicines for prescriptions from OPD visits", permission: "pharmacy.dispense" },
+      { href: "/pharmacy/sales", label: "Counter sales", icon: ShoppingCart, description: "Medicine sales with their GST invoices", permission: "pharmacy.read" },
+      { href: "/pharmacy/returns", label: "Medicine returns", icon: Undo2, description: "Medicines brought back against a sale, and the refund", permission: "pharmacy.returns.create" },
+      { href: "/pharmacy/medicines", label: "Medicines", icon: Boxes, description: "The medicine list, prices and GST", permission: "pharmacy.read" },
+      { href: "/pharmacy/batches", label: "Medicine batches", icon: CalendarClock, description: "Stock by batch and expiry, first to expire first", permission: "pharmacy.read" },
+      { href: "/pharmacy/purchases", label: "Pharmacy purchases", icon: PackageCheck, description: "Medicines received from suppliers", permission: "pharmacy.read" },
+    ],
+  },
+  {
+    label: "Wards & Beds",
+    items: [
+      { href: "/beds", label: "Bed board", icon: Bed, description: "Live bed occupancy, ward capacities and cleaning status", permission: "beds.read" },
+      { href: "/beds/setup", label: "Ward & bed setup", icon: Layers, description: "Configure wards, rooms, bed units and tariffs", permission: "beds.manage" },
+    ],
+  },
+  {
+    label: "Inpatient Stay (IPD)",
+    items: [
+      { href: "/ipd", label: "Inpatient worklist", icon: Building2, description: "Active admissions, ward rounds, MAR chart and discharge", permission: "ipd.read" },
+    ],
+  },
+  {
+    label: "Emergency and nursing",
+    items: [
+      { href: "/emergency", label: "Emergency board", icon: Siren, description: "Who is waiting, by triage level, and who is past target", permission: "emergency.read" },
+      { href: "/emergency/new", label: "ER registration", icon: UserPlus, description: "Register an emergency arrival in seconds, even unconscious", permission: "emergency.register" },
+      { href: "/nursing/tasks", label: "Nurse tasks", icon: ClipboardList, description: "Doses and vitals due this shift, by ward", permission: "nursing.tasks.read" },
     ],
   },
   {
@@ -65,6 +115,12 @@ export const NAVIGATION: NavGroup[] = [
       { href: "/billing", label: "Bills", icon: Receipt, description: "Patient bills, what is paid and what is due", permission: "billing.read" },
       { href: "/billing/new", label: "New bill", icon: FilePlus2, description: "Bill a patient for services from the service master", permission: "billing.bills.create" },
       { href: "/billing/payments", label: "Receipts", icon: Wallet, description: "Payments, deposits, refunds and the day's collection", permission: "billing.read" },
+    ],
+  },
+  {
+    label: "Reports",
+    items: [
+      { href: "/reports", label: "Reports", icon: BarChart3, description: "Daily summary, revenue, beds, pharmacy and dues, with Excel export", permission: "reports.read" },
     ],
   },
   {

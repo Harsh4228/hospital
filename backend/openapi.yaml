@@ -3218,6 +3218,8 @@ paths:
                 type: object
                 properties:
                   data: { $ref: '#/components/schemas/LabOrderDetail' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
 
   /lab/orders/{id}/correct:
     parameters:
@@ -3595,6 +3597,8 @@ paths:
                 type: object
                 properties:
                   data: { $ref: '#/components/schemas/PharmacySaleDetail' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '422': { $ref: '#/components/responses/Error' }
 
   /pharmacy/sales/{id}:
     parameters:
@@ -3634,6 +3638,9 @@ paths:
                 type: object
                 properties:
                   data: { $ref: '#/components/schemas/PharmacyReturnDetail' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
 
   /beds:
     get:
@@ -4261,6 +4268,8 @@ paths:
                 required: [ data ]
                 properties:
                   data: { $ref: '#/components/schemas/IpdAdmissionDetail' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
 
   # ============================================================================
   # Emergency Department
@@ -5126,6 +5135,7 @@ components:
         departmentId: { type: [ string, 'null' ], format: uuid }
         priceMinor: { type: integer, minimum: 0, description: 'Paise. ₹300.00 = 30000' }
         taxId: { type: [ string, 'null' ], format: uuid }
+        hsnSac: { type: [ string, 'null' ], pattern: '^\d{4,8}$', description: 'HSN or SAC code printed on GST bills, 4 to 8 digits (e.g. 999312)' }
 
     Service:
       allOf:
@@ -5769,7 +5779,7 @@ components:
                   balanceAfter: { type: integer }
                   referenceId: { type: string, format: uuid }
                   referenceNumber: { type: string, example: IND-26-27-00012 }
-                  reason: { allOf: [ { $ref: '#/components/schemas/AdjustmentReason' } ], nullable: true, description: For adjustments }
+                  reason: { oneOf: [ { $ref: '#/components/schemas/AdjustmentReason' }, { type: 'null' } ], description: For adjustments }
                   note: { type: string, nullable: true }
                   department: { type: object, properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } }, nullable: true }
                   by: { type: object, properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } }, nullable: true }
@@ -6119,6 +6129,7 @@ components:
         code: { type: string }
         name: { type: string }
         category: { $ref: '#/components/schemas/ServiceCategory' }
+        hsnSac: { type: string, nullable: true, description: HSN or SAC code copied from the service when the line was added }
         quantity: { type: integer }
         unitPriceMinor: { type: integer, description: Before tax, as it was when the line was added }
         discountMinor: { type: integer }
@@ -6643,7 +6654,7 @@ components:
         numericValue: { type: number, nullable: true }
         unit: { type: string, nullable: true }
         referenceRange: { type: string, nullable: true }
-        flag: { $ref: '#/components/schemas/LabResultFlag', nullable: true }
+        flag: { oneOf: [ { $ref: '#/components/schemas/LabResultFlag' }, { type: 'null' } ] }
         notes: { type: string, nullable: true }
         isCorrected: { type: boolean }
         correctionReason: { type: string, nullable: true }
@@ -7014,7 +7025,7 @@ components:
 
     PharmacySaleLineDetail:
       type: object
-      required: [ id, medicineId, medicineName, batchId, batchNumber, expiryDate, quantity, unitPriceMinor, taxPercent, taxMinor, totalMinor ]
+      required: [ id, medicineId, medicineName, batchId, batchNumber, expiryDate, quantity, returnedQuantity, unitPriceMinor, taxPercent, taxMinor, totalMinor ]
       properties:
         id: { type: string, format: uuid }
         medicineId: { type: string, format: uuid }
@@ -7023,6 +7034,7 @@ components:
         batchNumber: { type: string }
         expiryDate: { type: string, format: date }
         quantity: { type: integer }
+        returnedQuantity: { type: integer, description: Already returned on this line; at most quantity minus this can still be returned }
         unitPriceMinor: { type: integer }
         taxPercent: { type: integer }
         taxMinor: { type: integer }
@@ -7163,7 +7175,7 @@ components:
         roomName: { type: string }
         isActive: { type: boolean }
         version: { type: integer }
-        activeAssignment: { $ref: '#/components/schemas/BedAssignmentDetail' }
+        activeAssignment: { allOf: [ { $ref: '#/components/schemas/BedAssignmentDetail' } ], x-optional: true, description: Only while a patient holds the bed }
 
     RoomSummary:
       type: object
@@ -7291,6 +7303,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/IpdAdmissionSummary'
         - type: object
+          required: [ version ]
           properties:
             source: { type: string }
             sourceVisitId: { type: string, format: uuid, nullable: true }
@@ -7301,7 +7314,7 @@ components:
             notesCount: { type: integer }
             medicationsCount: { type: integer }
             version: { type: integer, description: 'Send back on finalise and discharge (optimistic locking).' }
-            dischargeSummary: { $ref: '#/components/schemas/IpdDischargeSummaryDetail' }
+            dischargeSummary: { allOf: [ { $ref: '#/components/schemas/IpdDischargeSummaryDetail' } ], x-optional: true, description: Only once the doctor has signed it }
 
     CreateIpdAdmissionInput:
       type: object
