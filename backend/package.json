@@ -16,6 +16,7 @@
     "db:seed": "node src/database/seed.ts",
     "db:seed:demo": "node src/database/seed-demo.ts",
     "db:wipe": "node src/database/wipe-data.ts",
+    "db:demo-data": "node src/database/demo-data.ts",
     "db:app-role": "node src/database/app-role.ts",
     "db:studio": "prisma studio",
     "postinstall": "prisma generate"

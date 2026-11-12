@@ -44,6 +44,9 @@ Check it is up: http://localhost:4100/api/health returns `{"status":"ok","databa
 | `npm run db:deploy` | Apply committed migrations (any environment) |
 | `npm run db:app-role` | Create or update the restricted login the API runs as ([decision 0009](../docs/decisions/0009-restricted-database-login.md)) |
 | `npm run db:seed` | Create missing system data and sync permissions. Safe to re-run |
+| `npm run db:seed:demo` | Sample store locations and suppliers. Safe to re-run |
+| `npm run db:wipe -- --yes` | Dev only: empty every table (keeps the schema and migration history), as the database owner |
+| `npm run db:demo-data` | Dev only: fill a wiped and seeded database with a demo hospital through the running API (see [docs/process-flow.md](../docs/process-flow.md#demo-data)) |
 | `npm run db:studio` | Browse the database in Prisma Studio |
 
 ## Environment variables
@@ -121,6 +124,9 @@ backend/
     │   ├── schema/            The database schema, one .prisma file per module
     │   ├── migrations/        Committed SQL migrations (never edit one that has run)
     │   ├── seed.ts            System data
+    │   ├── seed-demo.ts       Sample store locations and suppliers
+    │   ├── wipe-data.ts       Dev only: empty every table (npm run db:wipe)
+    │   ├── demo-data.ts       Dev only: demo hospital made through the running API
     │   ├── app-role.ts        Creates the restricted login (npm run db:app-role)
     │   ├── client.ts          The Prisma client and the Db type
     │   ├── connection-problem.ts  One-line, password-free explanation of "cannot use the database" errors
