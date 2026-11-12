@@ -96,7 +96,7 @@ beforeEach(() => {
   vi.mocked(bedsService.bedsBriefs).mockResolvedValue(new Map([['bed-1', { code: 'G-01', wardId: 'ward-1', wardName: 'General', roomName: 'R1' }]]) as any);
   vi.mocked(bedsService.chargeableDays).mockResolvedValue(rooms);
   vi.mocked(settingsService.nextId).mockResolvedValue('IPD-000001');
-  vi.mocked(billingService.createVisitBill).mockResolvedValue('bill-1');
+  vi.mocked(billingService.createRunningBill).mockResolvedValue('bill-1');
   vi.mocked(repo.createAdmission).mockResolvedValue(admission());
   vi.mocked(repo.findAdmissionById).mockResolvedValue(admission());
   vi.mocked(repo.claimOpenAdmission).mockResolvedValue(true);
@@ -121,7 +121,7 @@ describe('admission', () => {
     const res = await ipdService.admit(ctx, admitInput);
 
     expect(res.data.admissionNumber).toBe('IPD-000001');
-    expect(billingService.createVisitBill).toHaveBeenCalledWith(ctx, expect.objectContaining({ patientId: 'pat-1', serviceIds: [] }), tx);
+    expect(billingService.createRunningBill).toHaveBeenCalledWith(ctx, expect.objectContaining({ patientId: 'pat-1' }), tx);
     expect(repo.createAdmission).toHaveBeenCalledWith(expect.objectContaining({ billId: 'bill-1', bedId: 'bed-1' }), tx);
     expect(bedsService.assign).toHaveBeenCalledWith(ctx, expect.objectContaining({ bedId: 'bed-1', admissionId: 'adm-1' }), tx);
     expect(billingService.takeDeposit).toHaveBeenCalledWith(ctx, expect.objectContaining({ amountMinor: 200_000, mode: 'CASH' }), tx);

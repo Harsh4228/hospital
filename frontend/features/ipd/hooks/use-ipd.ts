@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useIdempotencyKey } from '@/shared/hooks/use-idempotency-key';
 import { ipdApi } from '../api/ipd-api';
 import type {
+  CreateIpdAdmissionInput,
   CreateIpdDischargeSummaryInput,
   CreateIpdMedicationOrderInput,
   CreateIpdNoteInput,
@@ -116,6 +117,20 @@ function useAdmissionMutation<V, R>(id: string, send: (vars: V, idempotencyKey: 
   const idem = useIdempotencyKey();
   return useMutation({
     mutationFn: (vars: V) => send(vars, idem.keyFor(vars)),
+    onSuccess: () => {
+      idem.reset();
+      queryClient.invalidateQueries({ queryKey: ipdKeys.all });
+      queryClient.invalidateQueries({ queryKey: ['beds'] });
+    },
+  });
+}
+
+// Admitting takes a bed and opens a running bill, so IPD and bed data are read again.
+export function useAdmit() {
+  const queryClient = useQueryClient();
+  const idem = useIdempotencyKey();
+  return useMutation({
+    mutationFn: (body: CreateIpdAdmissionInput) => ipdApi.admit(body, idem.keyFor(body)),
     onSuccess: () => {
       idem.reset();
       queryClient.invalidateQueries({ queryKey: ipdKeys.all });

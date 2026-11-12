@@ -95,7 +95,7 @@ export function PrescriptionPrintPage({ visitId }: { visitId: string }) {
             )}
             <div>
               <span className="font-semibold">Date: </span>
-              <span>{formatDay(visit.startedAt)}</span>
+              <span>{formatDate(visit.startedAt)}</span>
             </div>
           </div>
         </div>

@@ -1,10 +1,11 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { PatientHeader } from '@/features/patients';
 import { useBeds } from '@/features/beds';
 import { Alert } from '@/shared/components/alert';
-import { Button } from '@/shared/components/button';
+import { Button, buttonClass } from '@/shared/components/button';
 import { Dialog } from '@/shared/components/dialog';
 import { Field, Input, Select } from '@/shared/components/field';
 import { PageSkeleton } from '@/shared/components/skeleton';
@@ -27,6 +28,7 @@ import {
 } from '../hooks/use-ipd';
 import type { IpdAdmissionDetail, IpdDoseStatus, IpdNoteKind } from '../types';
 import { DischargePanel } from './discharge-panel';
+import { ReasonDialog } from './reason-dialog';
 import { StayBillPanel } from './stay-bill-panel';
 
 type Tab = 'notes' | 'medications' | 'bill' | 'discharge';
@@ -104,10 +106,22 @@ function NotesTab({ admission }: { admission: IpdAdmissionDetail }) {
     );
   };
 
-  const markInError = (noteId: string) => {
-    const reason = window.prompt('Why was this note entered in error?')?.trim();
-    if (!reason) return;
-    markError.mutate({ noteId, reason }, { onSuccess: () => toast('Note marked entered in error'), onError: (e) => setError(errorText(e)) });
+  const [wrongNoteId, setWrongNoteId] = useState<string | null>(null);
+  const closeWrongNote = () => {
+    markError.reset();
+    setWrongNoteId(null);
+  };
+  const markInError = (reason: string) => {
+    if (!wrongNoteId) return;
+    markError.mutate(
+      { noteId: wrongNoteId, reason },
+      {
+        onSuccess: () => {
+          toast('Note marked entered in error');
+          closeWrongNote();
+        },
+      },
+    );
   };
 
   return (
@@ -136,7 +150,7 @@ function NotesTab({ admission }: { admission: IpdAdmissionDetail }) {
                   <StatusPill tone="neutral">Entered in error</StatusPill>
                 ) : (
                   editable && (
-                    <Button variant="ghost" size="sm" onClick={() => markInError(n.id)}>
+                    <Button variant="ghost" size="sm" onClick={() => setWrongNoteId(n.id)}>
                       Mark entered in error
                     </Button>
                   )
@@ -147,6 +161,20 @@ function NotesTab({ admission }: { admission: IpdAdmissionDetail }) {
             </li>
           ))}
         </ul>
+      )}
+
+      {wrongNoteId && (
+        <ReasonDialog
+          id="ipd-note-error"
+          title="Mark this note entered in error?"
+          description="The note stays on the chart, struck through, with your reason."
+          label="Why is the note wrong?"
+          confirm="Mark entered in error"
+          pending={markError.isPending}
+          error={markError.error ? errorText(markError.error) : null}
+          onConfirm={markInError}
+          onClose={closeWrongNote}
+        />
       )}
 
       <Dialog open={open} onClose={() => setOpen(false)} title="Add note">
@@ -218,10 +246,22 @@ function MedicationsTab({ admission }: { admission: IpdAdmissionDetail }) {
       { onSuccess: () => toast(`Dose recorded: ${DOSE_TONES[status].label.toLowerCase()}`), onError: (e) => setError(errorText(e)) },
     );
 
-  const stopOrder = (orderId: string) => {
-    const reason = window.prompt('Why is this medicine stopped?')?.trim();
-    if (!reason) return;
-    stop.mutate({ orderId, reason }, { onSuccess: () => toast('Medicine stopped'), onError: (e) => setError(errorText(e)) });
+  const [stopping, setStopping] = useState<{ id: string; medicine: string } | null>(null);
+  const closeStop = () => {
+    stop.reset();
+    setStopping(null);
+  };
+  const stopOrder = (reason: string) => {
+    if (!stopping) return;
+    stop.mutate(
+      { orderId: stopping.id, reason },
+      {
+        onSuccess: () => {
+          toast(`${stopping.medicine} stopped`);
+          closeStop();
+        },
+      },
+    );
   };
 
   const field = (key: keyof typeof form) => ({ value: form[key], onChange: (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value })) });
@@ -263,7 +303,7 @@ function MedicationsTab({ admission }: { admission: IpdAdmissionDetail }) {
                 <div className="flex items-center gap-2">
                   <StatusPill tone={m.isStopped ? 'neutral' : 'success'}>{m.isStopped ? 'Stopped' : 'Active'}</StatusPill>
                   {!m.isStopped && admitted && canOrder && (
-                    <Button variant="ghost" size="sm" onClick={() => stopOrder(m.id)}>
+                    <Button variant="ghost" size="sm" onClick={() => setStopping({ id: m.id, medicine: m.medicine })}>
                       Stop medicine
                     </Button>
                   )}
@@ -299,6 +339,20 @@ function MedicationsTab({ admission }: { admission: IpdAdmissionDetail }) {
             </li>
           ))}
         </ul>
+      )}
+
+      {stopping && (
+        <ReasonDialog
+          id="ipd-stop-medicine"
+          title={`Stop ${stopping.medicine}?`}
+          description="No more doses are charted. The order stays on the chart with your reason."
+          label="Why is it stopped?"
+          confirm="Stop medicine"
+          pending={stop.isPending}
+          error={stop.error ? errorText(stop.error) : null}
+          onConfirm={stopOrder}
+          onClose={closeStop}
+        />
       )}
 
       <Dialog open={open} onClose={() => setOpen(false)} title="Order medicine">
@@ -405,6 +459,7 @@ export function AdmissionDetailPage({ id }: { id: string }) {
   const [tab, setTab] = useState<Tab>('notes');
   const [transferOpen, setTransferOpen] = useState(false);
   const canTransfer = usePermission('ipd.transfer');
+  const canIndent = usePermission('pharmacy.indents.create');
   const { admission, loading, error } = useAdmission(id);
 
   if (loading) return <PageSkeleton variant="patient" />;
@@ -423,10 +478,19 @@ export function AdmissionDetailPage({ id }: { id: string }) {
         <p className="text-ink-muted">
           Admission <span className="font-mono text-ink">{admission.admissionNumber}</span> · {admission.reason}
         </p>
-        {admission.status === 'ADMITTED' && canTransfer && (
-          <Button variant="secondary" onClick={() => setTransferOpen(true)}>
-            Move to another bed
-          </Button>
+        {admission.status === 'ADMITTED' && (canIndent || canTransfer) && (
+          <div className="flex flex-wrap gap-2">
+            {canIndent && (
+              <Link href={`/pharmacy/indents/new?admissionId=${admission.id}`} className={buttonClass('secondary')}>
+                Order medicines
+              </Link>
+            )}
+            {canTransfer && (
+              <Button variant="secondary" onClick={() => setTransferOpen(true)}>
+                Move to another bed
+              </Button>
+            )}
+          </div>
         )}
       </div>
       <StayStrip admission={admission} />

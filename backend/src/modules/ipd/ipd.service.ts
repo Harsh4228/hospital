@@ -140,11 +140,7 @@ export const ipdService = {
       const admissionNumber = await settingsService.nextId(ctx, 'ipd_admission', tx);
 
       // The running bill: one open draft per admission. Room charges are added when it is finalised.
-      const billId = await billingService.createVisitBill(
-        ctx,
-        { patientId: patient.id, note: `Inpatient stay ${admissionNumber}`, fee: null, serviceIds: [] },
-        tx,
-      );
+      const billId = await billingService.createRunningBill(ctx, { patientId: patient.id, note: `Inpatient stay ${admissionNumber}` }, tx);
 
       const admission = await repo.createAdmission(
         {
@@ -218,6 +214,22 @@ export const ipdService = {
       summary: `Viewed admission ${admission.admissionNumber} of ${data.patientName} (${data.uhid})`,
     });
     return { data };
+  },
+
+  // For Pharmacy ward indents: the admission's patient, running bill and where the patient lies
+  // now. The caller audits the read.
+  async admissionBrief(ctx: AuthedContext, id: string, db: Db = prisma) {
+    const admission = await admissionOrThrow(ctx, id, db);
+    const bed = (await bedsService.bedsBriefs(ctx.user.branchId, [admission.bedId])).get(admission.bedId);
+    return {
+      id: admission.id,
+      admissionNumber: admission.admissionNumber,
+      patientId: admission.patientId,
+      billId: admission.billId,
+      status: admission.status,
+      wardName: bed?.wardName ?? 'Ward',
+      bedCode: bed?.code ?? 'Bed',
+    };
   },
 
   async detail(ctx: AuthedContext, admission: Admission) {
@@ -633,7 +645,7 @@ export const ipdService = {
   async finaliseInTx(ctx: AuthedContext, admission: Admission, tx: Db) {
     let billId = admission.billId;
     if (!billId) {
-      billId = await billingService.createVisitBill(ctx, { patientId: admission.patientId, note: `Inpatient stay ${admission.admissionNumber}`, fee: null, serviceIds: [] }, tx);
+      billId = await billingService.createRunningBill(ctx, { patientId: admission.patientId, note: `Inpatient stay ${admission.admissionNumber}` }, tx);
       await repo.updateAdmission(admission.id, { billId, updatedBy: ctx.user.id }, tx);
     }
     let bill = await billingService.runningBill(ctx, billId, tx);

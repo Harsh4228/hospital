@@ -1,17 +1,42 @@
 import { z } from 'zod';
+import { parseMoneyToMinor } from '@/shared/lib/format';
 
-export const admitFormSchema = z.object({
-  patientId: z.string().uuid('Choose the patient'),
-  admittingDoctorId: z.string().uuid('Choose the admitting doctor'),
-  departmentId: z.string().uuid().optional().nullable(),
-  bedId: z.string().uuid('Choose a free bed'),
-  reason: z.string().trim().min(1, 'Enter the reason for admission'),
-  source: z.string().trim().default('DIRECT'),
-  depositMinor: z.number().int().nonnegative().optional(),
-  depositMode: z.enum(['CASH', 'CARD', 'UPI', 'BANK_TRANSFER']).optional(),
-});
+export const DEPOSIT_MODES = ['CASH', 'CARD', 'UPI', 'BANK_TRANSFER'] as const;
 
-export type AdmitFormData = z.infer<typeof admitFormSchema>;
+// The admit form: the patient comes from the picker, the doctor is a login (a user id), and an
+// optional advance deposit typed in rupees is sent as paise with its mode.
+export const admitFormSchema = z
+  .object({
+    patientId: z.string().min(1, 'Choose the patient'),
+    admittingDoctorId: z.string().min(1, 'Choose the admitting doctor'),
+    bedId: z.string().min(1, 'Choose a free bed'),
+    reason: z.string().trim().min(1, 'Give the reason for admission').max(500),
+    source: z.enum(['DIRECT', 'OPD', 'EMERGENCY', 'TRANSFER']),
+    deposit: z
+      .string()
+      .trim()
+      .transform((value, ctx) => {
+        if (value === '') return 0;
+        const minor = parseMoneyToMinor(value);
+        if (minor === null) {
+          ctx.addIssue({ code: 'custom', message: 'Enter an amount like 5000 or 5000.50' });
+          return z.NEVER;
+        }
+        return minor;
+      }),
+    depositMode: z.enum(DEPOSIT_MODES),
+  })
+  .transform(({ deposit, depositMode, ...rest }) =>
+    deposit > 0 ? { ...rest, depositMinor: deposit, depositMode } : { ...rest, depositMinor: undefined, depositMode: undefined },
+  );
+
+export type AdmitFormInput = z.input<typeof admitFormSchema>;
+export type AdmitFormValues = z.output<typeof admitFormSchema>;
+
+// Why a note is entered in error, or a medicine is stopped. The record stays; the reason is kept.
+export const reasonSchema = z.object({ reason: z.string().trim().min(1, 'Give the reason').max(500, 'Keep the reason under 500 characters') });
+
+export type ReasonValues = z.output<typeof reasonSchema>;
 
 export const transferBedFormSchema = z.object({
   toBedId: z.string().uuid('Choose the new bed'),

@@ -1,14 +1,20 @@
 'use client';
 
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
-import { Skeleton } from '@/shared/components/skeleton';
+import { useForm, useWatch } from 'react-hook-form';
+import { useBeds } from '@/features/beds';
+import { PatientPicker, type PickedPatient } from '@/features/patients';
+import { useStaffList } from '@/features/staff';
+import { Alert } from '@/shared/components/alert';
 import { Button } from '@/shared/components/button';
 import { Dialog } from '@/shared/components/dialog';
-import { Field, Input } from '@/shared/components/field';
+import { Field, Input, Select } from '@/shared/components/field';
+import { Skeleton } from '@/shared/components/skeleton';
+import { applyApiErrors } from '@/shared/lib/forms';
 import { toast } from '@/shared/lib/toast';
-import { useBeds } from '@/features/beds';
-import { ipdApi } from '../api/ipd-api';
-import type { CreateIpdAdmissionInput } from '../types';
+import { useAdmit } from '../hooks/use-ipd';
+import { DEPOSIT_MODES, admitFormSchema, type AdmitFormInput, type AdmitFormValues } from '../schemas/ipd-schemas';
 
 interface AdmitDialogProps {
   open: boolean;
@@ -19,201 +25,180 @@ interface AdmitDialogProps {
   initialVisitId?: string;
 }
 
-function AdmitFormInner({
-  onClose,
-  onAdmitted,
-  initialPatientId = '',
-  initialDoctorId = '',
-  initialVisitId,
-}: Omit<AdmitDialogProps, 'open'>) {
-  const [patientId, setPatientId] = useState(initialPatientId);
-  const [doctorId, setDoctorId] = useState(initialDoctorId);
-  const [selectedBedId, setSelectedBedId] = useState('');
-  const [reason, setReason] = useState('');
-  const [source, setSource] = useState('DIRECT');
-  const [depositRupees, setDepositRupees] = useState('');
-  const [depositMode, setDepositMode] = useState<'CASH' | 'CARD' | 'UPI' | 'BANK_TRANSFER'>('CASH');
+const SOURCES: Record<AdmitFormInput['source'], string> = {
+  DIRECT: 'Direct, at the desk',
+  OPD: 'From an OPD visit',
+  EMERGENCY: 'From emergency',
+  TRANSFER: 'Transfer from another hospital',
+};
 
-  const [submitting, setSubmitting] = useState(false);
+const MODE_LABELS: Record<(typeof DEPOSIT_MODES)[number], string> = { CASH: 'Cash', CARD: 'Card', UPI: 'UPI', BANK_TRANSFER: 'Bank transfer' };
+
+// Rendered only while open, so doctors and free beds are read when the desk asks for them.
+function AdmitForm({ onClose, onAdmitted, initialPatientId = '', initialDoctorId = '', initialVisitId }: Omit<AdmitDialogProps, 'open'>) {
+  const admit = useAdmit();
+  const beds = useBeds({ status: 'FREE' });
+  // The admitting doctor is a login (a user id): only doctors with a login can be chosen.
+  const doctors = useStaffList({ page: 1, pageSize: 100, staffType: 'DOCTOR', isActive: true, sort: 'fullName' });
+  const withLogin = doctors.data?.data.filter((d) => d.userId) ?? [];
+  const [picked, setPicked] = useState<PickedPatient | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
-
-  const { data: bedsData, isLoading: loadingBeds } = useBeds({ status: 'FREE' });
-  const availableBeds = bedsData?.data ?? [];
-  const activeBedId = selectedBedId || (availableBeds.length > 0 ? availableBeds[0].id : '');
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setFormError(null);
-
-    if (!patientId.trim()) {
-      setFormError('Patient ID is required');
-      return;
-    }
-    if (!doctorId.trim()) {
-      setFormError('Admitting doctor ID is required');
-      return;
-    }
-    if (!activeBedId) {
-      setFormError('Please select an available bed');
-      return;
-    }
-    if (!reason.trim()) {
-      setFormError('Admission reason is required');
-      return;
-    }
-
-    try {
-      setSubmitting(true);
-      const depositMinor = depositRupees ? Math.round(parseFloat(depositRupees) * 100) : undefined;
-      const payload: CreateIpdAdmissionInput = {
-        patientId: patientId.trim(),
-        admittingDoctorId: doctorId.trim(),
-        bedId: activeBedId,
-        reason: reason.trim(),
-        source,
-        sourceVisitId: initialVisitId || undefined,
-        depositMinor: depositMinor && depositMinor > 0 ? depositMinor : undefined,
-        depositMode: depositMinor && depositMinor > 0 ? depositMode : undefined,
-      };
-
-      await ipdApi.admit(payload);
-      toast('Patient admitted successfully', 'success');
-      onAdmitted();
-      onClose();
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Failed to admit patient');
-    } finally {
-      setSubmitting(false);
-    }
+  const {
+    register,
+    handleSubmit,
+    control,
+    setValue,
+    setError,
+    formState: { errors },
+  } = useForm<AdmitFormInput, unknown, AdmitFormValues>({
+    resolver: zodResolver(admitFormSchema),
+    defaultValues: {
+      patientId: initialPatientId,
+      admittingDoctorId: initialDoctorId,
+      bedId: '',
+      reason: '',
+      source: initialVisitId ? 'OPD' : 'DIRECT',
+      deposit: '',
+      depositMode: 'CASH',
+    },
+  });
+  const [patientId, deposit] = useWatch({ control, name: ['patientId', 'deposit'] });
+  const choosePatient = (p: PickedPatient | null) => {
+    setPicked(p);
+    setValue('patientId', p?.id ?? '', { shouldValidate: p !== null });
   };
 
+  const onSubmit = handleSubmit((values) => {
+    setFormError(null);
+    admit.mutate(
+      { ...values, sourceVisitId: initialVisitId ?? null },
+      {
+        onSuccess: (res) => {
+          toast(`Admitted to bed ${res.data.bedCode}, admission ${res.data.admissionNumber}`);
+          onAdmitted();
+          onClose();
+        },
+        onError: (error) =>
+          setFormError(applyApiErrors(error, setError, ['patientId', 'admittingDoctorId', 'bedId', 'reason', 'source', 'depositMode'])),
+      },
+    );
+  });
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      {formError && (
-        <div className="rounded-md border border-critical/40 bg-critical-soft p-3 text-sm text-critical">
-          {formError}
-        </div>
-      )}
-
-      <Field label="Patient ID (UUID)" htmlFor="admit-patient-id">
-        <Input
-          id="admit-patient-id"
-          value={patientId}
-          onChange={(e) => setPatientId(e.target.value)}
-          placeholder="Enter patient ID"
-          required
-        />
-      </Field>
-
-      <Field label="Admitting Doctor ID (UUID)" htmlFor="admit-doctor-id">
-        <Input
-          id="admit-doctor-id"
-          value={doctorId}
-          onChange={(e) => setDoctorId(e.target.value)}
-          placeholder="Enter doctor user ID"
-          required
-        />
-      </Field>
-
-      <Field label="Assign Bed (Free Beds)" htmlFor="admit-bed-id">
-        {loadingBeds ? (
-          <Skeleton className="h-10 w-full" />
-        ) : availableBeds.length === 0 ? (
-          <p className="text-sm text-critical">No free beds currently available in any ward.</p>
-        ) : (
-          <select
-            id="admit-bed-id"
-            value={activeBedId}
-            onChange={(e) => setSelectedBedId(e.target.value)}
-            className="w-full rounded-md border border-border bg-surface px-3 py-2 text-body"
-            required
-          >
-            {availableBeds.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.wardName} · {b.code} ({b.bedType})
-              </option>
-            ))}
-          </select>
+    <Dialog
+      open
+      onClose={onClose}
+      title="Admit patient"
+      description="Takes a free bed and opens the running bill. A deposit gets a receipt."
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form="ipd-admit" disabled={admit.isPending}>
+            {admit.isPending ? 'Admitting…' : 'Admit patient'}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        {formError && (
+          <Alert tone="critical" title="Not admitted">
+            {formError}
+          </Alert>
         )}
-      </Field>
-
-      <Field label="Reason for Admission" htmlFor="admit-reason">
-        <Input
-          id="admit-reason"
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          placeholder="Primary diagnosis, symptom, or planned procedure"
-          required
-        />
-      </Field>
-
-      <div className="grid grid-cols-2 gap-4">
-        <Field label="Admission Source" htmlFor="admit-source">
-          <select
-            id="admit-source"
-            value={source}
-            onChange={(e) => setSource(e.target.value)}
-            className="w-full rounded-md border border-border bg-surface px-3 py-2 text-body"
+        {/* Outside the form, so Enter in the search box does not submit the admission. */}
+        {patientId ? (
+          <div className="flex items-center justify-between gap-2 rounded-md border border-border bg-surface p-3">
+            <p>
+              {picked ? (
+                <>
+                  <span className="font-medium">{picked.fullName}</span> <span className="font-mono text-label text-ink-muted">{picked.mrn}</span>
+                </>
+              ) : (
+                'Patient chosen'
+              )}
+            </p>
+            {!initialPatientId && (
+              <Button variant="ghost" size="sm" onClick={() => choosePatient(null)}>
+                Change patient
+              </Button>
+            )}
+          </div>
+        ) : (
+          <div>
+            <PatientPicker title="Who is being admitted?" onPick={choosePatient} />
+            {errors.patientId && <p className="mt-1 text-caption text-critical">{errors.patientId.message}</p>}
+          </div>
+        )}
+        <form id="ipd-admit" onSubmit={onSubmit} noValidate className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label="Admitting doctor"
+            htmlFor="admit-doctor"
+            required
+            error={errors.admittingDoctorId?.message}
+            hint={doctors.error ? 'The list of doctors could not load.' : doctors.data && withLogin.length === 0 ? 'No doctor has a login yet.' : undefined}
           >
-            <option value="DIRECT">Direct / Front Desk</option>
-            <option value="OPD">OPD Consultation Advice</option>
-            <option value="EMERGENCY">Emergency Department</option>
-            <option value="TRANSFER">Transfer In</option>
-          </select>
-        </Field>
-
-        <Field label="Advance Deposit (₹ Optional)" htmlFor="admit-deposit">
-          <Input
-            id="admit-deposit"
-            type="number"
-            min="0"
-            step="100"
-            value={depositRupees}
-            onChange={(e) => setDepositRupees(e.target.value)}
-            placeholder="e.g. 5000"
-          />
-        </Field>
+            {doctors.isPending ? (
+              <Skeleton className="h-10 w-full" />
+            ) : (
+              <Select id="admit-doctor" invalid={!!errors.admittingDoctorId} {...register('admittingDoctorId')}>
+                <option value="">Choose a doctor</option>
+                {withLogin.map((d) => (
+                  <option key={d.id} value={d.userId!}>
+                    {d.fullName}
+                    {d.specialty ? ` (${d.specialty})` : ''}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <Field label="Bed" htmlFor="admit-bed" required error={errors.bedId?.message}>
+            {beds.isPending ? (
+              <Skeleton className="h-10 w-full" />
+            ) : (
+              <Select id="admit-bed" invalid={!!errors.bedId} className="font-mono" {...register('bedId')}>
+                <option value="">{beds.data?.data.length === 0 ? 'No free bed' : 'Choose a free bed'}</option>
+                {beds.data?.data.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.code} · {b.wardName} ({b.bedType})
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <Field label="Reason for admission" htmlFor="admit-reason" required error={errors.reason?.message} className="sm:col-span-2">
+            <Input id="admit-reason" invalid={!!errors.reason} {...register('reason')} />
+          </Field>
+          <Field label="Comes from" htmlFor="admit-source" error={errors.source?.message}>
+            <Select id="admit-source" {...register('source')}>
+              {Object.entries(SOURCES).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Advance deposit, ₹ (optional)" htmlFor="admit-deposit" error={errors.deposit?.message}>
+            <Input id="admit-deposit" inputMode="decimal" invalid={!!errors.deposit} {...register('deposit')} />
+          </Field>
+          {deposit.trim() !== '' && (
+            <Field label="Deposit paid by" htmlFor="admit-mode" error={errors.depositMode?.message}>
+              <Select id="admit-mode" {...register('depositMode')}>
+                {DEPOSIT_MODES.map((m) => (
+                  <option key={m} value={m}>
+                    {MODE_LABELS[m]}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
+        </form>
       </div>
-
-      {depositRupees && parseFloat(depositRupees) > 0 && (
-        <Field label="Deposit Payment Mode" htmlFor="admit-mode">
-          <select
-            id="admit-mode"
-            value={depositMode}
-            onChange={(e) => setDepositMode(e.target.value as 'CASH' | 'CARD' | 'UPI' | 'BANK_TRANSFER')}
-            className="w-full rounded-md border border-border bg-surface px-3 py-2 text-body"
-          >
-            <option value="CASH">Cash</option>
-            <option value="CARD">Debit / Credit Card</option>
-            <option value="UPI">UPI</option>
-            <option value="BANK_TRANSFER">Bank Transfer / NEFT</option>
-          </select>
-        </Field>
-      )}
-
-      <div className="flex justify-end gap-3 pt-3">
-        <Button type="button" variant="ghost" onClick={onClose} disabled={submitting}>
-          Cancel
-        </Button>
-        <Button type="submit" variant="primary" disabled={submitting || availableBeds.length === 0}>
-          {submitting ? 'Admitting...' : 'Confirm Admission'}
-        </Button>
-      </div>
-    </form>
+    </Dialog>
   );
 }
 
-export function AdmitDialog({ open, onClose, onAdmitted, initialPatientId, initialDoctorId, initialVisitId }: AdmitDialogProps) {
-  if (!open) return null;
-  return (
-    <Dialog open={open} onClose={onClose} title="Admit Inpatient">
-      <AdmitFormInner
-        onClose={onClose}
-        onAdmitted={onAdmitted}
-        initialPatientId={initialPatientId}
-        initialDoctorId={initialDoctorId}
-        initialVisitId={initialVisitId}
-      />
-    </Dialog>
-  );
+export function AdmitDialog({ open, ...props }: AdmitDialogProps) {
+  return open ? <AdmitForm {...props} /> : null;
 }

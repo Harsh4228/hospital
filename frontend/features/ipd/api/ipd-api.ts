@@ -44,11 +44,8 @@ export const ipdApi = {
     );
   },
 
-  admit(body: CreateIpdAdmissionInput): Promise<{ data: IpdAdmissionDetail }> {
-    return apiRequest<{ data: IpdAdmissionDetail }>('/ipd/admissions', {
-      method: 'POST',
-      body,
-    });
+  admit(body: CreateIpdAdmissionInput, idempotencyKey?: string): Promise<{ data: IpdAdmissionDetail }> {
+    return apiRequest<{ data: IpdAdmissionDetail }>('/ipd/admissions', { method: 'POST', body, idempotencyKey });
   },
 
   getAdmission(id: string): Promise<{ data: IpdAdmissionDetail }> {
