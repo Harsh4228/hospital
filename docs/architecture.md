@@ -27,16 +27,33 @@ Every hospital module has the same name on both sides:
 | auth | `frontend/features/auth` | `backend/src/modules/auth` | `auth_user`, `auth_user_role`, `auth_role`, `auth_role_permission`, `auth_permission`, `auth_refresh_token` | 1 |
 | settings | `frontend/features/settings` | `backend/src/modules/settings` | `settings_hospital`, `settings_branch`, `settings_department`, `settings_tax`, `settings_service`, `settings_id_sequence` | 1 |
 | audit | `frontend/features/audit` | `backend/src/audit` | `audit_log` | 1 |
-| patients | `frontend/features/patients` | `backend/src/modules/patients` | `patients_patient`, `patients_allergy`, `patients_history_item`, `patients_vitals`, `patients_document` | 2 |
+| patients | `frontend/features/patients` | `backend/src/modules/patients` | `patients_patient`, `patients_allergy`, `patients_history_item`, `patients_vitals`, `patients_document`, `patients_consent` | 2 |
 | staff | `frontend/features/staff` | `backend/src/modules/staff` | `staff_member`, `staff_consultation_fee`, `staff_schedule`, `staff_leave` | 2 |
+| appointments | `frontend/features/appointments` | `backend/src/modules/appointments` | `appointments_appointment` | 3 |
+| billing | `frontend/features/billing` | `backend/src/modules/billing` | `billing_bill`, `billing_bill_item`, `billing_payment` | 3 |
+| opd | `frontend/features/opd` | `backend/src/modules/opd` | `opd_visit`, `opd_prescription_item`, `opd_order` | 3 |
+| lab | `frontend/features/lab` | `backend/src/modules/lab` | `lab_test`, `lab_test_parameter`, `lab_test_range`, `lab_order`, `lab_order_item`, `lab_sample`, `lab_result` | 4 |
+| pharmacy | `frontend/features/pharmacy` | `backend/src/modules/pharmacy` | `pharmacy_medicine`, `pharmacy_batch`, `pharmacy_purchase(_line)`, `pharmacy_sale(_line)`, `pharmacy_return(_line)`, `pharmacy_movement`, `pharmacy_adjustment` | 4 |
+| beds | `frontend/features/beds` | `backend/src/modules/beds` | `beds_ward`, `beds_room`, `beds_bed`, `beds_tariff`, `beds_assignment` | 5 |
+| ipd | `frontend/features/ipd` | `backend/src/modules/ipd` | `ipd_admission`, `ipd_note`, `ipd_medication_order`, `ipd_medication_dose`, `ipd_discharge_summary` | 5 |
+| emergency | `frontend/features/emergency` | `backend/src/modules/emergency` | `emergency_case`, `emergency_note` (nurse tasks are derived from IPD) | 5 |
+| inventory | `frontend/features/inventory` | `backend/src/modules/inventory` | `inventory_*` | 6 |
+| reports | `frontend/features/reports` | `backend/src/modules/reports` | none: reads through other modules' services | 6 |
+| notifications | `frontend/features/notifications` | `backend/src/modules/notifications` | `notifications_notification` | 6 |
+| portal | `frontend/features/portal` | `backend/src/modules/portal` | `portal_link` | + |
 
-Later modules (appointments, opd, billing, lab, pharmacy, beds, ipd, emergency, inventory, reports, notifications) follow the same pattern. The full map is in [features.md](features.md#module-map).
+The full map is in [features.md](features.md#module-map).
 
 ### Module boundaries
 
 - A module's tables are touched only by that module's repository.
 - Another module gets that data by calling the owning module's service, imported from its `index.ts`. Tables of different modules are not linked with Prisma relations; they hold plain UUID columns.
-- Side effects in other modules (for example, a lab order adding a bill charge) will go through domain events once those modules exist.
+- Side effects in other modules go through domain events (`common/events.ts`), handled inside the publisher's transaction, so a failing subscriber undoes the whole change:
+  - `OpdVisitCompleted` → lab creates one order for the visit's lab tests (once, even if delivered twice).
+  - `LabResultVerified`, `LabCriticalResult` → notifications for the ordering doctor (their staff record's login) and the verifiers.
+  - `IpdPatientAdmitted` → a notification for the admitting doctor.
+  - `PharmacyStockLow`, `InventoryStockLow` → a low-stock notification for pharmacy or store staff.
+- Inpatient discharge runs in one transaction on the admission version: signed summary, final bill with room charges by day, deposit applied, then clearance. An unpaid balance is refused (`UNPAID_BALANCE`) unless someone with `ipd.discharge.clear` records a reason.
 
 ## A request through the API
 
@@ -99,7 +116,7 @@ Responses:
 
 - Every change to users, roles and settings writes an `audit_log` row **in the same transaction** as the change, with field-by-field before and after values.
 - Logins, failed logins, logouts and password changes are logged too, with IP and browser.
-- Patient modules will also log every read of a patient record.
+- Patient modules also log reads of a patient record, its vitals, timeline and documents (with `patient_id`).
 - The table is append-only: a database trigger rejects UPDATE, DELETE and TRUNCATE, and the API's own login (`hospital_app`) has no such privileges anyway. See [decision 0009](decisions/0009-restricted-database-login.md).
 
 ## Human-readable IDs

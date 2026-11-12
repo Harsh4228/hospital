@@ -73,6 +73,8 @@ The API checks its own variables at startup (`src/config/env.ts`) and refuses to
 | `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | | First Admin, used by `db:seed` only when no Admin exists |
 | `SEED_HOSPITAL_NAME`, `SEED_COUNTRY`, `SEED_TIMEZONE`, `SEED_CURRENCY` | | Placeholders for the first hospital profile |
 
+The API trusts `X-Forwarded-For` only from loopback and private addresses (the web app's container). The public HTTPS proxy in front must set `X-Forwarded-For` to the client's IP, or rate limits and the audit log see the proxy's address.
+
 ## How a request flows
 
 ```
@@ -88,7 +90,7 @@ HTTP request
 errors anywhere → error-handler → { code, message, details }   (503 DATABASE_UNAVAILABLE when the DB is down)
 ```
 
-Layers are never skipped: a controller does not call a repository, and a module never queries another module's tables (it calls that module's service through its `index.ts`). Cross-module side effects will go through domain events.
+Layers are never skipped: a controller does not call a repository, and a module never queries another module's tables (it calls that module's service through its `index.ts`). Cross-module side effects go through domain events (`src/common/events.ts`), handled inside the publisher's transaction.
 
 ## Folder structure
 
@@ -131,6 +133,14 @@ backend/
     │   ├── inventory/         Central store: items, batches, locations, suppliers, goods received, indents, adjustments, stock ledger, overview
     │   ├── billing/           Bills from the service master, payments, deposits, refunds, discounts with approval, daily collection
     │   ├── appointments/      Doctor slots (from staff schedules), bookings, walk-ins, the day's queue
+    │   ├── opd/               Consultations: notes, diagnosis, prescriptions, orders, the visit's bill
+    │   ├── lab/               Test master, orders (OPD, IPD, walk-in), samples, results, verification, corrections
+    │   ├── pharmacy/          Medicines, batches, goods received, dispensing, counter sales, returns, adjustments
+    │   ├── beds/              Wards, rooms, beds, tariffs, the bed board, assignments and room-charge days
+    │   ├── ipd/               Admissions, transfers, notes, medication chart, running bill, discharge
+    │   ├── emergency/         Quick registration, triage, case notes, status, admit; the nurse task list
+    │   ├── reports/           Daily summary, revenue, occupancy, pharmacy, pending dues; Excel export
+    │   ├── notifications/     In-app alerts for staff, created by domain events
     │   └── portal/            Links shared with patients, and the read-only patient view (decision 0016)
     └── test/                  Test helpers: mocked database, request context, OpenAPI contract check
 ```

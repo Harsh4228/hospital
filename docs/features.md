@@ -48,13 +48,13 @@ Every other module hangs off the patient record, so this is built first.
 
 | Feature | Priority | Main users |
 |---|---|---|
-| Register new patient (name, age/DOB, gender, phone, address, ID proof, emergency contact) | v1 | Front desk |
-| Unique patient ID (UHID / MRN) with printable card or barcode | v1 | Front desk |
-| Search patient by name, phone, or ID; duplicate check | v1 | All staff |
-| Medical history: allergies, chronic conditions, past surgeries, blood group | v1 | Doctors, nurses |
+| Register new patient (name, age/DOB, gender, phone, address, ID proof, emergency contact) | v1 (built) | Front desk |
+| Unique patient ID (UHID / MRN) with printable card or barcode | v1 (built) | Front desk |
+| Search patient by name, phone, or ID; duplicate check | v1 (built) | All staff |
+| Medical history: allergies, chronic conditions, past surgeries, blood group | v1 (built) | Doctors, nurses |
 | Visit history (all OPD, IPD, lab, pharmacy events on one timeline) | v1 | Doctors |
-| Vitals recording (BP, pulse, temperature, weight, SpO2) | v1 | Nurses |
-| Upload documents (old reports, scans, consent forms) | v1 | Front desk, doctors |
+| Vitals recording (BP, pulse, temperature, weight, SpO2) | v1 (built) | Nurses |
+| Upload documents (old reports, scans, consent forms) | v1 (built) | Front desk, doctors |
 | Consent forms: signed on screen or a scanned form, with witness, language and withdrawal | v1 (built) | Front desk, doctors, nurses |
 | Family / guardian linking | Later | Front desk |
 | Merge duplicate records | Later | Admin |
@@ -80,10 +80,10 @@ Every other module hangs off the patient record, so this is built first.
 
 | Feature | Priority | Main users |
 |---|---|---|
-| Staff profiles (doctors, nurses, technicians, admin, pharmacists) | v1 | Admin, HR |
-| Departments and specialties | v1 | Admin |
-| Doctor consultation fees per visit type | v1 | Admin |
-| Login account per staff member, linked to a role | v1 | Admin |
+| Staff profiles (doctors, nurses, technicians, admin, pharmacists) | v1 (built) | Admin, HR |
+| Departments and specialties | v1 (built) | Admin |
+| Doctor consultation fees per visit type | v1 (built) | Admin |
+| Login account per staff member, linked to a role | v1 (built) | Admin |
 | Duty roster and shift scheduling | Later | HR, nursing head |
 | Attendance and leave management | Later | HR |
 | Payroll and salary slips | Later | HR, accounts |
@@ -95,12 +95,12 @@ Every other module hangs off the patient record, so this is built first.
 
 | Feature | Priority | Main users |
 |---|---|---|
-| Consultation screen: complaints, examination notes, diagnosis | v1 | Doctors |
-| E-prescription (medicine, dose, frequency, duration) with print | v1 | Doctors |
-| Order lab tests and imaging from the consultation | v1 | Doctors |
-| Send prescription straight to pharmacy | v1 | Doctors, pharmacy |
-| Advise admission (hands off to IPD) | v1 | Doctors |
-| OPD bill generated from the visit | v1 | Front desk |
+| Consultation screen: complaints, examination notes, diagnosis | v1 (built) | Doctors |
+| E-prescription (medicine, dose, frequency, duration) with print | v1 (built) | Doctors |
+| Order lab tests and imaging from the consultation | v1 (built) | Doctors |
+| Send prescription straight to pharmacy | v1 (built) | Doctors, pharmacy |
+| Advise admission (hands off to IPD) | v1 (built) | Doctors |
+| OPD bill generated from the visit | v1 (built) | Front desk |
 | Prescription templates and favourite medicines | Later | Doctors |
 | ICD-10 diagnosis codes | Later | Doctors |
 | Drug interaction and allergy alerts | Later | Doctors |
@@ -110,14 +110,14 @@ Every other module hangs off the patient record, so this is built first.
 
 | Feature | Priority | Main users |
 |---|---|---|
-| Admission form: admitting doctor, reason, ward/bed, advance deposit | v1 | Front desk |
-| Daily doctor rounds notes and progress notes | v1 | Doctors |
-| Medication orders and administration chart (who gave what, when) | v1 | Doctors, nurses |
-| Nursing notes and vitals chart | v1 | Nurses |
-| Running bill: room charges, medicines, tests, procedures added automatically | v1 | Billing |
-| Bed transfer between wards | v1 | Nurses, front desk |
-| Discharge summary (diagnosis, treatment, medicines, follow-up) with print | v1 | Doctors |
-| Final bill and discharge clearance | v1 | Billing |
+| Admission form: admitting doctor, reason, ward/bed, advance deposit | v1 (built) | Front desk |
+| Daily doctor rounds notes and progress notes | v1 (built) | Doctors |
+| Medication orders and administration chart (who gave what, when) | v1 (built) | Doctors, nurses |
+| Nursing notes and vitals chart | v1 (built) | Nurses |
+| Running bill: room charges, medicines, tests, procedures added automatically | v1 (built: room charges by day, services, and medicines dispensed against ward indents go on the stay's running bill, which only discharge can finalise) | Billing |
+| Bed transfer between wards | v1 (built) | Nurses, front desk |
+| Discharge summary (diagnosis, treatment, medicines, follow-up) with print | v1 (built) | Doctors |
+| Final bill and discharge clearance (deposit applied; an unpaid balance needs a recorded reason) | v1 (built) | Billing |
 | Diet orders to kitchen | Later | Nurses, dietitian |
 | Death / LAMA / referral-out records | Later | Doctors |
 | Birth records | Later | Doctors |
@@ -126,10 +126,10 @@ Every other module hangs off the patient record, so this is built first.
 
 | Feature | Priority | Main users |
 |---|---|---|
-| Set up wards, rooms, and beds with type (general, semi-private, private, ICU) | v1 | Admin |
-| Room charges per bed type per day | v1 | Admin |
-| Live bed board: free, occupied, reserved, under cleaning | v1 | Front desk, nurses |
-| Assign and release beds on admission, transfer, discharge | v1 | Front desk |
+| Set up wards, rooms, and beds with type (general, semi-private, private, ICU) | v1 (built) | Admin |
+| Room charges per bed type per day | v1 (built) | Admin |
+| Live bed board: free, occupied, reserved, under cleaning | v1 (built) | Front desk, nurses |
+| Assign and release beds on admission, transfer, discharge | v1 (built) | Front desk |
 | Bed reservation for planned admissions | Later | Front desk |
 | Housekeeping requests and cleaning status | Later | Housekeeping |
 | Occupancy history and trends | Later | Management |
@@ -140,9 +140,9 @@ A basic emergency flow belongs in v1; full OT and ICU tooling can come later.
 
 | Feature | Priority | Main users |
 |---|---|---|
-| Quick emergency registration (minimal details, fill the rest later) | v1 | Emergency desk |
-| Triage level and emergency case notes | v1 | Emergency doctors |
-| Nurse task list per shift (meds due, vitals due) | v1 | Nurses |
+| Quick emergency registration (minimal details, fill the rest later) | v1 (built) | Emergency desk |
+| Triage level and emergency case notes | v1 (built) | Emergency doctors |
+| Nurse task list per shift (meds due, vitals due) | v1 (built) | Nurses |
 | Medico-legal case (MLC) flag and police intimation details | Later | Emergency doctors |
 | OT scheduling (theatre, surgeon, anaesthetist, date) | Later | OT coordinator |
 | Pre-op checklist, surgery notes, anaesthesia record | Later | Surgeons |
@@ -155,13 +155,13 @@ A basic emergency flow belongs in v1; full OT and ICU tooling can come later.
 
 | Feature | Priority | Main users |
 |---|---|---|
-| Medicine master (name, generic, form, strength, price, tax) | v1 | Pharmacist |
-| Stock with batch number and expiry date | v1 | Pharmacist |
-| Dispense against doctor's prescription (OPD) and ward indent (IPD) | v1 | Pharmacist |
-| Walk-in counter sale with bill | v1 | Pharmacist |
-| Low-stock and near-expiry alerts | v1 | Pharmacist |
-| Returns from patients and wards | v1 | Pharmacist |
-| Purchase from suppliers (goods received note) | v1 | Pharmacist |
+| Medicine master (name, generic, form, strength, price, tax) | v1 (built) | Pharmacist |
+| Stock with batch number and expiry date | v1 (built) | Pharmacist |
+| Dispense against doctor's prescription (OPD) and ward indent (IPD) | v1 (built: OPD prescriptions and ward indents raised from the admission, both with the drug-allergy check) | Pharmacist |
+| Walk-in counter sale with bill | v1 (built) | Pharmacist |
+| Low-stock and near-expiry alerts | v1 (built) | Pharmacist |
+| Returns from patients and wards | v1 (built for patient returns against a sale, capped at what is left to return; and ward returns against a dispensed indent) | Pharmacist |
+| Purchase from suppliers (goods received note) | v1 (built) | Pharmacist |
 | Barcode scanning | Later | Pharmacist |
 | Substitute / generic suggestions | Later | Pharmacist |
 | Narcotic and controlled drug register | Later | Pharmacist |
@@ -171,13 +171,13 @@ A basic emergency flow belongs in v1; full OT and ICU tooling can come later.
 
 | Feature | Priority | Main users |
 |---|---|---|
-| Test master: test name, price, sample type, normal ranges | v1 | Lab admin |
-| Receive test orders from OPD, IPD, or walk-in | v1 | Lab staff |
-| Sample collection with sample ID / barcode label | v1 | Lab staff |
-| Result entry with abnormal values highlighted | v1 | Lab technician |
-| Verify and approve results before release | v1 | Pathologist |
-| Printable report with hospital header and signature | v1 | Lab staff |
-| Results visible to the ordering doctor | v1 | Doctors |
+| Test master: test name, price, sample type, normal ranges | v1 (built) | Lab admin |
+| Receive test orders from OPD, IPD, or walk-in | v1 (built) | Lab staff |
+| Sample collection with sample ID / barcode label | v1 (built) | Lab staff |
+| Result entry with abnormal values highlighted | v1 (built) | Lab technician |
+| Verify and approve results before release | v1 (built) | Pathologist |
+| Printable report with hospital header and signature | v1 (built) | Lab staff |
+| Results visible to the ordering doctor | v1 (built) | Doctors |
 | Test packages / panels (e.g. full body checkup) | Later | Lab admin |
 | Direct import from lab machines (analyzer interface) | Later | Lab staff |
 | Radiology orders and report writing (X-ray, CT, MRI, USG) | Later | Radiologists |
@@ -188,12 +188,12 @@ A basic emergency flow belongs in v1; full OT and ICU tooling can come later.
 
 | Feature | Priority | Main users |
 |---|---|---|
-| Service / charge master (consultation, procedures, room, tests) | v1 | Admin |
-| Bills from the service master, draft then final with a bill number (built); IPD running bill with IPD | v1 | Billing |
+| Service / charge master (consultation, procedures, room, tests) | v1 (built) | Admin |
+| Bills from the service master, draft then final with a bill number; IPD running bill | v1 (built) | Billing |
 | Payment modes: cash, card, UPI, bank transfer | v1 (built) | Billing |
 | Advance deposits and refunds | v1 (built) | Billing |
 | Discounts with approval and reason | v1 (built) | Billing, admin |
-| Receipts and invoices with tax (e.g. GST) | v1 (built; print layout later) | Billing |
+| Receipts and invoices with tax (e.g. GST) | v1 (built, with print and GST summary; HSN/SAC codes not yet) | Billing |
 | Daily cash collection / shift closing report | v1 (built) | Billing, accounts |
 | Insurance / TPA: policy details, pre-authorization, claim tracking | Later | Insurance desk |
 | Corporate and government scheme billing | Later | Billing |
@@ -223,12 +223,12 @@ Covers consumables, surgical items, linen, and equipment held outside the pharma
 
 | Feature | Priority | Main users |
 |---|---|---|
-| Daily summary: OPD visits, admissions, discharges, collections | v1 | Management |
-| Revenue by department, doctor, and service | v1 | Management, accounts |
-| Bed occupancy now | v1 | Management |
-| Pharmacy sales and stock value | v1 | Pharmacist, accounts |
-| Pending dues / outstanding bills | v1 | Accounts |
-| Export any report to Excel / PDF | v1 | All managers |
+| Daily summary: OPD visits, admissions, discharges, collections | v1 (built) | Management |
+| Revenue by department, doctor, and service | v1 (built) | Management, accounts |
+| Bed occupancy now | v1 (built) | Management |
+| Pharmacy sales and stock value | v1 (built) | Pharmacist, accounts |
+| Pending dues / outstanding bills | v1 (built) | Accounts |
+| Export any report to Excel / PDF | v1 (built: Excel export; PDF from the print page) | All managers |
 | Management dashboard with charts and trends | Later | Management |
 | Disease / diagnosis statistics | Later | Medical director |
 | Government statutory reports | Later | Admin |
@@ -240,11 +240,11 @@ Health data is sensitive, so access control is part of v1, not an add-on.
 
 | Feature | Priority | Main users |
 |---|---|---|
-| Secure login with password rules | v1 | All staff |
-| Roles: Admin, Doctor, Nurse, Front desk, Billing, Pharmacist, Lab, Store, Management | v1 | Admin |
-| Permissions per role (who can view, create, edit, delete, approve) | v1 | Admin |
-| Audit log: who viewed or changed which record, and when | v1 | Admin |
-| Automatic logout on inactivity | v1 | System |
+| Secure login with password rules | v1 (built) | All staff |
+| Roles: Admin, Doctor, Nurse, Front desk, Billing, Pharmacist, Lab, Store, Management | v1 (built) | Admin |
+| Permissions per role (who can view, create, edit, delete, approve) | v1 (built) | Admin |
+| Audit log: who viewed or changed which record, and when | v1 (built) | Admin |
+| Automatic logout on inactivity | v1 (built) | System |
 | Daily automated backups | v1 | IT |
 | Data encrypted in transit (HTTPS) and at rest | v1 | IT |
 | Two-factor login | Later | All staff |
@@ -255,7 +255,7 @@ Health data is sensitive, so access control is part of v1, not an add-on.
 
 | Feature | Priority | Main users |
 |---|---|---|
-| In-app alerts for staff (new lab result, critical value, low stock, new admission) | v1 | Staff |
+| In-app alerts for staff (new lab result, critical value, low stock, new admission) | v1 (built) | Staff |
 | SMS / WhatsApp / email: appointment reminders, bill receipts, report ready | Later | Patients |
 | Shared link for the patient: their bills, receipts, what is due and appointments, read-only (decision 0016) | v1 (built) | Patients, front desk |
 | Patient portal or mobile app: book visits, view reports, prescriptions, bills, pay online | Later | Patients |
@@ -266,9 +266,9 @@ Health data is sensitive, so access control is part of v1, not an add-on.
 
 | Feature | Priority | Main users |
 |---|---|---|
-| Hospital profile: name, logo, address, tax number (used on all prints) | v1 | Admin |
-| Master data setup: departments, services, prices, taxes, ID formats | v1 | Admin |
-| Print templates for bills, prescriptions, reports, discharge summary | v1 | Admin |
+| Hospital profile: name, logo, address, tax number (used on all prints) | v1 (built; OPD, lab and pharmacy prints do not show the logo yet) | Admin |
+| Master data setup: departments, services, prices, taxes, ID formats | v1 (built) | Admin |
+| Print templates for bills, prescriptions, reports, discharge summary | v1 (built as fixed print pages; not editable by the admin) | Admin |
 | Multi-branch support (one system, several hospitals or clinics) | Later | Admin |
 | Multi-language interface | Later | All |
 | Health data standards: HL7 / FHIR for exchanging records | Later | IT |

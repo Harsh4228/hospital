@@ -34,6 +34,7 @@ The app forwards every `/api/*` request to the API at `API_URL` (default `http:/
 | `npm run lint` | ESLint, including the feature-boundary rules |
 | `npm test` | Vitest: schemas, hooks and components in jsdom (`npm run test:watch` while working) |
 | `npx tsc --noEmit` | Type check (run `npx next typegen` first if route types are stale) |
+| `npm run test:e2e` | Playwright end-to-end flows in `e2e/`, against a running app on a test database (see below) |
 | `npm run gen:api` | Regenerate `shared/api/openapi.d.ts` from `backend/openapi.yaml`; each feature's `contract-check.ts` then fails `tsc` if its types drifted |
 
 ## Folder structure
@@ -87,7 +88,7 @@ Features today: `auth` (login, session, idle logout, users, roles), `settings` (
 | `/` | Everyone | Public website: hospital details, emergency number, departments, directions, staff login |
 | `/login`, `/change-password` | Visitors / staff with a temporary password | Logging in |
 | `/dashboard` | Staff | Staff home; where login lands |
-| `/patients`, `/staff`, `/inventory/...`, `/settings/...`, `/account` | Staff, by permission | The modules |
+| `/patients`, `/staff`, `/appointments`, `/opd`, `/billing`, `/lab`, `/pharmacy`, `/beds`, `/ipd`, `/emergency`, `/nursing/tasks`, `/inventory`, `/reports`, `/settings/...`, `/account` | Staff, by permission | The modules |
 | anything else | Staff | "Page not found" (visitors without a session go to `/login` first) |
 
 `proxy.ts` only reads a hint cookie to redirect early; the API checks the real tokens on every call.
@@ -226,6 +227,23 @@ npx tsc --noEmit      # types, including every feature's contract-check against 
 npm test              # Vitest: schemas, hooks, components
 npx next build        # catches server/client and Cache Components mistakes the dev server forgives
 ```
+
+## End-to-end tests
+
+Playwright (`@playwright/test`, pinned in `package.json`) drives a real browser through key flows in `e2e/`; `e2e/admit-to-discharge.spec.ts` admits with a deposit, signs the summary, checks the unpaid discharge is refused, takes the payment, discharges and checks the bed goes to cleaning. Vitest skips `e2e/`.
+
+Run it only against a throwaway test database, never the dev database: each run registers a patient and admits, bills and discharges them.
+
+1. Set up the test database and API as for the backend API tests (`backend/README.md`, Tests), and start this app pointing at that API.
+2. On that database, have a login with IPD, billing and patient permissions (the seeded admin, after its first password change), an active doctor with a login, and a free bed whose bed type has a room tariff above ₹1.
+3. Install a browser once: `npx playwright install chromium`.
+4. Run:
+
+```bash
+E2E_BASE_URL=http://localhost:3100 E2E_EMAIL=admin@example.com E2E_PASSWORD=... npm run test:e2e
+```
+
+Without the three variables the test is skipped. Failures keep a trace and screenshot in `test-results/` (`npx playwright show-trace <file>`).
 
 ## Debugging
 
