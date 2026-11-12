@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ContentSkeleton } from "@/shared/components/skeleton";
 import Link from "next/link";
 import {
   Bed,
@@ -264,7 +265,7 @@ export function BedBoardPage() {
 
       {/* Live Board Grid */}
       {isLoading ? (
-        <div className="py-12 text-center text-ink-muted">Loading live bed occupancy...</div>
+        <ContentSkeleton />
       ) : wardGroups.length === 0 ? (
         <div className="rounded-md border border-border bg-surface p-12 text-center text-ink-muted">
           No beds found matching the chosen filters.

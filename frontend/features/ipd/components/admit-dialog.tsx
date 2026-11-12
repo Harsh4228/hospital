@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Skeleton } from '@/shared/components/skeleton';
 import { Button } from '@/shared/components/button';
 import { Dialog } from '@/shared/components/dialog';
 import { Field, Input } from '@/shared/components/field';
@@ -116,7 +117,7 @@ function AdmitFormInner({
 
       <Field label="Assign Bed (Free Beds)" htmlFor="admit-bed-id">
         {loadingBeds ? (
-          <p className="text-sm text-ink-muted">Loading available beds...</p>
+          <Skeleton className="h-10 w-full" />
         ) : availableBeds.length === 0 ? (
           <p className="text-sm text-critical">No free beds currently available in any ward.</p>
         ) : (

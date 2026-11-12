@@ -55,72 +55,52 @@ export const ipdApi = {
     return apiRequest<{ data: IpdAdmissionDetail }>(`/ipd/admissions/${id}`);
   },
 
-  transferBed(id: string, body: TransferIpdBedInput): Promise<{ data: IpdAdmissionDetail }> {
-    return apiRequest<{ data: IpdAdmissionDetail }>(`/ipd/admissions/${id}/transfer`, {
-      method: 'POST',
-      body,
-    });
+  transferBed(id: string, body: TransferIpdBedInput, idempotencyKey?: string): Promise<{ data: IpdAdmissionDetail }> {
+    return apiRequest<{ data: IpdAdmissionDetail }>(`/ipd/admissions/${id}/transfer`, { method: 'POST', body, idempotencyKey });
   },
 
   listNotes(id: string): Promise<{ data: IpdNoteDetail[] }> {
     return apiRequest<{ data: IpdNoteDetail[] }>(`/ipd/admissions/${id}/notes`);
   },
 
-  addNote(id: string, body: CreateIpdNoteInput): Promise<{ data: IpdNoteDetail }> {
-    return apiRequest<{ data: IpdNoteDetail }>(`/ipd/admissions/${id}/notes`, {
-      method: 'POST',
-      body,
-    });
+  addNote(id: string, body: CreateIpdNoteInput, idempotencyKey?: string): Promise<{ data: IpdNoteDetail }> {
+    return apiRequest<{ data: IpdNoteDetail }>(`/ipd/admissions/${id}/notes`, { method: 'POST', body, idempotencyKey });
   },
 
-  markNoteError(id: string, noteId: string, body: MarkIpdNoteErrorInput): Promise<{ data: IpdNoteDetail }> {
-    return apiRequest<{ data: IpdNoteDetail }>(`/ipd/admissions/${id}/notes/${noteId}/error`, {
-      method: 'POST',
-      body,
-    });
+  markNoteError(id: string, noteId: string, body: MarkIpdNoteErrorInput, idempotencyKey?: string): Promise<{ data: IpdNoteDetail }> {
+    return apiRequest<{ data: IpdNoteDetail }>(`/ipd/admissions/${id}/notes/${noteId}/error`, { method: 'POST', body, idempotencyKey });
   },
 
   listMedications(id: string): Promise<{ data: IpdMedicationOrderDetail[] }> {
     return apiRequest<{ data: IpdMedicationOrderDetail[] }>(`/ipd/admissions/${id}/medications`);
   },
 
-  orderMedication(id: string, body: CreateIpdMedicationOrderInput): Promise<{ data: IpdMedicationOrderDetail }> {
-    return apiRequest<{ data: IpdMedicationOrderDetail }>(`/ipd/admissions/${id}/medications`, {
-      method: 'POST',
-      body,
-    });
+  orderMedication(id: string, body: CreateIpdMedicationOrderInput, idempotencyKey?: string): Promise<{ data: IpdMedicationOrderDetail }> {
+    return apiRequest<{ data: IpdMedicationOrderDetail }>(`/ipd/admissions/${id}/medications`, { method: 'POST', body, idempotencyKey });
   },
 
-  stopMedicationOrder(id: string, orderId: string, body: StopIpdMedicationOrderInput): Promise<{ data: IpdMedicationOrderDetail }> {
-    return apiRequest<{ data: IpdMedicationOrderDetail }>(`/ipd/admissions/${id}/medications/${orderId}/stop`, {
-      method: 'POST',
-      body,
-    });
+  stopMedicationOrder(id: string, orderId: string, body: StopIpdMedicationOrderInput, idempotencyKey?: string): Promise<{ data: IpdMedicationOrderDetail }> {
+    return apiRequest<{ data: IpdMedicationOrderDetail }>(`/ipd/admissions/${id}/medications/${orderId}/stop`, { method: 'POST', body, idempotencyKey });
   },
 
-  recordDose(id: string, orderId: string, body: RecordIpdMedicationDoseInput): Promise<{ data: IpdMedicationDoseDetail }> {
-    return apiRequest<{ data: IpdMedicationDoseDetail }>(`/ipd/admissions/${id}/medications/${orderId}/doses`, {
-      method: 'POST',
-      body,
-    });
+  recordDose(id: string, orderId: string, body: RecordIpdMedicationDoseInput, idempotencyKey?: string): Promise<{ data: IpdMedicationDoseDetail }> {
+    return apiRequest<{ data: IpdMedicationDoseDetail }>(`/ipd/admissions/${id}/medications/${orderId}/doses`, { method: 'POST', body, idempotencyKey });
   },
 
   getRunningBill(id: string): Promise<{ data: IpdRunningBillDetail }> {
     return apiRequest<{ data: IpdRunningBillDetail }>(`/ipd/admissions/${id}/bill`);
   },
 
-  saveDischargeSummary(id: string, body: CreateIpdDischargeSummaryInput): Promise<{ data: IpdDischargeSummaryDetail }> {
-    return apiRequest<{ data: IpdDischargeSummaryDetail }>(`/ipd/admissions/${id}/discharge-summary`, {
-      method: 'POST',
-      body,
-    });
+  saveDischargeSummary(id: string, body: CreateIpdDischargeSummaryInput, idempotencyKey?: string): Promise<{ data: IpdDischargeSummaryDetail }> {
+    return apiRequest<{ data: IpdDischargeSummaryDetail }>(`/ipd/admissions/${id}/discharge-summary`, { method: 'POST', body, idempotencyKey });
   },
 
-  discharge(id: string, body?: DischargeIpdAdmissionInput): Promise<{ data: IpdAdmissionDetail }> {
-    return apiRequest<{ data: IpdAdmissionDetail }>(`/ipd/admissions/${id}/discharge`, {
-      method: 'POST',
-      body: body ?? {},
-    });
+  finaliseBill(id: string, version: number, idempotencyKey?: string): Promise<{ data: IpdRunningBillDetail }> {
+    return apiRequest<{ data: IpdRunningBillDetail }>(`/ipd/admissions/${id}/bill/finalise`, { method: 'POST', body: { version }, idempotencyKey });
+  },
+
+  discharge(id: string, body: DischargeIpdAdmissionInput, idempotencyKey?: string): Promise<{ data: IpdAdmissionDetail }> {
+    return apiRequest<{ data: IpdAdmissionDetail }>(`/ipd/admissions/${id}/discharge`, { method: 'POST', body, idempotencyKey });
   },
 };
 

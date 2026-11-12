@@ -8,12 +8,15 @@ import { DataTable, type Column } from '@/shared/components/data-table';
 import { PageHeader } from '@/shared/components/page-header';
 import { SearchInput } from '@/shared/components/search-input';
 import { StatCard } from '@/shared/components/stat-card';
+import { formatDateTime } from '@/shared/lib/format';
+import { useSessionInfo } from '@/shared/lib/session-context';
 import { StatusPill } from '@/shared/components/status-pill';
 import { useAdmissions } from '../hooks/use-ipd';
 import type { IpdAdmissionStatus, IpdAdmissionSummary } from '../types';
 import { AdmitDialog } from './admit-dialog';
 
 export function AdmissionListPage() {
+  const { hospital } = useSessionInfo();
   const [statusFilter, setStatusFilter] = useState<'ALL' | IpdAdmissionStatus>('ADMITTED');
   const [search, setSearch] = useState('');
   const [admitOpen, setAdmitOpen] = useState(false);
@@ -36,12 +39,7 @@ export function AdmissionListPage() {
         <div>
           <span className="font-mono font-semibold text-primary">{r.admissionNumber}</span>
           <p className="text-xs text-ink-muted">
-            {new Date(r.admittedAt).toLocaleDateString('en-IN', {
-              day: 'numeric',
-              month: 'short',
-              hour: '2-digit',
-              minute: '2-digit',
-            })}
+            {formatDateTime(r.admittedAt, hospital.timezone)}
           </p>
         </div>
       ),

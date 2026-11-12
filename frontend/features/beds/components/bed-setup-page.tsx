@@ -10,6 +10,7 @@ import { DataTable } from "@/shared/components/data-table";
 import { StatusPill } from "@/shared/components/status-pill";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input } from "@/shared/components/field";
+import { formatMoney } from "@/shared/lib/format";
 import { toast } from "@/shared/lib/toast";
 import {
   useCreateBed,
@@ -26,8 +27,7 @@ import {
   type WardSummary,
 } from "../types";
 
-const rupees = (minor: number) =>
-  `₹${(minor / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const rupees = (minor: number) => formatMoney(minor);
 
 export function BedSetupPage() {
   const { data: wardsData, isLoading: wardsLoading } = useWards();

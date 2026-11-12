@@ -221,10 +221,11 @@ export const ipdService = {
   },
 
   async detail(ctx: AuthedContext, admission: Admission) {
-    const [patientMap, doctorNames, bedMap] = await Promise.all([
+    const [patientMap, doctorNames, bedMap, departmentNames] = await Promise.all([
       patientsService.briefs(ctx, [admission.patientId]),
       usersService.names(ctx, [admission.admittingDoctorId]),
       bedsService.bedsBriefs(ctx.user.branchId, [admission.bedId]),
+      admission.departmentId ? settingsService.departmentNames(ctx, [admission.departmentId]) : new Map<string, string>(),
     ]);
     const patient = patientMap.get(admission.patientId);
     const bed = bedMap.get(admission.bedId);
@@ -241,6 +242,7 @@ export const ipdService = {
       admittingDoctorId: admission.admittingDoctorId,
       admittingDoctorName: doctorNames.get(admission.admittingDoctorId) ?? 'Doctor',
       departmentId: admission.departmentId,
+      departmentName: admission.departmentId ? departmentNames.get(admission.departmentId) ?? null : null,
       source: admission.source,
       sourceVisitId: admission.sourceVisitId,
       bedId: admission.bedId,

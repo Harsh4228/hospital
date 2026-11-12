@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
+import { renderWithApp } from '@/shared/test/render';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdmissionListPage } from './components/admission-list-page';
 import * as useIpdModule from './hooks/use-ipd';
@@ -38,7 +39,7 @@ describe('IPD Frontend Module', () => {
       refresh: vi.fn(),
     });
 
-    render(<AdmissionListPage />);
+    renderWithApp(<AdmissionListPage />, { permissions: ['ipd.read', 'ipd.admit'] });
 
     expect(screen.getByText('Inpatient Stay (IPD)')).toBeDefined();
     expect(screen.getByText('Ramesh Patel')).toBeDefined();
