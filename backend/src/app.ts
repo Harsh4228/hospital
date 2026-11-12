@@ -20,6 +20,7 @@ import { billingRoutes } from './modules/billing/billing.routes.ts';
 import { appointmentsRoutes } from './modules/appointments/appointments.routes.ts';
 import { portalRoutes } from './modules/portal/portal.routes.ts';
 import { opdRoutes } from './modules/opd/opd.routes.ts';
+import { registerBillCancelledHandler } from './modules/opd/index.ts';
 import { labRoutes, registerOpdVisitCompletedHandler } from './modules/lab/index.ts';
 import { pharmacyRoutes } from './modules/pharmacy/index.ts';
 import { bedsRoutes } from './modules/beds/beds.routes.ts';
@@ -87,6 +88,7 @@ export function createApp(): Express {
 
   registerOpdVisitCompletedHandler();
   registerNotificationHandlers();
+  registerBillCancelledHandler();
 
   app.use(notFoundHandler);
   app.use(errorHandler);

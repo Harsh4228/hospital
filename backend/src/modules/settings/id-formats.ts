@@ -16,6 +16,7 @@ export const ID_SEQUENCES = {
   pharmacy_purchase: { label: 'Pharmacy goods received', prefix: 'PH-GRN', resetRule: 'FINANCIAL_YEAR', padding: 5 },
   pharmacy_return: { label: 'Pharmacy return', prefix: 'PH-RET', resetRule: 'FINANCIAL_YEAR', padding: 5 },
   pharmacy_adjustment: { label: 'Pharmacy stock adjustment', prefix: 'PH-ADJ', resetRule: 'FINANCIAL_YEAR', padding: 5 },
+  pharmacy_indent: { label: 'Pharmacy ward indent', prefix: 'PH-IND', resetRule: 'FINANCIAL_YEAR', padding: 5 },
   inventory_purchase: { label: 'Goods received note', prefix: 'GRN', resetRule: 'FINANCIAL_YEAR', padding: 5 },
   inventory_indent: { label: 'Store indent', prefix: 'IND', resetRule: 'FINANCIAL_YEAR', padding: 5 },
   inventory_adjustment: { label: 'Stock adjustment', prefix: 'ADJ', resetRule: 'FINANCIAL_YEAR', padding: 5 },
