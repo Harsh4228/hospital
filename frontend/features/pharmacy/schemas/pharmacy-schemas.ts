@@ -1,0 +1,249 @@
+import { z } from "zod";
+import { parseMoneyToMinor } from "@/shared/lib/format";
+import type { DispenseBody, MedicineBody, PurchaseBody, ReturnBody, SaleBody } from "../types";
+
+// Form schemas for pharmacy. Inputs arrive as strings from the form; each schema turns them into
+// the body the API expects (numbers, paise, nulls for empty fields).
+
+const WHOLE = /^\d+$/;
+const text = (max: number) => z.string().trim().max(max, `Keep it under ${max} characters`);
+const required = (max: number, message: string) => text(max).min(1, message);
+const orNull = (max: number) => text(max).transform((v) => v || null);
+
+// Rupees typed as "45" or "45.50", sent as paise. Empty is 0 where allowed.
+const rupees = (emptyIsZero: boolean) =>
+  z
+    .string()
+    .trim()
+    .transform((value, ctx) => {
+      if (value === "" && emptyIsZero) return 0;
+      const minor = parseMoneyToMinor(value);
+      if (minor === null) {
+        ctx.addIssue({ code: "custom", message: "Enter an amount like 45 or 45.50" });
+        return z.NEVER;
+      }
+      return minor;
+    });
+
+const wholeNumber = (min: number, max: number, message: string) =>
+  z
+    .string()
+    .trim()
+    .regex(WHOLE, "Enter a whole number")
+    .transform(Number)
+    .refine((n) => n >= min && n <= max, message);
+
+// ---- Medicine master -------------------------------------------------------
+
+export const medicineSchema = z.object({
+  code: required(30, "Enter a code").transform((v) => v.toUpperCase()),
+  name: required(120, "Enter the medicine's name"),
+  genericName: orNull(120),
+  category: orNull(60),
+  form: required(30, "Enter the form, like Tablet or Syrup"),
+  strength: orNull(60),
+  unit: required(20, "Enter the unit it is sold by, like strip"),
+  price: rupees(false),
+  taxPercent: wholeNumber(0, 100, "Enter 0 to 100"),
+  reorderLevel: wholeNumber(0, 1_000_000, "Enter 0 or more"),
+});
+
+export type MedicineFormInput = z.input<typeof medicineSchema>;
+export type MedicineValues = z.output<typeof medicineSchema>;
+
+export function medicineFormToBody({ price, ...rest }: MedicineValues): MedicineBody {
+  return { ...rest, priceMinor: price };
+}
+
+// ---- Purchase (goods received) ---------------------------------------------
+
+const purchaseLineSchema = z.object({
+  medicineId: z.string().min(1, "Choose a medicine"),
+  batchNumber: required(40, "Enter the batch number"),
+  expiryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter the expiry date"),
+  quantity: wholeNumber(1, 1_000_000, "Enter 1 or more"),
+  unitCost: rupees(false),
+  mrp: rupees(true),
+});
+
+export const purchaseSchema = z.object({
+  supplierId: z.string().min(1, "Choose the supplier"),
+  supplierInvoiceNumber: orNull(50),
+  invoiceDate: z.string().transform((v) => v || null),
+  note: orNull(300),
+  lines: z.array(purchaseLineSchema).min(1, "Add at least one medicine"),
+});
+
+export type PurchaseFormInput = z.input<typeof purchaseSchema>;
+export type PurchaseValues = z.output<typeof purchaseSchema>;
+
+export function purchaseFormToBody(values: PurchaseValues): PurchaseBody {
+  return {
+    ...values,
+    lines: values.lines.map(({ unitCost, mrp, ...line }) => ({ ...line, unitCostMinor: unitCost, mrpMinor: mrp })),
+  };
+}
+
+// What a purchase costs, from the lines as typed; half-typed lines count as nothing.
+export function purchaseTotalMinor(lines: readonly { quantity: string; unitCost: string }[]) {
+  return lines.reduce((sum, l) => {
+    const qty = WHOLE.test(l.quantity.trim()) ? Number(l.quantity) : 0;
+    return sum + qty * (parseMoneyToMinor(l.unitCost) ?? 0);
+  }, 0);
+}
+
+// ---- Pricing and allergy rules, the same as the API's ----------------------
+
+// A line priced from the medicine master: tax is rounded per line, as the API does.
+export function linePrice(quantity: number, priceMinor: number, taxPercent: number) {
+  const grossMinor = quantity * priceMinor;
+  const taxMinor = Math.round((grossMinor * taxPercent) / 100);
+  return { grossMinor, taxMinor, totalMinor: grossMinor + taxMinor };
+}
+
+export function sumPrices(lines: { grossMinor: number; taxMinor: number; totalMinor: number }[]) {
+  return lines.reduce(
+    (sum, l) => ({ grossMinor: sum.grossMinor + l.grossMinor, taxMinor: sum.taxMinor + l.taxMinor, totalMinor: sum.totalMinor + l.totalMinor }),
+    { grossMinor: 0, taxMinor: 0, totalMinor: 0 },
+  );
+}
+
+// The patient's allergies found in the medicine's brand or generic name (case-insensitive).
+export function allergyMatches(allergies: readonly string[], medicine: { name: string; genericName?: string | null }) {
+  const names = [medicine.name, medicine.genericName ?? ""].map((n) => n.toLowerCase());
+  return allergies.map((a) => a.trim()).filter((a) => a !== "" && names.some((n) => n.includes(a.toLowerCase())));
+}
+
+// The returned share of a sale line's total, rounded as the API does.
+export function refundPreviewMinor(lineTotalMinor: number, lineQuantity: number, quantity: number) {
+  if (lineQuantity <= 0 || quantity <= 0) return 0;
+  return Math.round((lineTotalMinor * quantity) / lineQuantity);
+}
+
+// Batches that can be issued, first expiry first: in stock and not expired.
+export function issuableBatches<B extends { quantity: number; expiryDate: string; isExpired?: boolean }>(batches: readonly B[]) {
+  return batches.filter((b) => b.quantity > 0 && !b.isExpired).sort((a, b) => a.expiryDate.localeCompare(b.expiryDate));
+}
+
+const overrideReason = text(300);
+
+// ---- Dispense --------------------------------------------------------------
+// One prescription line as the form holds it. Only lines with `include` are sent. A medicine other
+// than the prescribed one needs a reason.
+
+export function isSubstitution(line: { prescribedMedicineId: string | null; medicineId: string }) {
+  return Boolean(line.prescribedMedicineId && line.medicineId && line.medicineId !== line.prescribedMedicineId);
+}
+
+export const dispenseLineSchema = z
+  .object({
+    include: z.boolean(),
+    prescriptionItemId: z.string(),
+    prescribedMedicineId: z.string().nullable(),
+    medicineId: z.string(),
+    batchId: z.string(),
+    quantity: z.string().trim(),
+    substitutionReason: text(200),
+  })
+  .superRefine((line, ctx) => {
+    if (!line.include) return;
+    if (!line.medicineId) ctx.addIssue({ code: "custom", path: ["medicineId"], message: "Choose the medicine to give" });
+    if (!line.batchId) ctx.addIssue({ code: "custom", path: ["batchId"], message: "Choose a batch" });
+    if (!WHOLE.test(line.quantity) || Number(line.quantity) < 1) {
+      ctx.addIssue({ code: "custom", path: ["quantity"], message: "Enter a whole number, 1 or more" });
+    }
+    if (isSubstitution(line) && !line.substitutionReason) {
+      ctx.addIssue({ code: "custom", path: ["substitutionReason"], message: "Give the reason for giving a different medicine" });
+    }
+  });
+
+export const dispenseFormSchema = z.object({
+  note: text(300),
+  allergyOverrideReason: overrideReason,
+  items: z.array(dispenseLineSchema).refine((items) => items.some((i) => i.include), "Choose at least one medicine to dispense"),
+});
+
+export type DispenseLineValues = z.infer<typeof dispenseLineSchema>;
+export type DispenseFormValues = z.infer<typeof dispenseFormSchema>;
+
+export function dispenseFormToBody(values: DispenseFormValues, visit: { visitId: string; patientId: string }): DispenseBody {
+  return {
+    visitId: visit.visitId,
+    patientId: visit.patientId,
+    note: values.note || null,
+    allergyOverrideReason: values.allergyOverrideReason || null,
+    items: values.items
+      .filter((i) => i.include)
+      .map((i) => ({
+        prescriptionItemId: i.prescriptionItemId,
+        medicineId: i.medicineId,
+        batchId: i.batchId,
+        quantity: Number(i.quantity),
+        substitutionReason: isSubstitution(i) ? i.substitutionReason : null,
+      })),
+  };
+}
+
+// ---- Counter sale ----------------------------------------------------------
+
+export const saleLineSchema = z.object({
+  medicineId: z.string().min(1, "Choose a medicine"),
+  batchId: z.string().min(1, "Choose a batch"),
+  quantity: z.string().trim().refine((v) => WHOLE.test(v) && Number(v) >= 1, "Enter a whole number, 1 or more"),
+});
+
+export const saleFormSchema = z.object({
+  patientId: z.string(),
+  note: text(300),
+  allergyOverrideReason: overrideReason,
+  items: z.array(saleLineSchema).min(1, "Add at least one medicine"),
+});
+
+export type SaleFormValues = z.infer<typeof saleFormSchema>;
+
+export function saleFormToBody(values: SaleFormValues): SaleBody {
+  return {
+    patientId: values.patientId || null,
+    note: values.note || null,
+    allergyOverrideReason: values.allergyOverrideReason || null,
+    items: values.items.map((i) => ({ medicineId: i.medicineId, batchId: i.batchId, quantity: Number(i.quantity) })),
+  };
+}
+
+// ---- Return against a sale -------------------------------------------------
+// Every sale line is listed; an empty or 0 quantity leaves it out. `returnable` is what can still go back.
+
+export const returnLineSchema = z
+  .object({
+    medicineId: z.string(),
+    batchId: z.string(),
+    returnable: z.number(),
+    quantity: z.string().trim(),
+  })
+  .superRefine((line, ctx) => {
+    if (line.quantity === "") return;
+    if (!WHOLE.test(line.quantity)) {
+      ctx.addIssue({ code: "custom", path: ["quantity"], message: "Enter a whole number" });
+    } else if (Number(line.quantity) > line.returnable) {
+      ctx.addIssue({ code: "custom", path: ["quantity"], message: `At most ${line.returnable} can be returned` });
+    }
+  });
+
+export const returnFormSchema = z.object({
+  reason: required(300, "Give the reason for the return"),
+  items: z
+    .array(returnLineSchema)
+    .refine((items) => items.some((i) => Number(i.quantity) > 0), "Enter how many to return for at least one medicine"),
+});
+
+export type ReturnFormValues = z.infer<typeof returnFormSchema>;
+
+export function returnFormToBody(values: ReturnFormValues, saleId: string): ReturnBody {
+  return {
+    saleId,
+    reason: values.reason,
+    items: values.items
+      .filter((i) => Number(i.quantity) > 0)
+      .map((i) => ({ medicineId: i.medicineId, batchId: i.batchId, quantity: Number(i.quantity) })),
+  };
+}

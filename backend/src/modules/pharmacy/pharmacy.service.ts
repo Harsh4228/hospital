@@ -9,6 +9,7 @@ import { prisma, type Db } from '../../database/client.ts';
 import { usersService } from '../auth/index.ts';
 import { billingService } from '../billing/index.ts';
 import { inventoryService } from '../inventory/index.ts';
+import { opdService } from '../opd/index.ts';
 import { patientsService } from '../patients/index.ts';
 import { settingsService } from '../settings/index.ts';
 import { pharmacyRepository as repo } from './pharmacy.repository.ts';
@@ -203,8 +204,8 @@ export const pharmacyService = {
     return toPage(data, total, query);
   },
 
-  async getMedicine(ctx: AuthedContext, id: string) {
-    const medicine = await repo.findMedicineById(ctx.user.branchId, id);
+  async getMedicine(ctx: AuthedContext, id: string, db: Db = prisma) {
+    const medicine = await repo.findMedicineById(ctx.user.branchId, id, db);
     if (!medicine) throw notFound('Medicine');
 
     const today = new Date();
@@ -311,7 +312,7 @@ export const pharmacyService = {
         tx,
       );
 
-      return this.getMedicine(ctx, id);
+      return this.getMedicine(ctx, id, tx);
     });
   },
 
@@ -367,11 +368,11 @@ export const pharmacyService = {
     return toPage(data, total, query);
   },
 
-  async getPurchase(ctx: AuthedContext, id: string) {
-    const purchase = await repo.findPurchaseById(ctx.user.branchId, id);
+  async getPurchase(ctx: AuthedContext, id: string, db: Db = prisma) {
+    const purchase = await repo.findPurchaseById(ctx.user.branchId, id, db);
     if (!purchase) throw notFound('Pharmacy purchase');
 
-    const supplier = await inventoryService.findSupplier(ctx.user.hospitalId, purchase.supplierId);
+    const supplier = await inventoryService.findSupplier(ctx.user.hospitalId, purchase.supplierId, db);
 
     return {
       id: purchase.id,
@@ -487,7 +488,8 @@ export const pharmacyService = {
         tx,
       );
 
-      return this.getPurchase(ctx, purchase.id);
+      // Read inside the transaction: the purchase is not committed yet.
+      return this.getPurchase(ctx, purchase.id, tx);
     });
   },
 
@@ -610,7 +612,7 @@ export const pharmacyService = {
   // ---- Prescriptions --------------------------------------------------------
 
   async listPrescriptions(ctx: AuthedContext, query: { doctorId?: string; date?: string; search?: string; page: number; pageSize: number }) {
-    const { rows, total } = await repo.listCompletedVisitsWithPrescriptions(ctx.user.branchId, query);
+    const { rows, total } = await opdService.listCompletedPrescriptions(ctx, query);
     const patientIds = [...new Set(rows.map((r) => r.patientId))];
     const doctorIds = [...new Set(rows.map((r) => r.doctorId))];
 
@@ -621,10 +623,7 @@ export const pharmacyService = {
 
     // Check if sales exist for these visits to determine status
     const visitIds = rows.map((r) => r.id);
-    const sales = await prisma.pharmacySale.findMany({
-      where: { branchId: ctx.user.branchId, prescriptionId: { in: visitIds }, status: 'COMPLETED' },
-      select: { prescriptionId: true },
-    });
+    const sales = await repo.findCompletedSalesForPrescriptions(ctx.user.branchId, visitIds);
     const dispensedVisitIds = new Set(sales.map((s) => s.prescriptionId));
 
     const data = rows.map((v) => {
@@ -649,7 +648,7 @@ export const pharmacyService = {
   },
 
   async getPrescription(ctx: AuthedContext, visitId: string) {
-    const visit = await repo.findCompletedVisit(ctx.user.branchId, visitId);
+    const visit = await opdService.findCompletedVisit(ctx, visitId);
     if (!visit) throw notFound('Completed visit or prescription');
 
     const [patient, doctorNames, allergies] = await Promise.all([
@@ -737,7 +736,7 @@ export const pharmacyService = {
   // ---- Dispense Prescription ------------------------------------------------
 
   async dispense(ctx: AuthedContext, input: DispensePrescriptionBody) {
-    const visit = await repo.findCompletedVisit(ctx.user.branchId, input.visitId);
+    const visit = await opdService.findCompletedVisit(ctx, input.visitId);
     if (!visit) throw notFound('Prescription visit');
     if (visit.patientId !== input.patientId) {
       throw businessRule('PATIENT_MISMATCH', 'Prescription does not belong to the selected patient.');
@@ -834,13 +833,17 @@ export const pharmacyService = {
     const patient = sale.patientId ? await patientsService.brief(ctx, sale.patientId, db) : null;
 
     let billNumber: string | null = null;
-    if (sale.billId && prisma.billingBill?.findUnique) {
-      const bill = await prisma.billingBill.findUnique({
-        where: { id: sale.billId },
-        select: { billNumber: true },
-      });
-      billNumber = bill?.billNumber ?? null;
+    if (sale.billId) {
+      billNumber = await billingService.billNumber(ctx, sale.billId, db);
     }
+
+    // What each line has already had returned, so the return form can cap it.
+    const returned = await repo.returnedBySaleLine(sale.id, db);
+    const returnedFor = (key: string, quantity: number) => {
+      const qty = Math.min(quantity, returned.get(key) ?? 0);
+      returned.set(key, (returned.get(key) ?? 0) - qty);
+      return qty;
+    };
 
     return {
       id: sale.id,
@@ -866,6 +869,7 @@ export const pharmacyService = {
         batchNumber: l.batch.batchNumber,
         expiryDate: l.batch.expiryDate.toISOString().slice(0, 10),
         quantity: l.quantity,
+        returnedQuantity: returnedFor(`${l.medicineId}:${l.batchId}`, l.quantity),
         unitPriceMinor: l.unitPriceMinor,
         taxPercent: l.taxPercent,
         taxMinor: l.taxMinor,

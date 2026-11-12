@@ -302,48 +302,11 @@ export const pharmacyRepository = {
 
   // ---- Prescriptions & OPD visits --------------------------------------------
 
-  async listCompletedVisitsWithPrescriptions(
-    branchId: string,
-    query: { doctorId?: string; date?: string; search?: string; page: number; pageSize: number },
-    db: Db = prisma,
-  ) {
-    const where: Prisma.OpdVisitWhereInput = {
-      branchId,
-      status: 'COMPLETED',
-      medicines: { some: { deletedAt: null } },
-      ...(query.doctorId ? { doctorId: query.doctorId } : {}),
-      ...(query.date
-        ? {
-            completedAt: {
-              gte: new Date(`${query.date}T00:00:00.000Z`),
-              lte: new Date(`${query.date}T23:59:59.999Z`),
-            },
-          }
-        : {}),
-    };
-
-    const [rows, total] = await Promise.all([
-      db.opdVisit.findMany({
-        where,
-        orderBy: { completedAt: 'desc' },
-        skip: (query.page - 1) * query.pageSize,
-        take: query.pageSize,
-        include: {
-          medicines: { where: { deletedAt: null } },
-        },
-      }),
-      db.opdVisit.count({ where }),
-    ]);
-
-    return { rows, total };
-  },
-
-  async findCompletedVisit(branchId: string, visitId: string, db: Db = prisma) {
-    return db.opdVisit.findFirst({
-      where: { branchId, id: visitId, status: 'COMPLETED' },
-      include: {
-        medicines: { where: { deletedAt: null }, orderBy: { position: 'asc' } },
-      },
+  async findCompletedSalesForPrescriptions(branchId: string, prescriptionIds: string[], db: Db = prisma) {
+    if (prescriptionIds.length === 0) return [];
+    return db.pharmacySale.findMany({
+      where: { branchId, prescriptionId: { in: prescriptionIds }, status: 'COMPLETED' },
+      select: { prescriptionId: true },
     });
   },
 

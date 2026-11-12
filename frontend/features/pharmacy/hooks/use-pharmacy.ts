@@ -1,0 +1,181 @@
+"use client";
+
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIdempotencyKey } from "@/shared/hooks/use-idempotency-key";
+import { pharmacyApi } from "../api/pharmacy-api";
+import type {
+  AdjustmentBody,
+  BatchesQuery,
+  DispenseBody,
+  MedicineBody,
+  MedicinesQuery,
+  MedicineUpdateBody,
+  PharmacyMedicineDetail,
+  PrescriptionsQuery,
+  PurchaseBody,
+  PurchasesQuery,
+  ReturnBody,
+  SaleBody,
+  SalesQuery,
+} from "../types";
+
+export const pharmacyKeys = {
+  all: ["pharmacy"] as const,
+  overview: ["pharmacy", "overview"] as const,
+  medicines: ["pharmacy", "medicines"] as const,
+  medicineList: (query: MedicinesQuery) => ["pharmacy", "medicines", "list", query] as const,
+  medicine: (id: string) => ["pharmacy", "medicines", id] as const,
+  batches: (query: BatchesQuery) => ["pharmacy", "batches", query] as const,
+  purchases: (query: PurchasesQuery) => ["pharmacy", "purchases", query] as const,
+  suppliers: ["pharmacy", "suppliers"] as const,
+  prescriptions: (query: PrescriptionsQuery) => ["pharmacy", "prescriptions", query] as const,
+  prescription: (visitId: string) => ["pharmacy", "prescription", visitId] as const,
+  sales: (query: SalesQuery) => ["pharmacy", "sales", query] as const,
+  sale: (id: string) => ["pharmacy", "sale", id] as const,
+};
+
+// Stock and sales move together: a sale or return changes batches, the overview and the patient's
+// bill, so a change refreshes all of pharmacy and billing.
+function invalidateStock(queryClient: ReturnType<typeof useQueryClient>, money = false) {
+  queryClient.invalidateQueries({ queryKey: pharmacyKeys.all });
+  if (money) queryClient.invalidateQueries({ queryKey: ["billing"] });
+}
+
+export function usePharmacyOverview() {
+  return useQuery({ queryKey: pharmacyKeys.overview, queryFn: pharmacyApi.getOverview });
+}
+
+export function useMedicines(query: MedicinesQuery) {
+  return useQuery({ queryKey: pharmacyKeys.medicineList(query), queryFn: () => pharmacyApi.listMedicines(query), placeholderData: keepPreviousData });
+}
+
+export function useMedicine(id: string | undefined) {
+  return useQuery({ queryKey: pharmacyKeys.medicine(id ?? ""), queryFn: () => pharmacyApi.getMedicine(id!), enabled: Boolean(id) });
+}
+
+// Several medicines at once (the lines of a dispense or sale), keyed by id: each line's master
+// price, tax, generic name and batches. Ids not loaded yet are missing from the result.
+export function useMedicineDetails(ids: string[]): Record<string, PharmacyMedicineDetail> {
+  const unique = [...new Set(ids.filter(Boolean))];
+  return useQueries({
+    queries: unique.map((id) => ({ queryKey: pharmacyKeys.medicine(id), queryFn: () => pharmacyApi.getMedicine(id) })),
+    combine: (results) => {
+      const byId: Record<string, PharmacyMedicineDetail> = {};
+      results.forEach((r) => {
+        if (r.data) byId[r.data.id] = r.data;
+      });
+      return byId;
+    },
+  });
+}
+
+export function useCreateMedicine() {
+  const queryClient = useQueryClient();
+  const idem = useIdempotencyKey();
+  return useMutation({
+    mutationFn: (body: MedicineBody) => pharmacyApi.createMedicine(body, idem.keyFor(body)),
+    onSuccess: () => {
+      idem.reset();
+      invalidateStock(queryClient);
+    },
+  });
+}
+
+export function useUpdateMedicine() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: MedicineUpdateBody }) => pharmacyApi.updateMedicine(id, body),
+    onSuccess: (medicine) => {
+      queryClient.setQueryData(pharmacyKeys.medicine(medicine.id), medicine);
+      invalidateStock(queryClient);
+    },
+  });
+}
+
+export function useBatches(query: BatchesQuery) {
+  return useQuery({ queryKey: pharmacyKeys.batches(query), queryFn: () => pharmacyApi.listBatches(query), placeholderData: keepPreviousData });
+}
+
+export function usePurchases(query: PurchasesQuery) {
+  return useQuery({ queryKey: pharmacyKeys.purchases(query), queryFn: () => pharmacyApi.listPurchases(query), placeholderData: keepPreviousData });
+}
+
+export function useSuppliers() {
+  return useQuery({ queryKey: pharmacyKeys.suppliers, queryFn: pharmacyApi.listSuppliers });
+}
+
+export function useCreatePurchase() {
+  const queryClient = useQueryClient();
+  const idem = useIdempotencyKey();
+  return useMutation({
+    mutationFn: (body: PurchaseBody) => pharmacyApi.createPurchase(body, idem.keyFor(body)),
+    onSuccess: () => {
+      idem.reset();
+      invalidateStock(queryClient);
+    },
+  });
+}
+
+export function useCreateAdjustment() {
+  const queryClient = useQueryClient();
+  const idem = useIdempotencyKey();
+  return useMutation({
+    mutationFn: (body: AdjustmentBody) => pharmacyApi.createAdjustment(body, idem.keyFor(body)),
+    onSuccess: () => {
+      idem.reset();
+      invalidateStock(queryClient);
+    },
+  });
+}
+
+export function usePrescriptions(query: PrescriptionsQuery) {
+  return useQuery({ queryKey: pharmacyKeys.prescriptions(query), queryFn: () => pharmacyApi.listPrescriptions(query), placeholderData: keepPreviousData });
+}
+
+export function usePrescription(visitId: string | null) {
+  return useQuery({ queryKey: pharmacyKeys.prescription(visitId ?? ""), queryFn: () => pharmacyApi.getPrescription(visitId!), enabled: Boolean(visitId) });
+}
+
+export function useDispense() {
+  const queryClient = useQueryClient();
+  const idem = useIdempotencyKey();
+  return useMutation({
+    mutationFn: (body: DispenseBody) => pharmacyApi.dispense(body, idem.keyFor(body)),
+    onSuccess: () => {
+      idem.reset();
+      invalidateStock(queryClient, true);
+    },
+  });
+}
+
+export function useSales(query: SalesQuery) {
+  return useQuery({ queryKey: pharmacyKeys.sales(query), queryFn: () => pharmacyApi.listSales(query), placeholderData: keepPreviousData });
+}
+
+export function useSale(id: string) {
+  return useQuery({ queryKey: pharmacyKeys.sale(id), queryFn: () => pharmacyApi.getSale(id) });
+}
+
+export function useCreateSale() {
+  const queryClient = useQueryClient();
+  const idem = useIdempotencyKey();
+  return useMutation({
+    mutationFn: (body: SaleBody) => pharmacyApi.createSale(body, idem.keyFor(body)),
+    onSuccess: () => {
+      idem.reset();
+      invalidateStock(queryClient, true);
+    },
+  });
+}
+
+export function useCreateReturn() {
+  const queryClient = useQueryClient();
+  const idem = useIdempotencyKey();
+  return useMutation({
+    mutationFn: (body: ReturnBody) => pharmacyApi.createReturn(body, idem.keyFor(body)),
+    onSuccess: () => {
+      idem.reset();
+      invalidateStock(queryClient, true);
+    },
+  });
+}

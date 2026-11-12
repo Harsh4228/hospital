@@ -1,0 +1,93 @@
+import { ApiError, apiRequest, type Page } from "@/shared/lib/api-client";
+import type {
+  AdjustmentBody,
+  AllergyWarning,
+  BatchesQuery,
+  DispenseBody,
+  MedicineBody,
+  MedicinesQuery,
+  MedicineUpdateBody,
+  PharmacyAdjustmentDetail,
+  PharmacyBatchSummary,
+  PharmacyMedicineDetail,
+  PharmacyMedicineSummary,
+  PharmacyOverview,
+  PharmacyPrescriptionDetail,
+  PharmacyPrescriptionSummary,
+  PharmacyPurchaseDetail,
+  PharmacyPurchaseSummary,
+  PharmacyReturnDetail,
+  PharmacySaleDetail,
+  PharmacySaleSummary,
+  PrescriptionsQuery,
+  PurchaseBody,
+  PurchasesQuery,
+  ReturnBody,
+  SaleBody,
+  SalesQuery,
+  SupplierOption,
+} from "../types";
+
+const unwrap = <T,>(res: { data: T }) => res.data;
+
+export const pharmacyApi = {
+  getOverview: () => apiRequest<{ data: PharmacyOverview }>("/pharmacy/overview").then(unwrap),
+
+  listMedicines: (query: MedicinesQuery) => apiRequest<Page<PharmacyMedicineSummary>>("/pharmacy/medicines", { query: { ...query } }),
+  getMedicine: (id: string) => apiRequest<{ data: PharmacyMedicineDetail }>(`/pharmacy/medicines/${id}`).then(unwrap),
+  createMedicine: (body: MedicineBody, idempotencyKey?: string) =>
+    apiRequest<{ data: PharmacyMedicineDetail }>("/pharmacy/medicines", { method: "POST", body, idempotencyKey }).then(unwrap),
+  updateMedicine: (id: string, body: MedicineUpdateBody) =>
+    apiRequest<{ data: PharmacyMedicineDetail }>(`/pharmacy/medicines/${id}`, { method: "PATCH", body }).then(unwrap),
+
+  listBatches: (query: BatchesQuery) => apiRequest<Page<PharmacyBatchSummary>>("/pharmacy/batches", { query: { ...query } }),
+
+  listPurchases: (query: PurchasesQuery) => apiRequest<Page<PharmacyPurchaseSummary>>("/pharmacy/purchases", { query: { ...query } }),
+  getPurchase: (id: string) => apiRequest<{ data: PharmacyPurchaseDetail }>(`/pharmacy/purchases/${id}`).then(unwrap),
+  createPurchase: (body: PurchaseBody, idempotencyKey?: string) =>
+    apiRequest<{ data: PharmacyPurchaseDetail }>("/pharmacy/purchases", { method: "POST", body, idempotencyKey }).then(unwrap),
+  // Pharmacy buys from the store's supplier list (inventory.read, which the Pharmacist role has).
+  listSuppliers: () =>
+    apiRequest<Page<SupplierOption>>("/inventory/suppliers", { query: { pageSize: 100, isActive: "true", sort: "name" } }).then(unwrap),
+
+  createAdjustment: (body: AdjustmentBody, idempotencyKey?: string) =>
+    apiRequest<{ data: PharmacyAdjustmentDetail }>("/pharmacy/adjustments", { method: "POST", body, idempotencyKey }).then(unwrap),
+
+  listPrescriptions: (query: PrescriptionsQuery) =>
+    apiRequest<Page<PharmacyPrescriptionSummary>>("/pharmacy/prescriptions", { query: { ...query } }),
+  getPrescription: (visitId: string) => apiRequest<{ data: PharmacyPrescriptionDetail }>(`/pharmacy/prescriptions/${visitId}`).then(unwrap),
+  dispense: (body: DispenseBody, idempotencyKey?: string) =>
+    apiRequest<{ data: PharmacySaleDetail }>("/pharmacy/dispense", { method: "POST", body, idempotencyKey }).then(unwrap),
+
+  listSales: (query: SalesQuery) => apiRequest<Page<PharmacySaleSummary>>("/pharmacy/sales", { query: { ...query } }),
+  getSale: (id: string) => apiRequest<{ data: PharmacySaleDetail }>(`/pharmacy/sales/${id}`).then(unwrap),
+  createSale: (body: SaleBody, idempotencyKey?: string) =>
+    apiRequest<{ data: PharmacySaleDetail }>("/pharmacy/sales", { method: "POST", body, idempotencyKey }).then(unwrap),
+
+  createReturn: (body: ReturnBody, idempotencyKey?: string) =>
+    apiRequest<{ data: PharmacyReturnDetail }>("/pharmacy/returns", { method: "POST", body, idempotencyKey }).then(unwrap),
+};
+
+// The medicines and allergens the API matched when it answers 422 ALLERGY_WARNING; null for any
+// other error.
+export function allergyWarningsOf(error: unknown): AllergyWarning[] | null {
+  if (!(error instanceof ApiError) || error.code !== "ALLERGY_WARNING") return null;
+  const details = error.details as { allergyWarnings?: AllergyWarning[] } | null;
+  return Array.isArray(details?.allergyWarnings) ? details.allergyWarnings : [];
+}
+
+// A title in words for the stock and sale errors the API gives; its message says the rest.
+const STOCK_ERROR_TITLES: Record<string, string> = {
+  INSUFFICIENT_STOCK: "Not enough stock",
+  EXPIRED_BATCH: "Batch has expired",
+  INVALID_BATCH: "Wrong batch",
+  INVALID_MEDICINE: "Medicine not available",
+  SUBSTITUTION_REASON_REQUIRED: "Reason needed for a different medicine",
+  RETURN_OVER_SOLD: "More than can be returned",
+  NOT_ON_SALE: "Medicine not on this sale",
+};
+
+export function saleErrorOf(error: unknown): { title: string; message: string } {
+  if (!(error instanceof ApiError)) return { title: "Not saved", message: "Something went wrong. Try again." };
+  return { title: STOCK_ERROR_TITLES[error.code] ?? "Not saved", message: error.message };
+}

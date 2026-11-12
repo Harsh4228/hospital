@@ -1,0 +1,348 @@
+import type { Tone } from "@/shared/components/status-pill";
+
+export type Gender = "MALE" | "FEMALE" | "OTHER" | "UNKNOWN";
+
+export interface PharmacyOverview {
+  totalMedicines: number;
+  lowStockCount: number;
+  nearExpiryCount: number;
+  expiredCount: number;
+  totalStockValueMinor: number;
+  todaySalesCount: number;
+  todaySalesMinor: number;
+}
+
+export interface PharmacyMedicineSummary {
+  id: string;
+  code: string;
+  name: string;
+  genericName?: string | null;
+  category?: string | null;
+  form: string;
+  strength?: string | null;
+  unit: string;
+  priceMinor: number;
+  taxPercent: number;
+  reorderLevel: number;
+  quantityOnHand: number;
+  isActive: boolean;
+  batchesCount: number;
+}
+
+export interface PharmacyBatchSummary {
+  id: string;
+  medicineId: string;
+  medicineName: string;
+  medicineCode: string;
+  batchNumber: string;
+  expiryDate: string;
+  quantity: number;
+  unitCostMinor: number;
+  mrpMinor: number;
+  receivedAt: string;
+  isExpired: boolean;
+  isNearExpiry: boolean;
+}
+
+export interface PharmacyBatchDetail {
+  id: string;
+  batchNumber: string;
+  expiryDate: string;
+  quantity: number;
+  unitCostMinor: number;
+  mrpMinor: number;
+  receivedAt: string;
+  isExpired?: boolean;
+  isNearExpiry?: boolean;
+}
+
+export interface PharmacyMedicineDetail extends PharmacyMedicineSummary {
+  version: number;
+  batches: PharmacyBatchDetail[];
+}
+
+export interface PharmacyPurchaseSummary {
+  id: string;
+  purchaseNumber: string;
+  supplierId: string;
+  supplierName: string;
+  supplierInvoiceNumber?: string | null;
+  invoiceDate?: string | null;
+  receivedAt: string;
+  totalMinor: number;
+  lineCount: number;
+}
+
+export interface PharmacyPurchaseLineDetail {
+  id: string;
+  medicineId: string;
+  medicineName: string;
+  batchNumber: string;
+  expiryDate: string;
+  quantity: number;
+  unitCostMinor: number;
+  mrpMinor: number;
+  lineTotalMinor: number;
+}
+
+export interface PharmacyPurchaseDetail extends PharmacyPurchaseSummary {
+  note?: string | null;
+  lines: PharmacyPurchaseLineDetail[];
+}
+
+export interface PharmacyAdjustmentDetail {
+  id: string;
+  adjustmentNumber: string;
+  medicineId: string;
+  medicineName: string;
+  batchId?: string | null;
+  kind: string;
+  reason: string;
+  quantityChange: number;
+  note?: string | null;
+  createdAt: string;
+}
+
+export type PrescriptionDispenseStatus = "PENDING" | "PARTIALLY_DISPENSED" | "DISPENSED";
+
+export const PRESCRIPTION_STATUS_INFO: Record<PrescriptionDispenseStatus, { label: string; tone: Tone }> = {
+  PENDING: { label: "Waiting", tone: "warning" },
+  PARTIALLY_DISPENSED: { label: "Partly dispensed", tone: "primary" },
+  DISPENSED: { label: "Dispensed", tone: "success" },
+};
+
+export interface PharmacyPrescriptionSummary {
+  visitId: string;
+  visitNumber: string;
+  patientId: string;
+  patientName: string;
+  uhid: string;
+  doctorId: string;
+  doctorName: string;
+  completedAt: string;
+  itemCount: number;
+  status: PrescriptionDispenseStatus;
+}
+
+export interface PharmacyPrescriptionItemDetail {
+  id: string;
+  medicine: string;
+  medicineId?: string | null;
+  dose: string;
+  frequency: string;
+  duration: string;
+  instructions?: string | null;
+  availableStock: number;
+  availableBatches: PharmacyBatchSummary[];
+}
+
+export interface PharmacyPrescriptionDetail {
+  visitId: string;
+  visitNumber: string;
+  patientId: string;
+  patientName: string;
+  uhid: string;
+  gender: Gender;
+  age: string;
+  allergies: string[];
+  doctorId: string;
+  doctorName: string;
+  completedAt: string;
+  diagnosis?: string | null;
+  items: PharmacyPrescriptionItemDetail[];
+}
+
+export interface PharmacySaleLineDetail {
+  id: string;
+  medicineId: string;
+  medicineName: string;
+  batchId: string;
+  batchNumber: string;
+  expiryDate: string;
+  quantity: number;
+  returnedQuantity: number;
+  unitPriceMinor: number;
+  taxPercent: number;
+  taxMinor: number;
+  totalMinor: number;
+  substitutionReason?: string | null;
+}
+
+export interface PharmacySaleSummary {
+  id: string;
+  saleNumber: string;
+  patientId?: string | null;
+  patientName?: string | null;
+  uhid?: string | null;
+  prescriptionId?: string | null;
+  billId?: string | null;
+  status: string;
+  subtotalMinor: number;
+  taxMinor: number;
+  totalMinor: number;
+  itemCount: number;
+  createdAt: string;
+}
+
+export interface PharmacySaleDetail extends PharmacySaleSummary {
+  note?: string | null;
+  billNumber?: string | null;
+  lines: PharmacySaleLineDetail[];
+}
+
+export interface PharmacyReturnLineDetail {
+  id: string;
+  medicineId: string;
+  medicineName: string;
+  batchId: string;
+  batchNumber: string;
+  quantity: number;
+  refundMinor: number;
+}
+
+export interface PharmacyReturnDetail {
+  id: string;
+  returnNumber: string;
+  saleId?: string | null;
+  patientId?: string | null;
+  totalMinor: number;
+  reason: string;
+  createdAt: string;
+  lines: PharmacyReturnLineDetail[];
+}
+
+// ---- Request bodies (CreatePharmacy*Input / Dispense*Input in openapi.yaml) ----
+// Lines carry no price: the API prices each one from the medicine master.
+
+export interface DispenseItemBody {
+  prescriptionItemId?: string | null;
+  medicineId: string;
+  batchId: string;
+  quantity: number;
+  // Required when the medicine differs from the prescribed one.
+  substitutionReason?: string | null;
+}
+
+export interface DispenseBody {
+  visitId: string;
+  patientId: string;
+  note?: string | null;
+  // Required when a medicine matches the patient's recorded allergy (API: ALLERGY_WARNING).
+  allergyOverrideReason?: string | null;
+  items: DispenseItemBody[];
+}
+
+export interface SaleItemBody {
+  medicineId: string;
+  batchId: string;
+  quantity: number;
+}
+
+export interface SaleBody {
+  patientId?: string | null;
+  note?: string | null;
+  allergyOverrideReason?: string | null;
+  items: SaleItemBody[];
+}
+
+export interface ReturnItemBody {
+  medicineId: string;
+  batchId: string;
+  quantity: number;
+}
+
+export interface ReturnBody {
+  saleId: string;
+  reason: string;
+  items: ReturnItemBody[];
+}
+
+// details.allergyWarnings of a 422 ALLERGY_WARNING.
+export interface AllergyWarning {
+  medicineId: string;
+  medicine: string;
+  allergens: string[];
+}
+
+export interface MedicineBody {
+  code: string;
+  name: string;
+  genericName: string | null;
+  category: string | null;
+  form: string;
+  strength: string | null;
+  unit: string;
+  priceMinor: number;
+  taxPercent: number;
+  reorderLevel: number;
+}
+
+export type MedicineUpdateBody = Partial<Omit<MedicineBody, "code">> & { version: number; isActive?: boolean };
+
+export interface PurchaseLineBody {
+  medicineId: string;
+  batchNumber: string;
+  expiryDate: string;
+  quantity: number;
+  unitCostMinor: number;
+  mrpMinor: number;
+}
+
+export interface PurchaseBody {
+  supplierId: string;
+  supplierInvoiceNumber: string | null;
+  invoiceDate: string | null;
+  note: string | null;
+  lines: PurchaseLineBody[];
+}
+
+export interface AdjustmentBody {
+  medicineId: string;
+  batchId?: string | null;
+  kind: "ADD" | "REMOVE" | "COUNT" | "WRITE_OFF_EXPIRED";
+  reason: string;
+  quantityChange: number;
+  note?: string | null;
+}
+
+// A supplier from the store's list, as the purchase form needs it.
+export interface SupplierOption {
+  id: string;
+  name: string;
+}
+
+// ---- List queries ----
+
+interface ListQuery {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+}
+
+export interface MedicinesQuery extends ListQuery {
+  category?: string;
+  isActive?: boolean;
+  lowStock?: boolean;
+}
+
+export interface BatchesQuery extends ListQuery {
+  medicineId?: string;
+  expiringDays?: number;
+  expired?: boolean;
+  inStock?: boolean;
+}
+
+export interface PurchasesQuery extends ListQuery {
+  supplierId?: string;
+}
+
+export interface PrescriptionsQuery extends ListQuery {
+  doctorId?: string;
+  date?: string;
+}
+
+export interface SalesQuery extends ListQuery {
+  patientId?: string;
+  from?: string;
+  to?: string;
+}
