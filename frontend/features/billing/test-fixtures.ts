@@ -46,7 +46,7 @@ export function bill(overrides: Partial<BillDetail> = {}): BillDetail {
     cancelReason: null,
     items: [
       { id: "line-1", serviceId: "svc-1", code: "CONS", name: "Consultation", category: "CONSULTATION", quantity: 1, unitPriceMinor: 50000, discountMinor: 0, taxName: null, taxRateBasisPoints: 0, taxMinor: 0, totalMinor: 50000 },
-      { id: "line-2", serviceId: "svc-2", code: "DRESS", name: "Dressing", category: "PROCEDURE", quantity: 1, unitPriceMinor: 20000, discountMinor: 0, taxName: "GST 18%", taxRateBasisPoints: 1800, taxMinor: 3600, totalMinor: 23600 },
+      { id: "line-2", serviceId: "svc-2", code: "DRESS", name: "Dressing", category: "PROCEDURE", hsnSac: "999312", quantity: 1, unitPriceMinor: 20000, discountMinor: 0, taxName: "GST 18%", taxRateBasisPoints: 1800, taxMinor: 3600, totalMinor: 23600 },
     ],
     payments: [payment()],
     ...overrides,

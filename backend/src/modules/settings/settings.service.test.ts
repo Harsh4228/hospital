@@ -148,7 +148,7 @@ describe('settingsService.nextId', () => {
 });
 
 describe('settingsService.createService', () => {
-  const input = { code: 'ECG', name: 'ECG', category: 'PROCEDURE' as const, departmentId: null, priceMinor: 30000, taxId: 'tax-1' };
+  const input = { code: 'ECG', name: 'ECG', category: 'PROCEDURE' as const, departmentId: null, priceMinor: 30000, taxId: 'tax-1', hsnSac: '999312' };
 
   it('rejects an inactive tax', async () => {
     vi.mocked(repo.findTax).mockResolvedValue({ id: 'tax-1', isActive: false } as never);
@@ -168,7 +168,18 @@ describe('settingsService.createService', () => {
 
     await settingsService.createService(ctx, input);
 
-    expect(vi.mocked(repo.createService).mock.calls[0]![0]).toMatchObject({ priceMinor: 30000, branchId: ctx.user.branchId, createdBy: ctx.user.id });
+    expect(vi.mocked(repo.createService).mock.calls[0]![0]).toMatchObject({ priceMinor: 30000, hsnSac: '999312', branchId: ctx.user.branchId, createdBy: ctx.user.id });
+  });
+});
+
+describe('createServiceBody', () => {
+  it('takes an HSN/SAC code of 4 to 8 digits, or none', async () => {
+    const { createServiceBody } = await import('./settings.schemas.ts');
+    const base = { code: 'ECG', name: 'ECG', category: 'PROCEDURE', priceMinor: 30000 };
+    expect(createServiceBody.parse({ ...base, hsnSac: '999312' }).hsnSac).toBe('999312');
+    expect(createServiceBody.parse(base).hsnSac).toBeNull();
+    expect(createServiceBody.safeParse({ ...base, hsnSac: '12' }).success).toBe(false);
+    expect(createServiceBody.safeParse({ ...base, hsnSac: '99A312' }).success).toBe(false);
   });
 });
 

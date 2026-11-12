@@ -38,7 +38,7 @@ const HOSPITAL_FIELDS = [
 ] as const;
 const DEPARTMENT_FIELDS = ['code', 'name', 'kind', 'isActive'] as const;
 const TAX_FIELDS = ['name', 'rateBasisPoints', 'isActive'] as const;
-const SERVICE_FIELDS = ['code', 'name', 'category', 'departmentId', 'priceMinor', 'taxId', 'isActive'] as const;
+const SERVICE_FIELDS = ['code', 'name', 'category', 'hsnSac', 'departmentId', 'priceMinor', 'taxId', 'isActive'] as const;
 const ID_FORMAT_FIELDS = ['prefix', 'includeYear', 'padding', 'resetRule', 'nextValue'] as const;
 // Fixed once the first number is issued, so every printed ID of a kind looks the same.
 const LOCKED_ONCE_USED = ['prefix', 'padding', 'includeYear'] as const;
@@ -256,7 +256,7 @@ export const settingsService = {
     return new Map(
       rows.map((s) => [
         s.id,
-        { id: s.id, code: s.code, name: s.name, category: s.category, isActive: s.isActive, priceMinor: s.priceMinor, tax: s.tax && s.tax.rateBasisPoints > 0 ? { name: s.tax.name, rateBasisPoints: s.tax.rateBasisPoints } : null },
+        { id: s.id, code: s.code, name: s.name, category: s.category, hsnSac: s.hsnSac, isActive: s.isActive, priceMinor: s.priceMinor, tax: s.tax && s.tax.rateBasisPoints > 0 ? { name: s.tax.name, rateBasisPoints: s.tax.rateBasisPoints } : null },
       ]),
     );
   },

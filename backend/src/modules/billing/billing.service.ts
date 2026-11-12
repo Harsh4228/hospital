@@ -34,6 +34,7 @@ export interface PricedService {
   code: string;
   name: string;
   category: string;
+  hsnSac?: string | null;
   priceMinor: number;
   tax: { name: string; rateBasisPoints: number } | null;
 }
@@ -52,6 +53,7 @@ export function priceLine(service: PricedService, quantity: number, discountMino
     code: service.code,
     name: service.name,
     category: service.category,
+    hsnSac: service.hsnSac ?? null,
     quantity,
     unitPriceMinor: service.priceMinor,
     discountMinor,
@@ -76,7 +78,7 @@ async function priceItems(ctx: AuthedContext, items: BillItemInput[], db: Db, ex
   const services = await settingsService.pricedServices(ctx, items.flatMap((i) => (i.serviceId ? [i.serviceId] : [])), db);
   const kept = (lineId: string) => {
     const line = existing.find((l) => l.id === lineId && l.serviceId === null);
-    return line && { id: null, code: line.code, name: line.name, category: line.category, isActive: true, priceMinor: line.unitPriceMinor, tax: line.taxName ? { name: line.taxName, rateBasisPoints: line.taxRateBasisPoints } : null };
+    return line && { id: null, code: line.code, name: line.name, category: line.category, hsnSac: line.hsnSac, isActive: true, priceMinor: line.unitPriceMinor, tax: line.taxName ? { name: line.taxName, rateBasisPoints: line.taxRateBasisPoints } : null };
   };
   return items.map((item) => {
     const service = item.lineId ? kept(item.lineId) : services.get(item.serviceId!);
@@ -639,6 +641,7 @@ export const billingService = {
         code: l.code,
         name: l.name,
         category: l.category,
+        hsnSac: l.hsnSac,
         quantity: l.quantity,
         unitPriceMinor: l.unitPriceMinor,
         discountMinor: l.discountMinor,
@@ -743,5 +746,10 @@ export const billingService = {
       total,
       dueMinor,
     };
+  },
+
+  async billNumber(ctx: AuthedContext, billId: string, db: Db = prisma) {
+    const bill = await repo.findBill(ctx.user.branchId, billId, db);
+    return bill?.billNumber ?? null;
   },
 };

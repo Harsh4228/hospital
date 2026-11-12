@@ -130,6 +130,13 @@ export const createServiceBody = z.object({
   // Minor units (paise / cents); the UI converts from rupees.
   priceMinor: z.number().int().min(0).max(100_000_000_00),
   taxId: z.uuid().nullish().transform((value) => value ?? null),
+  // HSN (goods) or SAC (services) code printed on GST bills.
+  hsnSac: z
+    .string()
+    .trim()
+    .regex(/^\d{4,8}$/, 'Enter the HSN or SAC code as 4 to 8 digits')
+    .nullish()
+    .transform((value) => value ?? null),
 });
 
 export const updateServiceBody = createServiceBody.partial().extend({

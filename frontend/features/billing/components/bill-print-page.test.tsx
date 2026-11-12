@@ -40,6 +40,7 @@ describe("BillPrintPage", () => {
     expect(within(dressing).getByText("18%")).toBeInTheDocument();
     expect(within(dressing).getAllByText("₹200.00").length).toBe(2); // rate and taxable value
     expect(within(dressing).getByText("₹36.00")).toBeInTheDocument();
+    expect(within(dressing).getByText("999312")).toBeInTheDocument(); // HSN/SAC
 
     const gst = screen.getByRole("table", { name: "GST summary" });
     const eighteen = within(gst).getByRole("row", { name: /^18%/ });

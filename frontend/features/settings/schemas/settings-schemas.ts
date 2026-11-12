@@ -82,6 +82,12 @@ export const serviceSchema = z.object({
   category: z.enum(SERVICE_CATEGORIES, "Choose a category"),
   departmentId: z.string().transform((value) => value || null),
   taxId: z.string().transform((value) => value || null),
+  // Printed on GST bills; empty means none.
+  hsnSac: z
+    .string()
+    .trim()
+    .regex(/^(\d{4,8})?$/, "Enter 4 to 8 digits, for example 999312")
+    .transform((value) => value || null),
   // Entered in rupees ("300" or "300.50"), sent in paise.
   price: z
     .string()

@@ -99,6 +99,11 @@ describe('priceLine', () => {
     expect(() => priceLine(consult, 1, 50001)).toThrow(expect.objectContaining({ code: 'DISCOUNT_TOO_LARGE' }));
   });
 
+  it('copies the HSN/SAC code from the service onto the line', () => {
+    expect(priceLine({ ...dressing, hsnSac: '999312' }, 1, 0).hsnSac).toBe('999312');
+    expect(priceLine(consult, 1, 0).hsnSac).toBeNull();
+  });
+
   it('adds lines up into the bill totals', () => {
     const lines = [priceLine(consult, 1, 0), priceLine(dressing, 2, 1000)];
     expect(billTotals(lines)).toEqual({ subtotalMinor: 90000, discountMinor: 1000, taxMinor: 7020, totalMinor: 96020 });
@@ -280,6 +285,7 @@ describe('the inpatient running bill (for IPD)', () => {
 
     const lines = vi.mocked(repo.replaceItems).mock.calls[0]![1];
     expect(lines.map((l) => [l.code, l.totalMinor])).toEqual([['CONS', 50000], ['ROOM-GENERAL', 400000]]);
+    expect(lines[0]).toHaveProperty('hsnSac');
     expect(repo.updateBill).toHaveBeenCalledWith('bill-1', expect.objectContaining({ status: 'FINAL', billNumber: 'BILL-26-27-00001', totalMinor: 450000 }), tx, 2);
     expect(res.billNumber).toBe('BILL-26-27-00001');
   });

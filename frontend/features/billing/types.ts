@@ -55,6 +55,8 @@ export interface BillItem {
   code: string;
   name: string;
   category: ServiceCategory;
+  // HSN or SAC code copied from the service, printed on the bill.
+  hsnSac?: string | null;
   quantity: number;
   unitPriceMinor: number;
   discountMinor: number;

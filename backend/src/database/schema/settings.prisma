@@ -122,6 +122,7 @@ model ServiceItem {
   code         String
   name         String
   category     ServiceCategory
+  hsnSac       String?         @map("hsn_sac")
   departmentId String?         @map("department_id") @db.Uuid
   // Price in minor units (paise / cents).
   priceMinor   Int             @map("price_minor")

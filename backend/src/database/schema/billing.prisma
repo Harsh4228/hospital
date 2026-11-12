@@ -82,6 +82,7 @@ model BillingBillItem {
   code               String
   name               String
   category           String
+  hsnSac             String?   @map("hsn_sac")
   quantity           Int
   unitPriceMinor     Int       @map("unit_price_minor")
   discountMinor      Int       @default(0) @map("discount_minor")

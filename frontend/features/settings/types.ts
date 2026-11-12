@@ -97,6 +97,7 @@ export interface Service {
   departmentId: string | null;
   priceMinor: number;
   taxId: string | null;
+  hsnSac?: string | null;
   isActive: boolean;
   department: { id: string; name: string } | null;
   tax: { id: string; name: string; rateBasisPoints: number } | null;

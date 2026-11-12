@@ -63,7 +63,7 @@ export function ReceiptPrintPage({ paymentId }: { paymentId: string }) {
           {p.note && row("Note", p.note)}
         </dl>
 
-        <div className="flex items-baseline justify-between border-y-2 border-black py-2">
+        <div className="flex items-baseline justify-between border-y-2 border-ink py-2">
           <span className="font-bold uppercase">{refund ? "Amount refunded" : "Amount received"}</span>
           <span className="font-mono text-[14pt] font-bold" aria-label="Amount">
             {formatMoney(p.amountMinor, session.currency)}
@@ -76,7 +76,7 @@ export function ReceiptPrintPage({ paymentId }: { paymentId: string }) {
 
         <div className="mt-8 flex items-end justify-between text-[9pt]">
           <span>{p.receivedBy?.name ? `${refund ? "Paid" : "Received"} by ${p.receivedBy.name}` : ""}</span>
-          <span className="border-t border-black px-6 pt-1">Authorised signatory</span>
+          <span className="border-t border-ink px-6 pt-1">Authorised signatory</span>
         </div>
       </div>
     </PrintLayout>

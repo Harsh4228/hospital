@@ -61,6 +61,7 @@ import { PrintLayout } from "@/shared/components/print-layout";
 | `NotFoundView` | `not-found-view.tsx` | The "page not found" screen: a bouncing 404 whose zero beats, an ECG looking for a pulse, links home. |
 | `ModuleDirectory` | `module-directory.tsx` | Home page list of every module the user can open, grouped like the sidebar, with a one-line description each. |
 | `RequirePermission` | `require-permission.tsx` | Shows its children only with a permission; otherwise an explanation, or nothing with `fallback={null}`. |
+| `PrintLayout` | `print-layout.tsx` | The frame of every print page (bill, receipt, prescription, lab report, discharge summary): hospital header with logo, title, Back and Print buttons hidden on paper. |
 
 ## Content
 
@@ -75,6 +76,7 @@ import { PrintLayout } from "@/shared/components/print-layout";
 | `Tabs` | `tabs.tsx` | Accessible tabs (arrow keys); the underline glides to the chosen tab and the panel slides in from that side. |
 | `PatientBanner` | `patient-banner.tsx` | Sticky banner on every patient screen: name, sex, age, MRN, blood group, allergies (never blank). |
 | `StatusPill` | `status-pill.tsx` | The state of a record in a word, with the design system's tone (info, primary, warning, success, critical, neutral). |
+| `TriageChip` | `triage-chip.tsx` | A Manchester triage level as number and name together ("2 Very urgent"), on the fixed `triage-*` colours; `showTarget` adds the target wait. Triage only. |
 | `Alert` | `alert.tsx` | A message about the screen: a bold title and what to do next. |
 
 ## Forms and actions

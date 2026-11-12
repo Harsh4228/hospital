@@ -11,7 +11,7 @@ import { amountInWords, taxableValueOf, taxSummary } from "../gst";
 import { useBill } from "../hooks/use-billing";
 import { PAYMENT_KIND_LABELS, PAYMENT_MODE_LABELS, type BillDetail } from "../types";
 
-const cell = "border border-black/40 px-1.5 py-1";
+const cell = "border border-border-strong px-1.5 py-1";
 const num = `${cell} text-right font-mono whitespace-nowrap`;
 
 function Lines({ bill, money }: { bill: BillDetail; money: (minor: number) => string }) {
@@ -21,6 +21,7 @@ function Lines({ bill, money }: { bill: BillDetail; money: (minor: number) => st
         <tr className="text-left">
           <th className={cell}>#</th>
           <th className={cell}>Service</th>
+          <th className={cell}>HSN/SAC</th>
           <th className={`${cell} text-right`}>Qty</th>
           <th className={`${cell} text-right`}>Rate</th>
           <th className={`${cell} text-right`}>Discount</th>
@@ -37,6 +38,7 @@ function Lines({ bill, money }: { bill: BillDetail; money: (minor: number) => st
             <td className={cell}>
               {item.name} <span className="font-mono text-[8pt]">{item.code}</span>
             </td>
+            <td className={`${cell} font-mono`}>{item.hsnSac ?? "—"}</td>
             <td className={num}>{item.quantity}</td>
             <td className={num}>{money(item.unitPriceMinor)}</td>
             <td className={num}>{item.discountMinor > 0 ? money(item.discountMinor) : "—"}</td>
@@ -97,7 +99,7 @@ function TaxSummary({ bill, money }: { bill: BillDetail; money: (minor: number) 
 function Totals({ bill, money }: { bill: BillDetail; money: (minor: number) => string }) {
   const { cgstMinor, sgstMinor } = taxSummary(bill.items);
   const row = (label: string, value: string, strong = false) => (
-    <div className={`flex justify-between gap-6 ${strong ? "border-t border-black pt-1 text-[11pt] font-bold" : ""}`}>
+    <div className={`flex justify-between gap-6 ${strong ? "border-t border-ink pt-1 text-[11pt] font-bold" : ""}`}>
       <dt>{label}</dt>
       <dd className="font-mono">{value}</dd>
     </div>
@@ -162,7 +164,7 @@ export function BillPrintPage({ billId }: { billId: string }) {
     >
       <div className="flex flex-col gap-4 text-[10pt] leading-normal">
         {b.status === "CANCELLED" && (
-          <p className="border-2 border-black p-2 text-center font-bold uppercase">
+          <p className="border-2 border-ink p-2 text-center font-bold uppercase">
             Cancelled{b.cancelledAt ? ` on ${formatDate(b.cancelledAt, tz)}` : ""}: {b.cancelReason}
           </p>
         )}
@@ -234,7 +236,7 @@ export function BillPrintPage({ billId }: { billId: string }) {
 
         <div className="mt-8 flex items-end justify-between text-[9pt]">
           <span>{b.finalisedBy?.name ? `Prepared by ${b.finalisedBy.name}` : ""}</span>
-          <span className="border-t border-black px-6 pt-1">Authorised signatory</span>
+          <span className="border-t border-ink px-6 pt-1">Authorised signatory</span>
         </div>
       </div>
     </PrintLayout>

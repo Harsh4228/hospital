@@ -40,6 +40,7 @@ function ServiceDialog({ service, open, onClose }: { service: Service | null; op
       category: service?.category ?? ("" as ServiceCategory),
       departmentId: service?.departmentId ?? "",
       taxId: service?.taxId ?? "",
+      hsnSac: service?.hsnSac ?? "",
       price: service ? minorToInput(service.priceMinor) : "",
     },
   });
@@ -53,7 +54,7 @@ function ServiceDialog({ service, open, onClose }: { service: Service | null; op
           onClose();
           toast(service ? "Service saved" : "Service added");
         },
-        onError: (error) => setFormError(applyApiErrors(error, setError, ["code", "name", "category", "departmentId", "taxId"])),
+        onError: (error) => setFormError(applyApiErrors(error, setError, ["code", "name", "category", "departmentId", "taxId", "hsnSac"])),
       },
     );
   });
@@ -112,6 +113,9 @@ function ServiceDialog({ service, open, onClose }: { service: Service | null; op
               </option>
             ))}
           </Select>
+        </Field>
+        <Field label="HSN/SAC code (optional)" htmlFor="svc-hsn" hint="Printed on GST bills." error={errors.hsnSac?.message}>
+          <Input id="svc-hsn" inputMode="numeric" className="max-w-40 font-mono" invalid={!!errors.hsnSac} {...register("hsnSac")} />
         </Field>
         <Field label="Department (optional)" htmlFor="svc-dept" error={errors.departmentId?.message} className="sm:col-span-2">
           <Select id="svc-dept" invalid={!!errors.departmentId} {...register("departmentId")}>

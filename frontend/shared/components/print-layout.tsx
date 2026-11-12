@@ -30,15 +30,13 @@ export interface PrintLayoutProps {
   children: React.ReactNode;
 }
 
-// Shared layout for printed hospital documents: prescriptions, bills, receipts, lab reports,
-// discharge summaries. Always black on white with hospital branding, standard Indian hospital
-// headers (address, phone, registration and GST numbers), print controls and clean page breaks.
+// Printed hospital documents (prescriptions, bills, receipts, lab reports, discharge summaries)
+// with the hospital's header. The paper always uses the light theme, even on the night shift.
 export function PrintLayout({ hospital, title, subtitle, backHref, backLabel = "Back", actions, children }: PrintLayoutProps) {
   const addressParts = [hospital.addressLine1, hospital.addressLine2, hospital.city, hospital.state, hospital.postalCode].filter(Boolean);
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Screen toolbar: hidden when printing */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-surface p-3 print:hidden">
         <div className="flex items-center gap-2">
           {backHref && (
@@ -56,17 +54,19 @@ export function PrintLayout({ hospital, title, subtitle, backHref, backLabel = "
         </div>
       </div>
 
-      {/* Printable paper area: always black on white */}
-      <article className="mx-auto w-full max-w-[210mm] rounded-sm border border-border bg-white p-8 text-black print:m-0 print:max-w-none print:border-none print:p-0">
-        <header className="border-b-2 border-black pb-3">
+      <article
+        data-theme-scope="light"
+        className="mx-auto w-full max-w-[210mm] rounded-sm border border-border bg-surface p-8 text-ink print:m-0 print:max-w-none print:border-none print:p-0"
+      >
+        <header className="border-b-2 border-ink pb-3">
           <div className="flex items-start justify-between gap-4">
             <div className="flex flex-col">
               <h1 className="text-[16pt] font-bold tracking-tight uppercase">{hospital.name}</h1>
               {hospital.legalName && hospital.legalName !== hospital.name && (
-                <div className="text-[8.5pt] text-gray-700">{hospital.legalName}</div>
+                <div className="text-[8.5pt] text-ink-muted">{hospital.legalName}</div>
               )}
-              {addressParts.length > 0 && <div className="text-[9pt] text-gray-800">{addressParts.join(", ")}</div>}
-              <div className="mt-1 flex flex-wrap gap-x-4 text-[8.5pt] text-gray-700">
+              {addressParts.length > 0 && <div className="text-[9pt] text-ink">{addressParts.join(", ")}</div>}
+              <div className="mt-1 flex flex-wrap gap-x-4 text-[8.5pt] text-ink-muted">
                 {hospital.phone && <span>Tel: {hospital.phone}</span>}
                 {hospital.email && <span>Email: {hospital.email}</span>}
                 {hospital.registrationNumber && <span>Reg: {hospital.registrationNumber}</span>}
@@ -78,9 +78,9 @@ export function PrintLayout({ hospital, title, subtitle, backHref, backLabel = "
               <img src={hospital.logoUrl} alt="" className="h-14 max-w-[160px] object-contain" />
             )}
           </div>
-          <div className="mt-3 flex items-center justify-between border-t border-gray-300 pt-2 text-[10pt] font-bold uppercase tracking-wider">
+          <div className="mt-3 flex items-center justify-between border-t border-border pt-2 text-[10pt] font-bold uppercase tracking-wider">
             <span>{title}</span>
-            {subtitle && <span className="text-[8.5pt] font-normal normal-case text-gray-700">{subtitle}</span>}
+            {subtitle && <span className="text-[8.5pt] font-normal normal-case text-ink-muted">{subtitle}</span>}
           </div>
         </header>
 
