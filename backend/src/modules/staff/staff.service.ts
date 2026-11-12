@@ -100,6 +100,11 @@ export const staffService = {
     return (await repo.findFee(id, visitType, db))?.feeMinor ?? null;
   },
 
+  // The login of a staff member (a doctor on an order), or null when they have none.
+  async userId(ctx: AuthedContext, id: string | null, db: Db = prisma) {
+    return id ? repo.findUserId(ctx.user.hospitalId, id, db) : null;
+  },
+
   // id -> name, for lists that show who a record is with.
   async names(ctx: AuthedContext, ids: string[]) {
     const unique = [...new Set(ids)];

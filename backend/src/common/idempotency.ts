@@ -55,14 +55,13 @@ export async function idempotency(req: Request, res: Response, next: NextFunctio
     return void res.status(first.responseStatus).json(first.responseBody);
   }
 
-  // Remember what the handler sends, and store it once the response has gone out.
+  // Store the response as the handler sends it, not on 'finish': a client that drops the
+  // connection never sees 'finish', which would leave the key stuck "in progress".
   let body: unknown = null;
-  const json = res.json.bind(res);
-  res.json = (payload: unknown) => {
-    body = payload;
-    return json(payload);
-  };
-  res.on('finish', () => {
+  let stored = false;
+  const store = () => {
+    if (stored) return;
+    stored = true;
     const settle =
       res.statusCode >= 300
         ? prisma.idempotencyKey.deleteMany({ where: { userId, key } })
@@ -73,6 +72,16 @@ export async function idempotency(req: Request, res: Response, next: NextFunctio
     // Expired keys go now and then, piggybacking on writes rather than needing a job.
     const purge = Math.random() < 0.05 ? prisma.idempotencyKey.deleteMany({ where: { expiresAt: { lt: new Date() } } }) : null;
     Promise.all([settle, purge]).catch((err) => logger.error({ err, requestId: req.ctx.requestId }, 'Could not store idempotent response'));
-  });
+  };
+  const json = res.json.bind(res);
+  res.json = (payload: unknown) => {
+    body = payload;
+    return json(payload);
+  };
+  const end = res.end.bind(res) as (...args: unknown[]) => Response;
+  res.end = ((...args: unknown[]) => {
+    store();
+    return end(...args);
+  }) as Response['end'];
   next();
 }

@@ -1,5 +1,6 @@
 import { auditService, diffChanges } from '../../audit/index.ts';
 import { badRequest, businessRule, forbidden, notFound } from '../../common/errors.ts';
+import { publish } from '../../common/events.ts';
 import { toPage } from '../../common/pagination.ts';
 import type { AuthedContext } from '../../common/request-context.ts';
 import { assertVersion } from '../../common/optimistic-lock.ts';
@@ -166,6 +167,30 @@ async function recordAdjustment(
   return adjustmentNumber;
 }
 
+// Alert storekeepers when stock falls to or below reorder level.
+async function checkLowStock(
+  ctx: AuthedContext,
+  tx: Db,
+  item: Pick<InventoryItem, 'id' | 'name' | 'reorderLevel'>,
+  balance: number,
+) {
+  if (item.reorderLevel > 0 && balance <= item.reorderLevel) {
+    await publish(
+      ctx,
+      {
+        name: 'InventoryStockLow',
+        itemId: item.id,
+        itemName: item.name,
+        currentStock: balance,
+        reorderLevel: item.reorderLevel,
+        branchId: ctx.user.branchId,
+        hospitalId: ctx.user.hospitalId,
+      },
+      tx,
+    );
+  }
+}
+
 // Takes `quantity` out of an item: from one batch when given, else first-expiry-first.
 async function takeOut(tx: Db, item: Pick<InventoryItem, 'id' | 'name' | 'unit'>, quantity: number, batchId: string | null) {
   const balance = await repo.takeStock(item.id, quantity, tx);
@@ -299,6 +324,7 @@ export const inventoryService = {
       if (input.kind === 'REMOVE') {
         const { balance, takes } = await takeOut(tx, item, input.quantity, input.batchId);
         await recordAdjustment(ctx, tx, item, 'REMOVE', input.reason, input.note, takes, balance);
+        await checkLowStock(ctx, tx, item, balance);
         return;
       }
 
@@ -310,6 +336,7 @@ export const inventoryService = {
       if (difference < 0) {
         const { balance, takes } = await takeOut(tx, item, -difference, input.batchId);
         await recordAdjustment(ctx, tx, item, 'COUNT', 'COUNT_CORRECTION', input.note, takes, balance);
+        await checkLowStock(ctx, tx, item, balance);
         return;
       }
       // More than recorded: into the counted batch, or a new one for the whole-item count.
@@ -335,6 +362,7 @@ export const inventoryService = {
       if (balance === null) throw businessRule('STOCK_MISMATCH', `The batches of ${item.name} do not add up to its stock. Ask IT to check the store records.`);
       for (const batch of expired) await repo.takeFromBatch(batch.id, batch.quantity, tx);
       await recordAdjustment(ctx, tx, item, 'WRITE_OFF_EXPIRED', 'EXPIRED', input.note, expired.map((b) => ({ batchId: b.id, quantity: -b.quantity })), balance);
+      await checkLowStock(ctx, tx, item, balance);
     });
     return this.getItem(ctx, id);
   },
@@ -354,6 +382,7 @@ export const inventoryService = {
         if (balance === null) throw businessRule('STOCK_MISMATCH', `The stock of ${item.name} changed while removing it. Try again.`);
         for (const batch of batches) await repo.takeFromBatch(batch.id, batch.quantity, tx);
         await recordAdjustment(ctx, tx, item, 'ITEM_REMOVED', 'ITEM_REMOVED', input.note, batches.map((b) => ({ batchId: b.id, quantity: -b.quantity })), balance);
+        await checkLowStock(ctx, tx, item, balance);
       }
       await repo.updateItem(item.id, { deletedAt: new Date(), isActive: false, updatedBy: ctx.user.id }, tx, input.version);
       await auditService.record(
@@ -728,6 +757,7 @@ export const inventoryService = {
           );
         }
         await repo.addIssuedToLine(lineId, quantity, tx);
+        await checkLowStock(ctx, tx, line.item, balance);
       }
 
       const complete = indent.lines.every((l) => l.quantityIssued + (issued.get(l.id) ?? 0) >= l.quantityRequested);

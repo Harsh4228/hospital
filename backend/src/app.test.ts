@@ -106,3 +106,13 @@ describe('errors', () => {
     expect(res.headers['x-request-id']).toEqual(expect.any(String));
   });
 });
+
+describe('client IP', () => {
+  it('trusts X-Forwarded-For from the web container on a private network, not from the internet', () => {
+    const trusted = app.get('trust proxy fn') as (addr: string, hop: number) => boolean;
+    expect(trusted('127.0.0.1', 0)).toBe(true);
+    expect(trusted('172.18.0.3', 0)).toBe(true);
+    expect(trusted('10.0.0.5', 0)).toBe(true);
+    expect(trusted('203.0.113.9', 0)).toBe(false);
+  });
+});

@@ -76,6 +76,10 @@ export const staffRepository = {
     return prisma.staffMember.findMany({ where: { hospitalId, id: { in: ids } }, select: { id: true, fullName: true, departmentId: true } });
   },
 
+  async findUserId(hospitalId: string, id: string, db: Db = prisma) {
+    return (await db.staffMember.findFirst({ where: { hospitalId, id }, select: { userId: true } }))?.userId ?? null;
+  },
+
   async findByUserId(hospitalId: string, userId: string, db: Db = prisma) {
     return db.staffMember.findFirst({ where: { hospitalId, userId } });
   },

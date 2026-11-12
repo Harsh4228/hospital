@@ -36,8 +36,10 @@ const openApiPath = new URL('../openapi.yaml', import.meta.url);
 export function createApp(): Express {
   const app = express();
 
-  // The web app's /api proxy runs on the same machine; trust its X-Forwarded-For for the client IP.
-  app.set('trust proxy', 'loopback');
+  // The web app's /api proxy runs on the same machine or as a container on a private network;
+  // trust its X-Forwarded-For so rate limits see the real client IP. The public HTTPS proxy in
+  // front must set X-Forwarded-For itself.
+  app.set('trust proxy', ['loopback', 'uniquelocal']);
   app.disable('x-powered-by');
 
   app.use(helmet());

@@ -22,8 +22,11 @@ export function useIdempotencyKey() {
 }
 
 function fingerprintOf(request: unknown): string {
+  if (request === undefined) return "";
   // A file stands in for itself by name, size and date; the bytes would be too slow to hash.
-  return JSON.stringify(request, (_key, value) =>
-    typeof File !== "undefined" && value instanceof File ? { name: value.name, size: value.size, modified: value.lastModified } : value,
+  return (
+    JSON.stringify(request, (_key, value) =>
+      typeof File !== "undefined" && value instanceof File ? { name: value.name, size: value.size, modified: value.lastModified } : value,
+    ) ?? ""
   );
 }

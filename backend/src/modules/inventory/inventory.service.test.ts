@@ -3,6 +3,7 @@ import { makeCtx } from '../../test/context.ts';
 import { mockDbModule } from '../../test/mock-db.ts';
 
 vi.mock('../../database/client.ts', () => mockDbModule());
+vi.mock('../../common/events.ts', () => ({ publish: vi.fn() }));
 vi.mock('../../audit/index.ts', async () => {
   const actual = await vi.importActual<typeof import('../../audit/audit.service.ts')>('../../audit/audit.service.ts');
   return { auditService: { record: vi.fn() }, diffChanges: actual.diffChanges };
@@ -252,6 +253,23 @@ describe('inventoryService.adjustStock', () => {
     await inventoryService.writeOffExpired(adjuster, gauze.id, { note: null });
     expect(repo.takeStock).toHaveBeenCalledWith(gauze.id, 3, expect.anything());
     expect(vi.mocked(repo.createAdjustment).mock.calls[0]![0]).toMatchObject({ kind: 'WRITE_OFF_EXPIRED', reason: 'EXPIRED', quantityChange: -3 });
+  });
+  it('publishes InventoryStockLow when stock falls to or below reorder level', async () => {
+    const { publish } = await import('../../common/events.ts');
+    vi.mocked(repo.findItem).mockResolvedValue({ ...gauze, reorderLevel: 5, quantityOnHand: 6 } as never);
+    vi.mocked(repo.batchesInStock).mockResolvedValue([{ id: 'b1', quantity: 6 }] as never);
+    vi.mocked(repo.takeStock).mockResolvedValue(4); // 4 <= 5 (reorderLevel)
+    await inventoryService.adjustStock(adjuster, gauze.id, { kind: 'REMOVE', quantity: 2, batchId: null, reason: 'DAMAGED', note: 'Broken' });
+    expect(publish).toHaveBeenCalledWith(
+      adjuster,
+      expect.objectContaining({
+        name: 'InventoryStockLow',
+        itemId: gauze.id,
+        currentStock: 4,
+        reorderLevel: 5,
+      }),
+      expect.anything(),
+    );
   });
 });
 

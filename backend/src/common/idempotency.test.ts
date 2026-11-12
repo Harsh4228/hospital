@@ -43,6 +43,12 @@ function app() {
     created += 1;
     res.status(201).json({ data: { id: `t${created}`, name: req.body.name } });
   });
+  a.post('/dropped', idempotency, (req, res) => {
+    // The client has gone by the time the handler answers, so 'finish' never fires.
+    req.socket.destroy();
+    created += 1;
+    res.status(201).json({ data: { id: `t${created}` } });
+  });
   a.use(errorHandler);
   return a;
 }
@@ -85,6 +91,12 @@ describe('idempotency', () => {
     const fixed = await request(a).post('/things').set('Idempotency-Key', 'key-0003').send({ name: 'Ward C' });
     expect(bad.status).toBe(400);
     expect(fixed.status).toBe(201);
+  });
+
+  it('stores the response even when the client drops the connection', async () => {
+    await request(app()).post('/dropped').set('Idempotency-Key', 'key-0004').send({ name: 'X' }).catch(() => null);
+    await settle();
+    expect(rows.get('u1:key-0004')).toMatchObject({ responseStatus: 201, responseBody: { data: { id: 't1' } } });
   });
 
   it('does nothing without the header', async () => {

@@ -3,7 +3,7 @@ import { bumpVersion, versionWhere } from '../../common/optimistic-lock.ts';
 import { prisma, Prisma, type Db } from '../../database/client.ts';
 import type { ListBatchesQuery, ListIndentsQuery, ListItemsQuery, ListLocationsQuery, ListPurchasesQuery, ListSuppliersQuery } from './inventory.schemas.ts';
 
-const itemSummary = { id: true, code: true, name: true, unit: true, quantityOnHand: true } as const;
+const itemSummary = { id: true, code: true, name: true, unit: true, quantityOnHand: true, reorderLevel: true } as const;
 const itemRelations = { location: { select: { id: true, name: true } }, preferredSupplier: { select: { id: true, name: true } } } as const;
 // Removed items keep their history but leave every list and every new transaction.
 const present = { deletedAt: null } as const;
