@@ -275,6 +275,7 @@ export const DEFAULT_ROLES: ReadonlyArray<{
       'appointments.read',
       'opd.visits.list',
       'billing.read',
+      'billing.bills.create',
       'billing.refunds.create',
       'billing.discount.approve',
       'billing.bills.cancel',
