@@ -11,6 +11,7 @@ vi.mock('./auth.repository.ts', () => ({
     findUserWithHash: vi.fn(),
     findUser: vi.fn(),
     updateUser: vi.fn(),
+    addFailedLogin: vi.fn(),
     createRefreshToken: vi.fn(),
     findRefreshToken: vi.fn(),
     revokeRefreshToken: vi.fn(),
@@ -68,14 +69,25 @@ describe('authService.login', () => {
     expect(auditService.record).toHaveBeenCalledWith(ctx, expect.objectContaining({ action: 'login_failed' }));
   });
 
-  it('counts a wrong password and locks the account at the limit', async () => {
-    vi.mocked(repo.findUserForLogin).mockResolvedValue(user({ failedLoginCount: 4 }) as never);
+  it('counts a wrong password in the database and locks on the count it returns', async () => {
+    // The row read at login says 1, but a parallel attempt has already raised it to 4.
+    vi.mocked(repo.findUserForLogin).mockResolvedValue(user({ failedLoginCount: 1 }) as never);
     vi.mocked(verifyPassword).mockResolvedValue(false);
+    vi.mocked(repo.addFailedLogin).mockResolvedValueOnce(5);
 
     await expect(authService.login(ctx, { email: 'nurse@hospital.local', password: 'wrong' })).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
+    expect(repo.addFailedLogin).toHaveBeenCalledWith('u1');
     const update = vi.mocked(repo.updateUser).mock.calls[0]![1];
     expect(update.failedLoginCount).toBe(0);
     expect(update.lockedUntil).toBeInstanceOf(Date);
+  });
+
+  it('does not lock below the limit', async () => {
+    vi.mocked(repo.findUserForLogin).mockResolvedValue(user() as never);
+    vi.mocked(verifyPassword).mockResolvedValue(false);
+    vi.mocked(repo.addFailedLogin).mockResolvedValueOnce(2);
+    await expect(authService.login(ctx, { email: 'nurse@hospital.local', password: 'wrong' })).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
+    expect(repo.updateUser).not.toHaveBeenCalled();
   });
 
   it('refuses a locked account even with the right password', async () => {

@@ -4,6 +4,7 @@ import { publish } from '../../common/events.ts';
 import { toPage } from '../../common/pagination.ts';
 import type { AuthedContext } from '../../common/request-context.ts';
 import { assertVersion } from '../../common/optimistic-lock.ts';
+import { todayIn } from '../../common/time-zone.ts';
 import { prisma, type Db } from '../../database/client.ts';
 import type { InventoryAdjustmentKind, InventoryAdjustmentReason, InventoryBatch, InventoryItem, InventoryMovement, InventorySupplier } from '../../database/generated/client.ts';
 import { usersService } from '../auth/index.ts';
@@ -37,11 +38,6 @@ export const EXPIRY_WARNING_DAYS = 30;
 const isoDate = (date: Date | null) => (date ? date.toISOString().slice(0, 10) : null);
 const toDate = (value: string) => new Date(`${value}T00:00:00Z`);
 const addDays = (date: Date, days: number) => new Date(date.getTime() + days * 86_400_000);
-
-// Today's date where the hospital is, as YYYY-MM-DD.
-function todayIn(timezone: string) {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-}
 
 async function hospitalToday(ctx: AuthedContext) {
   const { timezone } = await settingsService.getHospitalSummary(ctx.user.hospitalId);
@@ -82,6 +78,9 @@ export function allocateFirstExpiry(batches: Pick<InventoryBatch, 'id' | 'quanti
   }
   return left === 0 ? takes : null;
 }
+
+// A batch can be used up to and including its expiry date, in the hospital's time zone.
+const inDate = (today: string) => (batch: Pick<InventoryBatch, 'expiryDate'>) => !batch.expiryDate || isoDate(batch.expiryDate)! >= today;
 
 // Every item on a purchase or indent must exist in this branch and still be in use.
 async function activeItems(ctx: AuthedContext, ids: string[], db: Db = prisma) {
@@ -701,6 +700,7 @@ export const inventoryService = {
   // The store hands over stock: never more than was asked for or than is on the shelf, taken
   // from the batches that expire first. Partial issues are fine; the rest can follow later.
   async issueIndent(ctx: AuthedContext, id: string, input: IssueIndentInput) {
+    const today = await hospitalToday(ctx);
     await prisma.$transaction(async (tx) => {
       const indent = await repo.findIndent(ctx.user.branchId, id, tx);
       if (!indent) throw notFound('Indent');
@@ -734,8 +734,15 @@ export const inventoryService = {
             `Only ${item?.quantityOnHand ?? 0} ${line.item.unit} of ${line.item.name} in stock. Issue that many now and the rest after the next delivery.`,
           );
         }
-        const takes = allocateFirstExpiry(await repo.batchesInStock(line.itemId, tx), quantity);
-        if (!takes) throw businessRule('STOCK_MISMATCH', `The batches of ${line.item.name} do not add up to its stock. Ask IT to check the store records.`);
+        const usable = (await repo.batchesInStock(line.itemId, tx)).filter(inDate(today));
+        const takes = allocateFirstExpiry(usable, quantity);
+        if (!takes) {
+          const inDateTotal = usable.reduce((sum, b) => sum + b.quantity, 0);
+          throw businessRule(
+            'EXPIRED_STOCK',
+            `Only ${inDateTotal} ${line.item.unit} of ${line.item.name} are within expiry. Write off the expired batches, and issue at most that many now.`,
+          );
+        }
         let running = balance + quantity;
         for (const take of takes) {
           await repo.takeFromBatch(take.batchId, take.quantity, tx);

@@ -65,13 +65,23 @@ export interface InventoryStockLowEvent {
   hospitalId: string;
 }
 
+export interface BillingBillCancelledEvent {
+  name: 'BillingBillCancelled';
+  billId: string;
+  source: 'MANUAL' | 'OPD' | 'IPD' | 'PHARMACY';
+  patientId: string;
+  branchId: string;
+  hospitalId: string;
+}
+
 export type DomainEvent =
   | OpdVisitCompletedEvent
   | LabResultVerifiedEvent
   | LabCriticalResultEvent
   | IpdPatientAdmittedEvent
   | PharmacyStockLowEvent
-  | InventoryStockLowEvent;
+  | InventoryStockLowEvent
+  | BillingBillCancelledEvent;
 
 export type DomainEventName = DomainEvent['name'];
 

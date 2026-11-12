@@ -166,20 +166,6 @@ export const bedsRepository = {
     });
   },
 
-  async updateBedStatus(id: string, status: BedStatus, notes?: string | null, db: Db = prisma) {
-    return db.bedsBed.update({
-      where: { id },
-      data: {
-        status,
-        ...(notes !== undefined ? { notes } : {}),
-      },
-      include: {
-        room: { include: { ward: true } },
-        assignments: { where: { to: null }, take: 1 },
-      },
-    });
-  },
-
   // Conditional update for double-assignment safety: only an active bed of this branch that is
   // currently in `expectedStatus` gets `newStatus`. Under concurrency the row lock makes the second
   // desk re-check the status and change nothing. Returns rows changed (1 = done, 0 = someone else won).

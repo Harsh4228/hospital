@@ -7,6 +7,10 @@ export const auditRepository = {
     return db.auditLog.create({ data });
   },
 
+  async createMany(data: Prisma.AuditLogCreateManyInput[], db: Db = prisma) {
+    await db.auditLog.createMany({ data });
+  },
+
   async list(hospitalId: string, query: AuditLogQuery) {
     const where: Prisma.AuditLogWhereInput = {
       hospitalId,

@@ -50,7 +50,6 @@ vi.mock('./beds.repository.ts', () => ({
     findBedByCode: vi.fn(),
     createBed: vi.fn(),
     updateBed: vi.fn(),
-    updateBedStatus: vi.fn(),
     conditionalUpdateBedStatus: vi.fn(),
     createAssignment: vi.fn(),
     closeActiveAssignment: vi.fn(),
@@ -143,7 +142,6 @@ describe('BedsService', () => {
 
   describe('transfer', () => {
     it('closes old bed assignment and opens new assignment on free target bed', async () => {
-      vi.mocked(repo.updateBedStatus).mockResolvedValue({} as any);
       vi.mocked(repo.closeActiveAssignment).mockResolvedValue(1);
       vi.mocked(repo.conditionalUpdateBedStatus).mockResolvedValue(1);
       vi.mocked(repo.createAssignment).mockResolvedValue({
@@ -177,7 +175,6 @@ describe('BedsService', () => {
     });
 
     it('refuses transfer if target bed is not free', async () => {
-      vi.mocked(repo.updateBedStatus).mockResolvedValue({} as any);
       vi.mocked(repo.closeActiveAssignment).mockResolvedValue(1);
       vi.mocked(repo.conditionalUpdateBedStatus).mockResolvedValue(0);
 

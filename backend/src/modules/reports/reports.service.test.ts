@@ -3,7 +3,7 @@ import { makeCtx } from '../../test/context.ts';
 import { mockDbModule } from '../../test/mock-db.ts';
 
 vi.mock('../../database/client.ts', () => mockDbModule());
-vi.mock('../../audit/index.ts', () => ({ auditService: { record: vi.fn() } }));
+vi.mock('../../audit/index.ts', () => ({ auditService: { record: vi.fn(), recordMany: vi.fn() } }));
 vi.mock('../settings/index.ts', () => ({
   settingsService: {
     getHospitalSummary: vi.fn(async () => ({ timezone: 'Asia/Kolkata' })),
@@ -209,15 +209,17 @@ describe('pending dues', () => {
     const other = { id: 'p2', mrn: 'MRN-2', fullName: 'Ravi Kumar' };
     mocked(billingService.pendingDues).mockResolvedValueOnce({ rows: [row('1'), row('2'), row('3', other)], total: 3, dueMinor: 18000 });
     await reportsService.pendingDues(ctx, { page: 1, pageSize: 25, search: undefined, sort: undefined, from: undefined, to: undefined });
-    expect(auditService.record).toHaveBeenCalledTimes(2);
-    expect(auditService.record).toHaveBeenCalledWith(ctx, expect.objectContaining({ action: 'read', patientId: 'p1', summary: 'Viewed pending dues of Asha Rao (MRN-1)' }));
-    expect(auditService.record).toHaveBeenCalledWith(ctx, expect.objectContaining({ patientId: 'p2' }));
+    expect(auditService.recordMany).toHaveBeenCalledTimes(1);
+    expect(auditService.recordMany).toHaveBeenCalledWith(ctx, [
+      expect.objectContaining({ action: 'read', patientId: 'p1', summary: 'Viewed pending dues of Asha Rao (MRN-1)' }),
+      expect.objectContaining({ patientId: 'p2' }),
+    ]);
   });
 
   it('exports up to the limit, largest first, and audits the export', async () => {
     mocked(billingService.pendingDues).mockResolvedValueOnce({ rows: [row('1')], total: 1, dueMinor: 6000 });
     await reportsService.pendingDuesForExport(ctx, { search: undefined, from: undefined, to: undefined });
     expect(billingService.pendingDues).toHaveBeenCalledWith(ctx, expect.objectContaining({ page: 1, pageSize: 5000, sort: undefined }), {});
-    expect(auditService.record).toHaveBeenCalledWith(ctx, expect.objectContaining({ patientId: 'p1', summary: 'Exported pending dues of Asha Rao (MRN-1)' }));
+    expect(auditService.recordMany).toHaveBeenCalledWith(ctx, [expect.objectContaining({ patientId: 'p1', summary: 'Exported pending dues of Asha Rao (MRN-1)' })]);
   });
 });

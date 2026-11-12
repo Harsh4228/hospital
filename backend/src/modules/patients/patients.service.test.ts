@@ -21,10 +21,14 @@ vi.mock('./patients.repository.ts', () => ({
     createHistoryItems: vi.fn(),
     updateHistoryItem: vi.fn(),
     createVitals: vi.fn(),
+    listVitals: vi.fn(async () => ({ rows: [], total: 0 })),
+    timelineSources: vi.fn(async () => ({ vitals: [], documents: [] })),
+    listDocuments: vi.fn(async () => []),
   },
 }));
 
 const { patientsService } = await import('./patients.service.ts');
+const { patientDocumentsService } = await import('./patient-documents.service.ts');
 const { patientsRepository: repo } = await import('./patients.repository.ts');
 const { auditService } = await import('../../audit/index.ts');
 
@@ -156,6 +160,15 @@ describe('patientsService.getProfile', () => {
   it('audits every view of the record', async () => {
     await patientsService.getProfile(ctx, 'p1');
     expect(auditService.record).toHaveBeenCalledWith(ctx, expect.objectContaining({ action: 'read', patientId: 'p1' }));
+  });
+
+  it('audits reading the vitals, the timeline and the document list', async () => {
+    vi.mocked(repo.findPatient).mockResolvedValue(profileRow() as never);
+    await patientsService.listVitals(ctx, 'p1', { page: 1, pageSize: 20 });
+    await patientsService.timeline(ctx, 'p1');
+    await patientDocumentsService.list(ctx, 'p1');
+    const reads = vi.mocked(auditService.record).mock.calls.map(([, entry]) => [entry.action, entry.entity, entry.patientId]);
+    expect(reads).toEqual([['read', 'vitals', 'p1'], ['read', 'patient', 'p1'], ['read', 'patient_document', 'p1']]);
   });
 });
 

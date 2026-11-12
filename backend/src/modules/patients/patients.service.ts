@@ -405,6 +405,7 @@ export const patientsService = {
     const patient = await profileOrThrow(ctx, patientId);
     const { rows, total } = await repo.listVitals(patientId, query);
     const names = await usersService.names(ctx, rows.map((r) => r.createdBy));
+    await auditService.record(ctx, { action: 'read', entity: 'vitals', entityId: patientId, patientId, summary: `Viewed vitals of ${patient.fullName} (${patient.mrn})` });
     return toPage(rows.map((r) => toVitals(r, patient.dateOfBirth, names)), total, query);
   },
 
@@ -466,6 +467,7 @@ export const patientsService = {
       ...documents.map((d) => ({ type: 'document', at: d.createdAt, title: `Document added: ${d.title}`, detail: null, by: by(d.createdBy) })),
     ];
     events.sort((a, b) => b.at.getTime() - a.at.getTime());
+    await auditService.record(ctx, { action: 'read', entity: 'patient', entityId: patientId, patientId, summary: `Viewed the timeline of ${patient.fullName} (${patient.mrn})` });
     return { data: events };
   },
 };

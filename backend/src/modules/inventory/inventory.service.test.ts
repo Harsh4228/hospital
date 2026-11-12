@@ -159,6 +159,27 @@ describe('inventoryService.issueIndent', () => {
     expect(repo.createMovement).not.toHaveBeenCalled();
   });
 
+  it('skips batches past their expiry in the hospital time zone, and refuses if the rest cannot cover', async () => {
+    // 01:30 on 13 Nov in India, still 12 Nov in UTC: a batch that expired on 12 Nov is out of date.
+    vi.useFakeTimers({ now: new Date('2026-11-12T20:00:00Z'), toFake: ['Date'] });
+    try {
+      vi.mocked(repo.takeStock).mockResolvedValue(2);
+      const batches = [{ id: 'b-expired', quantity: 5, expiryDate: new Date('2026-11-12T00:00:00Z') }, { id: 'b-good', quantity: 10, expiryDate: new Date('2026-11-13T00:00:00Z') }];
+      vi.mocked(repo.batchesInStock).mockResolvedValue(batches as never);
+      await inventoryService.issueIndent(store, 'indent-1', { version: 3, lines: [{ lineId: 'line-1', quantity: 8 }] });
+      expect(repo.takeFromBatch).toHaveBeenCalledTimes(1);
+      expect(repo.takeFromBatch).toHaveBeenCalledWith('b-good', 8, expect.anything());
+
+      vi.mocked(repo.batchesInStock).mockResolvedValue([batches[0], { ...batches[1], quantity: 6 }] as never);
+      await expect(inventoryService.issueIndent(store, 'indent-1', { version: 3, lines: [{ lineId: 'line-1', quantity: 8 }] })).rejects.toMatchObject({
+        code: 'EXPIRED_STOCK',
+        message: expect.stringContaining('Only 6 pack'),
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('refuses an indent that is already closed', async () => {
     vi.mocked(repo.findIndent).mockResolvedValue(indent({ status: 'CANCELLED' }) as never);
     await expect(inventoryService.issueIndent(store, 'indent-1', { version: 3, lines: [{ lineId: 'line-1', quantity: 1 }] })).rejects.toMatchObject({

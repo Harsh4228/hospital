@@ -61,15 +61,10 @@ function bedCounts(rows: { status: string; count: number }[]) {
 
 async function auditDues(ctx: AuthedContext, rows: { patient: { id: string; fullName: string; mrn: string } }[], how: string) {
   const patients = new Map(rows.map((r) => [r.patient.id, r.patient]));
-  for (const p of patients.values()) {
-    await auditService.record(ctx, {
-      action: 'read',
-      entity: 'report',
-      entityId: 'pending-dues',
-      patientId: p.id,
-      summary: `${how} pending dues of ${p.fullName} (${p.mrn})`,
-    });
-  }
+  await auditService.recordMany(
+    ctx,
+    [...patients.values()].map((p) => ({ action: 'read', entity: 'report', entityId: 'pending-dues', patientId: p.id, summary: `${how} pending dues of ${p.fullName} (${p.mrn})` })),
+  );
 }
 
 export const reportsService = {

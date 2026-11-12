@@ -13,7 +13,7 @@ vi.mock('../database/client.ts', async () => {
       idempotencyKey: {
         create: async ({ data }: { data: { userId: string; key: string } }) => {
           if (rows.has(id(data))) throw new Prisma.PrismaClientKnownRequestError('dup', { code: 'P2002', clientVersion: 'test' });
-          rows.set(id(data), { ...data, responseStatus: null, responseBody: null });
+          rows.set(id(data), { ...data, responseStatus: null, responseBody: null, createdAt: new Date() });
         },
         findUnique: async ({ where }: { where: { userId_key: { userId: string; key: string } } }) => rows.get(id(where.userId_key)) ?? null,
         update: async ({ where, data }: { where: { userId_key: { userId: string; key: string } }; data: Record<string, unknown> }) => {
@@ -97,6 +97,15 @@ describe('idempotency', () => {
     await request(app()).post('/dropped').set('Idempotency-Key', 'key-0004').send({ name: 'X' }).catch(() => null);
     await settle();
     expect(rows.get('u1:key-0004')).toMatchObject({ responseStatus: 201, responseBody: { data: { id: 't1' } } });
+  });
+
+  it('lets a retry take over a claim abandoned without a response', async () => {
+    const a = app();
+    rows.set('u1:key-0005', { userId: 'u1', key: 'key-0005', requestHash: 'x', responseStatus: null, responseBody: null, createdAt: new Date(Date.now() - 120_000), expiresAt: new Date(Date.now() + 3_600_000) });
+    const first = await request(a).post('/things').set('Idempotency-Key', 'key-0005').send({ name: 'Ward E' });
+    const retry = await request(a).post('/things').set('Idempotency-Key', 'key-0005').send({ name: 'Ward E' });
+    expect(first.status).toBe(409);
+    expect(retry.status).toBe(201);
   });
 
   it('does nothing without the header', async () => {

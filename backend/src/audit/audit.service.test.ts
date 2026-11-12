@@ -3,7 +3,7 @@ import { makeCtx } from '../test/context.ts';
 import { mockDbModule } from '../test/mock-db.ts';
 
 vi.mock('../database/client.ts', () => mockDbModule());
-vi.mock('./audit.repository.ts', () => ({ auditRepository: { create: vi.fn(), list: vi.fn() } }));
+vi.mock('./audit.repository.ts', () => ({ auditRepository: { create: vi.fn(), createMany: vi.fn(), list: vi.fn() } }));
 
 const { auditService, diffChanges } = await import('./audit.service.ts');
 const { auditRepository } = await import('./audit.repository.ts');
@@ -32,5 +32,15 @@ describe('auditService.record', () => {
       requestId: ctx.requestId,
       ip: ctx.ip,
     });
+  });
+});
+
+describe('auditService.recordMany', () => {
+  it('writes every row in one insert, and nothing for none', async () => {
+    const ctx = makeCtx();
+    await auditService.recordMany(ctx, [{ action: 'read', entity: 'report', patientId: 'p1' }, { action: 'read', entity: 'report', patientId: 'p2' }]);
+    await auditService.recordMany(ctx, []);
+    expect(auditRepository.createMany).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(auditRepository.createMany).mock.calls[0]![0].map((r) => [r.patientId, r.userId])).toEqual([['p1', ctx.user.id], ['p2', ctx.user.id]]);
   });
 });

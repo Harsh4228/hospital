@@ -32,34 +32,41 @@ export function diffChanges<T extends Comparable>(before: T, after: T, fields: r
   return Object.keys(changes).length > 0 ? changes : null;
 }
 
+function toRow(ctx: RequestContext, entry: AuditEntry) {
+  const actor = entry.actor ?? {
+    id: ctx.user?.id ?? null,
+    name: ctx.user?.name ?? null,
+    hospitalId: ctx.user?.hospitalId ?? null,
+    branchId: ctx.user?.branchId ?? null,
+  };
+  return {
+    hospitalId: actor.hospitalId,
+    branchId: actor.branchId,
+    userId: actor.id,
+    userName: actor.name,
+    action: entry.action,
+    entity: entry.entity,
+    entityId: entry.entityId ?? null,
+    patientId: entry.patientId ?? null,
+    summary: entry.summary ?? null,
+    changes: (entry.changes ?? undefined) as Prisma.InputJsonValue | undefined,
+    ip: ctx.ip,
+    userAgent: ctx.userAgent,
+    requestId: ctx.requestId,
+  };
+}
+
 export const auditService = {
   // Pass the transaction client when the change itself runs in a transaction, so the
   // change and its audit row are saved together or not at all.
   async record(ctx: RequestContext, entry: AuditEntry, db: Db = prisma) {
-    const actor = entry.actor ?? {
-      id: ctx.user?.id ?? null,
-      name: ctx.user?.name ?? null,
-      hospitalId: ctx.user?.hospitalId ?? null,
-      branchId: ctx.user?.branchId ?? null,
-    };
-    await auditRepository.create(
-      {
-        hospitalId: actor.hospitalId,
-        branchId: actor.branchId,
-        userId: actor.id,
-        userName: actor.name,
-        action: entry.action,
-        entity: entry.entity,
-        entityId: entry.entityId ?? null,
-        patientId: entry.patientId ?? null,
-        summary: entry.summary ?? null,
-        changes: (entry.changes ?? undefined) as Prisma.InputJsonValue | undefined,
-        ip: ctx.ip,
-        userAgent: ctx.userAgent,
-        requestId: ctx.requestId,
-      },
-      db,
-    );
+    await auditRepository.create(toRow(ctx, entry), db);
+  },
+
+  // Many rows in one insert, for a list or export that reads many patients at once.
+  async recordMany(ctx: RequestContext, entries: AuditEntry[], db: Db = prisma) {
+    if (entries.length === 0) return;
+    await auditRepository.createMany(entries.map((entry) => toRow(ctx, entry)), db);
   },
 
   async list(ctx: AuthedContext, query: AuditLogQuery) {

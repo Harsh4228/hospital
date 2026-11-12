@@ -17,6 +17,9 @@ import { logger } from './logger.ts';
 // The table is owned here, like the audit log is owned by src/audit.
 
 const TTL_MS = 24 * 3_600_000;
+// A claim with no response after this long was abandoned (the process stopped mid-request), so a
+// retry may take it over instead of waiting on it for ever.
+const CLAIM_TIMEOUT_MS = 60_000;
 const KEY = /^[\w-]{8,100}$/;
 
 const requestHash = (req: Request) =>
@@ -41,8 +44,12 @@ export async function idempotency(req: Request, res: Response, next: NextFunctio
     const first = await prisma.idempotencyKey.findUnique({ where: { userId_key: { userId, key } } });
     if (!first || first.expiresAt <= new Date()) {
       // Expired between the insert and the read: treat as new by clearing it and asking for a retry.
-      await prisma.idempotencyKey.deleteMany({ where: { userId, key } });
+      await prisma.idempotencyKey.deleteMany({ where: { userId, key, expiresAt: { lte: new Date() } } });
       return next(new AppError(409, 'REQUEST_IN_PROGRESS', 'Try again in a moment.'));
+    }
+    if (first.responseStatus === null && first.createdAt.getTime() < Date.now() - CLAIM_TIMEOUT_MS) {
+      await prisma.idempotencyKey.deleteMany({ where: { userId, key, responseStatus: null, createdAt: first.createdAt } });
+      return next(new AppError(409, 'REQUEST_IN_PROGRESS', 'The earlier attempt did not finish. Try again.'));
     }
     if (first.requestHash !== hash) {
       return next(new AppError(422, 'IDEMPOTENCY_KEY_REUSED', 'This Idempotency-Key was already used for a different request.'));

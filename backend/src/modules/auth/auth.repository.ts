@@ -134,6 +134,12 @@ export const authRepository = {
     return toUser(await db.user.update({ where: { id, ...versionWhere(expectedVersion) }, data: { ...data, ...bumpVersion }, select: userSelect }));
   },
 
+  // Adds one in the database, so two wrong passwords at once cannot both read the same count.
+  async addFailedLogin(id: string, db: Db = prisma) {
+    const row = await db.user.update({ where: { id }, data: { failedLoginCount: { increment: 1 } }, select: { failedLoginCount: true } });
+    return row.failedLoginCount;
+  },
+
   // Replaces the user's roles.
   async setUserRoles(userId: string, roleIds: string[], actorId: string, db: Db) {
     await db.userRole.deleteMany({ where: { userId } });

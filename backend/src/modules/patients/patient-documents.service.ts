@@ -28,9 +28,10 @@ function safeFileName(name: string, extension: string) {
 
 export const patientDocumentsService = {
   async list(ctx: AuthedContext, patientId: string) {
-    await patientOrThrow(ctx, patientId);
+    const patient = await patientOrThrow(ctx, patientId);
     const rows = await repo.listDocuments(patientId);
     const names = await usersService.names(ctx, rows.map((r) => r.createdBy));
+    await auditService.record(ctx, { action: 'read', entity: 'patient_document', entityId: patientId, patientId, summary: `Viewed the documents of ${patient.fullName} (${patient.mrn})` });
     return {
       data: rows.map(({ storageKey: _, hospitalId: __, branchId: ___, ...doc }) => ({
         ...doc,
