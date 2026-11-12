@@ -221,4 +221,16 @@ export const opdService = {
     const rows = unique.length > 0 ? await repo.doctorsForBills(ctx.user.branchId, unique) : [];
     return new Map(rows.flatMap((r) => (r.billId ? [[r.billId, r.doctorId] as const] : [])));
   },
+
+  // For pharmacy: completed OPD visits that hold medicines to dispense
+  async listCompletedPrescriptions(
+    ctx: AuthedContext,
+    query: { doctorId?: string; date?: string; search?: string; page: number; pageSize: number },
+  ) {
+    return repo.listCompletedVisitsWithPrescriptions(ctx.user.branchId, query);
+  },
+
+  async findCompletedVisit(ctx: AuthedContext, visitId: string) {
+    return repo.findCompletedVisit(ctx.user.branchId, visitId);
+  },
 };

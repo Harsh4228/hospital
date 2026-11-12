@@ -12,6 +12,11 @@ vi.mock('../auth/index.ts', () => ({
   },
 }));
 
+// Lab orders name the doctor's staff record; only 'staff-doctor-1' has a login (DOCTOR).
+vi.mock('../staff/index.ts', () => ({
+  staffService: { userId: vi.fn(async (_ctx: unknown, id: string | null) => (id === 'staff-doctor-1' ? 'doctor-1' : null)) },
+}));
+
 // An in-memory notifications table, so scoping is checked against real filters.
 type Row = Record<string, unknown> & { id: string; userId: string; kind: string; readAt: Date | null; acknowledgedAt: Date | null };
 let table: Row[] = [];
@@ -54,6 +59,7 @@ const { notificationsRepository: repo } = await import('./notifications.reposito
 
 const ACTOR = '00000000-0000-7000-8000-0000000000a1';
 const DOCTOR = 'doctor-1';
+const DOCTOR_STAFF = 'staff-doctor-1';
 const OTHER = 'other-user';
 const ctx = makeCtx(['lab.results.verify']);
 const as = (id: string) => makeCtx([], { id });
@@ -67,7 +73,7 @@ beforeEach(() => {
 });
 
 describe('LabResultVerified', () => {
-  const event = { name: 'LabResultVerified' as const, orderId: 'order-1', patientId: 'patient-1', orderingDoctorId: DOCTOR, ...ids };
+  const event = { name: 'LabResultVerified' as const, orderId: 'order-1', patientId: 'patient-1', orderingDoctorId: DOCTOR_STAFF, ...ids };
 
   it('tells the ordering doctor, with a link when they can read lab', async () => {
     holdersByPermission['lab.read'] = [DOCTOR];
@@ -86,6 +92,11 @@ describe('LabResultVerified', () => {
     await service.onLabResultVerified(ctx, { ...event, orderingDoctorId: null }, tx as never);
     expect(table).toEqual([]);
   });
+
+  it('does nothing when the ordering doctor has no login', async () => {
+    await service.onLabResultVerified(ctx, { ...event, orderingDoctorId: 'staff-no-login' }, tx as never);
+    expect(table).toEqual([]);
+  });
 });
 
 describe('LabCriticalResult', () => {
@@ -93,7 +104,7 @@ describe('LabCriticalResult', () => {
     name: 'LabCriticalResult' as const,
     orderId: 'order-1',
     patientId: 'patient-1',
-    orderingDoctorId: DOCTOR,
+    orderingDoctorId: DOCTOR_STAFF,
     parameterName: 'Potassium',
     value: '7.1',
     flag: 'HH' as const,
@@ -167,10 +178,10 @@ describe('scoping to the current user', () => {
     holdersByPermission['lab.read'] = [DOCTOR];
     await service.onLabCriticalResult(
       ctx,
-      { name: 'LabCriticalResult', orderId: 'o', patientId: 'p', orderingDoctorId: DOCTOR, parameterName: 'Na', value: '110', flag: 'LL', ...ids },
+      { name: 'LabCriticalResult', orderId: 'o', patientId: 'p', orderingDoctorId: DOCTOR_STAFF, parameterName: 'Na', value: '110', flag: 'LL', ...ids },
       tx as never,
     );
-    await service.onLabResultVerified(ctx, { name: 'LabResultVerified', orderId: 'o', patientId: 'p', orderingDoctorId: DOCTOR, ...ids }, tx as never);
+    await service.onLabResultVerified(ctx, { name: 'LabResultVerified', orderId: 'o', patientId: 'p', orderingDoctorId: DOCTOR_STAFF, ...ids }, tx as never);
   });
 
   it('lists and counts only my own', async () => {

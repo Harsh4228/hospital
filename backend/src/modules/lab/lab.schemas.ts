@@ -91,7 +91,7 @@ export const createLabOrderBody = z.object({
 });
 
 export const cancelLabOrderBody = z.object({
-  reason: z.string().trim().min(1, 'Reason is required').max(300),
+  reason: z.string().trim().min(1, 'Give the reason').max(300),
   version,
 });
 
@@ -115,7 +115,7 @@ export const enterResultsBody = z.object({
 export const correctResultBody = z.object({
   resultId: id,
   value: z.string().trim().min(1, 'Enter corrected value'),
-  reason: z.string().trim().min(1, 'Reason for correction is required').max(300),
+  reason: z.string().trim().min(1, 'Give the reason for the correction').max(300),
   version,
 });
 

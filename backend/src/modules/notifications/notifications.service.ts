@@ -10,6 +10,7 @@ import { skipTake, toPage } from '../../common/pagination.ts';
 import type { AuthedContext } from '../../common/request-context.ts';
 import type { Db } from '../../database/client.ts';
 import { usersService } from '../auth/index.ts';
+import { staffService } from '../staff/index.ts';
 import { notificationsRepository as repo, type NewNotification } from './notifications.repository.ts';
 import type { ListNotificationsQuery } from './notifications.schemas.ts';
 
@@ -101,14 +102,16 @@ export const notificationsService = {
 
   // ---- Event handlers (run inside the publisher's transaction) -------------------------------
 
+  // Lab orders name the doctor's staff record; notifications go to their login.
   async onLabResultVerified(ctx: AuthedContext, e: LabResultVerifiedEvent, tx: Db) {
-    if (!e.orderingDoctorId) return;
+    const doctorUserId = await staffService.userId(ctx, e.orderingDoctorId, tx);
+    if (!doctorUserId) return;
     const labReaders = await holders(ctx, e.branchId, 'lab.read', tx);
     await deliver(
       ctx,
       {
         kind: 'LAB_RESULT',
-        recipients: [e.orderingDoctorId],
+        recipients: [doctorUserId],
         entityId: e.orderId,
         patientId: e.patientId,
         branchId: e.branchId,
@@ -125,16 +128,17 @@ export const notificationsService = {
 
   // Sent to the ordering doctor and everyone who verifies lab results. Stays until acknowledged.
   async onLabCriticalResult(ctx: AuthedContext, e: LabCriticalResultEvent, tx: Db) {
-    const [labReaders, verifiers] = await Promise.all([
+    const [labReaders, verifiers, doctorUserId] = await Promise.all([
       holders(ctx, e.branchId, 'lab.read', tx),
       holders(ctx, e.branchId, 'lab.results.verify', tx),
+      staffService.userId(ctx, e.orderingDoctorId, tx),
     ]);
     const level = e.flag === 'HH' ? 'critically high' : 'critically low';
     await deliver(
       ctx,
       {
         kind: 'LAB_CRITICAL',
-        recipients: [e.orderingDoctorId, ...verifiers],
+        recipients: [doctorUserId, ...verifiers],
         entityId: e.orderId,
         patientId: e.patientId,
         branchId: e.branchId,

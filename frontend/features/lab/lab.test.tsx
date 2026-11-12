@@ -16,6 +16,9 @@ import {
   FIXTURE_LAB_ORDER_VERIFIED,
 } from "./test-fixtures";
 
+const hospital = { id: "h1", name: "City Hospital", legalName: null, logoUrl: "/api/v1/public/hospital/logo/logo-1.png", addressLine1: null, addressLine2: null, city: null, state: null, postalCode: null, phone: null, email: null, website: null, taxNumber: null, registrationNumber: null };
+vi.mock("@/features/settings", () => ({ useHospital: () => ({ isPending: false, isError: false, data: hospital }) }));
+
 const mockSession: SessionInfo = {
   userId: "user-1",
   userName: "Lab Technician",
@@ -88,12 +91,14 @@ describe("Lab Feature Components", () => {
     it("renders printable report layout with patient demographics and results", async () => {
       vi.spyOn(labApi, "getOrder").mockResolvedValue(FIXTURE_LAB_ORDER_VERIFIED);
 
-      render(
+      const { container } = render(
         <Wrapper>
           <LabReportPrintPage orderId="ord-1" />
         </Wrapper>,
       );
 
+      expect(await screen.findByRole("heading", { name: "City Hospital" })).toBeInTheDocument();
+      expect(container.querySelector("img")).toHaveAttribute("src", hospital.logoUrl);
       const titleElements = await screen.findAllByText("LABORATORY INVESTIGATION REPORT");
       expect(titleElements.length).toBeGreaterThan(0);
       expect(screen.getByText("Aarav Sharma")).toBeInTheDocument();

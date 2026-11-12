@@ -30,21 +30,16 @@ export function LabReportPrintPage({ orderId }: { orderId: string }) {
   }
   if (!orderQuery.data) return null;
 
+  if (hospitalQuery.isError) {
+    return (
+      <Alert tone="critical" title="Hospital details could not load">
+        {hospitalQuery.error.message}
+      </Alert>
+    );
+  }
+
   const order = orderQuery.data;
-  const hospital = hospitalQuery.data ?? {
-    name: "Hospital",
-    legalName: null,
-    logoUrl: null,
-    addressLine1: null,
-    addressLine2: null,
-    city: null,
-    state: null,
-    postalCode: null,
-    phone: null,
-    email: null,
-    registrationNumber: null,
-    taxNumber: null,
-  };
+  const hospital = hospitalQuery.data;
 
   const patient = order.patient;
   const sample = order.samples[0];
@@ -57,9 +52,9 @@ export function LabReportPrintPage({ orderId }: { orderId: string }) {
       backHref={`/lab/orders/${order.id}`}
       backLabel="Back to lab order"
     >
-      <div className="flex flex-col gap-4 text-black font-sans text-[10pt] leading-normal">
+      <div className="flex flex-col gap-4 text-ink font-sans text-[10pt] leading-normal">
         {/* Patient Demographics & Sample Details Grid */}
-        <div className="grid grid-cols-2 gap-4 border-b border-black pb-3">
+        <div className="grid grid-cols-2 gap-4 border-b border-ink pb-3">
           <div className="flex flex-col gap-0.5">
             <div>
               <span className="font-semibold">Patient Name: </span>
@@ -113,16 +108,16 @@ export function LabReportPrintPage({ orderId }: { orderId: string }) {
 
         {/* Critical Panic Value Banner if present */}
         {order.hasCritical && (
-          <div className="border-2 border-black bg-black/5 p-2.5 text-center font-bold uppercase tracking-wider text-[10.5pt]">
+          <div className="border-2 border-ink bg-surface-sunken p-2.5 text-center font-bold uppercase tracking-wider text-[10.5pt]">
             CRITICAL VALUE REPORTED — IMMEDIATE CLINICAL ATTENTION REQUIRED
           </div>
         )}
 
         {/* Investigation Results Table */}
-        <div className="flex flex-col gap-2 border-b border-black pb-4">
+        <div className="flex flex-col gap-2 border-b border-ink pb-4">
           <table className="w-full border-collapse text-left text-[9.5pt]">
             <thead>
-              <tr className="border-b-2 border-black font-bold uppercase text-[9pt]">
+              <tr className="border-b-2 border-ink font-bold uppercase text-[9pt]">
                 <th className="py-2 pr-3">Investigation / Parameter</th>
                 <th className="py-2 pr-3 w-32">Observed Value</th>
                 <th className="py-2 pr-3 w-24">Unit</th>
@@ -130,11 +125,11 @@ export function LabReportPrintPage({ orderId }: { orderId: string }) {
                 <th className="py-2 text-center w-20">Flag</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-black/20">
+            <tbody className="divide-y divide-border">
               {order.items.map((item) => (
                 <Fragment key={item.id}>
                   {/* Test Header Row if multi-test */}
-                  <tr className="bg-black/5 font-bold">
+                  <tr className="bg-surface-sunken font-bold">
                     <td colSpan={5} className="py-1 px-1 text-[10pt] uppercase tracking-wide">
                       {item.testName}
                     </td>
@@ -150,26 +145,26 @@ export function LabReportPrintPage({ orderId }: { orderId: string }) {
                         <td className="py-2 pr-3 pl-3">
                           <div className="font-medium">{res.parameterName}</div>
                           {res.isCorrected && (
-                            <div className="text-[8pt] italic text-black/70">
+                            <div className="text-[8pt] italic text-ink-muted">
                               * Corrected{res.previousValue ? ` from ${res.previousValue}` : ""} (Reason: {res.correctionReason || "Not specified"})
                             </div>
                           )}
-                          {res.notes && <div className="text-[8pt] text-black/70">{res.notes}</div>}
+                          {res.notes && <div className="text-[8pt] text-ink-muted">{res.notes}</div>}
                         </td>
                         <td className="py-2 pr-3 font-mono">
                           <span className={isCritical ? "font-bold text-[11pt] underline" : isAbnormal ? "font-bold" : undefined}>
                             {res.value}
                           </span>
                         </td>
-                        <td className="py-2 pr-3 text-black/80">{res.unit || "—"}</td>
-                        <td className="py-2 pr-3 font-mono text-black/80">{res.referenceRange || "—"}</td>
+                        <td className="py-2 pr-3 text-ink-muted">{res.unit || "—"}</td>
+                        <td className="py-2 pr-3 font-mono text-ink-muted">{res.referenceRange || "—"}</td>
                         <td className="py-2 text-center">
                           {flagInfo && isAbnormal ? (
-                            <span className={`font-bold px-1.5 py-0.5 rounded text-[8.5pt] border ${isCritical ? "border-black font-black" : "border-black/60"}`}>
+                            <span className={`font-bold px-1.5 py-0.5 rounded text-[8.5pt] border ${isCritical ? "border-ink font-black" : "border-border-strong"}`}>
                               {flagInfo.label}
                             </span>
                           ) : (
-                            <span className="text-black/60">Normal</span>
+                            <span className="text-ink-muted">Normal</span>
                           )}
                         </td>
                       </tr>
@@ -182,22 +177,22 @@ export function LabReportPrintPage({ orderId }: { orderId: string }) {
         </div>
 
         {/* End of Report Disclaimer */}
-        <div className="text-[8pt] text-black/70 italic text-center pt-2">
+        <div className="text-[8pt] text-ink-muted italic text-center pt-2">
           *** End of Laboratory Report. Results relate only to the specimen tested. Please correlate clinically. ***
         </div>
 
         {/* Signatures Block */}
         <div className="mt-16 grid grid-cols-2 pt-8">
           <div className="flex flex-col items-center text-center">
-            <div className="w-48 border-b border-black mb-1" />
+            <div className="w-48 border-b border-ink mb-1" />
             <div className="font-bold">Medical Lab Technologist</div>
-            <div className="text-[8.5pt] text-black/70">Specimen Processing</div>
+            <div className="text-[8.5pt] text-ink-muted">Specimen Processing</div>
           </div>
 
           <div className="flex flex-col items-center text-center">
-            <div className="w-48 border-b border-black mb-1" />
+            <div className="w-48 border-b border-ink mb-1" />
             <div className="font-bold">Consultant Pathologist</div>
-            <div className="text-[8.5pt] text-black/70">Verified & Approved</div>
+            <div className="text-[8.5pt] text-ink-muted">Verified & Approved</div>
           </div>
         </div>
       </div>

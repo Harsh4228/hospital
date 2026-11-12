@@ -28,21 +28,16 @@ export function PrescriptionPrintPage({ visitId }: { visitId: string }) {
   }
   if (!visitQuery.data) return null;
 
+  if (hospitalQuery.isError) {
+    return (
+      <Alert tone="critical" title="Hospital details could not load">
+        {hospitalQuery.error.message}
+      </Alert>
+    );
+  }
+
   const visit = visitQuery.data;
-  const hospital = hospitalQuery.data ?? {
-    name: "Hospital",
-    legalName: null,
-    logoUrl: null,
-    addressLine1: null,
-    addressLine2: null,
-    city: null,
-    state: null,
-    postalCode: null,
-    phone: null,
-    email: null,
-    registrationNumber: null,
-    taxNumber: null,
-  };
+  const hospital = hospitalQuery.data;
 
   const doctor = visit.doctor;
   const doctorDetails = visit.doctorDetails;
@@ -57,9 +52,9 @@ export function PrescriptionPrintPage({ visitId }: { visitId: string }) {
       backHref={`/opd/visits/${visit.id}`}
       backLabel="Back to consultation"
     >
-      <div className="flex flex-col gap-4 text-black font-sans text-[10pt] leading-normal">
+      <div className="flex flex-col gap-4 text-ink font-sans text-[10pt] leading-normal">
         {/* Patient & Doctor details grid */}
-        <div className="grid grid-cols-2 gap-4 border-b border-black pb-3">
+        <div className="grid grid-cols-2 gap-4 border-b border-ink pb-3">
           <div className="flex flex-col gap-0.5">
             <div>
               <span className="font-semibold">Patient: </span>
@@ -87,10 +82,10 @@ export function PrescriptionPrintPage({ visitId }: { visitId: string }) {
               <span className="font-bold text-[11pt]">{doctor.name ?? "Medical Officer"}</span>
             </div>
             {doctorDetails.qualifications && (
-              <div className="text-[9pt] text-black/90">{doctorDetails.qualifications}</div>
+              <div className="text-[9pt] text-ink-muted">{doctorDetails.qualifications}</div>
             )}
             {doctorDetails.specialty && (
-              <div className="text-[9pt] text-black/90">{doctorDetails.specialty}</div>
+              <div className="text-[9pt] text-ink-muted">{doctorDetails.specialty}</div>
             )}
             {doctorDetails.registrationNumber && (
               <div className="text-[9pt]">
@@ -106,7 +101,7 @@ export function PrescriptionPrintPage({ visitId }: { visitId: string }) {
         </div>
 
         {/* Clinical findings & Diagnosis */}
-        <div className="flex flex-col gap-2 border-b border-black pb-3">
+        <div className="flex flex-col gap-2 border-b border-ink pb-3">
           {visit.complaints && (
             <div>
               <span className="font-bold">Chief Complaints: </span>
@@ -126,14 +121,14 @@ export function PrescriptionPrintPage({ visitId }: { visitId: string }) {
         </div>
 
         {/* Rx / Medicines */}
-        <div className="flex flex-col gap-2 border-b border-black pb-4">
+        <div className="flex flex-col gap-2 border-b border-ink pb-4">
           <div className="text-[12pt] font-serif font-bold italic">Rx (Medicines)</div>
           {visit.medicines.length === 0 ? (
-            <p className="italic text-black/70">No medicines prescribed.</p>
+            <p className="italic text-ink-muted">No medicines prescribed.</p>
           ) : (
             <table className="w-full border-collapse text-left text-[9.5pt]">
               <thead>
-                <tr className="border-b border-black font-semibold">
+                <tr className="border-b border-ink font-semibold">
                   <th className="py-1 pr-2 w-8">#</th>
                   <th className="py-1 pr-3">Medicine Name</th>
                   <th className="py-1 pr-3 w-28">Dose</th>
@@ -142,7 +137,7 @@ export function PrescriptionPrintPage({ visitId }: { visitId: string }) {
                   <th className="py-1">Instructions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-black/20">
+              <tbody className="divide-y divide-border">
                 {visit.medicines.map((m, idx) => (
                   <tr key={m.id || idx}>
                     <td className="py-1.5 pr-2 font-mono text-[9pt]">{idx + 1}</td>
@@ -160,14 +155,14 @@ export function PrescriptionPrintPage({ visitId }: { visitId: string }) {
 
         {/* Orders / Investigations */}
         {visit.orders.length > 0 && (
-          <div className="flex flex-col gap-2 border-b border-black pb-3">
+          <div className="flex flex-col gap-2 border-b border-ink pb-3">
             <div className="font-bold">Investigations Ordered (Lab / Imaging):</div>
             <ul className="list-inside list-disc flex flex-col gap-1 pl-2">
               {visit.orders.map((o) => (
                 <li key={o.id}>
                   <span className="font-semibold">{o.name}</span>
-                  <span className="font-mono text-[8.5pt] text-black/80"> ({o.code})</span>
-                  {o.note && <span className="italic text-black/80"> — {o.note}</span>}
+                  <span className="font-mono text-[8.5pt] text-ink-muted"> ({o.code})</span>
+                  {o.note && <span className="italic text-ink-muted"> — {o.note}</span>}
                 </li>
               ))}
             </ul>
@@ -189,8 +184,8 @@ export function PrescriptionPrintPage({ visitId }: { visitId: string }) {
             </div>
           )}
           {visit.admissionAdvised && (
-            <div className="rounded border border-black p-2 mt-1">
-              <span className="font-bold text-black uppercase">Admission Advised: </span>
+            <div className="rounded border border-ink p-2 mt-1">
+              <span className="font-bold text-ink uppercase">Admission Advised: </span>
               <span>{visit.admissionReason}</span>
             </div>
           )}
@@ -199,13 +194,13 @@ export function PrescriptionPrintPage({ visitId }: { visitId: string }) {
         {/* Doctor Signature Block */}
         <div className="mt-12 flex justify-end pt-8">
           <div className="flex flex-col items-center text-center min-w-[200px]">
-            <div className="w-48 border-b border-black mb-1" />
+            <div className="w-48 border-b border-ink mb-1" />
             <div className="font-bold">{doctor.name ?? "Doctor"}</div>
             {doctorDetails.qualifications && <div className="text-[8.5pt]">{doctorDetails.qualifications}</div>}
             {doctorDetails.registrationNumber && (
               <div className="text-[8.5pt] font-mono">Reg: {doctorDetails.registrationNumber}</div>
             )}
-            <div className="text-[8pt] text-black/70">Authorized Signatory</div>
+            <div className="text-[8pt] text-ink-muted">Authorized Signatory</div>
           </div>
         </div>
       </div>
