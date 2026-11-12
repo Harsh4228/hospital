@@ -53,7 +53,7 @@ export const createAccountBody = z.object({
     .string()
     .min(10, 'Use at least 10 characters')
     .max(128)
-    .refine((value) => /[A-Za-z]/.test(value) && /d/.test(value), 'Use at least one letter and one number')
+    .refine((value) => /[A-Za-z]/.test(value) && /\d/.test(value), 'Use at least one letter and one number')
     .optional(),
 });
 
