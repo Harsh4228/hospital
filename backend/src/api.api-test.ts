@@ -588,6 +588,61 @@ describe('lab, OPD to lab, IPD, emergency, reports and notifications', () => {
     expect(has(r.body.data, 'IPD_ADMISSION', patientId)).toBe(true);
   });
 
+  it('ward indent: a nurse asks, the pharmacy dispenses onto the running bill, which only discharge can finalise', async () => {
+    const code = stamp.slice(-6);
+    const supplier = await admin('POST', '/inventory/suppliers', { body: { name: `Ward Supplier ${stamp}` } });
+    expect(supplier.status).toBe(201);
+    let r = await admin('POST', '/pharmacy/medicines', {
+      body: { code: `PCM${code}`, name: `Paracetamol ${stamp}`, genericName: 'Paracetamol', form: 'TABLET', priceMinor: 200, taxPercent: 12, reorderLevel: 1 },
+    });
+    expect(r.status).toBe(201);
+    const medicineId = r.body.data.id as string;
+    r = await admin('POST', '/pharmacy/purchases', {
+      body: { supplierId: supplier.body.data.id, lines: [{ medicineId, batchNumber: `P${stamp}`, expiryDate: '2030-12-31', quantity: 20, unitCostMinor: 100, mrpMinor: 200 }] },
+    });
+    expect(r.status).toBe(201);
+
+    const patientId = await newPatient('Indent');
+    r = await admin('POST', '/beds/wards', { body: { name: `Indent ward ${stamp}`, code: `X${code}` } });
+    r = await admin('POST', '/beds/rooms', { body: { wardId: r.body.data.id, name: `Indent room ${stamp}`, code: `Y${code}` } });
+    r = await admin('POST', '/beds/beds', { body: { roomId: r.body.data.id, code: `Z${code}`, bedType: 'PRIVATE' } });
+    expect(r.status).toBe(201);
+    r = await admin('POST', '/ipd/admissions', { body: { patientId, admittingDoctorId: doctor.id, bedId: r.body.data.id, reason: 'Fever', source: 'DIRECT' } });
+    expect(r.status).toBe(201);
+    const admissionId = r.body.data.id as string;
+
+    // A nurse (default bundle) sees the stay and asks for the medicines.
+    const nurse = await newUser(['nurse'], 'nurse');
+    r = await nurse.call('GET', '/ipd/admissions/{id}', { params: { id: admissionId } });
+    expect(r.status).toBe(200);
+    r = await nurse.call('POST', '/pharmacy/indents', { body: { admissionId, lines: [{ medicineId, quantity: 4 }] } });
+    expect(r.status).toBe(201);
+    expect(r.body.data.status).toBe('REQUESTED');
+    const indent = r.body.data;
+
+    const pharmacist = await newUser(['pharmacist'], 'pharmacist');
+    r = await pharmacist.call('POST', '/pharmacy/indents/{id}/dispense', {
+      params: { id: indent.id },
+      body: { version: indent.version, items: [{ indentLineId: indent.lines[0].id, quantity: 4 }] },
+    });
+    expect(r.status).toBe(200);
+    expect(r.body.data).toMatchObject({ status: 'DISPENSED', totalMinor: 896 });
+
+    r = await admin('GET', '/ipd/admissions/{id}/bill', { params: { id: admissionId } });
+    expect(r.body.data.billStatus).toBe('DRAFT');
+    expect(r.body.data.items.some((i: { totalMinor: number }) => i.totalMinor === 896)).toBe(true);
+    const billId = r.body.data.billId as string;
+
+    // The running bill is marked IPD, so the billing desk cannot finalise or cancel it.
+    r = await admin('GET', '/billing/bills/{id}', { params: { id: billId } });
+    expect(r.body.data.source).toBe('IPD');
+    const version = r.body.data.version as number;
+    r = await admin('POST', '/billing/bills/{id}/finalise', { params: { id: billId }, body: { version } });
+    expect([r.status, r.body.code]).toEqual([422, 'IPD_BILL']);
+    r = await admin('POST', '/billing/bills/{id}/cancel', { params: { id: billId }, body: { version, reason: 'Test' } });
+    expect([r.status, r.body.code]).toEqual([422, 'IPD_BILL']);
+  });
+
   it('emergency: registers an unknown patient in seconds and changes the triage', async () => {
     let r = await admin('POST', '/emergency/cases', { body: { newPatient: { gender: 'MALE', ageYears: 40 }, chiefComplaint: 'Unconscious after a fall', triageLevel: 2 } });
     expect(r.status).toBe(201);

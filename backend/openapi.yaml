@@ -2352,7 +2352,7 @@ paths:
     post:
       tags: [ Billing ]
       summary: Finalise a draft bill and give it its bill number
-      description: 'Permission: billing.bills.create. A bill with a discount also needs billing.discount.approve (403 DISCOUNT_APPROVAL_REQUIRED); the approver is recorded. The bill can then take payments and no longer changes. 422 BILL_NOT_DRAFT.'
+      description: 'Permission: billing.bills.create. A bill with a discount also needs billing.discount.approve (403 DISCOUNT_APPROVAL_REQUIRED); the approver is recorded. The bill can then take payments and no longer changes. 422 BILL_NOT_DRAFT, BILL_EMPTY, IPD_BILL (an inpatient running bill is finalised at discharge).'
       parameters:
         - $ref: "#/components/parameters/idempotencyKey"
       requestBody:
@@ -2369,6 +2369,10 @@ paths:
                 type: object
                 properties:
                   data: { $ref: '#/components/schemas/BillDetail' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
 
   /billing/bills/{id}/cancel:
     parameters:
@@ -2376,7 +2380,7 @@ paths:
     post:
       tags: [ Billing ]
       summary: Cancel a bill
-      description: 'Permission: billing.bills.create for a draft; billing.bills.cancel for a final bill (403 otherwise). A final bill must be fully refunded first (422 BILL_HAS_PAYMENTS). Cancelled bills are kept with the reason.'
+      description: 'Permission: billing.bills.create for a draft; billing.bills.cancel for a final bill (403 otherwise). A final bill must be fully refunded first (422 BILL_HAS_PAYMENTS). An inpatient running bill cannot be cancelled here (422 IPD_BILL). Cancelling an OPD visit bill lets the visit be billed again. Cancelled bills are kept with the reason.'
       parameters:
         - $ref: "#/components/parameters/idempotencyKey"
       requestBody:
@@ -2399,6 +2403,11 @@ paths:
                 type: object
                 properties:
                   data: { $ref: '#/components/schemas/BillDetail' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
 
   /billing/payments:
     get:
@@ -3621,7 +3630,7 @@ paths:
     post:
       tags: [ Pharmacy ]
       summary: Process medicine return and refund
-      description: 'Permission: pharmacy.returns.create. Restocks if resaleable, refunds through billing.'
+      description: 'Permission: pharmacy.returns.create. Restocks if resaleable, refunds through billing. Returns on one sale run one after the other, each line limited to what was sold on it. A ward return on an indent comes off the admission''s draft running bill (refundTo RUNNING_BILL).'
       parameters:
         - $ref: '#/components/parameters/idempotencyKey'
       requestBody:
@@ -3641,6 +3650,189 @@ paths:
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+
+  /pharmacy/indent-medicines:
+    get:
+      tags: [ Pharmacy ]
+      summary: Active medicines a ward can ask for, with stock on hand
+      description: 'Permission: pharmacy.indents.create.'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+      responses:
+        '200':
+          description: Paginated medicines
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/PharmacyIndentMedicine' }
+
+  /pharmacy/indent-admissions/{admissionId}:
+    parameters:
+      - name: admissionId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [ Pharmacy ]
+      summary: The admission a ward is asking medicines for, with the patient's allergies
+      description: 'Permission: pharmacy.indents.create. Audited as a read of the patient record.'
+      responses:
+        '200':
+          description: Admission
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/PharmacyIndentAdmission' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /pharmacy/indents:
+    get:
+      tags: [ Pharmacy ]
+      summary: List ward indents
+      description: 'Permission: pharmacy.indents.read.'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+        - name: status
+          in: query
+          schema: { type: string, enum: [ REQUESTED, DISPENSED, CANCELLED ] }
+        - name: admissionId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [ createdAt, -createdAt, indentNumber, -indentNumber, wardName, -wardName ] }
+      responses:
+        '200':
+          description: Paginated indents, newest first
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { $ref: '#/components/schemas/PharmacyIndentSummary' }
+    post:
+      tags: [ Pharmacy ]
+      summary: Ask the pharmacy for an admitted patient's medicines
+      description: 'Permission: pharmacy.indents.create. Only during the stay (422 ADMISSION_NOT_ACTIVE).'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreatePharmacyIndentInput' }
+      responses:
+        '201':
+          description: Indent raised
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/PharmacyIndentDetail' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /pharmacy/indents/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [ Pharmacy ]
+      summary: Get a ward indent with stock in date for each line
+      description: 'Permission: pharmacy.indents.read. Audited as a read of the patient record.'
+      responses:
+        '200':
+          description: Indent
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/PharmacyIndentDetail' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /pharmacy/indents/{id}/dispense:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Pharmacy ]
+      summary: Dispense a ward indent onto the running bill
+      description: 'Permission: pharmacy.dispense. Once per indent, in part if stock is short. Batches are taken first expiry first, never expired; a recorded drug allergy needs allergyOverrideReason (422 ALLERGY_WARNING). The cost is added to the admission''s draft running bill in the same transaction.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DispensePharmacyIndentInput' }
+      responses:
+        '200':
+          description: Dispensed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/PharmacyIndentDetail' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409':
+          description: 'STALE_RECORD: the indent changed after you loaded it. Reload and try again.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: 'INDENT_NOT_OPEN, OVER_INDENT, INSUFFICIENT_STOCK, ALLERGY_WARNING, ADMISSION_NOT_ACTIVE, BILL_NOT_DRAFT'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /pharmacy/indents/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Pharmacy ]
+      summary: Withdraw a ward indent not dispensed yet
+      description: 'Permission: pharmacy.indents.create.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CancelPharmacyIndentInput' }
+      responses:
+        '200':
+          description: Withdrawn
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/PharmacyIndentDetail' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '409':
+          description: 'STALE_RECORD: the indent changed after you loaded it. Reload and try again.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: 'INDENT_NOT_OPEN'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
 
   /beds:
     get:
@@ -5125,6 +5317,11 @@ components:
       type: string
       enum: [ CONSULTATION, PROCEDURE, ROOM, LAB_TEST, IMAGING, NURSING, OTHER ]
 
+    BillItemCategory:
+      type: string
+      description: The service category, or PHARMACY for medicines the pharmacy sold or dispensed to a ward
+      enum: [ CONSULTATION, PROCEDURE, ROOM, LAB_TEST, IMAGING, NURSING, OTHER, PHARMACY ]
+
     ServiceInput:
       type: object
       required: [ code, name, category, priceMinor ]
@@ -6086,6 +6283,11 @@ components:
       description: 'DRAFT can still change and has no bill number; FINAL is numbered and takes payments; CANCELLED is kept with its reason.'
       enum: [ DRAFT, FINAL, CANCELLED ]
 
+    BillSource:
+      type: string
+      description: 'Where the bill was made. MANUAL is made on the billing screen. An IPD running bill is finalised only at discharge, so billing refuses to finalise or cancel it (422 IPD_BILL).'
+      enum: [ MANUAL, OPD, IPD, PHARMACY ]
+
     PaymentKind:
       type: string
       enum: [ PAYMENT, DEPOSIT, REFUND ]
@@ -6128,7 +6330,7 @@ components:
         serviceId: { type: string, format: uuid, nullable: true }
         code: { type: string }
         name: { type: string }
-        category: { $ref: '#/components/schemas/ServiceCategory' }
+        category: { $ref: '#/components/schemas/BillItemCategory' }
         hsnSac: { type: string, nullable: true, description: HSN or SAC code copied from the service when the line was added }
         quantity: { type: integer }
         unitPriceMinor: { type: integer, description: Before tax, as it was when the line was added }
@@ -6144,6 +6346,7 @@ components:
         id: { type: string, format: uuid }
         billNumber: { type: string, nullable: true, description: Given when the bill is finalised }
         status: { $ref: '#/components/schemas/BillStatus' }
+        source: { $ref: '#/components/schemas/BillSource' }
         patient: { $ref: '#/components/schemas/PatientRef' }
         subtotalMinor: { type: integer, description: Before discount and tax }
         discountMinor: { type: integer }
@@ -6217,7 +6420,7 @@ components:
         bill: { type: object, properties: { id: { type: string, format: uuid }, billNumber: { type: string, nullable: true }, status: { $ref: '#/components/schemas/BillStatus' } } }
         code: { type: string }
         name: { type: string }
-        category: { $ref: '#/components/schemas/ServiceCategory' }
+        category: { $ref: '#/components/schemas/BillItemCategory' }
         quantity: { type: integer }
         totalMinor: { type: integer }
         at: { type: string, format: date-time }
@@ -7075,6 +7278,7 @@ components:
       type: object
       required: [ medicineId, batchId, quantity ]
       properties:
+        saleLineId: { type: string, format: uuid, nullable: true, description: The sale line returned against. Without it the medicine and batch's lines are used in order. }
         medicineId: { type: string, format: uuid }
         batchId: { type: string, format: uuid }
         quantity: { type: integer, minimum: 1, description: At most what was sold on this line less what was already returned }
@@ -7103,9 +7307,139 @@ components:
         quantity: { type: integer }
         refundMinor: { type: integer }
 
+    PharmacyIndentMedicine:
+      type: object
+      required: [ id, code, name, form, unit, quantityOnHand ]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        genericName: { type: string, nullable: true }
+        form: { type: string }
+        strength: { type: string, nullable: true }
+        unit: { type: string }
+        quantityOnHand: { type: integer }
+
+    PharmacyIndentAdmission:
+      type: object
+      required: [ admissionId, admissionNumber, patientId, patientName, uhid, wardName, bedCode, status, allergies ]
+      properties:
+        admissionId: { type: string, format: uuid }
+        admissionNumber: { type: string }
+        patientId: { type: string, format: uuid }
+        patientName: { type: string }
+        uhid: { type: string }
+        wardName: { type: string }
+        bedCode: { type: string }
+        status: { type: string, enum: [ ADMITTED, DISCHARGED ] }
+        allergies: { type: array, items: { type: string } }
+
+    PharmacyIndentSummary:
+      type: object
+      required: [ id, indentNumber, status, admissionId, admissionNumber, patientId, patientName, uhid, wardName, bedCode, lineCount, createdAt ]
+      properties:
+        id: { type: string, format: uuid }
+        indentNumber: { type: string }
+        status: { type: string, enum: [ REQUESTED, DISPENSED, CANCELLED ] }
+        admissionId: { type: string, format: uuid }
+        admissionNumber: { type: string }
+        patientId: { type: string, format: uuid }
+        patientName: { type: string }
+        uhid: { type: string }
+        wardName: { type: string, description: The ward that asked }
+        bedCode: { type: string }
+        lineCount: { type: integer }
+        requestedByName: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        dispensedAt: { type: string, format: date-time, nullable: true }
+
+    PharmacyIndentLineDetail:
+      type: object
+      required: [ id, medicineId, medicineName, medicineCode, form, unit, quantity, dispensedQuantity, returnedQuantity, availableQuantity, unitPriceMinor, taxPercent ]
+      properties:
+        id: { type: string, format: uuid }
+        medicineId: { type: string, format: uuid }
+        medicineName: { type: string }
+        medicineCode: { type: string }
+        genericName: { type: string, nullable: true }
+        form: { type: string }
+        strength: { type: string, nullable: true }
+        unit: { type: string }
+        quantity: { type: integer, description: Asked for }
+        dispensedQuantity: { type: integer }
+        returnedQuantity: { type: integer, description: Brought back from the ward }
+        availableQuantity: { type: integer, description: In stock and not expired now }
+        unitPriceMinor: { type: integer, description: Current master price; the sale keeps the price it was made with }
+        taxPercent: { type: integer }
+        note: { type: string, nullable: true }
+
+    PharmacyIndentDetail:
+      allOf:
+        - $ref: '#/components/schemas/PharmacyIndentSummary'
+        - type: object
+          required: [ allergies, version, lines ]
+          properties:
+            note: { type: string, nullable: true }
+            allergies: { type: array, items: { type: string } }
+            dispensedByName: { type: string, nullable: true }
+            cancelledAt: { type: string, format: date-time, nullable: true }
+            cancelledByName: { type: string, nullable: true }
+            cancelReason: { type: string, nullable: true }
+            saleId: { type: string, format: uuid, nullable: true, description: The pharmacy sale made when dispensed; ward returns are made against it }
+            saleNumber: { type: string, nullable: true }
+            totalMinor: { type: integer, nullable: true, description: What went on the running bill }
+            version: { type: integer }
+            lines:
+              type: array
+              items: { $ref: '#/components/schemas/PharmacyIndentLineDetail' }
+
+    CreatePharmacyIndentInput:
+      type: object
+      required: [ admissionId, lines ]
+      properties:
+        admissionId: { type: string, format: uuid }
+        note: { type: string, nullable: true, maxLength: 300 }
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 50
+          description: Each medicine once
+          items:
+            type: object
+            required: [ medicineId, quantity ]
+            properties:
+              medicineId: { type: string, format: uuid }
+              quantity: { type: integer, minimum: 1, maximum: 10000 }
+              note: { type: string, nullable: true, maxLength: 200 }
+
+    DispensePharmacyIndentInput:
+      type: object
+      required: [ version, items ]
+      properties:
+        version: { type: integer }
+        note: { type: string, nullable: true, maxLength: 300 }
+        allergyOverrideReason: { type: string, nullable: true, maxLength: 300, description: "Required when a medicine matches the patient's recorded drug allergy; without it the API answers 422 ALLERGY_WARNING with details.allergyWarnings" }
+        items:
+          type: array
+          minItems: 1
+          description: Lines left out are not given. Batches are chosen by the API, first expiry first.
+          items:
+            type: object
+            required: [ indentLineId, quantity ]
+            properties:
+              indentLineId: { type: string, format: uuid }
+              quantity: { type: integer, minimum: 1, description: At most what the ward asked for }
+
+    CancelPharmacyIndentInput:
+      type: object
+      required: [ version, reason ]
+      properties:
+        version: { type: integer }
+        reason: { type: string, minLength: 1, maxLength: 300 }
+
     PharmacyReturnDetail:
       type: object
-      required: [ id, returnNumber, totalMinor, reason, createdAt, lines ]
+      required: [ id, returnNumber, totalMinor, reason, refundTo, createdAt, lines ]
       properties:
         id: { type: string, format: uuid }
         returnNumber: { type: string }
@@ -7113,6 +7447,7 @@ components:
         patientId: { type: string, format: uuid, nullable: true }
         totalMinor: { type: integer }
         reason: { type: string }
+        refundTo: { type: string, enum: [ CASHIER, RUNNING_BILL ], description: 'CASHIER: paid out through billing. RUNNING_BILL: taken off the admission''s draft running bill (ward return).' }
         createdAt: { type: string, format: date-time }
         lines:
           type: array

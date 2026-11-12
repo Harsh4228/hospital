@@ -69,6 +69,8 @@ export const PERMISSIONS = {
   'pharmacy.stock.adjust': { module: 'pharmacy', description: 'Adjust pharmacy stock by hand (opening stock, count corrections, write-offs)' },
   'pharmacy.dispense': { module: 'pharmacy', description: 'Dispense medicines against prescriptions and ward requests, and process counter sales' },
   'pharmacy.returns.create': { module: 'pharmacy', description: 'Process patient and ward returns and refunds' },
+  'pharmacy.indents.read': { module: 'pharmacy', description: 'View ward medicine indents for admitted patients' },
+  'pharmacy.indents.create': { module: 'pharmacy', description: 'Ask the pharmacy for an admitted patient\'s medicines from the ward, and withdraw the request' },
 
   'beds.read': { module: 'beds', description: 'View wards, rooms, beds and live bed board' },
   'beds.manage': { module: 'beds', description: 'Create and edit wards, rooms, beds and tariffs' },
@@ -136,6 +138,10 @@ export const DEFAULT_ROLES: ReadonlyArray<{
       'emergency.triage',
       'emergency.notes.write',
       'emergency.disposition',
+      'ipd.read',
+      'ipd.notes.write',
+      'ipd.medications.order',
+      'ipd.discharge.summary',
     ],
   },
   {
@@ -162,6 +168,11 @@ export const DEFAULT_ROLES: ReadonlyArray<{
       'emergency.triage',
       'emergency.notes.write',
       'nursing.tasks.read',
+      'ipd.read',
+      'ipd.notes.write',
+      'ipd.medications.give',
+      'pharmacy.indents.read',
+      'pharmacy.indents.create',
     ],
   },
   {
@@ -190,6 +201,8 @@ export const DEFAULT_ROLES: ReadonlyArray<{
       'beds.status.update',
       'emergency.read',
       'emergency.register',
+      'ipd.read',
+      'ipd.admit',
     ],
   },
   {
@@ -212,6 +225,7 @@ export const DEFAULT_ROLES: ReadonlyArray<{
       'pharmacy.stock.adjust',
       'pharmacy.dispense',
       'pharmacy.returns.create',
+      'pharmacy.indents.read',
       'billing.read',
       'billing.bills.create',
       'billing.payments.record',

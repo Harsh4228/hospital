@@ -81,6 +81,7 @@ export const NAVIGATION: NavGroup[] = [
     items: [
       { href: "/pharmacy", label: "Pharmacy", icon: LayoutGrid, description: "Today's sales, what to order and what is expiring", permission: "pharmacy.read" },
       { href: "/pharmacy/dispense", label: "Dispense", icon: Pill, description: "Medicines for prescriptions from OPD visits", permission: "pharmacy.dispense" },
+      { href: "/pharmacy/indents", label: "Ward indents", icon: ClipboardList, description: "Medicines the wards ask for admitted patients", permission: "pharmacy.indents.read" },
       { href: "/pharmacy/sales", label: "Counter sales", icon: ShoppingCart, description: "Medicine sales with their GST invoices", permission: "pharmacy.read" },
       { href: "/pharmacy/returns", label: "Medicine returns", icon: Undo2, description: "Medicines brought back against a sale, and the refund", permission: "pharmacy.returns.create" },
       { href: "/pharmacy/medicines", label: "Medicines", icon: Boxes, description: "The medicine list, prices and GST", permission: "pharmacy.read" },

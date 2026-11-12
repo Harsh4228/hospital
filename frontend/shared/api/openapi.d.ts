@@ -4402,7 +4402,7 @@ export interface paths {
         put?: never;
         /**
          * Finalise a draft bill and give it its bill number
-         * @description Permission: billing.bills.create. A bill with a discount also needs billing.discount.approve (403 DISCOUNT_APPROVAL_REQUIRED); the approver is recorded. The bill can then take payments and no longer changes. 422 BILL_NOT_DRAFT.
+         * @description Permission: billing.bills.create. A bill with a discount also needs billing.discount.approve (403 DISCOUNT_APPROVAL_REQUIRED); the approver is recorded. The bill can then take payments and no longer changes. 422 BILL_NOT_DRAFT, IPD_BILL (an inpatient running bill is finalised at discharge).
          */
         post: {
             parameters: {
@@ -4454,7 +4454,7 @@ export interface paths {
         put?: never;
         /**
          * Cancel a bill
-         * @description Permission: billing.bills.create for a draft; billing.bills.cancel for a final bill (403 otherwise). A final bill must be fully refunded first (422 BILL_HAS_PAYMENTS). Cancelled bills are kept with the reason.
+         * @description Permission: billing.bills.create for a draft; billing.bills.cancel for a final bill (403 otherwise). A final bill must be fully refunded first (422 BILL_HAS_PAYMENTS). An inpatient running bill cannot be cancelled here (422 IPD_BILL). Cancelling an OPD visit bill lets the visit be billed again. Cancelled bills are kept with the reason.
          */
         post: {
             parameters: {
@@ -6901,7 +6901,7 @@ export interface paths {
         put?: never;
         /**
          * Process medicine return and refund
-         * @description Permission: pharmacy.returns.create. Restocks if resaleable, refunds through billing.
+         * @description Permission: pharmacy.returns.create. Restocks if resaleable, refunds through billing. Returns on one sale run one after the other, each line limited to what was sold on it. A ward return on an indent comes off the admission's draft running bill (refundTo RUNNING_BILL).
          */
         post: {
             parameters: {
@@ -6933,6 +6933,362 @@ export interface paths {
                 400: components["responses"]["ValidationError"];
                 404: components["responses"]["Error"];
                 422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pharmacy/indent-medicines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Active medicines a ward can ask for, with stock on hand
+         * @description Permission: pharmacy.indents.create.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Paginated medicines */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data?: components["schemas"]["PharmacyIndentMedicine"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pharmacy/indent-admissions/{admissionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                admissionId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The admission a ward is asking medicines for, with the patient's allergies
+         * @description Permission: pharmacy.indents.create. Audited as a read of the patient record.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    admissionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Admission */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PharmacyIndentAdmission"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pharmacy/indents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List ward indents
+         * @description Permission: pharmacy.indents.read.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    status?: "REQUESTED" | "DISPENSED" | "CANCELLED";
+                    admissionId?: string;
+                    sort?: "createdAt" | "-createdAt" | "indentNumber" | "-indentNumber" | "wardName" | "-wardName";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Paginated indents, newest first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data?: components["schemas"]["PharmacyIndentSummary"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Ask the pharmacy for an admitted patient's medicines
+         * @description Permission: pharmacy.indents.create. Only during the stay (422 ADMISSION_NOT_ACTIVE).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreatePharmacyIndentInput"];
+                };
+            };
+            responses: {
+                /** @description Indent raised */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PharmacyIndentDetail"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pharmacy/indents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a ward indent with stock in date for each line
+         * @description Permission: pharmacy.indents.read. Audited as a read of the patient record.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Indent */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PharmacyIndentDetail"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pharmacy/indents/{id}/dispense": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dispense a ward indent onto the running bill
+         * @description Permission: pharmacy.dispense. Once per indent, in part if stock is short. Batches are taken first expiry first, never expired; a recorded drug allergy needs allergyOverrideReason (422 ALLERGY_WARNING). The cost is added to the admission's draft running bill in the same transaction.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DispensePharmacyIndentInput"];
+                };
+            };
+            responses: {
+                /** @description Dispensed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PharmacyIndentDetail"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                404: components["responses"]["Error"];
+                /** @description STALE_RECORD: the indent changed after you loaded it. Reload and try again. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description INDENT_NOT_OPEN, OVER_INDENT, INSUFFICIENT_STOCK, ALLERGY_WARNING, ADMISSION_NOT_ACTIVE, BILL_NOT_DRAFT */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pharmacy/indents/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw a ward indent not dispensed yet
+         * @description Permission: pharmacy.indents.create.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CancelPharmacyIndentInput"];
+                };
+            };
+            responses: {
+                /** @description Withdrawn */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PharmacyIndentDetail"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                /** @description STALE_RECORD: the indent changed after you loaded it. Reload and try again. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description INDENT_NOT_OPEN */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -9521,6 +9877,11 @@ export interface components {
         };
         /** @enum {string} */
         ServiceCategory: "CONSULTATION" | "PROCEDURE" | "ROOM" | "LAB_TEST" | "IMAGING" | "NURSING" | "OTHER";
+        /**
+         * @description The service category, or PHARMACY for medicines the pharmacy sold or dispensed to a ward
+         * @enum {string}
+         */
+        BillItemCategory: "CONSULTATION" | "PROCEDURE" | "ROOM" | "LAB_TEST" | "IMAGING" | "NURSING" | "OTHER" | "PHARMACY";
         ServiceInput: {
             code: string;
             name: string;
@@ -10390,6 +10751,11 @@ export interface components {
          * @enum {string}
          */
         BillStatus: "DRAFT" | "FINAL" | "CANCELLED";
+        /**
+         * @description Where the bill was made. MANUAL is made on the billing screen. An IPD running bill is finalised only at discharge, so billing refuses to finalise or cancel it (422 IPD_BILL).
+         * @enum {string}
+         */
+        BillSource: "MANUAL" | "OPD" | "IPD" | "PHARMACY";
         /** @enum {string} */
         PaymentKind: "PAYMENT" | "DEPOSIT" | "REFUND";
         /**
@@ -10434,7 +10800,7 @@ export interface components {
             serviceId?: string | null;
             code?: string;
             name?: string;
-            category?: components["schemas"]["ServiceCategory"];
+            category?: components["schemas"]["BillItemCategory"];
             /** @description HSN or SAC code copied from the service when the line was added */
             hsnSac?: string | null;
             quantity?: number;
@@ -10454,6 +10820,7 @@ export interface components {
             /** @description Given when the bill is finalised */
             billNumber?: string | null;
             status?: components["schemas"]["BillStatus"];
+            source?: components["schemas"]["BillSource"];
             patient?: components["schemas"]["PatientRef"];
             /** @description Before discount and tax */
             subtotalMinor?: number;
@@ -10563,7 +10930,7 @@ export interface components {
             };
             code?: string;
             name?: string;
-            category?: components["schemas"]["ServiceCategory"];
+            category?: components["schemas"]["BillItemCategory"];
             quantity?: number;
             totalMinor?: number;
             /** Format: date-time */
@@ -11408,6 +11775,11 @@ export interface components {
             lines: components["schemas"]["PharmacySaleLineDetail"][];
         };
         CreatePharmacyReturnItemInput: {
+            /**
+             * Format: uuid
+             * @description The sale line returned against. Without it the medicine and batch's lines are used in order.
+             */
+            saleLineId?: string | null;
             /** Format: uuid */
             medicineId: string;
             /** Format: uuid */
@@ -11434,6 +11806,125 @@ export interface components {
             quantity: number;
             refundMinor: number;
         };
+        PharmacyIndentMedicine: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            genericName?: string | null;
+            form: string;
+            strength?: string | null;
+            unit: string;
+            quantityOnHand: number;
+        };
+        PharmacyIndentAdmission: {
+            /** Format: uuid */
+            admissionId: string;
+            admissionNumber: string;
+            /** Format: uuid */
+            patientId: string;
+            patientName: string;
+            uhid: string;
+            wardName: string;
+            bedCode: string;
+            /** @enum {string} */
+            status: "ADMITTED" | "DISCHARGED";
+            allergies: string[];
+        };
+        PharmacyIndentSummary: {
+            /** Format: uuid */
+            id: string;
+            indentNumber: string;
+            /** @enum {string} */
+            status: "REQUESTED" | "DISPENSED" | "CANCELLED";
+            /** Format: uuid */
+            admissionId: string;
+            admissionNumber: string;
+            /** Format: uuid */
+            patientId: string;
+            patientName: string;
+            uhid: string;
+            /** @description The ward that asked */
+            wardName: string;
+            bedCode: string;
+            lineCount: number;
+            requestedByName?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            dispensedAt?: string | null;
+        };
+        PharmacyIndentLineDetail: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            medicineId: string;
+            medicineName: string;
+            medicineCode: string;
+            genericName?: string | null;
+            form: string;
+            strength?: string | null;
+            unit: string;
+            /** @description Asked for */
+            quantity: number;
+            dispensedQuantity: number;
+            /** @description Brought back from the ward */
+            returnedQuantity: number;
+            /** @description In stock and not expired now */
+            availableQuantity: number;
+            /** @description Current master price; the sale keeps the price it was made with */
+            unitPriceMinor: number;
+            taxPercent: number;
+            note?: string | null;
+        };
+        PharmacyIndentDetail: components["schemas"]["PharmacyIndentSummary"] & {
+            note?: string | null;
+            allergies: string[];
+            dispensedByName?: string | null;
+            /** Format: date-time */
+            cancelledAt?: string | null;
+            cancelledByName?: string | null;
+            cancelReason?: string | null;
+            /**
+             * Format: uuid
+             * @description The pharmacy sale made when dispensed; ward returns are made against it
+             */
+            saleId?: string | null;
+            saleNumber?: string | null;
+            /** @description What went on the running bill */
+            totalMinor?: number | null;
+            version: number;
+            lines: components["schemas"]["PharmacyIndentLineDetail"][];
+        };
+        CreatePharmacyIndentInput: {
+            /** Format: uuid */
+            admissionId: string;
+            note?: string | null;
+            /** @description Each medicine once */
+            lines: {
+                /** Format: uuid */
+                medicineId: string;
+                quantity: number;
+                note?: string | null;
+            }[];
+        };
+        DispensePharmacyIndentInput: {
+            version: number;
+            note?: string | null;
+            /** @description Required when a medicine matches the patient's recorded drug allergy; without it the API answers 422 ALLERGY_WARNING with details.allergyWarnings */
+            allergyOverrideReason?: string | null;
+            /** @description Lines left out are not given. Batches are chosen by the API, first expiry first. */
+            items: {
+                /** Format: uuid */
+                indentLineId: string;
+                /** @description At most what the ward asked for */
+                quantity: number;
+            }[];
+        };
+        CancelPharmacyIndentInput: {
+            version: number;
+            reason: string;
+        };
         PharmacyReturnDetail: {
             /** Format: uuid */
             id: string;
@@ -11444,6 +11935,11 @@ export interface components {
             patientId?: string | null;
             totalMinor: number;
             reason: string;
+            /**
+             * @description CASHIER: paid out through billing. RUNNING_BILL: taken off the admission's draft running bill (ward return).
+             * @enum {string}
+             */
+            refundTo: "CASHIER" | "RUNNING_BILL";
             /** Format: date-time */
             createdAt: string;
             lines: components["schemas"]["PharmacyReturnLineDetail"][];
