@@ -82,6 +82,10 @@ export const opdRepository = {
     return { visits, completed };
   },
 
+  async findByBill(branchId: string, billId: string, db: Db) {
+    return db.opdVisit.findFirst({ where: { branchId, billId }, select: { id: true, visitNumber: true, patientId: true } });
+  },
+
   async doctorsForBills(branchId: string, billIds: string[]) {
     return prisma.opdVisit.findMany({ where: { branchId, billId: { in: billIds } }, select: { billId: true, doctorId: true } });
   },

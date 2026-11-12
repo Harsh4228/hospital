@@ -78,6 +78,15 @@ describe("BillDetailPage", () => {
     await vi.waitFor(() => expect(finalise).toHaveBeenCalledWith("bill-1", 3, expect.any(String)));
   });
 
+  it("shows where the bill came from, and leaves an inpatient running bill to discharge", async () => {
+    const manager = [...cashier, "billing.discount.approve", "billing.bills.cancel"];
+    setup(bill({ source: "IPD", status: "DRAFT", billNumber: null, paidMinor: 0, dueMinor: 0, payments: [] }), manager);
+    expect(await screen.findByText("Inpatient stay")).toBeInTheDocument();
+    expect(screen.getByText("Running bill of an inpatient stay")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Finalise bill" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel bill" })).not.toBeInTheDocument();
+  });
+
   it("lets a manager refund, and cancel only once nothing is paid", async () => {
     const manager = [...cashier, "billing.refunds.create", "billing.bills.cancel"];
     setup(bill(), manager);

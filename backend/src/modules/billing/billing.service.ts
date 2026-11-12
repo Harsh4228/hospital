@@ -3,6 +3,7 @@ import { AppError, businessRule, forbidden, notFound } from '../../common/errors
 import { toPage } from '../../common/pagination.ts';
 import type { AuthedContext } from '../../common/request-context.ts';
 import { assertVersion } from '../../common/optimistic-lock.ts';
+import { publish } from '../../common/events.ts';
 import { dayRangeIn } from '../../common/time-zone.ts';
 import { prisma, type Db } from '../../database/client.ts';
 import type { BillingBill, BillingBillItem, BillingPayment } from '../../database/generated/client.ts';
@@ -107,6 +108,7 @@ function toSummary(bill: BillingBill & { _count: { items: number } }, patients: 
     id: bill.id,
     billNumber: bill.billNumber,
     status: bill.status,
+    source: bill.source,
     patient: patientRef(bill.patientId, patients),
     subtotalMinor: bill.subtotalMinor,
     discountMinor: bill.discountMinor,
@@ -153,6 +155,30 @@ async function hospitalDayRange(ctx: AuthedContext, from?: string, to?: string):
   if (!from && !to) return {};
   const { timezone } = await settingsService.getHospitalSummary(ctx.user.hospitalId);
   return { start: from ? dayRangeIn(timezone, from).start : undefined, end: to ? dayRangeIn(timezone, to).end : undefined };
+}
+
+async function draftFromServices(
+  ctx: AuthedContext,
+  input: { patientId: string; note: string; fee: { name: string; priceMinor: number } | null; serviceIds: string[]; source: 'OPD' | 'IPD' },
+  tx: Db,
+) {
+  const patient = await patientsService.brief(ctx, input.patientId, tx);
+  const lines = [
+    ...(input.fee ? [priceLine({ id: null, code: 'CONSULT', name: input.fee.name, category: 'CONSULTATION', priceMinor: input.fee.priceMinor, tax: null }, 1, 0)] : []),
+    ...(await priceItems(ctx, input.serviceIds.map((serviceId) => ({ serviceId, quantity: 1, discountMinor: 0 })), tx)),
+  ];
+  const bill = await repo.createBill(
+    { ...scope(ctx), ...stamp(ctx), source: input.source, patientId: patient.id, note: input.note, ...billTotals(lines), items: { create: lines.map((l, position) => ({ ...scope(ctx), ...stamp(ctx), ...l, position })) } },
+    tx,
+  );
+  await auditService.record(ctx, { action: 'create', entity: 'bill', entityId: bill.id, patientId: patient.id, summary: `Made a draft bill of ${rupees(bill.totalMinor)} for ${patient.fullName} (${patient.mrn}) from ${input.note}` }, tx);
+  return bill.id;
+}
+
+// An IPD running bill is finalised at discharge, with its room charges; cancelling it would leave
+// the stay without a bill.
+function assertNotRunningBill(bill: Pick<BillingBill, 'source'>) {
+  if (bill.source === 'IPD') throw businessRule('IPD_BILL', 'This is the running bill of an inpatient stay. It is finalised at discharge, from the admission.');
 }
 
 async function readPatient(ctx: AuthedContext, patientId: string, summary: string) {
@@ -235,19 +261,14 @@ export const billingService = {
     });
   },
 
-  // For OPD, inside its transaction: a draft with the doctor's fee and the tests ordered.
+  // For OPD (and lab walk-ins), inside its transaction: a draft with the doctor's fee and the tests ordered.
   async createVisitBill(ctx: AuthedContext, input: { patientId: string; note: string; fee: { name: string; priceMinor: number } | null; serviceIds: string[] }, tx: Db) {
-    const patient = await patientsService.brief(ctx, input.patientId, tx);
-    const lines = [
-      ...(input.fee ? [priceLine({ id: null, code: 'CONSULT', name: input.fee.name, category: 'CONSULTATION', priceMinor: input.fee.priceMinor, tax: null }, 1, 0)] : []),
-      ...(await priceItems(ctx, input.serviceIds.map((serviceId) => ({ serviceId, quantity: 1, discountMinor: 0 })), tx)),
-    ];
-    const bill = await repo.createBill(
-      { ...scope(ctx), ...stamp(ctx), patientId: patient.id, note: input.note, ...billTotals(lines), items: { create: lines.map((l, position) => ({ ...scope(ctx), ...stamp(ctx), ...l, position })) } },
-      tx,
-    );
-    await auditService.record(ctx, { action: 'create', entity: 'bill', entityId: bill.id, patientId: patient.id, summary: `Made a draft bill of ${rupees(bill.totalMinor)} for ${patient.fullName} (${patient.mrn}) from ${input.note}` }, tx);
-    return bill.id;
+    return draftFromServices(ctx, { ...input, source: 'OPD' }, tx);
+  },
+
+  // For IPD, inside the admission's transaction: the empty running bill of a stay.
+  async createRunningBill(ctx: AuthedContext, input: { patientId: string; note: string }, tx: Db) {
+    return draftFromServices(ctx, { ...input, fee: null, serviceIds: [], source: 'IPD' }, tx);
   },
 
   // For Pharmacy, inside its transaction: a draft bill for a sale/dispense.
@@ -294,6 +315,7 @@ export const billingService = {
       {
         ...scope(ctx),
         ...stamp(ctx),
+        source: 'PHARMACY',
         patientId: input.patientId,
         note: input.note,
         subtotalMinor,
@@ -369,6 +391,7 @@ export const billingService = {
       const before = await billOrThrow(ctx, id, tx);
       assertVersion('bill', before, input.version);
       if (before.status !== 'DRAFT') throw businessRule('BILL_NOT_DRAFT', 'This bill is already final or cancelled.');
+      assertNotRunningBill(before);
       if (before.items.length === 0) throw businessRule('BILL_EMPTY', 'Add at least one service before finalising.');
       const discounted = before.discountMinor > 0;
       if (discounted && !ctx.user.permissions.has('billing.discount.approve')) {
@@ -411,6 +434,7 @@ export const billingService = {
       const before = await billOrThrow(ctx, id, tx);
       assertVersion('bill', before, input.version);
       if (before.status === 'CANCELLED') throw businessRule('BILL_CANCELLED', 'This bill is already cancelled.');
+      assertNotRunningBill(before);
       if (before.status === 'FINAL') {
         if (!ctx.user.permissions.has('billing.bills.cancel')) throw forbidden('Only someone allowed to cancel final bills can do this.');
         if (before.paidMinor > 0) {
@@ -435,6 +459,8 @@ export const billingService = {
         },
         tx,
       );
+      // OPD frees the visit so a new bill can be made for it.
+      await publish(ctx, { name: 'BillingBillCancelled', billId: id, source: before.source, patientId: before.patientId, branchId: ctx.user.branchId, hospitalId: ctx.user.hospitalId }, tx);
       return this.billDetail(ctx, after, tx);
     });
   },
@@ -610,6 +636,64 @@ export const billingService = {
       depositAppliedMinor,
       version: bill.version,
     };
+  },
+
+  // For Pharmacy ward indents, inside its transaction: adds medicine lines to a draft running bill
+  // and takes returned medicines off it (from the newest matching PHARMACY lines). The bill row is
+  // claimed before its lines are read, so this and an IPD finalise run one after the other.
+  // Returns false, changing nothing, once the bill is no longer a draft.
+  async changeRunningBill(
+    ctx: AuthedContext,
+    billId: string,
+    change: {
+      summary: string;
+      add?: { code: string; name: string; quantity: number; unitPriceMinor: number; tax: { name: string; rateBasisPoints: number } | null }[];
+      credit?: { code: string; unitPriceMinor: number; quantity: number }[];
+    },
+    tx: Db,
+  ) {
+    if ((await billOrThrow(ctx, billId, tx)).status !== 'DRAFT') return false;
+    const before = await repo.updateBill(billId, { updatedBy: ctx.user.id }, tx);
+    if (before.status !== 'DRAFT') return false;
+    const taxOf = (l: { taxName: string | null; taxRateBasisPoints: number }) => (l.taxName ? { name: l.taxName, rateBasisPoints: l.taxRateBasisPoints } : null);
+    let lines: (Omit<PricedLine, 'serviceId'> & { serviceId: string | null })[] = before.items.map((i) => ({
+      serviceId: i.serviceId,
+      code: i.code,
+      name: i.name,
+      category: i.category,
+      hsnSac: i.hsnSac,
+      quantity: i.quantity,
+      unitPriceMinor: i.unitPriceMinor,
+      discountMinor: i.discountMinor,
+      taxName: i.taxName,
+      taxRateBasisPoints: i.taxRateBasisPoints,
+      taxMinor: i.taxMinor,
+      totalMinor: i.totalMinor,
+    }));
+    for (const c of change.credit ?? []) {
+      let left = c.quantity;
+      for (let n = lines.length - 1; n >= 0 && left > 0; n--) {
+        const l = lines[n]!;
+        if (l.category !== 'PHARMACY' || l.code !== c.code || l.unitPriceMinor !== c.unitPriceMinor || l.quantity === 0) continue;
+        const take = Math.min(left, l.quantity);
+        left -= take;
+        const quantity = l.quantity - take;
+        const service = { id: l.serviceId, code: l.code, name: l.name, category: l.category, hsnSac: l.hsnSac, priceMinor: l.unitPriceMinor, tax: taxOf(l) };
+        lines[n] = quantity === 0 ? { ...l, quantity: 0 } : priceLine(service, quantity, Math.min(l.discountMinor, quantity * l.unitPriceMinor));
+      }
+      if (left > 0) throw businessRule('CREDIT_OVER_BILL', 'The running bill has fewer of these medicines than are being returned.');
+    }
+    lines = lines.filter((l) => l.quantity > 0);
+    for (const a of change.add ?? []) lines.push(priceLine({ id: null, code: a.code, name: a.name, category: 'PHARMACY', priceMinor: a.unitPriceMinor, tax: a.tax }, a.quantity, 0));
+    const totals = billTotals(lines);
+    await repo.replaceItems(billId, lines.map((l, position) => ({ ...scope(ctx), ...stamp(ctx), ...l, billId, position })), tx);
+    const after = await repo.updateBill(billId, { ...totals, updatedBy: ctx.user.id }, tx);
+    await auditService.record(
+      ctx,
+      { action: 'update', entity: 'bill', entityId: billId, patientId: before.patientId, summary: `${change.summary}: the running bill is now ${rupees(after.totalMinor)}` },
+      tx,
+    );
+    return true;
   },
 
   // Replaces the room-charge lines (category ROOM) of a draft running bill with the ones given,

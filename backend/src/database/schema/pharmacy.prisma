@@ -21,6 +21,16 @@ enum PharmacyAdjustmentKind {
   @@map("pharmacy_adjustment_kind")
 }
 
+// A ward's request for an admitted patient's medicines. Dispensed once (in part when stock is
+// short); the cost goes on the admission's running bill.
+enum PharmacyIndentStatus {
+  REQUESTED
+  DISPENSED
+  CANCELLED
+
+  @@map("pharmacy_indent_status")
+}
+
 enum PharmacySaleStatus {
   COMPLETED
   CANCELLED
@@ -57,6 +67,7 @@ model PharmacyMedicine {
   saleLines     PharmacySaleLine[]
   returnLines   PharmacyReturnLine[]
   adjustments   PharmacyAdjustment[]
+  indentLines   PharmacyIndentLine[]
 
   @@unique([branchId, code])
   @@index([branchId, isActive])
@@ -213,6 +224,8 @@ model PharmacyReturnLine {
   hospitalId  String   @map("hospital_id") @db.Uuid
   branchId    String   @map("branch_id") @db.Uuid
   returnId    String   @map("return_id") @db.Uuid
+  // The sale line returned against; null on returns made before it was recorded.
+  saleLineId  String?  @map("sale_line_id") @db.Uuid
   medicineId  String   @map("medicine_id") @db.Uuid
   batchId     String   @map("batch_id") @db.Uuid
   quantity    Int
@@ -224,7 +237,61 @@ model PharmacyReturnLine {
   batch    PharmacyBatch    @relation(fields: [batchId], references: [id])
 
   @@index([returnId])
+  @@index([saleLineId])
   @@map("pharmacy_return_line")
+}
+
+// Admission, patient, ward and bed are copied from IPD when the ward asks: plain UUIDs, no relations.
+model PharmacyIndent {
+  id              String               @id @default(uuid(7)) @db.Uuid
+  hospitalId      String               @map("hospital_id") @db.Uuid
+  branchId        String               @map("branch_id") @db.Uuid
+  indentNumber    String               @map("indent_number")
+  admissionId     String               @map("admission_id") @db.Uuid
+  admissionNumber String               @map("admission_number")
+  patientId       String               @map("patient_id") @db.Uuid
+  wardName        String               @map("ward_name")
+  bedCode         String               @map("bed_code")
+  status          PharmacyIndentStatus @default(REQUESTED)
+  note            String?
+  // The pharmacy_sale made when it was dispensed; it carries the batches, prices and returns.
+  saleId          String?              @map("sale_id") @db.Uuid
+  dispensedAt     DateTime?            @map("dispensed_at") @db.Timestamptz(3)
+  dispensedBy     String?              @map("dispensed_by") @db.Uuid
+  cancelledAt     DateTime?            @map("cancelled_at") @db.Timestamptz(3)
+  cancelledBy     String?              @map("cancelled_by") @db.Uuid
+  cancelReason    String?              @map("cancel_reason")
+  version         Int                  @default(1)
+  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy       String?              @map("created_by") @db.Uuid
+  updatedBy       String?              @map("updated_by") @db.Uuid
+
+  lines PharmacyIndentLine[]
+
+  @@unique([branchId, indentNumber])
+  @@unique([saleId])
+  @@index([branchId, status, createdAt])
+  @@index([admissionId])
+  @@map("pharmacy_indent")
+}
+
+model PharmacyIndentLine {
+  id                String   @id @default(uuid(7)) @db.Uuid
+  hospitalId        String   @map("hospital_id") @db.Uuid
+  branchId          String   @map("branch_id") @db.Uuid
+  indentId          String   @map("indent_id") @db.Uuid
+  medicineId        String   @map("medicine_id") @db.Uuid
+  quantity          Int
+  dispensedQuantity Int      @default(0) @map("dispensed_quantity")
+  note              String?
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  indent   PharmacyIndent   @relation(fields: [indentId], references: [id])
+  medicine PharmacyMedicine @relation(fields: [medicineId], references: [id])
+
+  @@index([indentId])
+  @@map("pharmacy_indent_line")
 }
 
 model PharmacyMovement {

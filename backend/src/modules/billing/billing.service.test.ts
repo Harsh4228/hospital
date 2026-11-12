@@ -4,6 +4,7 @@ import { mockDbModule } from '../../test/mock-db.ts';
 
 vi.mock('../../database/client.ts', () => mockDbModule());
 vi.mock('../../audit/index.ts', () => ({ auditService: { record: vi.fn() } }));
+vi.mock('../../common/events.ts', () => ({ publish: vi.fn() }));
 vi.mock('../settings/index.ts', () => ({
   settingsService: {
     pricedServices: vi.fn(),
@@ -39,6 +40,7 @@ const { billingService, priceLine, billTotals } = await import('./billing.servic
 const { billingRepository: repo } = await import('./billing.repository.ts');
 const { settingsService } = await import('../settings/index.ts');
 const { auditService } = await import('../../audit/index.ts');
+const { publish } = await import('../../common/events.ts');
 
 const cashier = makeCtx(['billing.read', 'billing.bills.create', 'billing.payments.record']);
 const manager = makeCtx(['billing.read', 'billing.bills.create', 'billing.payments.record', 'billing.refunds.create', 'billing.discount.approve', 'billing.bills.cancel']);
@@ -54,6 +56,7 @@ function bill(overrides: Record<string, unknown> = {}) {
     billNumber: null,
     patientId: 'patient-1',
     status: 'DRAFT',
+    source: 'MANUAL',
     note: null,
     subtotalMinor: 50000,
     discountMinor: 0,
@@ -163,6 +166,28 @@ describe('bills', () => {
     vi.mocked(repo.findBill).mockResolvedValue(bill({ status: 'FINAL', billNumber: 'BILL-26-27-00001', paidMinor: 10000 }) as never);
     await expect(billingService.cancelBill(cashier, 'bill-1', { version: 2, reason: 'x' })).rejects.toMatchObject({ status: 403 });
     await expect(billingService.cancelBill(manager, 'bill-1', { version: 2, reason: 'x' })).rejects.toMatchObject({ code: 'BILL_HAS_PAYMENTS' });
+  });
+
+  it('marks each bill with where it was made', async () => {
+    const tx = { __tx: true } as never;
+    await billingService.createVisitBill(cashier, { patientId: 'patient-1', note: 'OPD visit OPD-1', fee: null, serviceIds: [consult.id] }, tx);
+    await billingService.createRunningBill(cashier, { patientId: 'patient-1', note: 'Inpatient stay IPD-1' }, tx);
+    await billingService.createSaleBill(cashier, { patientId: 'patient-1', note: 'Pharmacy sale PH-1', items: [] }, tx);
+    await billingService.createBill(cashier, { patientId: 'patient-1', items: [{ serviceId: consult.id, quantity: 1, discountMinor: 0 }] } as never);
+    expect(vi.mocked(repo.createBill).mock.calls.map(([data]) => data.source)).toEqual(['OPD', 'IPD', 'PHARMACY', undefined]);
+  });
+
+  it('leaves an inpatient running bill to IPD discharge: no finalising or cancelling here', async () => {
+    vi.mocked(repo.findBill).mockResolvedValue(bill({ source: 'IPD' }) as never);
+    await expect(billingService.finaliseBill(manager, 'bill-1', { version: 2 })).rejects.toMatchObject({ code: 'IPD_BILL' });
+    await expect(billingService.cancelBill(manager, 'bill-1', { version: 2, reason: 'x' })).rejects.toMatchObject({ code: 'IPD_BILL' });
+    expect(repo.updateBill).not.toHaveBeenCalled();
+  });
+
+  it('tells OPD when a visit bill is cancelled, so the visit can be billed again', async () => {
+    vi.mocked(repo.findBill).mockResolvedValue(bill({ source: 'OPD' }) as never);
+    await billingService.cancelBill(cashier, 'bill-1', { version: 2, reason: 'Wrong fee' });
+    expect(publish).toHaveBeenCalledWith(cashier, expect.objectContaining({ name: 'BillingBillCancelled', billId: 'bill-1', source: 'OPD' }), expect.anything());
   });
 });
 

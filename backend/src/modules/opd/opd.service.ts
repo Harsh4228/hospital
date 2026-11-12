@@ -215,6 +215,14 @@ export const opdService = {
     return repo.countStarted(ctx.user.branchId, range);
   },
 
+  // When billing cancels a visit's draft bill, inside its transaction: the visit can be billed again.
+  async releaseBill(ctx: AuthedContext, billId: string, tx: Db) {
+    const visit = await repo.findByBill(ctx.user.branchId, billId, tx);
+    if (!visit) return;
+    await repo.update(visit.id, { billId: null, updatedBy: ctx.user.id }, tx);
+    await auditService.record(ctx, { action: 'update', entity: 'opd_visit', entityId: visit.id, patientId: visit.patientId, summary: `Bill of OPD visit ${visit.visitNumber} cancelled; the visit can be billed again` }, tx);
+  },
+
   // billId -> the visit's doctor, for bills made from OPD visits.
   async doctorsForBills(ctx: AuthedContext, billIds: string[]) {
     const unique = [...new Set(billIds)];

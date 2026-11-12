@@ -14,7 +14,7 @@ import { usePermission } from "@/shared/hooks/use-permission";
 import { formatDateTime, formatMoney } from "@/shared/lib/format";
 import { useSessionInfo } from "@/shared/lib/session-context";
 import { useBills, usePatientAccount, usePatientServices, usePayments } from "../hooks/use-billing";
-import { BILL_STATUS, SERVICE_CATEGORY_LABELS, type ServiceUsed } from "../types";
+import { BILL_STATUS, BILL_ITEM_CATEGORY_LABELS, type ServiceUsed } from "../types";
 import { BillsTable } from "./bills-table";
 import { PaymentDialog, type PaymentTarget } from "./payment-dialog";
 import { PaymentsTable } from "./payments-table";
@@ -113,7 +113,7 @@ export function PatientServicesTab({ patientId }: { patientId: string }) {
         </span>
       ),
     },
-    { key: "category", header: "Kind", cell: (s) => SERVICE_CATEGORY_LABELS[s.category] },
+    { key: "category", header: "Kind", cell: (s) => BILL_ITEM_CATEGORY_LABELS[s.category] },
     { key: "qty", header: "Qty", numeric: true, cell: (s) => s.quantity },
     { key: "amount", header: "Amount", numeric: true, cell: (s) => <span className="font-mono">{formatMoney(s.totalMinor, hospital.currency)}</span> },
     {

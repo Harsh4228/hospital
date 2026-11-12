@@ -31,6 +31,7 @@ vi.mock('./opd.repository.ts', () => ({
     lockAppointment: vi.fn(),
     findByAppointment: vi.fn(async () => null),
     find: vi.fn(),
+    findByBill: vi.fn(async () => null),
     create: vi.fn(async (data: Record<string, unknown>) => visit(data)),
     update: vi.fn(async (_id: string, data: Record<string, unknown>) => visit(data)),
     replaceMedicines: vi.fn(),
@@ -182,5 +183,11 @@ describe('billing a visit', () => {
     found(finished);
     vi.mocked(staffService.consultationFee).mockResolvedValueOnce(null);
     await expect(opdService.makeBill(desk, 'visit-1', { version: 2 })).rejects.toMatchObject({ code: 'NOTHING_TO_BILL' });
+  });
+  it('frees the visit when its bill is cancelled, so it can be billed again', async () => {
+    vi.mocked(repo.findByBill).mockResolvedValueOnce({ id: 'visit-1', visitNumber: 'OPD-000001', patientId: 'patient-1' });
+    await opdService.releaseBill(desk, 'bill-1', {} as never);
+    expect(repo.update).toHaveBeenCalledWith('visit-1', expect.objectContaining({ billId: null }), expect.anything());
+    expect(auditService.record).toHaveBeenCalledWith(desk, expect.objectContaining({ entityId: 'visit-1', patientId: 'patient-1' }), expect.anything());
   });
 });

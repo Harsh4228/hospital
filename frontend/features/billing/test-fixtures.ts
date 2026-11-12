@@ -25,6 +25,7 @@ export function bill(overrides: Partial<BillDetail> = {}): BillDetail {
     id: "bill-1",
     billNumber: "BILL-26-27-00001",
     status: "FINAL",
+    source: "MANUAL",
     patient,
     subtotalMinor: 70000,
     discountMinor: 0,

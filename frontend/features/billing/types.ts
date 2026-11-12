@@ -13,6 +13,11 @@ export const BILL_STATUS: Record<BillStatus, { label: string; tone: Tone }> = {
   CANCELLED: { label: "Cancelled", tone: "neutral" },
 };
 
+// Where the bill was made. An inpatient (IPD) running bill is finalised only at discharge.
+export const BILL_SOURCES = ["MANUAL", "OPD", "IPD", "PHARMACY"] as const;
+export type BillSource = (typeof BILL_SOURCES)[number];
+export const BILL_SOURCE_LABELS: Record<BillSource, string> = { MANUAL: "Billing desk", OPD: "OPD visit", IPD: "Inpatient stay", PHARMACY: "Pharmacy sale" };
+
 export const PAYMENT_KINDS = ["PAYMENT", "DEPOSIT", "REFUND"] as const;
 export type PaymentKind = (typeof PAYMENT_KINDS)[number];
 export const PAYMENT_KIND_LABELS: Record<PaymentKind, string> = { PAYMENT: "Payment", DEPOSIT: "Deposit", REFUND: "Refund" };
@@ -41,6 +46,10 @@ export const SERVICE_CATEGORY_LABELS: Record<ServiceCategory, string> = {
   OTHER: "Other",
 };
 
+// A bill line is a service, or medicines the pharmacy sold or dispensed to a ward.
+export type BillItemCategory = ServiceCategory | "PHARMACY";
+export const BILL_ITEM_CATEGORY_LABELS: Record<BillItemCategory, string> = { ...SERVICE_CATEGORY_LABELS, PHARMACY: "Medicines" };
+
 type Person = { id: string; name: string | null };
 
 export interface PatientRef {
@@ -54,7 +63,7 @@ export interface BillItem {
   serviceId: string | null;
   code: string;
   name: string;
-  category: ServiceCategory;
+  category: BillItemCategory;
   // HSN or SAC code copied from the service, printed on the bill.
   hsnSac?: string | null;
   quantity: number;
@@ -70,6 +79,7 @@ export interface BillSummary {
   id: string;
   billNumber: string | null;
   status: BillStatus;
+  source: BillSource;
   patient: PatientRef;
   subtotalMinor: number;
   discountMinor: number;
@@ -125,7 +135,7 @@ export interface ServiceUsed {
   bill: { id: string; billNumber: string | null; status: BillStatus };
   code: string;
   name: string;
-  category: ServiceCategory;
+  category: BillItemCategory;
   quantity: number;
   totalMinor: number;
   at: string;

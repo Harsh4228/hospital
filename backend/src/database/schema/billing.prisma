@@ -11,6 +11,16 @@ enum BillingBillStatus {
   @@map("billing_bill_status")
 }
 
+// Where a bill was made. Only IPD discharge finalises an IPD running bill.
+enum BillingBillSource {
+  MANUAL
+  OPD
+  IPD
+  PHARMACY
+
+  @@map("billing_bill_source")
+}
+
 enum BillingPaymentKind {
   // Settles a final bill.
   PAYMENT
@@ -41,6 +51,7 @@ model BillingBill {
   billNumber         String?           @map("bill_number")
   patientId          String            @map("patient_id") @db.Uuid
   status             BillingBillStatus @default(DRAFT)
+  source             BillingBillSource @default(MANUAL)
   note               String?
   // Paise. subtotal is before discount and tax; total = subtotal - discount + tax.
   subtotalMinor      Int               @default(0) @map("subtotal_minor")

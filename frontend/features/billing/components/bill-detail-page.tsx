@@ -24,7 +24,7 @@ import { useSessionInfo } from "@/shared/lib/session-context";
 import { toast } from "@/shared/lib/toast";
 import { useBill, useCancelBill, useFinaliseBill, usePatientAccount, useUpdateBill } from "../hooks/use-billing";
 import { cancelSchema } from "../schemas/billing-schemas";
-import { BILL_STATUS, type BillDetail, type BillItem } from "../types";
+import { BILL_SOURCE_LABELS, BILL_STATUS, type BillDetail, type BillItem } from "../types";
 import { BillEditor, linesOf } from "./bill-editor";
 import { BillTotals } from "./bill-totals";
 import { PaymentDialog, type PaymentTarget } from "./payment-dialog";
@@ -84,6 +84,8 @@ function DraftBill({ bill }: { bill: BillDetail }) {
   const finalise = useFinaliseBill(bill.id);
   const canApprove = usePermission("billing.discount.approve");
   const needsApproval = bill.discountMinor > 0 && !canApprove;
+  // An inpatient running bill is finalised at discharge, from the admission.
+  const runningBill = bill.source === "IPD";
   return (
     <>
       {finalise.error && (
@@ -103,13 +105,15 @@ function DraftBill({ bill }: { bill: BillDetail }) {
         submitting={update.isPending}
         onSubmit={(body, { onError }) => update.mutate({ ...body, version: bill.version }, { onSuccess: () => toast("Draft bill saved"), onError })}
         extraActions={
-          <Button
-            variant="secondary"
-            disabled={finalise.isPending || needsApproval || bill.items.length === 0}
-            onClick={() => finalise.mutate(bill.version, { onSuccess: (b) => toast(`${b.billNumber} finalised`) })}
-          >
-            <BadgeCheck size={18} aria-hidden /> Finalise bill
-          </Button>
+          !runningBill && (
+            <Button
+              variant="secondary"
+              disabled={finalise.isPending || needsApproval || bill.items.length === 0}
+              onClick={() => finalise.mutate(bill.version, { onSuccess: (b) => toast(`${b.billNumber} finalised`) })}
+            >
+              <BadgeCheck size={18} aria-hidden /> Finalise bill
+            </Button>
+          )
         }
       />
     </>
@@ -186,7 +190,7 @@ export function BillDetailPage({ billId }: { billId: string }) {
     bill: { id: b.id, billNumber: b.billNumber, dueMinor: b.dueMinor, paidMinor: b.paidMinor },
     depositBalanceMinor: account.data?.depositBalanceMinor ?? 0,
   });
-  const canCancel = b.status === "DRAFT" ? canMake : b.status === "FINAL" && canCancelFinal && b.paidMinor === 0;
+  const canCancel = b.source !== "IPD" && (b.status === "DRAFT" ? canMake : b.status === "FINAL" && canCancelFinal && b.paidMinor === 0);
 
   return (
     <>
@@ -221,12 +225,18 @@ export function BillDetailPage({ billId }: { billId: string }) {
       />
       <p className="flex flex-wrap items-center gap-2">
         <StatusPill tone={status.tone}>{status.label}</StatusPill>
+        <StatusPill tone="neutral">{BILL_SOURCE_LABELS[b.source]}</StatusPill>
         {b.status === "FINAL" && b.dueMinor > 0 && <StatusPill tone="warning">{formatMoney(b.dueMinor, hospital.currency)} due</StatusPill>}
         {b.status === "FINAL" && b.dueMinor === 0 && <StatusPill tone="success">Paid in full</StatusPill>}
         <Link href={`/patients/${b.patient.id}`} className="text-primary hover:underline">
           Open patient record
         </Link>
       </p>
+      {b.source === "IPD" && b.status === "DRAFT" && (
+        <Alert tone="info" title="Running bill of an inpatient stay">
+          It is finalised at discharge, from the admission, with the room charges.
+        </Alert>
+      )}
       {b.status === "CANCELLED" && (
         <Alert tone="info" title="Cancelled">
           {b.cancelledBy?.name ? `By ${b.cancelledBy.name}` : "Cancelled"}
