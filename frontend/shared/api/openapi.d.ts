@@ -4402,7 +4402,7 @@ export interface paths {
         put?: never;
         /**
          * Finalise a draft bill and give it its bill number
-         * @description Permission: billing.bills.create. A bill with a discount also needs billing.discount.approve (403 DISCOUNT_APPROVAL_REQUIRED); the approver is recorded. The bill can then take payments and no longer changes. 422 BILL_NOT_DRAFT, IPD_BILL (an inpatient running bill is finalised at discharge).
+         * @description Permission: billing.bills.create. A bill with a discount also needs billing.discount.approve (403 DISCOUNT_APPROVAL_REQUIRED); the approver is recorded. The bill can then take payments and no longer changes. 422 BILL_NOT_DRAFT, BILL_EMPTY, IPD_BILL (an inpatient running bill is finalised at discharge).
          */
         post: {
             parameters: {
@@ -4433,6 +4433,10 @@ export interface paths {
                         };
                     };
                 };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -4487,6 +4491,11 @@ export interface paths {
                         };
                     };
                 };
+                400: components["responses"]["ValidationError"];
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -6256,7 +6265,7 @@ export interface paths {
         };
         /**
          * List medicines in catalog
-         * @description Permission: pharmacy.read. Filter by search, category, active status, low stock.
+         * @description Permission: pharmacy.read, opd.consult or ipd.medications.order (doctors pick from the list when prescribing). Filter by search, category, active status, low stock.
          */
         get: {
             parameters: {

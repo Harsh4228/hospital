@@ -3281,7 +3281,7 @@ paths:
     get:
       tags: [ Pharmacy ]
       summary: List medicines in catalog
-      description: 'Permission: pharmacy.read. Filter by search, category, active status, low stock.'
+      description: 'Permission: pharmacy.read, opd.consult or ipd.medications.order (doctors pick from the list when prescribing). Filter by search, category, active status, low stock.'
       parameters:
         - $ref: '#/components/parameters/page'
         - $ref: '#/components/parameters/pageSize'

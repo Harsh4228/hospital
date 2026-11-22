@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { PatientHeader } from "@/features/patients";
+import { MedicineSuggestions } from "@/features/pharmacy";
 import { Alert } from "@/shared/components/alert";
 import { Button, buttonClass } from "@/shared/components/button";
 import { Card } from "@/shared/components/card";
@@ -235,6 +236,7 @@ export function VisitDetailPage({ visitId }: { visitId: string }) {
 
   const watchedAdviseAdmit = useWatch({ control, name: "admissionAdvised" });
   const watchedOrders = useWatch({ control, name: "orders" }) ?? [];
+  const watchedMedicines = useWatch({ control, name: "medicines" }) ?? [];
   const existingServiceIds = new Set(watchedOrders.map((o) => o.serviceId));
 
   if (visitQuery.isPending) return <PageSkeleton variant="patient" />;
@@ -436,11 +438,15 @@ export function VisitDetailPage({ visitId }: { visitId: string }) {
                   <Field label="Medicine" htmlFor={`med-${idx}-name`} required error={e?.medicine?.message}>
                     <Input
                       id={`med-${idx}-name`}
-                      placeholder="e.g. Paracetamol"
+                      placeholder="e.g. Paracetamol 500 mg"
+                      list={`med-${idx}-list`}
+                      autoComplete="off"
                       invalid={!!e?.medicine}
                       {...register(`medicines.${idx}.medicine`)}
                     />
                   </Field>
+                  {/* Names the pharmacy dispenses by; anything else has to be matched by hand. */}
+                  <MedicineSuggestions id={`med-${idx}-list`} search={watchedMedicines[idx]?.medicine ?? ""} />
                   <Field label="Dose" htmlFor={`med-${idx}-dose`} required error={e?.dose?.message}>
                     <Input
                       id={`med-${idx}-dose`}

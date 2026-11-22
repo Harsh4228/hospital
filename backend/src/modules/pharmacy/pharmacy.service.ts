@@ -707,10 +707,10 @@ export const pharmacyService = {
 
     const items = await Promise.all(
       visit.medicines.map(async (item: { id: string; medicineId: string | null; medicine: string; dose: string; frequency: string; duration: string; instructions: string | null }) => {
-        // Try to find matching medicine by medicineId or name
+        // The linked medicine, else the one whose code or name the doctor wrote.
         let medicine = item.medicineId ? await repo.findMedicineById(ctx.user.branchId, item.medicineId) : null;
         if (!medicine) {
-          const match = await repo.findMedicineByCode(ctx.user.branchId, item.medicine);
+          const match = await repo.findMedicineByCodeOrName(ctx.user.branchId, item.medicine);
           if (match) {
             medicine = await repo.findMedicineById(ctx.user.branchId, match.id);
           }

@@ -50,6 +50,7 @@ vi.mock('./pharmacy.repository.ts', () => ({
     listMedicines: vi.fn(),
     findMedicineById: vi.fn(),
     findMedicineByCode: vi.fn(),
+    findMedicineByCodeOrName: vi.fn(async () => null),
     findMedicinesByIds: vi.fn(),
     createMedicine: vi.fn(),
     updateMedicine: vi.fn(),
@@ -121,6 +122,18 @@ describe('pharmacyService', () => {
       } as never);
       const page = await pharmacyService.listPrescriptions(pharmacist, { page: 1, pageSize: 25 });
       expect(page.data[0]).toMatchObject({ doctorId: 'doc-1', doctorName: 'Dr Doctor', status: 'PENDING' });
+    });
+
+    it('finds a prescribed medicine by its name from the medicine list, not only by code', async () => {
+      vi.mocked(opdService.findCompletedVisit).mockResolvedValue({
+        id: 'visit-1', visitNumber: 'OPD-1', patientId: 'patient-1', doctorId: 'doc-1', completedAt: new Date('2026-11-22T10:00:00Z'),
+        medicines: [{ id: 'line-1', medicineId: null, medicine: 'paracetamol 500 mg', dose: '1 tab', frequency: '1-1-1', duration: '3 days', instructions: null }],
+      } as never);
+      vi.mocked(repo.findMedicineByCodeOrName).mockResolvedValue({ id: 'med-1' } as never);
+      vi.mocked(repo.findMedicineById).mockResolvedValue({ id: 'med-1', name: 'Paracetamol 500 mg', code: 'PCM500', batches: [] } as never);
+      const rx = await pharmacyService.getPrescription(pharmacist, 'visit-1');
+      expect(repo.findMedicineByCodeOrName).toHaveBeenCalledWith(pharmacist.user.branchId, 'paracetamol 500 mg');
+      expect(rx.items[0]).toMatchObject({ medicine: 'paracetamol 500 mg', medicineId: 'med-1' });
     });
   });
 

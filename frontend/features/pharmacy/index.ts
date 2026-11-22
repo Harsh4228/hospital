@@ -11,6 +11,7 @@ export { SaleDetailPage } from "./components/sale-detail-page";
 export { ReturnsPage } from "./components/returns-page";
 export { SaleReturnPage } from "./components/sale-return-page";
 export { PatientPharmacyTab } from "./components/patient-pharmacy-tab";
+export { MedicineSuggestions } from "./components/medicine-suggestions";
 export { IndentsPage } from "./components/indents-page";
 export { NewIndentPage } from "./components/new-indent-page";
 export { IndentDetailPage } from "./components/indent-detail-page";

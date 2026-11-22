@@ -6,7 +6,8 @@ const read = { permission: 'pharmacy.read' } as const;
 
 r.get('/pharmacy/overview', read, c.getOverview);
 
-r.get('/pharmacy/medicines', read, c.listMedicines);
+// Doctors search the list when they prescribe (OPD and the inpatient medication chart).
+r.get('/pharmacy/medicines', { anyPermission: ['pharmacy.read', 'opd.consult', 'ipd.medications.order'] }, c.listMedicines);
 r.post('/pharmacy/medicines', { permission: 'pharmacy.medicines.manage' }, c.createMedicine);
 r.get('/pharmacy/medicines/:id', read, c.getMedicine);
 r.patch('/pharmacy/medicines/:id', { permission: 'pharmacy.medicines.manage' }, c.updateMedicine);
