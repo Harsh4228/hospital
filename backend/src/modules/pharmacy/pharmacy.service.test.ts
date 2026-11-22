@@ -5,7 +5,9 @@ import { mockDbModule, tx } from '../../test/mock-db.ts';
 vi.mock('../../database/client.ts', () => mockDbModule());
 vi.mock('../../audit/index.ts', () => ({ auditService: { record: vi.fn() } }));
 vi.mock('../../common/events.ts', () => ({ publish: vi.fn() }));
-vi.mock('../auth/index.ts', () => ({ usersService: { names: vi.fn(async () => new Map([['doc-1', 'Dr Doctor']])) } }));
+vi.mock('../auth/index.ts', () => ({ usersService: { names: vi.fn(async () => new Map([['user-1', 'A User']])) } }));
+// A visit's doctorId is a staff id (as OPD stores it), so doctor names come from staff.
+vi.mock('../staff/index.ts', () => ({ staffService: { names: vi.fn(async () => new Map([['doc-1', 'Dr Doctor']])) } }));
 vi.mock('../patients/index.ts', () => ({
   patientsService: {
     brief: vi.fn(async (_ctx: unknown, id: string) => ({ id, mrn: 'MRN-1', fullName: 'Patient Name' })),
@@ -82,6 +84,7 @@ const { pharmacyService, allocateFirstExpiry, allergyMatches, returnedPerLine } 
 const { pharmacyRepository: repo } = await import('./pharmacy.repository.ts');
 const { auditService } = await import('../../audit/index.ts');
 const { billingService } = await import('../billing/index.ts');
+const { opdService } = await import('../opd/index.ts');
 
 const pharmacist = makeCtx(['pharmacy.read', 'pharmacy.medicines.manage', 'pharmacy.purchases.create', 'pharmacy.stock.adjust', 'pharmacy.dispense', 'pharmacy.returns.create']);
 
@@ -108,6 +111,17 @@ describe('allocateFirstExpiry', () => {
 describe('pharmacyService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  describe('listPrescriptions', () => {
+    it("names the visit's doctor from staff records", async () => {
+      vi.mocked(opdService.listCompletedPrescriptions).mockResolvedValue({
+        rows: [{ id: 'visit-1', visitNumber: 'OPD-1', patientId: 'patient-1', doctorId: 'doc-1', completedAt: new Date('2026-11-22T10:00:00Z'), medicines: [{}] }],
+        total: 1,
+      } as never);
+      const page = await pharmacyService.listPrescriptions(pharmacist, { page: 1, pageSize: 25 });
+      expect(page.data[0]).toMatchObject({ doctorId: 'doc-1', doctorName: 'Dr Doctor', status: 'PENDING' });
+    });
   });
 
   describe('createMedicine', () => {

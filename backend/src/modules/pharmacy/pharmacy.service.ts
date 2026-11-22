@@ -14,6 +14,7 @@ import { ipdService } from '../ipd/index.ts';
 import { opdService } from '../opd/index.ts';
 import { patientsService } from '../patients/index.ts';
 import { settingsService } from '../settings/index.ts';
+import { staffService } from '../staff/index.ts';
 import { pharmacyRepository as repo } from './pharmacy.repository.ts';
 import type {
   CancelIndentBody,
@@ -662,7 +663,7 @@ export const pharmacyService = {
 
     const [patients, doctorNames] = await Promise.all([
       patientsService.briefs(ctx, patientIds),
-      usersService.names(ctx, doctorIds),
+      staffService.names(ctx, doctorIds),
     ]);
 
     // Check if sales exist for these visits to determine status
@@ -697,7 +698,7 @@ export const pharmacyService = {
 
     const [patient, doctorNames, allergies] = await Promise.all([
       patientsService.brief(ctx, visit.patientId),
-      usersService.names(ctx, [visit.doctorId]),
+      staffService.names(ctx, [visit.doctorId]),
       patientsService.allergies(ctx, visit.patientId),
     ]);
 
