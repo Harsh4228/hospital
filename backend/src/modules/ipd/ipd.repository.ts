@@ -60,7 +60,8 @@ export const ipdRepository = {
     });
   },
 
-  async listAdmissions(branchId: string, query: ListAdmissionsQuery, db: Db = prisma) {
+  // `patientIds`: patients whose name, MRN or phone matched the search (found by the patients module).
+  async listAdmissions(branchId: string, query: ListAdmissionsQuery, patientIds: string[] | null = null, db: Db = prisma) {
     const where: Prisma.IpdAdmissionWhereInput = { branchId };
 
     if (query.status) {
@@ -76,6 +77,7 @@ export const ipdRepository = {
       where.OR = [
         { admissionNumber: { contains: query.search, mode: 'insensitive' } },
         { reason: { contains: query.search, mode: 'insensitive' } },
+        ...(patientIds && patientIds.length > 0 ? [{ patientId: { in: patientIds } }] : []),
       ];
     }
 

@@ -288,7 +288,9 @@ export const ipdService = {
   },
 
   async listAdmissions(ctx: AuthedContext, query: ListAdmissionsQuery) {
-    const { total, data } = await repo.listAdmissions(ctx.user.branchId, query);
+    // Staff search by the patient's name, MRN or phone as well as the admission number.
+    const matches = query.search ? await patientsService.search(ctx, { search: query.search, page: 1, pageSize: 50, sort: undefined }) : null;
+    const { total, data } = await repo.listAdmissions(ctx.user.branchId, query, matches ? matches.data.map((p) => p.id) : null);
 
     const [patientMap, doctorMap, bedMap] = await Promise.all([
       patientsService.briefs(ctx, data.map((a) => a.patientId)),

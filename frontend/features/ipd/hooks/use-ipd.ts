@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useIdempotencyKey } from '@/shared/hooks/use-idempotency-key';
 import { ipdApi } from '../api/ipd-api';
 import type {
@@ -22,6 +22,8 @@ export const ipdKeys = {
     wardId?: string;
     doctorId?: string;
     search?: string;
+    page?: number;
+    pageSize?: number;
   }) => ['ipd', 'admissions', filter] as const,
   detail: (id: string) => ['ipd', 'admission', id] as const,
   notes: (id: string) => ['ipd', 'notes', id] as const,
@@ -35,14 +37,20 @@ export function useAdmissions(filter?: {
   wardId?: string;
   doctorId?: string;
   search?: string;
+  page?: number;
+  pageSize?: number;
 }) {
   const query = useQuery({
     queryKey: ipdKeys.list(filter),
     queryFn: () => ipdApi.listAdmissions(filter),
+    placeholderData: keepPreviousData,
   });
 
   return {
     admissions: query.data?.data ?? [],
+    // All matching admissions, not only this page.
+    total: query.data?.total ?? 0,
+    busy: query.isPlaceholderData,
     loading: query.isPending,
     error: query.error ? query.error.message : null,
     refresh: query.refetch,

@@ -34,6 +34,8 @@ describe('IPD Frontend Module', () => {
           dischargedAt: null,
         },
       ],
+      total: 1,
+      busy: false,
       loading: false,
       error: null,
       refresh: vi.fn(),
@@ -41,11 +43,13 @@ describe('IPD Frontend Module', () => {
 
     renderWithApp(<AdmissionListPage />, { permissions: ['ipd.read', 'ipd.admit'] });
 
-    expect(screen.getByText('Inpatient Stay (IPD)')).toBeDefined();
-    expect(screen.getByText('Ramesh Patel')).toBeDefined();
-    expect(screen.getByText('IPD-000001')).toBeDefined();
+    expect(screen.getByText('Inpatients')).toBeDefined();
+    // The patient's name opens the stay; record numbers are not shown in the list.
+    expect(screen.getByRole('link', { name: 'Ramesh Patel' })).toHaveAttribute('href', '/ipd/adm-1');
+    expect(screen.queryByText('IPD-000001')).toBeNull();
+    expect(screen.queryByText('MRN000101')).toBeNull();
     expect(screen.getByText('ICU-01')).toBeDefined();
-    expect(screen.getByText('Admit Patient')).toBeDefined();
+    expect(screen.getByText('Admit patient')).toBeDefined();
   });
 });
 

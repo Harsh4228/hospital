@@ -99,7 +99,7 @@ import { PrintLayout } from "@/shared/components/print-layout";
 
 ## Hooks
 
-`useMinimumLoading` (`shared/hooks/use-minimum-loading.ts`) keeps a loader on screen for at least `LOADER_MIN_MS` (1.5 s) once it has appeared; `DataTable`, `StatCard` and `SessionsList` use it inside, screens with their own skeleton call it themselves.
+`useMinimumLoading` (`shared/hooks/use-minimum-loading.ts`) keeps a loader on screen for at least `IN_PAGE_LOADER_MIN_MS` (0.5 s) once it has appeared (the app-start loader in `SessionGate`: `LOADER_MIN_MS`, 1.5 s); `DataTable`, `StatCard` and `SessionsList` use it inside, screens with their own skeleton call it themselves.
 
 ### Lists
 
@@ -114,7 +114,7 @@ import { PrintLayout } from "@/shared/components/print-layout";
 | The loader's drawing | `healing-loader.tsx` (the SVG) |
 | The loader's colours and timing | `healing-loader.module.scss` (variables at the top) |
 | The loader's pulse-check story | `usePulseCheckStory` in `healing-loader.tsx` (one GSAP timeline) |
-| How long a loader stays at least | `LOADER_MIN_MS` in `shared/hooks/use-minimum-loading.ts` |
+| How long a loader stays at least | `IN_PAGE_LOADER_MIN_MS` (in a page) and `LOADER_MIN_MS` (app start) in `shared/hooks/use-minimum-loading.ts` |
 | Motion timing (easing, springs) | `shared/lib/motion.ts` |
 | Row rise-in, logo heartbeat and ECG, water line | keyframes in `app/globals.css` |
 | Page cascade, sidebar highlight | `staff-shell.tsx` (Framer Motion) |

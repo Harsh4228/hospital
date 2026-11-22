@@ -7777,7 +7777,7 @@ export interface paths {
         };
         /**
          * List inpatient admissions
-         * @description Permission: ipd.read. Filter by status, patient, ward, doctor.
+         * @description Permission: ipd.read. Filter by status, patient, ward, doctor. `search` matches the admission number, the reason, or the patient's name, MRN or phone. Paginated: page, pageSize, total.
          */
         get: {
             parameters: {

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { Plus, RefreshCw, UserCheck, Users } from 'lucide-react';
 import { Alert } from '@/shared/components/alert';
-import { Button } from '@/shared/components/button';
+import { Button, buttonClass } from '@/shared/components/button';
 import { DataTable, type Column } from '@/shared/components/data-table';
 import { PageHeader } from '@/shared/components/page-header';
 import { SearchInput } from '@/shared/components/search-input';
@@ -21,43 +21,40 @@ export function AdmissionListPage() {
   const { hospital } = useSessionInfo();
   const [statusFilter, setStatusFilter] = useState<'ALL' | IpdAdmissionStatus>('ADMITTED');
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 25;
   const [admitOpen, setAdmitOpen] = useState(false);
 
   const term = useDebouncedValue(search.trim());
-  const { admissions, loading, error, refresh } = useAdmissions({
+  const { admissions, total, busy, loading, error, refresh } = useAdmissions({
     status: statusFilter === 'ALL' ? undefined : statusFilter,
     search: term || undefined,
+    page,
+    pageSize: PAGE_SIZE,
   });
-  // The counts are for the whole hospital, whatever the list below is filtered to.
-  const admitted = useAdmissions({ status: 'ADMITTED' });
-  const discharged = useAdmissions({ status: 'DISCHARGED' });
+  // The counts are for the whole hospital, whatever the list below is filtered to: one row
+  // each is enough, the total comes with it.
+  const admitted = useAdmissions({ status: 'ADMITTED', pageSize: 1 });
+  const discharged = useAdmissions({ status: 'DISCHARGED', pageSize: 1 });
 
   const columns: Column<IpdAdmissionSummary>[] = [
-    {
-      key: 'admissionNumber',
-      header: 'Admission #',
-      cell: (r: IpdAdmissionSummary) => (
-        <div>
-          <span className="font-mono font-semibold text-primary">{r.admissionNumber}</span>
-          <p className="text-xs text-ink-muted">
-            {formatDateTime(r.admittedAt, hospital.timezone)}
-          </p>
-        </div>
-      ),
-    },
     {
       key: 'patient',
       header: 'Patient',
       cell: (r: IpdAdmissionSummary) => (
-        <div>
-          <span className="font-semibold text-ink">{r.patientName}</span>
-          <p className="font-mono text-xs text-ink-muted">{r.uhid}</p>
-        </div>
+        <Link href={`/ipd/${r.id}`} className="font-semibold text-primary hover:underline">
+          {r.patientName}
+        </Link>
       ),
     },
     {
+      key: 'admittedAt',
+      header: 'Admitted',
+      cell: (r: IpdAdmissionSummary) => <span className="font-mono text-label whitespace-nowrap">{formatDateTime(r.admittedAt, hospital.timezone)}</span>,
+    },
+    {
       key: 'bed',
-      header: 'Ward & Bed',
+      header: 'Bed',
       cell: (r: IpdAdmissionSummary) => (
         <div>
           <span className="font-medium text-ink">{r.bedCode}</span>
@@ -67,12 +64,12 @@ export function AdmissionListPage() {
     },
     {
       key: 'doctor',
-      header: 'Admitting Doctor',
+      header: 'Doctor',
       cell: (r: IpdAdmissionSummary) => <span className="text-sm text-ink">{r.admittingDoctorName}</span>,
     },
     {
       key: 'reason',
-      header: 'Diagnosis / Reason',
+      header: 'Reason',
       cell: (r: IpdAdmissionSummary) => <span className="line-clamp-1 text-sm text-ink-muted">{r.reason}</span>,
     },
     {
@@ -89,10 +86,8 @@ export function AdmissionListPage() {
       header: '',
       className: 'text-right',
       cell: (r: IpdAdmissionSummary) => (
-        <Link href={`/ipd/${r.id}`}>
-          <Button variant="ghost" size="sm">
-            View Chart
-          </Button>
+        <Link href={`/ipd/${r.id}`} className={buttonClass('ghost', 'sm')}>
+          Open
         </Link>
       ),
     },
@@ -101,8 +96,8 @@ export function AdmissionListPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Inpatient Stay (IPD)"
-        description="Manage admitted patients, ward rounds, medication administration, and discharge"
+        title="Inpatients"
+        description="Who is admitted, their notes and medicines, and discharge"
         actions={
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="sm" onClick={() => refresh()}>
@@ -111,7 +106,7 @@ export function AdmissionListPage() {
             </Button>
             <Button variant="primary" onClick={() => setAdmitOpen(true)}>
               <Plus className="mr-2 size-4" />
-              Admit Patient
+              Admit patient
             </Button>
           </div>
         }
@@ -120,14 +115,14 @@ export function AdmissionListPage() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <StatCard
           label="Admitted now"
-          value={admitted.admissions.length}
+          value={admitted.total}
           loading={admitted.loading}
           meta="Patients in a bed"
           icon={Users}
         />
         <StatCard
           label="Discharged"
-          value={discharged.admissions.length}
+          value={discharged.total}
           loading={discharged.loading}
           meta="Completed inpatient stays"
           icon={UserCheck}
@@ -140,7 +135,10 @@ export function AdmissionListPage() {
             label="Search admissions"
             placeholder="Patient, MRN or admission number"
             value={search}
-            onChange={(val) => setSearch(val)}
+            onChange={(val) => {
+              setSearch(val);
+              setPage(1);
+            }}
           />
 
           <div className="flex rounded-md border border-border p-1">
@@ -148,12 +146,15 @@ export function AdmissionListPage() {
               <button
                 key={s}
                 type="button"
-                onClick={() => setStatusFilter(s)}
+                onClick={() => {
+                  setStatusFilter(s);
+                  setPage(1);
+                }}
                 className={`rounded px-3 py-1 text-xs font-medium transition-colors ${
-                  statusFilter === s ? 'bg-primary text-white' : 'text-ink-muted hover:text-ink'
+                  statusFilter === s ? 'bg-primary text-on-primary' : 'text-ink-muted hover:text-ink'
                 }`}
               >
-                {s === 'ALL' ? 'All Stays' : s === 'ADMITTED' ? 'Admitted' : 'Discharged'}
+                {s === 'ALL' ? 'All stays' : s === 'ADMITTED' ? 'Admitted' : 'Discharged'}
               </button>
             ))}
           </div>
@@ -170,7 +171,9 @@ export function AdmissionListPage() {
           rows={admissions}
           rowKey={(r) => r.id}
           loading={loading}
-          emptyMessage="No inpatient admissions match your filter criteria."
+          busy={busy}
+          emptyMessage="No admissions match."
+          pagination={{ page, pageSize: PAGE_SIZE, total, onPageChange: setPage }}
         />
       )}
 

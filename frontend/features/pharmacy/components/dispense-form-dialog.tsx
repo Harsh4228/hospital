@@ -295,11 +295,16 @@ function DispenseLine({
         {item.availableStock > 0 ? (
           <StatusPill tone="success">{item.availableStock} in stock</StatusPill>
         ) : (
-          <StatusPill tone="warning">{item.medicineId ? "Out of stock" : "Not on the medicine list"}</StatusPill>
+          <StatusPill tone="warning">{item.medicineId ? "Out of stock" : "Not matched to the medicine list"}</StatusPill>
         )}
       </div>
 
-      <Checkbox id={`${prefix}-include`} label={`Dispense ${item.medicine}`} {...register(`items.${idx}.include`)} />
+      {/* A line written in the doctor's words is matched by hand: tick it, then choose the medicine given. */}
+      <Checkbox
+        id={`${prefix}-include`}
+        label={item.medicineId ? `Dispense ${item.medicine}` : `Dispense ${item.medicine}: tick, then choose the medicine to give`}
+        {...register(`items.${idx}.include`)}
+      />
 
       {included && (
         <div className="grid gap-3 sm:grid-cols-2">
@@ -317,7 +322,6 @@ function DispenseLine({
               {options.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.name}
-                  {m.code && ` (${m.code})`}
                 </option>
               ))}
             </Select>
