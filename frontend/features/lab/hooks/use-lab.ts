@@ -1,6 +1,6 @@
 "use client";
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useIdempotencyKey } from "@/shared/hooks/use-idempotency-key";
 import { labApi } from "../api/lab-api";
 import type {
@@ -38,6 +38,18 @@ export function useLabTest(id: string) {
     queryKey: labKeys.testDetail(id),
     queryFn: () => labApi.getTest(id),
     enabled: Boolean(id),
+  });
+}
+
+// Several tests at once (the tests on an order), sharing the cache with useLabTest.
+export function useLabTestsByIds(ids: string[]) {
+  return useQueries({
+    queries: ids.map((id) => ({ queryKey: labKeys.testDetail(id), queryFn: () => labApi.getTest(id) })),
+    combine: (results) => ({
+      data: results.every((r) => r.data) ? results.map((r) => r.data!) : undefined,
+      isPending: results.some((r) => r.isPending),
+      error: results.find((r) => r.error)?.error ?? null,
+    }),
   });
 }
 

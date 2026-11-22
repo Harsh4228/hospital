@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Save, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { useServices } from "@/features/settings";
@@ -81,7 +81,9 @@ export function BillEditor({
   submitLabel: string;
   submitting: boolean;
   onSubmit: (body: BillBody, handlers: { onError: (error: unknown) => void }) => void;
-  extraActions?: React.ReactNode;
+  // Buttons beside Save. A function gets `dirty`: true while there are changes not yet saved,
+  // so an action such as Finalise cannot run on the saved bill while the screen shows another.
+  extraActions?: React.ReactNode | ((state: { dirty: boolean }) => React.ReactNode);
 }) {
   const { hospital } = useSessionInfo();
   const [formError, setFormError] = useState<string | null>(null);
@@ -90,7 +92,7 @@ export function BillEditor({
     control,
     handleSubmit,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<BillFormInput, unknown, BillFormValues>({
     resolver: zodResolver(billSchema),
     defaultValues: { lines: initial?.lines ?? [], discountReason: initial?.discountReason ?? "", note: initial?.note ?? "" },
@@ -164,9 +166,9 @@ export function BillEditor({
       </div>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={submitting}>
-          <Plus size={18} aria-hidden /> {submitting ? "Saving…" : submitLabel}
+          {initial ? <Save size={18} aria-hidden /> : <Plus size={18} aria-hidden />} {submitting ? "Saving…" : submitLabel}
         </Button>
-        {extraActions}
+        {typeof extraActions === "function" ? extraActions({ dirty: isDirty }) : extraActions}
       </div>
     </form>
   );

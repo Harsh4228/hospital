@@ -1,8 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
-import type { LabOrderDetail } from "../types";
+import { SkeletonList } from "@/shared/components/skeleton";
+import { useLabTestsByIds } from "../hooks/use-lab";
+import type { LabOrderDetail, LabTestDetail, LabTestParameter } from "../types";
 
 export interface ResultInputState {
   orderItemId: string;
@@ -15,50 +18,61 @@ export interface ResultInputState {
   notes: string;
 }
 
-export function ResultsEntryForm({
-  order,
-  onSubmit,
-  isSubmitting = false,
-  onCancel,
-}: {
+type Props = {
   order: LabOrderDetail;
   onSubmit: (results: Array<{ orderItemId: string; parameterId: string; value: string; notes?: string | null }>) => void;
   isSubmitting?: boolean;
   onCancel: () => void;
-}) {
-  // Initialize entries from existing results or prepare blank rows for each item
-  const [rows, setRows] = useState<ResultInputState[]>(() => {
-    const list: ResultInputState[] = [];
-    for (const item of order.items) {
-      if (item.results && item.results.length > 0) {
-        for (const res of item.results) {
-          list.push({
-            orderItemId: item.id,
-            parameterId: res.parameterId,
-            testName: item.testName,
-            parameterName: res.parameterName,
-            unit: res.unit ?? null,
-            referenceRange: res.referenceRange ?? null,
-            value: res.value,
-            notes: res.notes ?? "",
-          });
-        }
-      } else {
-        // Fallback for new parameter entry
-        list.push({
-          orderItemId: item.id,
-          parameterId: item.testId, // fallback
-          testName: item.testName,
-          parameterName: item.testName,
-          unit: null,
-          referenceRange: null,
-          value: "",
-          notes: "",
-        });
-      }
-    }
-    return list;
+};
+
+// The usual range from the test master, shown as a guide while typing. The API works out the
+// range for the patient's age and gender, and the flag, when the result is saved.
+function defaultRange(p: LabTestParameter) {
+  if (p.defaultNormalLow != null && p.defaultNormalHigh != null) return `${p.defaultNormalLow}–${p.defaultNormalHigh}`;
+  if (p.defaultNormalLow != null) return `≥ ${p.defaultNormalLow}`;
+  if (p.defaultNormalHigh != null) return `≤ ${p.defaultNormalHigh}`;
+  return null;
+}
+
+// One row per parameter of each test on the order (from the test master), filled with any
+// result already entered. A result is always for a parameter, never for the test as a whole.
+export function rowsFor(order: LabOrderDetail, tests: LabTestDetail[]): ResultInputState[] {
+  const byId = new Map(tests.map((t) => [t.id, t]));
+  return order.items.flatMap((item) => {
+    const entered = new Map((item.results ?? []).map((r) => [r.parameterId, r]));
+    const parameters = [...(byId.get(item.testId)?.parameters ?? [])].sort((a, b) => a.position - b.position);
+    return parameters.map((p) => {
+      const res = entered.get(p.id);
+      return {
+        orderItemId: item.id,
+        parameterId: p.id,
+        testName: item.testName,
+        parameterName: p.name,
+        unit: res?.unit ?? p.unit ?? null,
+        referenceRange: res?.referenceRange ?? defaultRange(p),
+        value: res?.value ?? "",
+        notes: res?.notes ?? "",
+      };
+    });
   });
+}
+
+export function ResultsEntryForm(props: Props) {
+  const testIds = [...new Set(props.order.items.map((i) => i.testId))];
+  const tests = useLabTestsByIds(testIds);
+  if (tests.error) {
+    return (
+      <Alert tone="critical" title="Tests could not load">
+        {tests.error.message}
+      </Alert>
+    );
+  }
+  if (!tests.data) return <SkeletonList rows={3} label="Loading the tests…" />;
+  return <ResultsEntryRows {...props} initialRows={rowsFor(props.order, tests.data)} />;
+}
+
+function ResultsEntryRows({ onSubmit, isSubmitting = false, onCancel, initialRows }: Props & { initialRows: ResultInputState[] }) {
+  const [rows, setRows] = useState<ResultInputState[]>(initialRows);
 
   const handleChange = (index: number, field: "value" | "notes", text: string) => {
     setRows((prev) => {
@@ -114,6 +128,7 @@ export function ResultsEntryForm({
                   <input
                     type="text"
                     required
+                    aria-label={`${row.parameterName} value`}
                     value={row.value}
                     onChange={(e) => handleChange(idx, "value", e.target.value)}
                     placeholder="Enter value"
@@ -123,6 +138,7 @@ export function ResultsEntryForm({
                 <td className="px-4 py-3">
                   <input
                     type="text"
+                    aria-label={`${row.parameterName} notes`}
                     value={row.notes}
                     onChange={(e) => handleChange(idx, "notes", e.target.value)}
                     placeholder="Optional notes"
