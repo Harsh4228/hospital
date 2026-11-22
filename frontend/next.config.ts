@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
   output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   experimental: {
     agentFeedback: true,
+    // Lets an upgrade agent know this app takes security patch releases.
+    agentUpgrade: "security",
     // Staff screens render only after the browser has loaded the logged-in user (SessionGate),
     // so Next.js cannot prerender them and would flag every page as "dropped". Only pages that
     // export `instant` (e.g. a future server-rendered patient site) are checked.
