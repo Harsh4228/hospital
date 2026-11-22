@@ -47,8 +47,8 @@ export function LabReportPrintPage({ orderId }: { orderId: string }) {
   return (
     <PrintLayout
       hospital={hospital}
-      title="LABORATORY INVESTIGATION REPORT"
-      subtitle={`Order ${order.orderNumber} · ${order.verifiedAt ? formatDateTime(order.verifiedAt) : "UNVERIFIED DRAFT"}`}
+      title="Laboratory report"
+      subtitle={`Order ${order.orderNumber} · ${order.verifiedAt ? formatDateTime(order.verifiedAt) : "Draft: not verified"}`}
       backHref={`/lab/orders/${order.id}`}
       backLabel="Back to lab order"
     >
@@ -57,7 +57,7 @@ export function LabReportPrintPage({ orderId }: { orderId: string }) {
         <div className="grid grid-cols-2 gap-4 border-b border-ink pb-3">
           <div className="flex flex-col gap-0.5">
             <div>
-              <span className="font-semibold">Patient Name: </span>
+              <span className="font-semibold">Patient: </span>
               <span className="font-bold text-[11pt]">{order.patientName}</span>
             </div>
             <div>
@@ -84,13 +84,13 @@ export function LabReportPrintPage({ orderId }: { orderId: string }) {
               <span className="font-semibold">{order.orderingDoctorName || "Self / Walk-in"}</span>
             </div>
             <div>
-              <span className="font-semibold">Order No: </span>
+              <span className="font-semibold">Order: </span>
               <span className="font-mono">{order.orderNumber}</span>
             </div>
             {sample && (
               <>
                 <div>
-                  <span className="font-semibold">Sample No: </span>
+                  <span className="font-semibold">Sample: </span>
                   <span className="font-mono">{sample.sampleNumber} ({sample.sampleType})</span>
                 </div>
                 <div>
@@ -119,9 +119,9 @@ export function LabReportPrintPage({ orderId }: { orderId: string }) {
             <thead>
               <tr className="border-b-2 border-ink font-bold uppercase text-[9pt]">
                 <th className="py-2 pr-3">Investigation / Parameter</th>
-                <th className="py-2 pr-3 w-32">Observed Value</th>
+                <th className="py-2 pr-3 w-32">Result</th>
                 <th className="py-2 pr-3 w-24">Unit</th>
-                <th className="py-2 pr-3 w-40">Reference Interval</th>
+                <th className="py-2 pr-3 w-40">Normal range</th>
                 <th className="py-2 text-center w-20">Flag</th>
               </tr>
             </thead>
@@ -185,14 +185,14 @@ export function LabReportPrintPage({ orderId }: { orderId: string }) {
         <div className="mt-16 grid grid-cols-2 pt-8">
           <div className="flex flex-col items-center text-center">
             <div className="w-48 border-b border-ink mb-1" />
-            <div className="font-bold">Medical Lab Technologist</div>
-            <div className="text-[8.5pt] text-ink-muted">Specimen Processing</div>
+            <div className="font-bold">Lab technician</div>
+            <div className="text-[8.5pt] text-ink-muted">Sample and results</div>
           </div>
 
           <div className="flex flex-col items-center text-center">
             <div className="w-48 border-b border-ink mb-1" />
-            <div className="font-bold">Consultant Pathologist</div>
-            <div className="text-[8.5pt] text-ink-muted">Verified & Approved</div>
+            <div className="font-bold">Pathologist</div>
+            <div className="text-[8.5pt] text-ink-muted">Verified</div>
           </div>
         </div>
       </div>

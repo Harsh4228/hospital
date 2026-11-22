@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/shared/lib/api-client";
 import { renderWithApp } from "@/shared/test/render";
 import { SessionContext, type SessionInfo } from "@/shared/lib/session-context";
+import { patientsApi } from "@/features/patients";
 import { labApi } from "./api/lab-api";
 import { LabOrdersTable } from "./components/lab-orders-table";
 import { LabReportPrintPage } from "./components/lab-report-print-page";
@@ -24,6 +25,7 @@ const mockSession: SessionInfo = {
   userName: "Lab Technician",
   roleName: "Lab",
   permissions: new Set([
+    "patients.read",
     "lab.read",
     "lab.tests.manage",
     "lab.orders.create",
@@ -73,6 +75,7 @@ describe("Lab Feature Components", () => {
   describe("OrderDetailPage", () => {
     it("renders order details, specimen information, and action buttons", async () => {
       vi.spyOn(labApi, "getOrder").mockResolvedValue(FIXTURE_LAB_ORDER_COLLECTED);
+      vi.spyOn(patientsApi, "get").mockResolvedValue({ id: "pat-1", mrn: "MRN-0001", fullName: "Aarav Sharma", gender: "MALE", allergies: [{ allergen: "Penicillin", severity: "SEVERE" }], noKnownAllergies: false } as never);
 
       render(
         <Wrapper>
@@ -80,10 +83,13 @@ describe("Lab Feature Components", () => {
         </Wrapper>,
       );
 
-      expect(await screen.findByText(/Lab Order: LAB-2026-0001/)).toBeInTheDocument();
-      expect(screen.getByText("Aarav Sharma")).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Lab order" })).toBeInTheDocument();
+      expect(screen.getByText(/LAB-2026-0001/)).toBeInTheDocument();
+      // The patient banner, with allergies, as on every patient screen.
+      expect(await screen.findByText("Aarav Sharma")).toBeInTheDocument();
+      expect(screen.getByText(/Penicillin/)).toBeInTheDocument();
       expect(screen.getByText("SMP-2026-0001")).toBeInTheDocument();
-      expect(screen.getByText("Enter Results")).toBeInTheDocument();
+      expect(screen.getByText("Enter results")).toBeInTheDocument();
     });
   });
 
@@ -99,7 +105,7 @@ describe("Lab Feature Components", () => {
 
       expect(await screen.findByRole("heading", { name: "City Hospital" })).toBeInTheDocument();
       expect(container.querySelector("img")).toHaveAttribute("src", hospital.logoUrl);
-      const titleElements = await screen.findAllByText("LABORATORY INVESTIGATION REPORT");
+      const titleElements = await screen.findAllByText("Laboratory report");
       expect(titleElements.length).toBeGreaterThan(0);
       expect(screen.getByText("Aarav Sharma")).toBeInTheDocument();
       expect(screen.getByText("Hemoglobin")).toBeInTheDocument();
@@ -117,7 +123,7 @@ describe("Lab Feature Components", () => {
       const confirmSpy = vi.spyOn(window, "confirm");
       renderWithApp(<OrderDetailPage orderId="ord-1" />, { permissions: ["lab.read", "lab.results.verify"] });
 
-      await userEvent.click(await screen.findByRole("button", { name: "Verify & Release" }));
+      await userEvent.click(await screen.findByRole("button", { name: "Verify results" }));
       expect(verify).not.toHaveBeenCalled();
       await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Verify and release" }));
 
@@ -136,7 +142,7 @@ describe("Lab Feature Components", () => {
       );
       renderWithApp(<OrderDetailPage orderId="ord-1" />, { permissions: ["lab.read", "lab.results.verify"] });
 
-      await userEvent.click(await screen.findByRole("button", { name: "Verify & Release" }));
+      await userEvent.click(await screen.findByRole("button", { name: "Verify results" }));
       await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Verify and release" }));
 
       await vi.waitFor(() => expect(verify).toHaveBeenCalledWith("ord-1", resultEntered.version, expect.any(String)));

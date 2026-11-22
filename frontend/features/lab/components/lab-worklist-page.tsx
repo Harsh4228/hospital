@@ -31,18 +31,18 @@ export function LabWorklistPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Laboratory Worklist"
+        title="Lab worklist"
         description="Manage orders, sample collection, result entry, and verified reports."
         actions={
           <div className="flex items-center gap-2">
             {canManageTests && (
               <Link href="/lab/tests" className={buttonClass("secondary", "md")}>
-                Test Master
+                Test master
               </Link>
             )}
             {canCreate && (
               <Link href="/lab/orders/new" className={buttonClass("primary", "md")}>
-                New Walk-in Order
+                Walk-in order
               </Link>
             )}
           </div>
@@ -77,7 +77,7 @@ export function LabWorklistPage() {
                 : "bg-surface-sunken text-ink-muted hover:bg-surface-sunken/80"
             }`}
           >
-            All Orders
+            All orders
           </button>
           {LAB_ORDER_STATUSES.map((st) => (
             <button
@@ -93,7 +93,7 @@ export function LabWorklistPage() {
                   : "bg-surface-sunken text-ink-muted hover:bg-surface-sunken/80"
               }`}
             >
-              {st === "RESULT_ENTERED" ? "Results Entered" : st === "COLLECTED" ? "Collected" : st.charAt(0) + st.slice(1).toLowerCase()}
+              {st === "RESULT_ENTERED" ? "Results entered" : st === "COLLECTED" ? "Collected" : st.charAt(0) + st.slice(1).toLowerCase()}
             </button>
           ))}
         </div>

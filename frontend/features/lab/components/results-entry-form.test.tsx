@@ -38,7 +38,7 @@ describe("ResultsEntryForm", () => {
     const { user, onSubmit } = setup();
     await user.type(await screen.findByLabelText("Hemoglobin value"), "13.4");
     await user.type(screen.getByLabelText("Platelet count value"), "250000");
-    await user.click(screen.getByRole("button", { name: "Save Results" }));
+    await user.click(screen.getByRole("button", { name: "Save results" }));
     expect(onSubmit).toHaveBeenCalledWith([
       { orderItemId: "item-1", parameterId: "param-hb-1", value: "13.4", notes: null },
       { orderItemId: "item-1", parameterId: "param-plt", value: "250000", notes: null },

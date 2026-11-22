@@ -12,6 +12,18 @@ export const LAB_SAMPLE_TYPES = [
   "OTHER",
 ] as const;
 export type LabSampleType = (typeof LAB_SAMPLE_TYPES)[number];
+export const LAB_SAMPLE_TYPE_LABELS: Record<LabSampleType, string> = {
+  BLOOD: "Blood",
+  SERUM: "Serum",
+  PLASMA: "Plasma",
+  URINE: "Urine",
+  STOOL: "Stool",
+  CSF: "CSF",
+  SWAB: "Swab",
+  SPUTUM: "Sputum",
+  OTHER: "Other",
+};
+export const LAB_SOURCE_LABELS: Record<string, string> = { OPD: "OPD visit", IPD: "Inpatient", EMERGENCY: "Emergency", WALK_IN: "Walk-in" };
 
 export const LAB_ORDER_STATUSES = [
   "ORDERED",
@@ -24,10 +36,10 @@ export type LabOrderStatus = (typeof LAB_ORDER_STATUSES)[number];
 
 export const LAB_ORDER_STATUS_INFO: Record<LabOrderStatus, { label: string; tone: Tone }> = {
   ORDERED: { label: "Ordered", tone: "neutral" },
-  COLLECTED: { label: "Sample Collected", tone: "primary" },
-  RESULT_ENTERED: { label: "Results Entered", tone: "warning" },
-  VERIFIED: { label: "Verified & Released", tone: "success" },
-  CANCELLED: { label: "Cancelled", tone: "critical" },
+  COLLECTED: { label: "Sample collected", tone: "primary" },
+  RESULT_ENTERED: { label: "Results entered", tone: "warning" },
+  VERIFIED: { label: "Verified", tone: "success" },
+  CANCELLED: { label: "Cancelled", tone: "neutral" },
 };
 
 export type LabOrderSource = "OPD" | "IPD" | "WALK_IN";
@@ -39,8 +51,8 @@ export const LAB_FLAG_INFO: Record<LabResultFlag, { label: string; tone: Tone; i
   NORMAL: { label: "Normal", tone: "neutral", isCritical: false },
   L: { label: "Low", tone: "warning", isCritical: false },
   H: { label: "High", tone: "warning", isCritical: false },
-  LL: { label: "Panic Low", tone: "critical", isCritical: true },
-  HH: { label: "Panic High", tone: "critical", isCritical: true },
+  LL: { label: "Critically low", tone: "critical", isCritical: true },
+  HH: { label: "Critically high", tone: "critical", isCritical: true },
 };
 
 export interface LabTestRange {

@@ -103,9 +103,9 @@ function ResultsEntryRows({ onSubmit, isSubmitting = false, onCancel, initialRow
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="border-b border-border bg-surface-sunken text-caption font-semibold uppercase text-ink-muted">
-              <th className="px-4 py-3">Test / Parameter</th>
-              <th className="px-4 py-3">Ref. Range & Unit</th>
-              <th className="px-4 py-3 w-48">Value *</th>
+              <th className="px-4 py-3">Test</th>
+              <th className="px-4 py-3">Normal range</th>
+              <th className="px-4 py-3 w-48">Result *</th>
               <th className="px-4 py-3">Notes</th>
             </tr>
           </thead>
@@ -131,7 +131,7 @@ function ResultsEntryRows({ onSubmit, isSubmitting = false, onCancel, initialRow
                     aria-label={`${row.parameterName} value`}
                     value={row.value}
                     onChange={(e) => handleChange(idx, "value", e.target.value)}
-                    placeholder="Enter value"
+                    placeholder="Result"
                     className="w-full rounded border border-border bg-surface px-2.5 py-1.5 text-body text-ink focus:border-primary focus:outline-none"
                   />
                 </td>
@@ -141,7 +141,7 @@ function ResultsEntryRows({ onSubmit, isSubmitting = false, onCancel, initialRow
                     aria-label={`${row.parameterName} notes`}
                     value={row.notes}
                     onChange={(e) => handleChange(idx, "notes", e.target.value)}
-                    placeholder="Optional notes"
+                    placeholder="Optional"
                     className="w-full rounded border border-border bg-surface px-2.5 py-1.5 text-body text-ink focus:border-primary focus:outline-none"
                   />
                 </td>
@@ -156,7 +156,7 @@ function ResultsEntryRows({ onSubmit, isSubmitting = false, onCancel, initialRow
           Cancel
         </Button>
         <Button variant="primary" type="submit" disabled={isSubmitting}>
-          {isSubmitting ? "Saving Results…" : "Save Results"}
+          {isSubmitting ? "Saving…" : "Save results"}
         </Button>
       </div>
     </form>

@@ -32,7 +32,7 @@ export function LabOrdersTable({
   const columns: Column<LabOrderSummary>[] = [
     {
       key: "number",
-      header: "Order #",
+      header: "Order",
       cell: (o) =>
         canRead ? (
           <Link href={`/lab/orders/${o.id}`} className="font-mono font-medium text-primary hover:underline">
@@ -44,7 +44,7 @@ export function LabOrdersTable({
     },
     {
       key: "createdAt",
-      header: "Ordered At",
+      header: "When",
       cell: (o) => (
         <span className="font-mono text-label whitespace-nowrap">
           {formatDateTime(o.createdAt, hospital.timezone)}
@@ -98,13 +98,13 @@ export function LabOrdersTable({
       cell: (o) => (
         <div className="flex items-center gap-1.5 flex-wrap">
           {o.hasCritical && (
-            <StatusPill tone="critical">Panic Flag</StatusPill>
+            <StatusPill tone="critical">Critical</StatusPill>
           )}
           {o.hasAbnormal && !o.hasCritical && (
             <StatusPill tone="warning">Abnormal</StatusPill>
           )}
           {!o.hasAbnormal && !o.hasCritical && o.status === "VERIFIED" && (
-            <span className="text-caption text-ink-muted">All Normal</span>
+            <span className="text-caption text-ink-muted">All normal</span>
           )}
           {o.status !== "VERIFIED" && (
             <span className="text-ink-muted">—</span>

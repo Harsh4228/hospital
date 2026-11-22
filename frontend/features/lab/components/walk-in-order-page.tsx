@@ -67,8 +67,8 @@ export function WalkInOrderPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="New Walk-in Lab Order"
-        description="Place an outpatient lab order and automatically open a draft bill."
+        title="Walk-in lab order"
+        description="Lab tests for a patient without a doctor's visit. A draft bill opens when you place the order."
         actions={
           <Link href="/lab" className={buttonClass("ghost", "md")}>
             Cancel
@@ -184,18 +184,18 @@ export function WalkInOrderPage() {
           <h3 className="text-section-title font-semibold text-ink">3. Order Summary & Billing</h3>
 
           <div className="flex items-center justify-between border-b border-border pb-3">
-            <span className="text-label text-ink-muted">Selected Tests Count</span>
+            <span className="text-label text-ink-muted">Tests</span>
             <span className="font-medium text-ink">{selectedTests.length}</span>
           </div>
 
           <div className="flex items-center justify-between border-b border-border pb-3 text-body">
-            <span className="font-semibold text-ink">Total Bill Amount</span>
+            <span className="font-semibold text-ink">Total</span>
             <span className="font-mono font-bold text-section-title text-ink">
               {formatMoney(totalAmount * 100)}
             </span>
           </div>
 
-          <Alert tone="info" title="Automatic Draft Bill">
+          <Alert tone="info" title="Draft bill">
             Placing this walk-in order will create the lab order and immediately generate a draft bill for this patient in the billing department.
           </Alert>
 
@@ -212,7 +212,7 @@ export function WalkInOrderPage() {
               type="submit"
               disabled={!selectedPatient || selectedTestIds.length === 0 || createOrderMutation.isPending}
             >
-              {createOrderMutation.isPending ? "Placing Order…" : "Place Order & Open Draft Bill"}
+              {createOrderMutation.isPending ? "Placing order…" : "Place order and open the bill"}
             </Button>
           </div>
         </div>
