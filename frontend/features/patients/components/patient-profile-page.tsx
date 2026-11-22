@@ -16,7 +16,7 @@ import { BLOOD_GROUP_LABELS } from "../labels";
 import { ConsentsTab } from "./consents-tab";
 import { DocumentsTab } from "./documents-tab";
 import { OverviewTab } from "./overview-tab";
-import { TimelineTab } from "./timeline-tab";
+import { TimelineTab, type TimelineSource } from "./timeline-tab";
 import { VitalsTab } from "./vitals-tab";
 
 type TabKey = string;
@@ -34,7 +34,16 @@ const noSubscribe = () => () => {};
 // Set by the registration page, to confirm the new MRN once.
 const justRegistered = () => new URLSearchParams(window.location.search).has("registered");
 
-export function PatientProfilePage({ patientId, extraTabs = [] }: { patientId: string; extraTabs?: PatientTab[] }) {
+export function PatientProfilePage({
+  patientId,
+  extraTabs = [],
+  timelineSources = [],
+}: {
+  patientId: string;
+  extraTabs?: PatientTab[];
+  // Other features' events on the timeline (visits, lab orders, stays, bills).
+  timelineSources?: TimelineSource[];
+}) {
   const patient = usePatient(patientId);
   const { permissions } = useSessionInfo();
   const allowedTabs = extraTabs.filter((t) => !t.permission || permissions.has(t.permission));
@@ -86,7 +95,7 @@ export function PatientProfilePage({ patientId, extraTabs = [] }: { patientId: s
           { key: "documents", label: "Documents", content: <DocumentsTab patientId={p.id} /> },
           { key: "consents", label: "Consents", content: <ConsentsTab patientId={p.id} patientName={p.fullName} /> },
           ...allowedTabs.map(({ key, label, content }) => ({ key, label, content })),
-          { key: "timeline", label: "Timeline", content: <TimelineTab patientId={p.id} /> },
+          { key: "timeline", label: "Timeline", content: <TimelineTab patientId={p.id} sources={timelineSources} /> },
         ]}
       />
     </>

@@ -8,4 +8,5 @@ export { PatientCardPage } from "./components/patient-card-page";
 export { PatientCountStat, RecentPatientsCard } from "./components/patient-home-cards";
 export { usePatient, usePatientSearch } from "./hooks/use-patients";
 export { patientsApi } from "./api/patients-api";
-export type { Patient, PatientSummary } from "./types";
+export type { Patient, PatientSummary, TimelineEvent } from "./types";
+export type { TimelineSource, TimelineSourceProps } from "./components/timeline-tab";

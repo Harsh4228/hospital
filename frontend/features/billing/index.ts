@@ -7,3 +7,4 @@ export { BillPrintPage } from "./components/bill-print-page";
 export { ReceiptPrintPage } from "./components/receipt-print-page";
 export { PatientBillingTab, PatientServicesTab } from "./components/patient-billing-tabs";
 export type { BillSummary, BillDetail, Payment, PatientAccount } from "./types";
+export { BillingTimelineSource } from "./components/billing-timeline-source";
