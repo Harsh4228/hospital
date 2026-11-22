@@ -184,13 +184,21 @@ function Clearance({ admission, bill }: { admission: IpdAdmissionDetail; bill: I
         </li>
         <li className="flex items-center justify-between gap-3">
           <span>2. Final bill, with room charges and the deposit used</span>
-          <StatusPill tone={billFinal ? 'success' : 'warning'}>{billFinal ? `Final: ${bill.billNumber}` : 'Not made'}</StatusPill>
+          {/* Discharging makes the final bill if no one has yet. */}
+          <StatusPill tone={billFinal ? 'success' : 'warning'}>{billFinal ? `Final: ${bill.billNumber}` : 'Not made yet'}</StatusPill>
         </li>
         <li className="flex items-center justify-between gap-3">
           <span>3. Balance</span>
-          <StatusPill tone={balanceDue > 0 ? 'critical' : 'success'}>
-            {balanceDue > 0 ? `${formatMoney(balanceDue, hospital.currency)} unpaid` : 'Paid in full'}
-          </StatusPill>
+          {billFinal ? (
+            <StatusPill tone={balanceDue > 0 ? 'critical' : 'success'}>
+              {balanceDue > 0 ? `${formatMoney(balanceDue, hospital.currency)} unpaid` : 'Paid in full'}
+            </StatusPill>
+          ) : (
+            // Before the final bill the total can still change: an estimate, not "paid".
+            <StatusPill tone={balanceDue > 0 ? 'warning' : 'neutral'}>
+              {balanceDue > 0 ? `About ${formatMoney(balanceDue, hospital.currency)} to pay` : 'Covered by the deposit'}
+            </StatusPill>
+          )}
         </li>
       </ol>
 

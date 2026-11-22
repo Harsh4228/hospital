@@ -7986,6 +7986,7 @@ components:
       required: [ status, version ]
       properties:
         status: { type: string, enum: [ IN_TREATMENT, DISCHARGED, TRANSFERRED ] }
+        doctorId: { type: string, format: uuid, nullable: true, description: "IN_TREATMENT: the treating doctor's login (must be a doctor). Left out: the user, only if they are a doctor." }
         disposition: { type: string, nullable: true, maxLength: 300, description: 'Required for DISCHARGED and TRANSFERRED.' }
         dispositionNotes: { type: string, nullable: true, maxLength: 1000 }
         version: { type: integer }

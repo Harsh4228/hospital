@@ -93,6 +93,8 @@ export type MarkEmergencyNoteErrorInput = z.infer<typeof markEmergencyNoteErrorS
 export const updateEmergencyStatusSchema = z
   .object({
     status: z.enum(['IN_TREATMENT', 'DISCHARGED', 'TRANSFERRED']),
+    // IN_TREATMENT: the treating doctor's login. Left out: the user, if they are a doctor.
+    doctorId: z.string().uuid().nullish(),
     disposition: text(300),
     dispositionNotes: text(1000),
     version,

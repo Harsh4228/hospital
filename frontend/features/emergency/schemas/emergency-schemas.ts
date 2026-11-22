@@ -101,7 +101,8 @@ export const statusSchema = z
   });
 export type StatusFormInput = z.input<typeof statusSchema>;
 export type StatusValues = z.output<typeof statusSchema>;
-export type StatusBody = z.output<typeof statusSchema> & { version: number };
+// doctorId: when starting treatment, the treating doctor's login.
+export type StatusBody = z.output<typeof statusSchema> & { version: number; doctorId?: string | null };
 
 export const admitSchema = z.object({
   admittingDoctorId: z.string().min(1, "Choose the admitting doctor"),

@@ -12491,6 +12491,11 @@ export interface components {
         UpdateEmergencyStatusInput: {
             /** @enum {string} */
             status: "IN_TREATMENT" | "DISCHARGED" | "TRANSFERRED";
+            /**
+             * Format: uuid
+             * @description IN_TREATMENT: the treating doctor's login (must be a doctor). Left out: the user, only if they are a doctor.
+             */
+            doctorId?: string | null;
             /** @description Required for DISCHARGED and TRANSFERRED. */
             disposition?: string | null;
             dispositionNotes?: string | null;
