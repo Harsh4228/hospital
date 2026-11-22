@@ -93,7 +93,7 @@ export function SampleBarcodeDialog({
           </div>
           <div className="mt-1 text-label font-medium text-ink">{patientName}</div>
           <div className="flex justify-center gap-4 text-caption text-ink-muted mt-1">
-            <span>UHID: {uhid}</span>
+            <span>MRN: {uhid}</span>
             <span>Type: {sampleNumber ? defaultSampleType : selectedType}</span>
           </div>
           {/* Visual Simulated Barcode */}

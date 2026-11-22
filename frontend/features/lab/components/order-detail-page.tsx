@@ -12,6 +12,7 @@ import { usePermission } from "@/shared/hooks/use-permission";
 import { formatAge, formatDateTime } from "@/shared/lib/format";
 import { ApiError } from "@/shared/lib/api-client";
 import { useSessionInfo } from "@/shared/lib/session-context";
+import { toast } from "@/shared/lib/toast";
 import {
   useCancelLabOrder,
   useCollectSample,
@@ -61,6 +62,7 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
   // Dialog states
   const [barcodeOpen, setBarcodeOpen] = useState(false);
   const [resultsEntryOpen, setResultsEntryOpen] = useState(false);
+  const [verifyOpen, setVerifyOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [correctOpen, setCorrectOpen] = useState(false);
@@ -97,7 +99,10 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
         body: { sampleType },
       },
       {
-        onSuccess: () => setBarcodeOpen(false),
+        onSuccess: () => {
+          setBarcodeOpen(false);
+          toast("Sample collected");
+        },
       },
     );
   };
@@ -111,18 +116,24 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
         body: { reason: cancelReason.trim() },
       },
       {
-        onSuccess: () => setCancelOpen(false),
+        onSuccess: () => {
+          setCancelOpen(false);
+          toast("Lab order cancelled");
+        },
       },
     );
   };
 
   const handleVerify = () => {
-    if (confirm("Verify and release official lab results? This action will generate verified reports and publish clinical events.")) {
-      verifyMutation.mutate({
-        id: order.id,
-        version: order.version,
-      });
-    }
+    verifyMutation.mutate(
+      { id: order.id, version: order.version },
+      {
+        onSuccess: () => {
+          setVerifyOpen(false);
+          toast("Results verified and released");
+        },
+      },
+    );
   };
 
   const handleCorrect = () => {
@@ -143,6 +154,7 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
           setCorrectTarget(null);
           setCorrectedValue("");
           setCorrectionReason("");
+          toast("Result corrected");
         },
       },
     );
@@ -182,8 +194,8 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
             )}
 
             {order.status === "RESULT_ENTERED" && canVerify && (
-              <Button variant="primary" onClick={handleVerify} disabled={verifyMutation.isPending}>
-                {verifyMutation.isPending ? "Verifying…" : "Verify & Release"}
+              <Button variant="primary" onClick={() => setVerifyOpen(true)} disabled={verifyMutation.isPending}>
+                Verify & Release
               </Button>
             )}
 
@@ -202,7 +214,6 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
         }
       />
 
-      <ActionError error={verifyMutation.error} fallbackTitle="Could not verify the results" />
       <ActionError error={collectMutation.error} fallbackTitle="Could not record the sample" />
 
       {order.hasCritical && (
@@ -227,7 +238,7 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
             </Link>
           </div>
           <div className="text-label text-ink-muted">
-            UHID: <span className="font-mono">{order.uhid}</span>
+            MRN: <span className="font-mono">{order.uhid}</span>
           </div>
           <div className="text-label text-ink-muted">
             {formatAge(order.patient.dateOfBirth)} · {order.patient.gender}
@@ -389,11 +400,39 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
                 body: { results },
               },
               {
-                onSuccess: () => setResultsEntryOpen(false),
+                onSuccess: () => {
+                  setResultsEntryOpen(false);
+                  toast("Results saved");
+                },
               },
             );
           }}
         />
+      </Dialog>
+
+      {/* Verify dialog: releasing results makes them the official report */}
+      <Dialog
+        open={verifyOpen}
+        onClose={() => setVerifyOpen(false)}
+        title={`Verify ${order.orderNumber}?`}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setVerifyOpen(false)} disabled={verifyMutation.isPending}>
+              Back
+            </Button>
+            <Button onClick={handleVerify} disabled={verifyMutation.isPending}>
+              {verifyMutation.isPending ? "Verifying…" : "Verify and release"}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-3 py-2">
+          <ActionError error={verifyMutation.error} fallbackTitle="Could not verify the results" />
+          <p className="text-body">
+            The results become the official report for {order.patientName}, and the ordering doctor can see them. A released result can only be changed
+            by a correction with a reason.
+          </p>
+        </div>
       </Dialog>
 
       {/* Cancel Order Dialog */}

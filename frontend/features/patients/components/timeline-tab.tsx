@@ -19,7 +19,7 @@ export function TimelineTab({ patientId }: { patientId: string }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-label text-ink-muted">OPD visits, admissions, lab results and medicines will appear here as those modules are added.</p>
+      <p className="text-label text-ink-muted">Registration, vitals and documents. OPD visits, lab orders, medicines and bills are on their own tabs.</p>
       <ol className="relative flex flex-col gap-4 border-l border-border pl-6">
         {timeline.data.map((event, i) => {
           const Icon = ICONS[event.type];

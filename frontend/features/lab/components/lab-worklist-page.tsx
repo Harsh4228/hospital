@@ -59,7 +59,7 @@ export function LabWorklistPage() {
               setSearch(e.target.value);
               setPage(1);
             }}
-            placeholder="Search order #, patient name, UHID…"
+            placeholder="Order number, patient name or MRN"
             className="w-full rounded-md border border-border bg-surface px-3 py-2 text-body text-ink placeholder:text-ink-muted focus:border-primary focus:outline-none"
           />
         </div>

@@ -85,7 +85,7 @@ export function WalkInOrderPage() {
             <div className="flex items-center justify-between rounded-lg border border-primary/40 bg-primary-soft/10 p-4">
               <div>
                 <div className="font-semibold text-body text-ink">{selectedPatient.fullName}</div>
-                <div className="text-label text-ink-muted">UHID: {selectedPatient.mrn}</div>
+                <div className="text-label text-ink-muted">MRN: {selectedPatient.mrn}</div>
               </div>
               <Button size="sm" variant="ghost" onClick={() => setSelectedPatient(null)}>
                 Change Patient
@@ -115,7 +115,7 @@ export function WalkInOrderPage() {
                     >
                       <div>
                         <div className="font-medium text-ink">{p.fullName}</div>
-                        <div className="text-caption text-ink-muted">UHID: {p.mrn} · {p.phone || "No phone"}</div>
+                        <div className="text-caption text-ink-muted">MRN: {p.mrn} · {p.phone || "No phone"}</div>
                       </div>
                       <span className="text-label text-primary font-medium">Select</span>
                     </button>

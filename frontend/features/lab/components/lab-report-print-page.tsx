@@ -61,7 +61,7 @@ export function LabReportPrintPage({ orderId }: { orderId: string }) {
               <span className="font-bold text-[11pt]">{order.patientName}</span>
             </div>
             <div>
-              <span className="font-semibold">MRN (UHID): </span>
+              <span className="font-semibold">MRN: </span>
               <span className="font-mono font-semibold">{order.uhid}</span>
             </div>
             <div>

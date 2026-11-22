@@ -35,7 +35,7 @@ async function Profile({ params }: { params: PageProps<"/patients/[id]">["params
 export default function Page({ params }: PageProps<"/patients/[id]">) {
   return (
     <RequirePermission permission="patients.read">
-      <Suspense fallback={<PageSkeleton variant="patient" />}>
+      <Suspense fallback={<PageSkeleton variant="patient" tabs />}>
         <Profile params={params} />
       </Suspense>
     </RequirePermission>

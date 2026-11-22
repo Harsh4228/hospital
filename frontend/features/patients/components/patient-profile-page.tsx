@@ -42,7 +42,7 @@ export function PatientProfilePage({ patientId, extraTabs = [] }: { patientId: s
   const [tab, setTab] = useState<TabKey>("overview");
   const registered = useSyncExternalStore(noSubscribe, justRegistered, () => false);
 
-  if (showLoading || patient.isPending) return <PageSkeleton variant="patient" />;
+  if (showLoading || patient.isPending) return <PageSkeleton variant="patient" tabs />;
   if (patient.isError) {
     const missing = patient.error instanceof ApiError && patient.error.status === 404;
     return (

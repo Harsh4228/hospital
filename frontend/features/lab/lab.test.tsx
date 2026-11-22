@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -111,8 +111,21 @@ describe("Lab Feature Components", () => {
   describe("Verifying", () => {
     const resultEntered = { ...FIXTURE_LAB_ORDER_VERIFIED, status: "RESULT_ENTERED" as const, verifiedAt: null };
 
+    it("asks in the app, not a browser pop-up, before releasing results", async () => {
+      vi.spyOn(labApi, "getOrder").mockResolvedValue(resultEntered);
+      const verify = vi.spyOn(labApi, "verifyOrder").mockResolvedValue(FIXTURE_LAB_ORDER_VERIFIED);
+      const confirmSpy = vi.spyOn(window, "confirm");
+      renderWithApp(<OrderDetailPage orderId="ord-1" />, { permissions: ["lab.read", "lab.results.verify"] });
+
+      await userEvent.click(await screen.findByRole("button", { name: "Verify & Release" }));
+      expect(verify).not.toHaveBeenCalled();
+      await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Verify and release" }));
+
+      await vi.waitFor(() => expect(verify).toHaveBeenCalledWith("ord-1", resultEntered.version, expect.any(String)));
+      expect(confirmSpy).not.toHaveBeenCalled();
+    });
+
     it("shows why the API refused when the same person entered the results", async () => {
-      vi.spyOn(window, "confirm").mockReturnValue(true);
       vi.spyOn(labApi, "getOrder").mockResolvedValue(resultEntered);
       const verify = vi.spyOn(labApi, "verifyOrder").mockRejectedValue(
         new ApiError(422, {
@@ -124,8 +137,9 @@ describe("Lab Feature Components", () => {
       renderWithApp(<OrderDetailPage orderId="ord-1" />, { permissions: ["lab.read", "lab.results.verify"] });
 
       await userEvent.click(await screen.findByRole("button", { name: "Verify & Release" }));
+      await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Verify and release" }));
 
-      expect(verify).toHaveBeenCalledWith("ord-1", resultEntered.version, expect.any(String));
+      await vi.waitFor(() => expect(verify).toHaveBeenCalledWith("ord-1", resultEntered.version, expect.any(String)));
       const title = await screen.findByText("Someone else must verify these results");
       expect(title.closest('[role="alert"]')).toHaveTextContent("someone else in the lab must verify it");
     });
