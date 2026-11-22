@@ -24,7 +24,11 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   turbopack: {
     rules: {
+      // Tailwind runs on app/globals.css only. A bare "*.css" rule also caught the CSS that
+      // Turbopack makes from a .module.scss, turning it into global CSS with no class names, so
+      // HealingLoader rendered as black shapes.
       "*.css": {
+        condition: { path: /(^|\/)app\/globals\.css$/ },
         loaders: ["@tailwindcss/turbopack"],
         as: "*.css",
       },

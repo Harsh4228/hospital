@@ -70,13 +70,21 @@ export function PageSkeleton({ variant = "page" }: { variant?: "page" | "patient
   return (
     <div className="flex flex-col gap-4">
       {variant === "patient" ? (
-        <div aria-hidden className="grid grid-cols-[auto_1fr] items-center gap-4 rounded-md border border-border bg-surface p-4">
-          <Skeleton className="size-11 rounded-pill" />
-          <div className="flex flex-col gap-2">
-            <Skeleton className="h-6 w-56" />
-            <Skeleton className="h-4 w-72 max-w-full" />
+        <>
+          <div aria-hidden className="grid grid-cols-[auto_1fr] items-center gap-4 rounded-md border border-border bg-surface p-4">
+            <Skeleton className="size-11 rounded-pill" />
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-6 w-56" />
+              <Skeleton className="h-4 w-72 max-w-full" />
+            </div>
           </div>
-        </div>
+          {/* The record's tab bar, so the cards do not jump down when it arrives. */}
+          <div aria-hidden className="flex gap-4 overflow-hidden border-b border-border px-3 py-2.5">
+            {["w-16", "w-12", "w-20", "w-18", "w-24", "w-20"].map((w, i) => (
+              <Skeleton key={i} className={`h-4 shrink-0 ${w}`} />
+            ))}
+          </div>
+        </>
       ) : (
         <div aria-hidden className="flex flex-col gap-2">
           <Skeleton className="h-8 w-64 max-w-full" />
