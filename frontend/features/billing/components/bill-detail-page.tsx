@@ -137,7 +137,7 @@ function BillLines({ bill }: { bill: BillDetail }) {
       header: "Service",
       cell: (i) => (
         <span>
-          {i.name} <span className="font-mono text-caption text-ink-muted">{i.code}</span>
+          {i.name}
         </span>
       ),
     },

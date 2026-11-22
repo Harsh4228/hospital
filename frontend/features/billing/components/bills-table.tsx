@@ -43,7 +43,7 @@ export function BillsTable({
             header: "Patient",
             cell: (b: BillSummary) => (
               <span>
-                {b.patient.fullName} <span className="font-mono text-caption text-ink-muted">{b.patient.mrn}</span>
+                {b.patient.fullName}
               </span>
             ),
           },

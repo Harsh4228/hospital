@@ -66,7 +66,9 @@ describe("Lab Feature Components", () => {
         </Wrapper>,
       );
 
-      expect(screen.getByText("LAB-2026-0001")).toBeInTheDocument();
+      // The order opens from its date; no order number or MRN in the list.
+      expect(document.querySelector('a[href="/lab/orders/ord-1"]')).not.toBeNull();
+      expect(screen.queryByText("LAB-2026-0001")).not.toBeInTheDocument();
       expect(screen.getByText("Aarav Sharma")).toBeInTheDocument();
       expect(screen.getByText("Ordered")).toBeInTheDocument();
     });

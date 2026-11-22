@@ -36,7 +36,7 @@ function Lines({ bill, money }: { bill: BillDetail; money: (minor: number) => st
           <tr key={item.id}>
             <td className={`${cell} font-mono`}>{index + 1}</td>
             <td className={cell}>
-              {item.name} <span className="font-mono text-[8pt]">{item.code}</span>
+              {item.name}
             </td>
             <td className={`${cell} font-mono`}>{item.hsnSac ?? "—"}</td>
             <td className={num}>{item.quantity}</td>

@@ -74,7 +74,7 @@ describe('Beds Feature Components', () => {
 
       // Verify Occupant Name
       expect(await screen.findByText('Ramesh Sharma')).toBeInTheDocument();
-      expect(await screen.findByText('UHID-2026-0042')).toBeInTheDocument();
+      expect(screen.queryByText('UHID-2026-0042')).not.toBeInTheDocument();
 
       // Verify action button for cleaning bed
       expect(await screen.findByRole('button', { name: /Mark Ready/i })).toBeInTheDocument();

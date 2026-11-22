@@ -161,7 +161,6 @@ export function PrescriptionPrintPage({ visitId }: { visitId: string }) {
               {visit.orders.map((o) => (
                 <li key={o.id}>
                   <span className="font-semibold">{o.name}</span>
-                  <span className="font-mono text-[8.5pt] text-ink-muted"> ({o.code})</span>
                   {o.note && <span className="italic text-ink-muted"> — {o.note}</span>}
                 </li>
               ))}

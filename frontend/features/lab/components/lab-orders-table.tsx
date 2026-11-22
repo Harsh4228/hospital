@@ -31,25 +31,17 @@ export function LabOrdersTable({
 
   const columns: Column<LabOrderSummary>[] = [
     {
-      key: "number",
-      header: "Order",
-      cell: (o) =>
-        canRead ? (
-          <Link href={`/lab/orders/${o.id}`} className="font-mono font-medium text-primary hover:underline">
-            {o.orderNumber}
-          </Link>
-        ) : (
-          <span className="font-mono font-medium">{o.orderNumber}</span>
-        ),
-    },
-    {
       key: "createdAt",
       header: "When",
-      cell: (o) => (
-        <span className="font-mono text-label whitespace-nowrap">
-          {formatDateTime(o.createdAt, hospital.timezone)}
-        </span>
-      ),
+      // The order opens from its date; the order number is on the order and the report.
+      cell: (o) =>
+        canRead ? (
+          <Link href={`/lab/orders/${o.id}`} className="font-mono text-label whitespace-nowrap text-primary hover:underline">
+            {formatDateTime(o.createdAt, hospital.timezone)}
+          </Link>
+        ) : (
+          <span className="font-mono text-label whitespace-nowrap">{formatDateTime(o.createdAt, hospital.timezone)}</span>
+        ),
     },
     ...(showPatient
       ? [
@@ -57,12 +49,9 @@ export function LabOrdersTable({
             key: "patient",
             header: "Patient",
             cell: (o: LabOrderSummary) => (
-              <span className="flex flex-col">
-                <Link href={`/patients/${o.patientId}`} className="font-medium text-primary hover:underline">
-                  {o.patientName}
-                </Link>
-                <span className="font-mono text-caption text-ink-muted">{o.uhid}</span>
-              </span>
+              <Link href={`/patients/${o.patientId}`} className="font-medium text-primary hover:underline">
+                {o.patientName}
+              </Link>
             ),
           },
         ]

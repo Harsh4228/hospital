@@ -41,7 +41,7 @@ function ServicePicker({ onPick }: { onPick: (line: BillLineInput) => void }) {
                 }}
               >
                 <span>
-                  <span className="font-medium">{s.name}</span> <span className="font-mono text-caption text-ink-muted">{s.code}</span>
+                  <span className="font-medium">{s.name}</span>
                 </span>
                 <span className="font-mono text-label">
                   {formatMoney(s.priceMinor, hospital.currency)}

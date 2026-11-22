@@ -202,7 +202,7 @@ export function BedBoardPage() {
               <option value="ALL">All Wards</option>
               {wards.map((w) => (
                 <option key={w.id} value={w.id}>
-                  {w.name} ({w.code})
+                  {w.name}
                 </option>
               ))}
             </select>
@@ -322,9 +322,6 @@ export function BedBoardPage() {
                                 <div className="rounded-sm border border-primary/20 bg-surface/80 p-2 space-y-0.5">
                                   <p className="text-caption font-semibold text-ink line-clamp-1">
                                     {bed.occupant.patientName}
-                                  </p>
-                                  <p className="font-mono text-[11px] text-ink-muted">
-                                    {bed.occupant.uhid}
                                   </p>
                                 </div>
                               ) : bed.notes ? (

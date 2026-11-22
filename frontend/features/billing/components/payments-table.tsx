@@ -37,7 +37,7 @@ export function PaymentsTable({
             header: "Patient",
             cell: (p: Payment) => (
               <Link href={`/patients/${p.patient.id}`} className="text-primary hover:underline">
-                {p.patient.fullName} <span className="font-mono text-caption text-ink-muted">{p.patient.mrn}</span>
+                {p.patient.fullName}
               </Link>
             ),
           },

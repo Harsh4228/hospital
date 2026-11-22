@@ -165,7 +165,7 @@ function SaleForm({ patientId, allergies }: { patientId: string; allergies: stri
                   <option value="">Choose a medicine</option>
                   {(medicines.data?.data ?? []).map((m) => (
                     <option key={m.id} value={m.id}>
-                      {m.name} ({m.code}) · {m.quantityOnHand} in stock
+                      {m.name} · {m.quantityOnHand} in stock
                     </option>
                   ))}
                 </Select>

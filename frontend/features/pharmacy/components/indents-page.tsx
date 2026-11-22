@@ -43,7 +43,6 @@ export function IndentsPage() {
       cell: (i) => (
         <span>
           <span className="font-medium">{i.patientName}</span>
-          {i.uhid && <span className="ml-2 font-mono text-label text-ink-muted">{i.uhid}</span>}
         </span>
       ),
     },

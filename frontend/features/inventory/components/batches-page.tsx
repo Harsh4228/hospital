@@ -38,7 +38,7 @@ export function BatchesPage() {
             {b.item.name}
           </Link>
           <div className="text-caption text-ink-muted">
-            <span className="font-mono">{b.item.code}</span> · {CATEGORY_LABELS[b.item.category]}
+            {CATEGORY_LABELS[b.item.category]}
           </div>
         </div>
       ),

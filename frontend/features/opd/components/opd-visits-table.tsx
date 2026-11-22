@@ -34,23 +34,18 @@ export function OpdVisitsTable({
 
   const columns: Column<OpdVisitSummary>[] = [
     {
-      key: "number",
+      key: "startedAt",
       header: "Visit",
-      sortKey: "visitNumber",
+      sortKey: "startedAt",
+      // The visit opens from its date; the visit number is on the visit and its prints.
       cell: (v) =>
         canRead ? (
-          <Link href={`/opd/visits/${v.id}`} className="font-mono font-medium text-primary hover:underline">
-            {v.visitNumber}
+          <Link href={`/opd/visits/${v.id}`} className="font-mono text-label whitespace-nowrap text-primary hover:underline">
+            {formatDateTime(v.startedAt, hospital.timezone)}
           </Link>
         ) : (
-          <span className="font-mono font-medium">{v.visitNumber}</span>
+          <span className="font-mono text-label whitespace-nowrap">{formatDateTime(v.startedAt, hospital.timezone)}</span>
         ),
-    },
-    {
-      key: "startedAt",
-      header: "Started",
-      sortKey: "startedAt",
-      cell: (v) => <span className="font-mono text-label whitespace-nowrap">{formatDateTime(v.startedAt, hospital.timezone)}</span>,
     },
     ...(showPatient
       ? [
@@ -58,12 +53,9 @@ export function OpdVisitsTable({
             key: "patient",
             header: "Patient",
             cell: (v: OpdVisitSummary) => (
-              <span className="flex flex-col">
-                <Link href={`/patients/${v.patient.id}`} className="font-medium text-primary hover:underline">
-                  {v.patient.fullName}
-                </Link>
-                <span className="font-mono text-caption text-ink-muted">{v.patient.mrn}</span>
-              </span>
+              <Link href={`/patients/${v.patient.id}`} className="font-medium text-primary hover:underline">
+                {v.patient.fullName}
+              </Link>
             ),
           },
         ]

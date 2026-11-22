@@ -156,7 +156,6 @@ function CompletedVisitView({
               <thead>
                 <tr className="border-b border-border text-label text-ink-muted">
                   <th className="py-2 pr-3">#</th>
-                  <th className="py-2 pr-3">Code</th>
                   <th className="py-2 pr-3">Investigation</th>
                   <th className="py-2 pr-3">Category</th>
                   <th className="py-2">Note</th>
@@ -166,9 +165,8 @@ function CompletedVisitView({
                 {visit.orders.map((o, idx) => (
                   <tr key={o.id || idx}>
                     <td className="py-2.5 pr-3 font-mono text-ink-muted text-caption">{idx + 1}</td>
-                    <td className="py-2.5 pr-3 font-mono text-caption">{o.code}</td>
                     <td className="py-2.5 pr-3 font-medium text-ink">{o.name}</td>
-                    <td className="py-2.5 pr-3 text-caption">{o.category === "LAB_TEST" ? "Lab Test" : "Imaging"}</td>
+                    <td className="py-2.5 pr-3 text-caption">{o.category === "LAB_TEST" ? "Lab test" : "Imaging"}</td>
                     <td className="py-2.5 text-ink-muted text-caption">{o.note || "—"}</td>
                   </tr>
                 ))}
@@ -514,7 +512,7 @@ export function VisitDetailPage({ visitId }: { visitId: string }) {
                   <div key={field.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
                     <div className="flex flex-col">
                       <span className="font-medium text-body">
-                        {field.name} <span className="font-mono text-caption text-ink-muted">({field.code})</span>
+                        {field.name}
                       </span>
                       <span className="text-caption text-ink-muted">
                         {field.category === "LAB_TEST" ? "Lab Test" : "Imaging"}

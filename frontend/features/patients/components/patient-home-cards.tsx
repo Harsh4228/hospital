@@ -65,7 +65,7 @@ function RecentPatients() {
                   <span className="block truncate font-semibold text-ink group-hover:text-primary">{p.fullName}</span>
                   <span className="block text-label text-ink-muted">
                     {SEX[p.gender]} · {formatAge(p.dateOfBirth)}
-                    {p.dobIsEstimated && " (est.)"} · <span className="font-mono">{p.mrn}</span>
+                    {p.dobIsEstimated && " (est.)"}
                   </span>
                 </span>
                 <span className="font-mono text-caption text-ink-muted">{formatDateTime(p.createdAt, hospital.timezone)}</span>
