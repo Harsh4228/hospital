@@ -10,6 +10,7 @@ export interface PickedPatient {
   id: string;
   mrn: string;
   fullName: string;
+  gender?: string;
 }
 
 // Find a patient by name, MRN or phone and pick one, for screens that start without a patient

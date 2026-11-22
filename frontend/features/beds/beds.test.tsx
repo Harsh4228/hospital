@@ -96,11 +96,11 @@ describe('Beds Feature Components', () => {
         </Wrapper>,
       );
 
-      expect(await screen.findByText('Ward, Bed & Tariff Configuration')).toBeInTheDocument();
+      expect(await screen.findByText('Wards, beds and tariffs')).toBeInTheDocument();
       expect(await screen.findByText('Male Medical Ward')).toBeInTheDocument();
-      expect(await screen.findByText('Inpatient Daily Bed Charges')).toBeInTheDocument();
-      expect(await screen.findByText('General Ward')).toBeInTheDocument();
-      expect(await screen.findByText('₹1,500.00 / day')).toBeInTheDocument();
+      expect(await screen.findByText('Daily bed charges')).toBeInTheDocument();
+      expect(await screen.findByRole('cell', { name: 'General Ward' })).toBeInTheDocument();
+      expect(await screen.findByText('₹1,500.00')).toBeInTheDocument();
     });
   });
 });

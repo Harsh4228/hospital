@@ -7476,6 +7476,7 @@ components:
         notes: { type: string, nullable: true }
         wardId: { type: string, format: uuid }
         wardName: { type: string }
+        wardGender: { type: string, enum: [ MALE, FEMALE ], nullable: true, description: 'Ward kept for one gender; null: anyone' }
         roomId: { type: string, format: uuid }
         roomName: { type: string }
         isActive: { type: boolean }
@@ -7506,6 +7507,7 @@ components:
         notes: { type: string, nullable: true }
         wardId: { type: string, format: uuid }
         wardName: { type: string }
+        wardGender: { type: string, enum: [ MALE, FEMALE ], nullable: true, description: 'Ward kept for one gender; null: anyone' }
         roomId: { type: string, format: uuid }
         roomName: { type: string }
         isActive: { type: boolean }
@@ -7533,6 +7535,7 @@ components:
         code: { type: string }
         floor: { type: string, nullable: true }
         description: { type: string, nullable: true }
+        gender: { type: string, enum: [ MALE, FEMALE ], nullable: true, description: 'Ward kept for one gender; null: anyone' }
         isActive: { type: boolean }
         roomCount: { type: integer }
         bedCount: { type: integer }
@@ -7566,6 +7569,7 @@ components:
         code: { type: string, minLength: 1 }
         floor: { type: string, nullable: true }
         description: { type: string, nullable: true }
+        gender: { type: string, enum: [ MALE, FEMALE ], nullable: true, description: 'Ward kept for one gender; null: anyone' }
 
     UpdateWardInput:
       type: object
@@ -7573,6 +7577,7 @@ components:
         name: { type: string, minLength: 1 }
         floor: { type: string, nullable: true }
         description: { type: string, nullable: true }
+        gender: { type: string, enum: [ MALE, FEMALE ], nullable: true, description: 'Ward kept for one gender; null: anyone' }
         isActive: { type: boolean }
 
     CreateRoomInput:

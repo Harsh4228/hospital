@@ -11977,6 +11977,11 @@ export interface components {
             /** Format: uuid */
             wardId: string;
             wardName: string;
+            /**
+             * @description Ward kept for one gender; null: anyone
+             * @enum {string|null}
+             */
+            wardGender?: "MALE" | "FEMALE" | null;
             /** Format: uuid */
             roomId: string;
             roomName: string;
@@ -12012,6 +12017,11 @@ export interface components {
             /** Format: uuid */
             wardId: string;
             wardName: string;
+            /**
+             * @description Ward kept for one gender; null: anyone
+             * @enum {string|null}
+             */
+            wardGender?: "MALE" | "FEMALE" | null;
             /** Format: uuid */
             roomId: string;
             roomName: string;
@@ -12038,6 +12048,11 @@ export interface components {
             code: string;
             floor?: string | null;
             description?: string | null;
+            /**
+             * @description Ward kept for one gender; null: anyone
+             * @enum {string|null}
+             */
+            gender?: "MALE" | "FEMALE" | null;
             isActive: boolean;
             roomCount?: number;
             bedCount?: number;
@@ -12065,11 +12080,21 @@ export interface components {
             code: string;
             floor?: string | null;
             description?: string | null;
+            /**
+             * @description Ward kept for one gender; null: anyone
+             * @enum {string|null}
+             */
+            gender?: "MALE" | "FEMALE" | null;
         };
         UpdateWardInput: {
             name?: string;
             floor?: string | null;
             description?: string | null;
+            /**
+             * @description Ward kept for one gender; null: anyone
+             * @enum {string|null}
+             */
+            gender?: "MALE" | "FEMALE" | null;
             isActive?: boolean;
         };
         CreateRoomInput: {

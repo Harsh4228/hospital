@@ -8,8 +8,17 @@ import { admission } from "../test-fixtures";
 import { AdmitDialog } from "./admit-dialog";
 
 const DOCTOR_USER = "0193f7c2-6a1e-7b3d-9c4f-2e8a5d1b7c91";
-vi.mock("@/features/beds", () => ({
-  useBeds: () => ({ isPending: false, data: { data: [{ id: "bed-1", code: "G-01", wardName: "General", bedType: "GENERAL" }] } }),
+vi.mock("@/features/beds", async () => ({
+  ...(await vi.importActual<typeof import("@/features/beds")>("@/features/beds")),
+  useBeds: () => ({
+    isPending: false,
+    data: {
+      data: [
+        { id: "bed-1", code: "G-01", wardName: "General", bedType: "GENERAL", wardGender: null },
+        { id: "bed-2", code: "M-01", wardName: "Male ward", bedType: "GENERAL", wardGender: "MALE" },
+      ],
+    },
+  }),
 }));
 vi.mock("@/features/staff", () => ({
   useStaffList: () => ({
@@ -30,6 +39,8 @@ function setup() {
     pageSize: 8,
     total: 1,
   } as never);
+  // The picked patient is a woman.
+  vi.spyOn(patientsApi, "get").mockResolvedValue({ id: "pat-1", mrn: "MRN-0001", fullName: "Asha Patel", gender: "FEMALE" } as never);
   const onAdmitted = vi.fn();
   renderWithApp(<AdmitDialog open onClose={vi.fn()} onAdmitted={onAdmitted} />, { permissions: ["ipd.admit", "patients.read", "staff.read"] });
   return { user: userEvent.setup(), onAdmitted };
@@ -42,6 +53,15 @@ describe("AdmitDialog", () => {
     expect(screen.getByRole("option", { name: "Dr. Meera Rao (Medicine)" })).toHaveValue(DOCTOR_USER);
     expect(screen.queryByRole("option", { name: /No Login/ })).not.toBeInTheDocument();
     expect(doctor).toBeInTheDocument();
+  });
+
+  it("offers only beds in wards that take the patient's gender", async () => {
+    const { user } = setup();
+    expect(screen.getByRole("option", { name: /M-01/ })).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Find the patient"), "Asha");
+    await user.click(await screen.findByRole("button", { name: /Asha Patel/ }));
+    await vi.waitFor(() => expect(screen.queryByRole("option", { name: /M-01/ })).not.toBeInTheDocument());
+    expect(screen.getByRole("option", { name: /G-01/ })).toBeInTheDocument();
   });
 
   it("needs a patient, doctor, bed and reason", async () => {
