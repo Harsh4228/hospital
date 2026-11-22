@@ -67,7 +67,7 @@ export function PrescriptionPrintPage({ visitId }: { visitId: string }) {
               </span>
             </div>
             <div>
-              <span className="font-semibold">MRN (UHID): </span>
+              <span className="font-semibold">MRN: </span>
               <span className="font-mono font-semibold">{patient.mrn}</span>
             </div>
             <div>

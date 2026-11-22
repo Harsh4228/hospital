@@ -20,6 +20,10 @@ export function Dialog({ open, onClose, title, description, children, footer }: 
   const ref = useRef<HTMLDialogElement>(null);
   // Unique per dialog: a page can hold several (edit details and edit history on one tab).
   const titleId = useId();
+  // Set when the cleanup below closes the dialog. That close is never the user's: the page is
+  // closing or unmounting it, or React is re-running the effect (twice on mount in development).
+  // Passing its "close" event on as onClose would shut a dialog that has only just opened.
+  const closedByCleanup = useRef(false);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -31,14 +35,23 @@ export function Dialog({ open, onClose, title, description, children, footer }: 
     }
     if (!open && dialog.open) dialog.close();
     return () => {
-      if (dialog.open) dialog.close();
+      if (dialog.open) {
+        closedByCleanup.current = true;
+        dialog.close();
+      }
     };
   }, [open]);
 
   return (
     <dialog
       ref={ref}
-      onClose={onClose}
+      onClose={() => {
+        if (closedByCleanup.current) {
+          closedByCleanup.current = false;
+          return;
+        }
+        onClose();
+      }}
       aria-labelledby={titleId}
       className="m-auto w-[min(560px,calc(100vw-32px))] rounded-md border border-border bg-surface p-0 text-ink shadow-overlay backdrop:bg-ink/40"
     >

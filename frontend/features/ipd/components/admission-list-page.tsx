@@ -1,13 +1,15 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
-import { Bed, Plus, RefreshCw, UserCheck, Users } from 'lucide-react';
+import { Plus, RefreshCw, UserCheck, Users } from 'lucide-react';
+import { Alert } from '@/shared/components/alert';
 import { Button } from '@/shared/components/button';
 import { DataTable, type Column } from '@/shared/components/data-table';
 import { PageHeader } from '@/shared/components/page-header';
 import { SearchInput } from '@/shared/components/search-input';
 import { StatCard } from '@/shared/components/stat-card';
+import { useDebouncedValue } from '@/shared/hooks/use-debounced-value';
 import { formatDateTime } from '@/shared/lib/format';
 import { useSessionInfo } from '@/shared/lib/session-context';
 import { StatusPill } from '@/shared/components/status-pill';
@@ -21,15 +23,14 @@ export function AdmissionListPage() {
   const [search, setSearch] = useState('');
   const [admitOpen, setAdmitOpen] = useState(false);
 
+  const term = useDebouncedValue(search.trim());
   const { admissions, loading, error, refresh } = useAdmissions({
     status: statusFilter === 'ALL' ? undefined : statusFilter,
-    search: search || undefined,
+    search: term || undefined,
   });
-
-  const admittedCount = useMemo(
-    () => admissions.filter((a) => a.status === 'ADMITTED').length,
-    [admissions],
-  );
+  // The counts are for the whole hospital, whatever the list below is filtered to.
+  const admitted = useAdmissions({ status: 'ADMITTED' });
+  const discharged = useAdmissions({ status: 'DISCHARGED' });
 
   const columns: Column<IpdAdmissionSummary>[] = [
     {
@@ -116,22 +117,18 @@ export function AdmissionListPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <StatCard
-          label="Active Inpatients"
-          value={admittedCount}
-          meta="Currently occupying hospital beds"
+          label="Admitted now"
+          value={admitted.admissions.length}
+          loading={admitted.loading}
+          meta="Patients in a bed"
           icon={Users}
         />
         <StatCard
-          label="Filter Status"
-          value={statusFilter}
-          meta="Showing matching stay records"
-          icon={Bed}
-        />
-        <StatCard
-          label="Discharged Records"
-          value={admissions.filter((a) => a.status === 'DISCHARGED').length}
+          label="Discharged"
+          value={discharged.admissions.length}
+          loading={discharged.loading}
           meta="Completed inpatient stays"
           icon={UserCheck}
         />
@@ -141,7 +138,7 @@ export function AdmissionListPage() {
         <div className="flex flex-wrap items-center gap-3">
           <SearchInput
             label="Search admissions"
-            placeholder="Search patient, UHID, admission #..."
+            placeholder="Patient, MRN or admission number"
             value={search}
             onChange={(val) => setSearch(val)}
           />
@@ -164,9 +161,9 @@ export function AdmissionListPage() {
       </div>
 
       {error ? (
-        <div className="rounded-lg border border-critical/40 bg-critical-soft p-4 text-sm text-critical">
+        <Alert tone="critical" title="Admissions could not load">
           {error}
-        </div>
+        </Alert>
       ) : (
         <DataTable
           columns={columns}
