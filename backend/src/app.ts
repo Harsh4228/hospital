@@ -48,11 +48,36 @@ import { registerIcuPatientsMerged } from './modules/icu/index.ts';
 import { otRoutes } from './modules/ot/ot.routes.ts';
 import { registerOtPatientsMerged } from './modules/ot/index.ts';
 import { nursingRoutes } from './modules/nursing/nursing.routes.ts';
+import { cssdRoutes } from './modules/cssd/cssd.routes.ts';
 import { registerNursingPatientsMerged } from './modules/nursing/index.ts';
 import { radiologyRoutes } from './modules/radiology/radiology.routes.ts';
 import { registerRadiologyOpdVisitCompleted, registerRadiologyPatientsMerged } from './modules/radiology/index.ts';
 import { bloodbankRoutes } from './modules/bloodbank/bloodbank.routes.ts';
 import { registerBloodbankPatientsMerged } from './modules/bloodbank/index.ts';
+import { emrRoutes } from './modules/emr/emr.routes.ts';
+import { registerEmrPatientsMerged } from './modules/emr/index.ts';
+import { misRoutes } from './modules/mis/mis.routes.ts';
+import { aiRoutes } from './modules/ai/ai.routes.ts';
+import { specialtyRoutes } from './modules/specialty/specialty.routes.ts';
+import { registerSpecialtyPatientsMerged } from './modules/specialty/index.ts';
+import { accountsRoutes } from './modules/accounts/accounts.routes.ts';
+import { insuranceRoutes } from './modules/insurance/insurance.routes.ts';
+import { registerInsurancePatientsMerged } from './modules/insurance/index.ts';
+import { dietRoutes } from './modules/diet/diet.routes.ts';
+import { registerDietPatientsMerged } from './modules/diet/index.ts';
+import { housekeepingRoutes } from './modules/housekeeping/housekeeping.routes.ts';
+import { registerHousekeepingBedReleased } from './modules/housekeeping/index.ts';
+import { assetsRoutes } from './modules/assets/assets.routes.ts';
+import { ambulanceRoutes } from './modules/ambulance/ambulance.routes.ts';
+import { registerAmbulancePatientsMerged } from './modules/ambulance/index.ts';
+import { mortuaryRoutes } from './modules/mortuary/mortuary.routes.ts';
+import { registerMortuaryPatientsMerged } from './modules/mortuary/index.ts';
+import { crmRoutes } from './modules/crm/crm.routes.ts';
+import { registerCrmFeedbackSource, registerCrmPatientsMerged } from './modules/crm/index.ts';
+import { portalService } from './modules/portal/index.ts';
+import { qualityRoutes } from './modules/quality/quality.routes.ts';
+import { hrRoutes } from './modules/hr/hr.routes.ts';
+import { registerQualityPatientsMerged } from './modules/quality/index.ts';
 
 const openApiPath = new URL('../openapi.yaml', import.meta.url);
 
@@ -111,7 +136,22 @@ export function createApp(): Express {
   v1.use(icuRoutes);
   v1.use(otRoutes);
   v1.use(nursingRoutes);
+  v1.use(cssdRoutes);
   v1.use(bloodbankRoutes);
+  v1.use(emrRoutes);
+  v1.use(misRoutes);
+  v1.use(aiRoutes);
+  v1.use(specialtyRoutes);
+  v1.use(accountsRoutes);
+  v1.use(insuranceRoutes);
+  v1.use(dietRoutes);
+  v1.use(housekeepingRoutes);
+  v1.use(assetsRoutes);
+  v1.use(ambulanceRoutes);
+  v1.use(mortuaryRoutes);
+  v1.use(crmRoutes);
+  v1.use(qualityRoutes);
+  v1.use(hrRoutes);
   app.use('/api/v1', v1);
 
   registerOpdVisitCompletedHandler();
@@ -135,6 +175,23 @@ export function createApp(): Express {
   registerNursingPatientsMerged();
   registerRadiologyPatientsMerged();
   registerBloodbankPatientsMerged();
+  registerEmrPatientsMerged();
+  registerSpecialtyPatientsMerged();
+  registerInsurancePatientsMerged();
+  registerDietPatientsMerged();
+  registerAmbulancePatientsMerged();
+  registerMortuaryPatientsMerged();
+  registerCrmPatientsMerged();
+  registerCrmFeedbackSource(async (ctx, query) => {
+    const result = await portalService.listFeedback(ctx, query);
+    return {
+      data: result.data.map((f) => ({ id: f.id, patientId: f.patient.id, rating: f.rating, comment: f.comment, submittedAt: f.createdAt })),
+      meta: result.meta,
+    };
+  });
+  registerQualityPatientsMerged();
+  // Housekeeping raises a discharge clean when a bed is released.
+  registerHousekeepingBedReleased();
 
   app.use(notFoundHandler);
   app.use(errorHandler);

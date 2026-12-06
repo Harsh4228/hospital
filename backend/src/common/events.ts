@@ -99,6 +99,53 @@ export interface BloodbankUnitIssuedEvent {
   hospitalId: string;
 }
 
+// IPD released a bed (discharge, or the old bed on a transfer); the bed is now CLEANING.
+// Housekeeping raises a discharge (terminal) clean request, inside the releasing transaction.
+export interface BedsBedReleasedEvent {
+  name: 'BedsBedReleased';
+  bedId: string;
+  admissionId: string;
+  patientId: string | null;
+  branchId: string;
+  hospitalId: string;
+}
+
+// An ambulance trip for a registered patient was completed with a charge. Billing adds the charge
+// (paise) to the patient's bill, inside the completion transaction. serviceId is the settings
+// service (ambulance tariff) it was priced from, or null when the charge was typed in.
+export interface AmbulanceTripCompletedEvent {
+  name: 'AmbulanceTripCompleted';
+  tripId: string;
+  tripNumber: string;
+  tripType: 'EMERGENCY_PICKUP' | 'INTER_FACILITY' | 'DISCHARGE_DROP';
+  patientId: string;
+  serviceId: string | null;
+  chargeMinor: number;
+  branchId: string;
+  hospitalId: string;
+}
+
+// An insurance claim was settled (fully or in part) by the payer. Billing can record the payer's
+// payment (settledMinor, with TDS) against the bill (inside the settlement transaction).
+export interface InsuranceClaimSettledEvent {
+  name: 'InsuranceClaimSettled';
+  claimId: string;
+  claimNumber: string;
+  billId: string;
+  patientId: string;
+  // The TPA if the policy has one, else the insurer.
+  payerName: string;
+  claimedMinor: number;
+  settledMinor: number;
+  tdsMinor: number;
+  disallowedMinor: number;
+  // YYYY-MM-DD
+  settledOn: string;
+  settlementReference: string | null;
+  branchId: string;
+  hospitalId: string;
+}
+
 export type DomainEvent =
   | PatientsMergedEvent
   | OpdVisitCompletedEvent
@@ -108,7 +155,24 @@ export type DomainEvent =
   | PharmacyStockLowEvent
   | InventoryStockLowEvent
   | BillingBillCancelledEvent
-  | BloodbankUnitIssuedEvent;
+  | BloodbankUnitIssuedEvent
+  | CssdLoadRecalledEvent
+  | BedsBedReleasedEvent
+  | AmbulanceTripCompletedEvent
+  | InsuranceClaimSettledEvent;
+
+// A sterilisation load failed an indicator; every set of it went to "Needs reprocessing"
+// (inside the recording transaction). issuedSets were out at a department at the time and may
+// reach a patient: notifications can alert those departments.
+export interface CssdLoadRecalledEvent {
+  name: 'CssdLoadRecalled';
+  cycleId: string;
+  cycleNumber: string;
+  setIds: string[];
+  issuedSets: { setId: string; code: string; departmentId: string }[];
+  branchId: string;
+  hospitalId: string;
+}
 
 export type DomainEventName = DomainEvent['name'];
 

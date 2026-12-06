@@ -4066,7 +4066,16 @@ export interface paths {
                         };
                     };
                 };
-                /** @description INVALID_SUPPLIER, INVALID_ITEM, INACTIVE_ITEM or EXPIRED_BATCH */
+                /** @description STALE_RECORD: another delivery was recorded against the purchase order at the same time. Reload and try again. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description INVALID_SUPPLIER, INVALID_ITEM, INACTIVE_ITEM, EXPIRED_BATCH, PO_WRONG_STATUS, PO_SUPPLIER_MISMATCH or MORE_THAN_ORDERED */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -7782,7 +7791,7 @@ export interface paths {
         put?: never;
         /**
          * Adjust pharmacy stock by hand
-         * @description Permission: pharmacy.stock.adjust. Add, remove, count correction, or write-off expired.
+         * @description Permission: pharmacy.stock.adjust. Add, remove, count correction, write-off expired, or WASTAGE. WASTAGE needs witnessId, an active staff user who is not the caller (422 WITNESS_REQUIRED, WITNESS_SELF, INVALID_WITNESS). A scheduled medicine must name its batch (422 BATCH_REQUIRED).
          */
         post: {
             parameters: {
@@ -7922,7 +7931,7 @@ export interface paths {
         put?: never;
         /**
          * Dispense medicines against prescription
-         * @description Permission: pharmacy.dispense. Deducts stock (FEFO), warns on allergy, creates billing bill and sales record.
+         * @description Permission: pharmacy.dispense. Deducts stock (FEFO), warns on allergy, creates billing bill and sales record. A scheduled medicine (H, H1, X, NDPS) needs the prescriber's name and registration number for the controlled-drug register. When they are not sent, the visit doctor's staff record is used, and 422 PRESCRIBER_REQUIRED follows when it has none.
          */
         post: {
             parameters: {
@@ -8002,7 +8011,7 @@ export interface paths {
         put?: never;
         /**
          * Record counter sale (walk-in or patient)
-         * @description Permission: pharmacy.dispense.
+         * @description Permission: pharmacy.dispense. A scheduled medicine needs prescriberName and prescriberRegistrationNumber (422 PRESCRIBER_REQUIRED).
          */
         post: {
             parameters: {
@@ -8369,7 +8378,7 @@ export interface paths {
         put?: never;
         /**
          * Dispense a ward indent onto the running bill
-         * @description Permission: pharmacy.dispense. Once per indent, in part if stock is short. Batches are taken first expiry first, never expired; a recorded drug allergy needs allergyOverrideReason (422 ALLERGY_WARNING). The cost is added to the admission's draft running bill in the same transaction.
+         * @description Permission: pharmacy.dispense. Once per indent, in part if stock is short. Batches are taken first expiry first, never expired; a recorded drug allergy needs allergyOverrideReason (422 ALLERGY_WARNING). The cost is added to the admission's draft running bill in the same transaction. A scheduled medicine needs prescriberName and prescriberRegistrationNumber (422 PRESCRIBER_REQUIRED).
          */
         post: {
             parameters: {
@@ -14349,6 +14358,12213 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cssd/sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Instrument sets with where each one is
+         * @description Permission: cssd.read. Active sets only unless includeInactive=true. Search by code or name. expired=true lists sterile sets past their sterile date (to be loaded again). Status AVAILABLE reads "Sterile", ISSUED "Issued", DIRTY "Returned (dirty)", IN_CYCLE "In cycle", NEEDS_REPROCESSING "Needs reprocessing".
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    status?: components["schemas"]["CssdSetStatus"];
+                    expired?: "true" | "false";
+                    includeInactive?: "true" | "false";
+                    /** @description Column to sort by, with a leading - for descending. Without it: by code. */
+                    sort?: "code" | "-code" | "name" | "-name" | "sterileUntil" | "-sterileUntil" | "updatedAt" | "-updatedAt";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["CssdSet"][];
+                            meta: components["schemas"]["PageMeta"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add an instrument set
+         * @description Permission: cssd.manage. Code unique in the branch (409). A new set starts DIRTY: it must be sterilised before first use. sterileDays (default 30) is how long it stays sterile after a cycle. departmentId must be a department of the branch (422 DEPARTMENT_NOT_FOUND).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CssdSetInput"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["CssdSet"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cssd/sets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One set with its last 20 issues
+         * @description Permission: cssd.read.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["CssdSetDetail"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit an instrument set
+         * @description Permission: cssd.manage. Status is not edited here; it moves by cycles, issue and return. A set issued or in a cycle cannot be marked not in use (422 SET_IN_USE). Optimistic locking: 409 STALE_RECORD. Changes are audited field by field.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CssdSetUpdate"] & components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["CssdSet"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
+    "/cssd/sets/{id}/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue a sterile set to a department
+         * @description Permission: cssd.manage. Only an AVAILABLE set (422 INVALID_STATUS_CHANGE) that is in use (422 SET_INACTIVE) and not past its sterile date (422 SET_EXPIRED). The department must be active in the branch (422 DEPARTMENT_NOT_FOUND). The issue records the cycle the set was sterilised in, so a later recall can be traced. Optimistic locking: 409 STALE_RECORD.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        departmentId: string;
+                        note?: string | null;
+                    } & components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["CssdSet"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cssd/sets/{id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a set back from a department
+         * @description Permission: cssd.manage. An ISSUED set comes back DIRTY and goes into the next cycle. A recalled set still at a department (NEEDS_REPROCESSING with issuedTo) comes back and stays NEEDS_REPROCESSING. Anything else: 422 INVALID_STATUS_CHANGE. Optimistic locking: 409 STALE_RECORD.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        note?: string | null;
+                    } & components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["CssdSet"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cssd/cycles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sterilisation cycles, newest first
+         * @description Permission: cssd.read. Search by cycle number, steriliser or load number.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    status?: components["schemas"]["CssdCycleStatus"];
+                    /** @description Column to sort by, with a leading - for descending. Without it: newest started first. */
+                    sort?: "startedAt" | "-startedAt" | "cycleNumber" | "-cycleNumber";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["CssdCycle"][];
+                            meta: components["schemas"]["PageMeta"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Start a sterilisation cycle (load sets into a steriliser)
+         * @description Permission: cssd.manage. Numbered from the cssd_cycle ID format (CSSD-2026-000001). 1 to 50 sets, each in use and DIRTY, NEEDS_REPROCESSING (and back from the department) or AVAILABLE past its sterile date; otherwise 422 INVALID_STATUS_CHANGE with details.setId. A set changed by someone else meanwhile: 409. startedAt defaults to now, not in the future (422 FUTURE_TIME). The sets move to IN_CYCLE.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CssdCycleInput"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["CssdCycle"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cssd/cycles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One cycle with the sets of its load
+         * @description Permission: cssd.read. recalledAtDepartments counts recalled sets of a failed load still out at a department (a patient risk).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["CssdCycle"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cssd/cycles/{id}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the end time and indicator results of a cycle
+         * @description Permission: cssd.manage. Only while IN_PROGRESS (422 CYCLE_CLOSED). A PASS or FAIL once recorded cannot change (422 INDICATOR_FINAL). Chemical PASS: the sets of the load become AVAILABLE, sterile until the end time plus each set's sterileDays (end time defaults to now). Both PASS: the cycle is COMPLETED. Either FAIL: the cycle is FAILED and every set whose last cycle this is (in the cycle, sterile, or already issued) goes to NEEDS_REPROCESSING; issued sets keep issuedTo so they can be fetched, and a CssdLoadRecalled event is published. End not before the start (422 END_BEFORE_START) nor in the future (422 FUTURE_TIME). Optimistic locking: 409 STALE_RECORD.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CssdResultsInput"] & components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["CssdCycle"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/emr/patients/{patientId}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A patient's clinical summary
+         * @description Permission: emr.read. Audited as a read of the patient's record.
+         *     Allergies, active problems, recent OPD visits, admissions, verified lab results and vitals.
+         *     A part that another module could not supply (or the caller may not see) is null; the rest still shows.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    patientId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["EmrSummary"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/emr/patients/{patientId}/problems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The patient's problem list
+         * @description Permission: emr.read. Audited. Search by title or ICD-10 code. Usual order: active first, entries in error last, newest onset first.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    status?: "ACTIVE" | "RESOLVED";
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "onsetDate" | "-onsetDate" | "title" | "-title" | "createdAt" | "-createdAt";
+                };
+                header?: never;
+                path: {
+                    patientId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["EmrProblem"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add a problem
+         * @description Permission: emr.problems.manage. A RESOLVED problem needs resolvedDate (not before onsetDate). The ICD-10 code is free text, stored upper-case.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    patientId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["EmrProblemInput"];
+                };
+            };
+            responses: {
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["EmrProblem"];
+                        };
+                    };
+                };
+                400: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/emr/patients/{patientId}/problems/{problemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+                problemId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One problem
+         * @description Permission: emr.read. Audited.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    patientId: string;
+                    problemId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["EmrProblem"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit, resolve or reopen a problem
+         * @description Permission: emr.problems.manage. Send the version you loaded; 409 STALE_RECORD if someone saved first. An entry marked in error cannot be edited (404).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    patientId: string;
+                    problemId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["EmrProblemInput"] & {
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["EmrProblem"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
+    "/emr/patients/{patientId}/problems/{problemId}/entered-in-error": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patientId: string;
+                problemId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a problem as entered in error
+         * @description Permission: emr.problems.manage. Never deleted: it stays on the list, struck out, with the reason. 409 when the version is stale.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    patientId: string;
+                    problemId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Marked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["EmrProblem"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mis/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Management dashboard for a range, with the previous period of the same length
+         * @description Permission: mis.read. Days are hospital-local, both ends included, at most 366 days. Counts and money only, no patient data. A metric whose source is not available is null and its key is listed in unavailable. Bed occupancy is now, not for the range.
+         */
+        get: {
+            parameters: {
+                query: {
+                    from: string;
+                    /** @description Last day included */
+                    to: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["MisDashboard"];
+                        };
+                    };
+                };
+                400: components["responses"]["Error"];
+                403: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mis/doctors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Doctor performance in a range
+         * @description Permission: mis.read. OPD visits, completed visits, admissions advised, average wait from check-in to consultation, and revenue of the doctor's bills (as in the revenue report).
+         */
+        get: {
+            parameters: {
+                query: {
+                    from: string;
+                    to: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["MisDoctorPerformance"];
+                        };
+                    };
+                };
+                400: components["responses"]["Error"];
+                403: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mis/diseases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Most frequent diagnoses in a range
+         * @description Permission: mis.read. OPD visit diagnoses and IPD discharge final diagnoses, grouped case-insensitively; a leading ICD-10 code in the text is split out. Top 50.
+         */
+        get: {
+            parameters: {
+                query: {
+                    from: string;
+                    to: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["MisDiseaseStats"];
+                        };
+                    };
+                };
+                400: components["responses"]["Error"];
+                403: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether the AI helpers are on
+         * @description Any logged-in user. Screens hide their AI buttons while enabled is false. reason says why it is off; the key is never returned.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AiStatus"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/drafts/discharge-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft a discharge summary for an admission
+         * @description Permission: ai.use.
+         *     Gathers the admission, its notes (not those entered in error), medication chart and verified lab results, and sends age, sex and those facts (no name, phone, MRN or ID numbers) to the AI service. Returns a draft only: nothing is saved to the admission. The use is logged (counts, no content) and audited with patientId.
+         *     409 AI_FEATURES_OFF when AI helpers are off (nothing is sent). 502 AI_PROVIDER_ERROR / AI_PROVIDER_AUTH, 503 AI_BUSY, 504 AI_TIMEOUT, 422 AI_DECLINED.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        admissionId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Draft for the doctor to review */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                draft: components["schemas"]["AiDischargeSummaryDraft"];
+                                model: string;
+                                /** @enum {boolean} */
+                                isDraft: true;
+                            };
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+                502: components["responses"]["Error"];
+                503: components["responses"]["Error"];
+                504: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/drafts/consult-note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Split a free-text consultation note into sections
+         * @description Permission: ai.use.
+         *     Suggests complaints, examination, diagnosis and advice from the note. With patientId, the patient's age and sex are added (never the name). Phone and ID-like numbers in the text are removed before sending. Returns a draft only. 409 AI_FEATURES_OFF when AI helpers are off; other errors as for the discharge summary draft.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        text: string;
+                        /** Format: uuid */
+                        patientId?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Draft for the doctor to review */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                draft: components["schemas"]["AiConsultNoteDraft"];
+                                model: string;
+                                /** @enum {boolean} */
+                                isDraft: true;
+                            };
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+                502: components["responses"]["Error"];
+                503: components["responses"]["Error"];
+                504: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/drafts/lab-explanation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Explain a verified lab report for the patient
+         * @description Permission: ai.use.
+         *     A plain-language explanation of a verified lab order in English (en) or Hindi (hi), from the results, reference ranges, flags, age and sex. Returns a draft only. 422 LAB_NOT_VERIFIED when the report is not verified. 409 AI_FEATURES_OFF when AI helpers are off; other errors as for the discharge summary draft.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        labOrderId: string;
+                        /**
+                         * @default en
+                         * @enum {string}
+                         */
+                        language?: "en" | "hi";
+                    };
+                };
+            };
+            responses: {
+                /** @description Draft for the clinician to review */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                draft: components["schemas"]["AiLabExplanationDraft"];
+                                model: string;
+                                /** @enum {boolean} */
+                                isDraft: true;
+                            };
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+                502: components["responses"]["Error"];
+                503: components["responses"]["Error"];
+                504: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * AI request log
+         * @description Permission: ai.usage.read. Newest first. One row per use: feature, user, patient, model, status, token counts, latency. Prompts and drafts are never stored.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    feature?: components["schemas"]["AiFeature"];
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["AiRequestLog"][];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * AI uses per feature and day
+         * @description Permission: ai.usage.read. Days in the hospital time zone; the last 30 days when no range is given. 422 INVALID_RANGE when from is after to.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AiUsage"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                422: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pharmacy/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Controlled-drug register
+         * @description Permission: pharmacy.register.read. One row per stock change of a scheduled medicine (purchase, dispense, sale, patient return, adjustment, wastage, return to supplier), oldest first, with the batch balance after it. from/to are hospital-local days. Each patient named is audited as a read of their record.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: number;
+                    medicineId?: string;
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data?: components["schemas"]["PharmacyRegisterEntry"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pharmacy/expiry-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Batches expiring within 30, 60 or 90 days, valued at cost
+         * @description Permission: pharmacy.read. Batches in stock expiring on or before today + days in the hospital time zone. Expired batches are included and flagged. The summary covers the whole window, not only the page.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    days?: "30" | "60" | "90";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PharmacyExpiryReport"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pharmacy/medicines/{id}/substitutes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Generic substitutes in stock
+         * @description Permission: pharmacy.dispense. Other active medicines with the same generic name and strength (case-insensitive) that have unexpired stock. Empty when the medicine has no generic name.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PharmacySubstitute"][];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pharmacy/witnesses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Staff who can witness wastage
+         * @description Permission: pharmacy.stock.adjust. Active logins of the hospital other than the caller (at most 50), searched by name.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    search?: components["parameters"]["search"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PharmacyWitness"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pharmacy/supplier-returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Returns to suppliers
+         * @description Permission: pharmacy.read. Newest first; sort by createdAt or returnNumber.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    status?: "DRAFT" | "SENT" | "CREDITED";
+                    supplierId?: string;
+                    sort?: "createdAt" | "-createdAt" | "returnNumber" | "-returnNumber";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data?: components["schemas"]["PharmacySupplierReturnSummary"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Draft a return of expired or near-expiry stock
+         * @description Permission: pharmacy.supplier_returns.manage. Saved as DRAFT, with no stock taken yet. Each batch must be expired or expire within 90 days (422 NOT_NEAR_EXPIRY). A quantity above the stock on hand gives 422 INSUFFICIENT_STOCK, and an inactive supplier gives 422 INVALID_SUPPLIER. Lines are valued at the batch unit cost, in paise.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreatePharmacySupplierReturnInput"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PharmacySupplierReturnDetail"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pharmacy/supplier-returns/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One return to a supplier
+         * @description Permission: pharmacy.read.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PharmacySupplierReturnDetail"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pharmacy/supplier-returns/{id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a return sent and take the stock
+         * @description Permission: pharmacy.supplier_returns.manage. DRAFT to SENT. Every line comes off its batch in one transaction, all or none (422 INSUFFICIENT_STOCK). It writes a SUPPLIER_RETURN movement and, for scheduled medicines, a register row. A return already sent gives 422 RETURN_NOT_DRAFT. Optimistic locking: 409 STALE_RECORD.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PharmacySupplierReturnDetail"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pharmacy/supplier-returns/{id}/credit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the supplier's credit
+         * @description Permission: pharmacy.supplier_returns.manage. SENT to CREDITED, with the credit in paise. It cannot be more than the value at cost (422 CREDIT_OVER_VALUE). A return not in SENT gives 422 RETURN_NOT_SENT. Optimistic locking: 409 STALE_RECORD.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreditPharmacySupplierReturnInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PharmacySupplierReturnDetail"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/specialty/anc/pregnancies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pregnancies under antenatal care, with their visits
+         * @description Permission: specialty.read. Search by patient name or MRN. With patientId the read is audited against the patient.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    status?: "ONGOING" | "DELIVERED" | "CLOSED";
+                    patientId?: string;
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "edd" | "-edd" | "createdAt" | "-createdAt";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["Pregnancy"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Start an antenatal record for a patient
+         * @description Permission: specialty.manage.
+         *     EDD defaults to LMP + 280 days. 422 PREGNANCY_ONGOING (the patient already has one),
+         *     NOT_FEMALE, PATIENT_DECEASED, OBSTETRIC_COUNTS (para + abortions > gravida - 1), INVALID_DATE.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PregnancyFields"] & {
+                        /** Format: uuid */
+                        patientId: string;
+                        /** Format: date */
+                        lmp: string;
+                        /**
+                         * Format: date
+                         * @description Leave out for LMP + 280 days
+                         */
+                        edd?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Started */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Pregnancy"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/specialty/anc/pregnancies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One pregnancy with its visits
+         * @description Permission: specialty.read. Audited against the patient.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Pregnancy"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit an ongoing pregnancy, correct its EDD, or mark it delivered or closed
+         * @description Permission: specialty.manage.
+         *     A status other than ONGOING ends it (endedOn defaults to today); it then cannot be changed.
+         *     422 PREGNANCY_ENDED, ENTERED_IN_ERROR, OBSTETRIC_COUNTS, INVALID_DATE. 409 when the version is stale.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PregnancyFields"] & {
+                        version: number;
+                        /** Format: date */
+                        edd: string;
+                        /** @enum {string} */
+                        status: "ONGOING" | "DELIVERED" | "CLOSED";
+                        /** Format: date */
+                        endedOn?: string | null;
+                        outcomeNote?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Pregnancy"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
+    "/specialty/anc/pregnancies/{id}/error": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a pregnancy record entered in error
+         * @description Permission: specialty.manage. It is kept, struck out. 422 ALREADY_IN_ERROR. 409 when the version is stale.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SpecialtyMarkError"];
+                };
+            };
+            responses: {
+                /** @description Marked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Pregnancy"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/specialty/anc/pregnancies/{id}/visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record an antenatal visit
+         * @description Permission: specialty.manage.
+         *     Gestational age is worked out from the EDD. BP of 140/90 or above is flagged (highBp).
+         *     422 PREGNANCY_ENDED, ENTERED_IN_ERROR, INVALID_DATE (future, or before the LMP).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        visitDate: string;
+                        bpSystolic?: number | null;
+                        /** @description Required with bpSystolic */
+                        bpDiastolic?: number | null;
+                        weightKg?: number | null;
+                        fundalHeightCm?: number | null;
+                        fetalHeartRate?: number | null;
+                        /** @enum {string|null} */
+                        presentation?: "CEPHALIC" | "BREECH" | "TRANSVERSE" | "OBLIQUE" | "NOT_DETERMINED" | null;
+                        /** @enum {string|null} */
+                        oedema?: "NONE" | "MILD" | "MODERATE" | "SEVERE" | null;
+                        note?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Recorded; the pregnancy with all its visits */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Pregnancy"];
+                        };
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/specialty/anc/pregnancies/{id}/visits/{childId}/error": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+                childId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark an antenatal visit entered in error
+         * @description Permission: specialty.manage. 422 ALREADY_IN_ERROR. 409 when the version is stale.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                    childId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SpecialtyMarkError"];
+                };
+            };
+            responses: {
+                /** @description Marked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Pregnancy"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/specialty/dialysis/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dialysis sessions, newest first
+         * @description Permission: specialty.read. Search by patient name or MRN; from/to filter the session date. With patientId the read is audited against the patient.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    patientId?: string;
+                    from?: string;
+                    to?: string;
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "sessionDate" | "-sessionDate";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["DialysisSession"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Record a dialysis session
+         * @description Permission: specialty.manage.
+         *     nurseId defaults to you. 422 PATIENT_DECEASED, INVALID_DATE (future), UNKNOWN_NURSE.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        patientId: string;
+                        /** Format: date */
+                        sessionDate: string;
+                        machine?: string | null;
+                        /** @enum {string} */
+                        accessType: "AV_FISTULA" | "AV_GRAFT" | "CATHETER";
+                        preWeightKg: number;
+                        postWeightKg?: number | null;
+                        preBpSystolic?: number | null;
+                        preBpDiastolic?: number | null;
+                        postBpSystolic?: number | null;
+                        postBpDiastolic?: number | null;
+                        ufGoalMl?: number | null;
+                        ufRemovedMl?: number | null;
+                        durationMinutes?: number | null;
+                        heparinUnits?: number | null;
+                        complications?: string | null;
+                        /** Format: uuid */
+                        nurseId?: string | null;
+                        note?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Recorded */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["DialysisSession"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/specialty/dialysis/sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One dialysis session
+         * @description Permission: specialty.read. Audited against the patient.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["DialysisSession"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/specialty/dialysis/sessions/{id}/error": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a dialysis session entered in error
+         * @description Permission: specialty.manage. 422 ALREADY_IN_ERROR. 409 when the version is stale.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SpecialtyMarkError"];
+                };
+            };
+            responses: {
+                /** @description Marked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["DialysisSession"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/specialty/physio/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Physiotherapy plans, with their sessions
+         * @description Permission: specialty.read. Search by patient name or MRN. With patientId the read is audited against the patient.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    status?: "ACTIVE" | "COMPLETED" | "DISCONTINUED";
+                    patientId?: string;
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "startDate" | "-startDate" | "createdAt" | "-createdAt";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["PhysioPlan"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Start a physiotherapy plan for a patient
+         * @description Permission: specialty.manage. 422 PATIENT_DECEASED.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PhysioPlanFields"] & {
+                        /** Format: uuid */
+                        patientId: string;
+                        /** Format: date */
+                        startDate: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Started */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PhysioPlan"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/specialty/physio/plans/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One physiotherapy plan with its sessions
+         * @description Permission: specialty.read. Audited against the patient.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PhysioPlan"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit a plan, or mark it completed or discontinued
+         * @description Permission: specialty.manage. 422 ENTERED_IN_ERROR. 409 when the version is stale.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PhysioPlanFields"] & {
+                        version: number;
+                        /** @enum {string} */
+                        status: "ACTIVE" | "COMPLETED" | "DISCONTINUED";
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PhysioPlan"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
+    "/specialty/physio/plans/{id}/error": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a physiotherapy plan entered in error
+         * @description Permission: specialty.manage. 422 ALREADY_IN_ERROR. 409 when the version is stale.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SpecialtyMarkError"];
+                };
+            };
+            responses: {
+                /** @description Marked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PhysioPlan"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/specialty/physio/plans/{id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a physiotherapy session
+         * @description Permission: specialty.manage. 422 PLAN_CLOSED (not active), ENTERED_IN_ERROR, INVALID_DATE (future, or before the plan started).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        sessionDate: string;
+                        modalities: string;
+                        exercises?: string | null;
+                        painBefore?: number | null;
+                        painAfter?: number | null;
+                        note?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Recorded; the plan with all its sessions */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PhysioPlan"];
+                        };
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/specialty/physio/plans/{id}/sessions/{childId}/error": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+                childId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a physiotherapy session entered in error
+         * @description Permission: specialty.manage. 422 ALREADY_IN_ERROR. 409 when the version is stale.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                    childId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SpecialtyMarkError"];
+                };
+            };
+            responses: {
+                /** @description Marked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PhysioPlan"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/purchase-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Purchase orders, newest first
+         * @description Permission: inventory.read. Search by PO number or supplier name.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "createdAt" | "-createdAt" | "poNumber" | "-poNumber" | "expectedDate" | "-expectedDate" | "totalMinor" | "-totalMinor";
+                    status?: components["schemas"]["PurchaseOrderStatus"];
+                    supplierId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["PurchaseOrderSummary"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Draft a purchase order
+         * @description Permission: inventory.po.manage. Saved as DRAFT; the number (PO-...) comes from the ID formats. Totals are worked out from the lines.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderInput"];
+                };
+            };
+            responses: {
+                /** @description Drafted */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PurchaseOrderDetail"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                /** @description INVALID_SUPPLIER, INVALID_ITEM or INACTIVE_ITEM */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/purchase-orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One purchase order with its lines, what is still open and the goods received against it
+         * @description Permission: inventory.read
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PurchaseOrderDetail"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit a draft purchase order
+         * @description Permission: inventory.po.manage. Only while DRAFT; send the whole order and the version loaded. The lines are replaced.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Versioned"] & components["schemas"]["PurchaseOrderInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PurchaseOrderDetail"];
+                        };
+                    };
+                };
+                /** @description STALE_RECORD: someone saved this record after you loaded it (details.currentVersion). Reload and try again. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description PO_WRONG_STATUS (not a draft), INVALID_SUPPLIER, INVALID_ITEM or INACTIVE_ITEM */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/inventory/purchase-orders/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a draft purchase order for approval
+         * @description Permission: inventory.po.manage. DRAFT to SUBMITTED.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PurchaseOrderDetail"];
+                        };
+                    };
+                };
+                /** @description STALE_RECORD: someone saved this record after you loaded it (details.currentVersion). Reload and try again. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description PO_WRONG_STATUS */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/purchase-orders/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a submitted purchase order
+         * @description Permission: inventory.po.approve. SUBMITTED to APPROVED. 403 if you drafted the order yourself.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PurchaseOrderDetail"];
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                /** @description STALE_RECORD: someone saved this record after you loaded it (details.currentVersion). Reload and try again. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description PO_WRONG_STATUS */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/purchase-orders/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a submitted purchase order, with a reason
+         * @description Permission: inventory.po.approve. SUBMITTED to REJECTED. 403 if you drafted the order yourself.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Versioned"] & {
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PurchaseOrderDetail"];
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                /** @description STALE_RECORD: someone saved this record after you loaded it (details.currentVersion). Reload and try again. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description PO_WRONG_STATUS */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/purchase-orders/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a purchase order before anything is received
+         * @description Permission: inventory.po.manage. From DRAFT, SUBMITTED or APPROVED.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Versioned"] & {
+                        reason?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PurchaseOrderDetail"];
+                        };
+                    };
+                };
+                /** @description STALE_RECORD: someone saved this record after you loaded it (details.currentVersion). Reload and try again. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description PO_WRONG_STATUS */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/vendor-returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stock returned to suppliers, newest first
+         * @description Permission: inventory.read. Search by return number or supplier name.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "returnedAt" | "-returnedAt" | "returnNumber" | "-returnNumber";
+                    supplierId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["VendorReturnSummary"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Return stock to a supplier
+         * @description Permission: inventory.returns.manage. Takes each quantity out of the named batch; stock goes down and a RETURN movement is recorded. The number (VR-...) comes from the ID formats.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VendorReturnInput"];
+                };
+            };
+            responses: {
+                /** @description Returned */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["VendorReturnDetail"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                /** @description INVALID_SUPPLIER, INVALID_BATCH or INSUFFICIENT_STOCK */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory/vendor-returns/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One vendor return with its batches
+         * @description Permission: inventory.read
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["VendorReturnDetail"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/chart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The chart of accounts, groups with their ledgers
+         * @description Permission: accounts.read. The first call for a branch creates the default groups and ledgers (cash, bank, patient receivables, OPD, IPD, pharmacy and lab income, GST output, suppliers payable).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AccountChart"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an account group
+         * @description Permission: accounts.vouchers.manage.
+         *     422 DUPLICATE_CODE.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        code: string;
+                        name: string;
+                        nature: components["schemas"]["AccountNature"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AccountGroup"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/ledgers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a ledger to a group
+         * @description Permission: accounts.vouchers.manage.
+         *     422 DUPLICATE_CODE, GROUP_NOT_FOUND.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AccountLedgerInput"];
+                };
+            };
+            responses: {
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AccountLedger"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/ledgers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit a ledger, or deactivate it
+         * @description Permission: accounts.vouchers.manage. System ledgers keep their group and cannot be deactivated (422 SYSTEM_LEDGER). 409 when the version is stale.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        name?: string;
+                        /** Format: uuid */
+                        groupId?: string;
+                        cashOrBank?: boolean;
+                        /** @description Paise; positive is a debit balance */
+                        openingBalanceMinor?: number;
+                        isActive?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AccountLedger"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
+    "/accounts/ledgers/{id}/statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * A ledger's entries in a date range, with the running balance
+         * @description Permission: accounts.read. Balances are signed: positive is debit, negative credit. The opening balance includes every entry before from. 422 INVALID_RANGE (to before from, or more than 366 days).
+         */
+        get: {
+            parameters: {
+                query: {
+                    from: string;
+                    /** @description Last day included */
+                    to: string;
+                };
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["LedgerStatement"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/vouchers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vouchers, newest first
+         * @description Permission: accounts.read. Search by voucher number or narration.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    type?: components["schemas"]["VoucherType"];
+                    from?: string;
+                    to?: string;
+                    /** @description Column to sort by, with a leading - for the reverse order. Without it the list is newest first. */
+                    sort?: "voucherDate" | "-voucherDate" | "voucherNumber" | "-voucherNumber" | "totalMinor" | "-totalMinor";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["AccountVoucher"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Post a receipt, payment, journal or contra voucher
+         * @description Permission: accounts.vouchers.manage. Posted at once; never edited (reverse it instead).
+         *     Each line is a debit or a credit, not both; total debits must equal total credits.
+         *     A receipt debits a cash or bank ledger, a payment credits one, and a contra uses only cash and bank ledgers.
+         *     422 UNBALANCED_VOUCHER, INVALID_LINE, LEDGER_NOT_FOUND, LEDGER_INACTIVE, VOUCHER_TYPE_RULE, DATE_IN_FUTURE.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AccountVoucherInput"];
+                };
+            };
+            responses: {
+                /** @description Posted */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AccountVoucher"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/vouchers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One voucher with its lines
+         * @description Permission: accounts.read.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AccountVoucher"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/vouchers/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reverse a voucher with a contra entry
+         * @description Permission: accounts.vouchers.manage. Posts a new voucher dated today with the debits and credits swapped, and marks the original reversed. Returns the new voucher.
+         *     A reversed day-end journal lets that day be posted again.
+         *     422 VOUCHER_REVERSED, VOUCHER_IS_REVERSAL. 409 when the version is stale.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Reversed */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AccountVoucher"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/day-end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The summary journal a day's billing would post, and whether it is posted
+         * @description Permission: accounts.read. Reads the day's collections by payment mode and the bills finalised that day from billing.
+         */
+        get: {
+            parameters: {
+                query: {
+                    date: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["DayEndPreview"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Post a day's billing to the books as one summary journal
+         * @description Permission: accounts.post. Once per date: 422 DAY_END_POSTED if the day already has a journal that is not reversed.
+         *     422 DAY_NOT_OVER (the date must be before today), NOTHING_TO_POST.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        date: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Posted */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AccountVoucher"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/trial-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every ledger's balance as on a date
+         * @description Permission: accounts.read. Includes opening balances. Without asOn, as on today.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    asOn?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["TrialBalance"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/day-book": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every voucher dated a day, with its lines
+         * @description Permission: accounts.read.
+         */
+        get: {
+            parameters: {
+                query: {
+                    date: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["DayBook"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/tally-export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vouchers in a date range as Tally import XML
+         * @description Permission: accounts.read. A download for Tally's Import Data; ledger names must exist in Tally with the same names. 422 INVALID_RANGE (more than 366 days).
+         */
+        get: {
+            parameters: {
+                query: {
+                    from: string;
+                    /** @description Last day included */
+                    to: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The XML file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/xml": unknown;
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/insurance/payers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Insurers, TPAs, corporates and schemes
+         * @description Permission: insurance.read. Search by name or code.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    kind?: components["schemas"]["InsurancePayerKind"];
+                    active?: "true" | "false";
+                    /** @description Column to sort by, with a leading - for the reverse order. */
+                    sort?: "name" | "-name" | "code" | "-code" | "createdAt" | "-createdAt";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["InsurancePayer"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add a payer
+         * @description Permission: insurance.masters.manage. 409 DUPLICATE_CODE.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InsurancePayerInput"];
+                };
+            };
+            responses: {
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["InsurancePayer"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                409: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/insurance/payers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit or deactivate a payer
+         * @description Permission: insurance.masters.manage. 409 DUPLICATE_CODE or a stale version.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InsurancePayerInput"] & {
+                        version: number;
+                        isActive: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["InsurancePayer"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
+    "/insurance/policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A patient's insurance policies
+         * @description Permission: insurance.read. Audited. The policy number is never returned, only its last 4 characters. registration is the insurance card entered at registration (patients module), for reference.
+         */
+        get: {
+            parameters: {
+                query: {
+                    patientId: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["InsurancePolicy"][];
+                            registration: {
+                                category: string;
+                                insurerName: string | null;
+                                corporateName: string | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add a policy to a patient
+         * @description Permission: insurance.manage. The policy number is stored encrypted with a blind index.
+         *     422 INVALID_INSURER, INVALID_TPA. 409 DUPLICATE_POLICY.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InsurancePolicyInput"] & {
+                        /** Format: uuid */
+                        patientId: string;
+                        policyNumber: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["InsurancePolicy"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/insurance/policies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit or deactivate a policy
+         * @description Permission: insurance.manage. Leave policyNumber out to keep the stored one. 409 when the version is stale.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["InsurancePolicyInput"] & {
+                        version: number;
+                        isActive: boolean;
+                        policyNumber?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["InsurancePolicy"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
+    "/insurance/preauths": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pre-authorisations
+         * @description Permission: insurance.read. Search by pre-auth number, admission number or patient. Filtered by patient, the read is audited.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    status?: components["schemas"]["InsurancePreauthStatus"];
+                    patientId?: string;
+                    /** @description Column to sort by, with a leading - for the reverse order. */
+                    sort?: "createdAt" | "-createdAt" | "preauthNumber" | "-preauthNumber" | "requestedMinor" | "-requestedMinor";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["InsurancePreauth"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Draft a pre-authorisation
+         * @description Permission: insurance.manage. Takes a PA number. The admission, if given, must be of the policy's patient.
+         *     422 POLICY_INACTIVE, POLICY_EXPIRED, WRONG_PATIENT, ABOVE_SUM_INSURED.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        policyId: string;
+                        /** Format: uuid */
+                        admissionId?: string | null;
+                        diagnosis: string;
+                        plannedProcedure?: string | null;
+                        requestedMinor: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Drafted */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["InsurancePreauth"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/insurance/preauths/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One pre-authorisation with enhancements and documents
+         * @description Permission: insurance.read. Audited.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["InsurancePreauth"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/insurance/preauths/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit a pre-authorisation, or record the payer's query or decision
+         * @description Permission: insurance.manage. DRAFT -> SUBMITTED -> QUERY (and back to SUBMITTED) -> APPROVED, PARTIALLY_APPROVED or REJECTED.
+         *     APPROVED without approvedMinor approves the amount asked for. QUERY and REJECTED need a note.
+         *     422 INVALID_TRANSITION, NOTE_REQUIRED, AMOUNT_REQUIRED, NOT_PARTIAL, ABOVE_REQUESTED. 409 when the version is stale.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        /** @enum {string} */
+                        status: "SUBMITTED" | "QUERY" | "APPROVED" | "PARTIALLY_APPROVED" | "REJECTED";
+                        approvedMinor?: number | null;
+                        payerReference?: string | null;
+                        note?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["InsurancePreauth"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/insurance/preauths/{id}/enhancements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the payer for more on an approved pre-authorisation
+         * @description Permission: insurance.manage. 422 NOT_APPROVED, ENHANCEMENT_PENDING.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        requestedMinor: number;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Asked */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["InsurancePreauth"];
+                        };
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/insurance/preauths/{id}/enhancements/{enhancementId}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+                enhancementId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the payer's decision on an enhancement
+         * @description Permission: insurance.manage. An approval adds to the approved amount of the pre-authorisation. 422 ENHANCEMENT_DECIDED, INVALID_AMOUNT.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                    enhancementId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        approved: boolean;
+                        approvedMinor?: number | null;
+                        note?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["InsurancePreauth"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/insurance/preauths/{id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Attach a document to a pre-authorisation (PDF, JPEG or PNG)
+         * @description Permission: insurance.manage. The file type is checked from its contents. 413 FILE_TOO_LARGE; 422 FILE_REQUIRED, UNSUPPORTED_FILE_TYPE.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        title: string;
+                        /** Format: binary */
+                        file: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Attached */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["InsurancePreauth"];
+                        };
+                    };
+                };
+                413: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/insurance/claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Insurance claims, with their age in days
+         * @description Permission: insurance.read. Search by claim number, bill number or patient. open=true lists claims still waiting on the payer. Filtered by patient, the read is audited.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    status?: components["schemas"]["InsuranceClaimStatus"];
+                    patientId?: string;
+                    open?: "true" | "false";
+                    /** @description Column to sort by, with a leading - for the reverse order. */
+                    sort?: "submittedAt" | "-submittedAt" | "claimNumber" | "-claimNumber" | "claimedMinor" | "-claimedMinor";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["InsuranceClaim"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Submit a claim for a final bill
+         * @description Permission: insurance.manage. Takes a CLM number. The bill must be final and of the policy's patient; a bill is claimed once (unless the claim was rejected).
+         *     422 BILL_NOT_FINAL, WRONG_PATIENT, ABOVE_BILL, ABOVE_SUM_INSURED, WRONG_PREAUTH, PREAUTH_NOT_APPROVED. 409 BILL_ALREADY_CLAIMED.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        billId: string;
+                        /** Format: uuid */
+                        policyId: string;
+                        /** Format: uuid */
+                        preauthId?: string | null;
+                        claimedMinor: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Submitted */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["InsuranceClaim"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/insurance/claims/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One claim
+         * @description Permission: insurance.read. Audited.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["InsuranceClaim"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/insurance/claims/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a payer query, the answer to it, or a rejection
+         * @description Permission: insurance.manage. QUERY and REJECTED need a note; SUBMITTED answers a query. 422 INVALID_TRANSITION. 409 when the version is stale.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        /** @enum {string} */
+                        status: "SUBMITTED" | "QUERY" | "REJECTED";
+                        note?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["InsuranceClaim"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/insurance/claims/{id}/settlement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the payer's settlement
+         * @description Permission: insurance.manage. Settled + TDS + disallowed may not exceed the claim; fully SETTLED when they add up to it with nothing disallowed, else PARTIALLY_SETTLED.
+         *     Publishes InsuranceClaimSettled for billing. 422 CLAIM_CLOSED, SETTLEMENT_TOO_HIGH, INVALID_DATE. 409 when the version is stale.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        settledMinor: number;
+                        tdsMinor?: number;
+                        disallowedMinor?: number;
+                        disallowanceReason?: string | null;
+                        /** Format: date */
+                        settledOn: string;
+                        settlementReference?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Settled */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["InsuranceClaim"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/insurance/claims/{id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Attach a document to a claim (PDF, JPEG or PNG)
+         * @description Permission: insurance.manage. The file type is checked from its contents. 413 FILE_TOO_LARGE; 422 FILE_REQUIRED, UNSUPPORTED_FILE_TYPE.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        title: string;
+                        /** Format: binary */
+                        file: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Attached */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["InsuranceClaim"];
+                        };
+                    };
+                };
+                413: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/insurance/documents/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Open an insurance document's file
+         * @description Permission: insurance.read. Audited. Sent with Cache-Control: private, no-store.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": unknown;
+                        "image/jpeg": unknown;
+                        "image/png": unknown;
+                    };
+                };
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/diet/types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Diet types
+         * @description Permission: diet.read. Active types only unless includeInactive=true. Search by name.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    includeInactive?: "true" | "false";
+                    /** @description Column to sort by, with a leading - for descending. Without it the list is A to Z by name. */
+                    sort?: "name" | "-name" | "createdAt" | "-createdAt";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["DietType"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add a diet type
+         * @description Permission: diet.masters.manage.
+         *     422 DUPLICATE_DIET_TYPE.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DietTypeInput"];
+                };
+            };
+            responses: {
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["DietType"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/diet/types/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit a diet type, or take it out of use
+         * @description Permission: diet.masters.manage. 409 when the version is stale; 422 DUPLICATE_DIET_TYPE.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DietTypeInput"] & {
+                        version: number;
+                        isActive: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["DietType"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
+    "/diet/admissions/{admissionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                admissionId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Diet orders of an admission, with the patient's allergies
+         * @description Permission: diet.read. Newest order first. Audited with the patientId.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    admissionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AdmissionDiet"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/diet/admissions/{admissionId}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                admissionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Order a diet for an admitted patient
+         * @description Permission: diet.orders.manage. One active order per admission: the current one is superseded.
+         *     An empty meals list means nil by mouth. startAt defaults to now.
+         *     422 ADMISSION_NOT_ACTIVE, DIET_TYPE_INACTIVE, INVALID_DATE.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    admissionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DietOrderInput"];
+                };
+            };
+            responses: {
+                /** @description Ordered */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["DietOrder"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/diet/orders/{id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop a diet order
+         * @description Permission: diet.orders.manage. 409 when the version is stale; 422 ORDER_NOT_ACTIVE.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Stopped */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["DietOrder"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/diet/kitchen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The kitchen meal list for a day
+         * @description Permission: diet.read. Admitted patients with a diet order in force on the day (default today in the hospital time zone), by ward and bed, with allergies, the meals ordered, served marks, and counts per meal, ward and diet type. Audited per patient.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    date?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["KitchenList"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/diet/kitchen/served": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a meal served to a patient
+         * @description Permission: diet.kitchen.manage.
+         *     422 ORDER_NOT_ACTIVE, ADMISSION_NOT_ACTIVE, MEAL_NOT_ORDERED, ORDER_NOT_IN_FORCE, ALREADY_SERVED, INVALID_DATE (future day).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        orderId: string;
+                        meal: components["schemas"]["DietMeal"];
+                        /** Format: date */
+                        date: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Marked served */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["DietServing"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/housekeeping/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cleaning requests on the board, by area, with counts and turnaround
+         * @description Permission: housekeeping.read. Requests not yet verified or cancelled, grouped by area (ward name for a bed), oldest first. Turnaround is request to verification over the last 7 days.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HousekeepingBoard"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/housekeeping/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cleaning requests
+         * @description Permission: housekeeping.read. Search by area or bed code. active=true lists every request still on the board.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    status?: components["schemas"]["HousekeepingStatus"];
+                    active?: "true" | "false";
+                    cleaningType?: components["schemas"]["HousekeepingCleaningType"];
+                    priority?: components["schemas"]["HousekeepingPriority"];
+                    bedId?: string;
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "createdAt" | "-createdAt" | "priority" | "-priority" | "verifiedAt" | "-verifiedAt";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["HousekeepingRequest"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Ask for a bed or an area to be cleaned
+         * @description Permission: housekeeping.request or housekeeping.manage.
+         *     Give bedId or area, not both. The checklist of the cleaning type is copied onto the request.
+         *     422 ALREADY_REQUESTED (the bed already has a request on the board; details.requestId). 404 when the bed is not found.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        bedId?: string | null;
+                        area?: string | null;
+                        cleaningType: components["schemas"]["HousekeepingCleaningType"];
+                        priority?: components["schemas"]["HousekeepingPriority"];
+                        note?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Raised */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HousekeepingRequest"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/housekeeping/requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One cleaning request
+         * @description Permission: housekeeping.read.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HousekeepingRequest"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/housekeeping/requests/{id}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assign (or reassign) a request to a staff member
+         * @description Permission: housekeeping.manage. Open or assigned requests only (422 INVALID_STATUS). 409 when the version is stale.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        /** Format: uuid */
+                        staffId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Assigned */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HousekeepingRequest"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/housekeeping/requests/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start cleaning
+         * @description Permission: housekeeping.manage. Assigned requests only (422 INVALID_STATUS). 409 when the version is stale.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Started */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HousekeepingRequest"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/housekeeping/requests/{id}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark cleaning done, ticking the checklist
+         * @description Permission: housekeeping.manage. In-progress requests only (422 INVALID_STATUS). Every checklist item must be in checked (422 CHECKLIST_INCOMPLETE, details.missing). 409 when the version is stale.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        checked: string[];
+                        note?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Done */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HousekeepingRequest"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/housekeeping/requests/{id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify a finished cleaning (a bed under cleaning goes back to free)
+         * @description Permission: housekeeping.manage. Done requests only (422 INVALID_STATUS). bedFreed says whether the bed was set free (it is left alone when no longer under cleaning). 409 when the version is stale.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Verified */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HousekeepingRequest"] & {
+                                bedFreed: boolean;
+                            };
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/housekeeping/requests/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a request not yet done
+         * @description Permission: housekeeping.request or housekeeping.manage. 422 INVALID_STATUS once done or verified. 409 when the version is stale.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Cancelled */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HousekeepingRequest"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/housekeeping/checklists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The checklist of each cleaning type
+         * @description Permission: housekeeping.read. A type the branch has not set shows the built-in list (isDefault true, version null).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HousekeepingChecklist"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/housekeeping/checklists/{type}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                type: components["schemas"]["HousekeepingCleaningType"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the checklist of a cleaning type
+         * @description Permission: housekeeping.manage. New requests copy it; requests already raised keep theirs. Send the version once the branch has its own list (409 when stale).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    type: components["schemas"]["HousekeepingCleaningType"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version?: number;
+                        items: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HousekeepingChecklist"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The asset register
+         * @description Permission: assets.read or assets.report. Search by asset tag, name, serial number or model.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    status?: components["schemas"]["AssetStatus"];
+                    category?: components["schemas"]["AssetCategory"];
+                    departmentId?: string;
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "assetTag" | "-assetTag" | "name" | "-name" | "purchaseDate" | "-purchaseDate" | "createdAt" | "-createdAt";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["Asset"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Register an asset (tag from the asset_tag sequence)
+         * @description Permission: assets.manage.
+         *     422 INVALID_DATE (purchase in the future, warranty ending before purchase), DEPARTMENT_NOT_FOUND.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AssetInput"];
+                };
+            };
+            responses: {
+                /** @description Registered */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Asset"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/maintenance-due": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preventive maintenance due and overdue, most overdue first
+         * @description Permission: assets.read. Active schedules of assets not condemned, due on or before today plus withinDays.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    withinDays?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["AssetPmSchedule"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/breakdowns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Breakdown tickets, newest first
+         * @description Permission: assets.read or assets.report. Search by description, asset tag or name. unresolved=true lists open and assigned tickets.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    status?: "OPEN" | "ASSIGNED" | "RESOLVED";
+                    assetId?: string;
+                    unresolved?: "true" | "false";
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "reportedAt" | "-reportedAt";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["AssetBreakdown"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Report a breakdown (a working asset is marked out of order)
+         * @description Permission: assets.report. 422 ASSET_CONDEMNED.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        assetId: string;
+                        description: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Reported */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AssetBreakdown"];
+                        };
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/breakdowns/{id}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assign a breakdown to an engineer or vendor (asset goes under maintenance)
+         * @description Permission: assets.manage. 422 ALREADY_RESOLVED. 409 when the version is stale.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        assignedTo: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Assigned */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AssetBreakdown"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/breakdowns/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve a breakdown; downtime is the minutes since it was reported
+         * @description Permission: assets.manage. The asset goes back in use when no other ticket on it is open. 422 ALREADY_RESOLVED. 409 when the version is stale.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        resolution: string;
+                        vendor?: string | null;
+                        /** @default 0 */
+                        costPaise?: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Resolved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AssetBreakdown"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/pm-schedules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit or switch off a maintenance schedule
+         * @description Permission: assets.manage. 409 when the version is stale.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AssetPmScheduleInput"] & {
+                        version: number;
+                        isActive: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AssetPmSchedule"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
+    "/assets/pm-schedules/{id}/visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a PM visit; the next due date moves one frequency after it
+         * @description Permission: assets.manage. 422 INVALID_DATE (in the future), SCHEDULE_INACTIVE, ASSET_CONDEMNED. 409 when the schedule version is stale.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description The schedule's version */
+                        version: number;
+                        /** Format: date */
+                        doneOn: string;
+                        results?: {
+                            item: string;
+                            ok: boolean;
+                        }[];
+                        vendor?: string | null;
+                        /** @default 0 */
+                        costPaise?: number;
+                        notes?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Recorded; the updated schedule */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AssetPmSchedule"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One asset with its schedules, PM visits, breakdowns, calibrations and depreciation
+         * @description Permission: assets.read.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AssetDetail"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit an asset (not a condemned one)
+         * @description Permission: assets.manage. 422 ASSET_CONDEMNED, INVALID_DATE, DEPARTMENT_NOT_FOUND. 409 when the version is stale.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AssetInput"] & {
+                        version: number;
+                        /** @enum {string} */
+                        status: "IN_USE" | "UNDER_MAINTENANCE" | "OUT_OF_ORDER";
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Asset"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
+    "/assets/{id}/condemn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Condemn an asset; it stays on the register with the reason
+         * @description Permission: assets.manage. 422 ASSET_CONDEMNED (already). 409 when the version is stale.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Condemned */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Asset"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/{id}/pm-schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a preventive maintenance schedule to an asset
+         * @description Permission: assets.manage. 422 ASSET_CONDEMNED.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AssetPmScheduleInput"];
+                };
+            };
+            responses: {
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AssetPmSchedule"];
+                        };
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/{id}/calibrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a calibration of medical equipment, with its certificate
+         * @description Permission: assets.manage. multipart/form-data; the certificate file (PDF, JPEG or PNG, type
+         *     checked by content) is optional. 422 NOT_MEDICAL_EQUIPMENT, INVALID_DATE (calibrated in the
+         *     future, or due not after it), UNSUPPORTED_FILE_TYPE, ASSET_CONDEMNED. 413 when the file is too large.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        /** Format: date */
+                        calibratedOn: string;
+                        /** Format: date */
+                        dueOn: string;
+                        agency?: string;
+                        certificateNumber?: string;
+                        /** @enum {string} */
+                        result: "PASS" | "FAIL";
+                        notes?: string;
+                        /** Format: binary */
+                        file?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Recorded */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AssetCalibration"];
+                        };
+                    };
+                };
+                413: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/{id}/calibrations/{calibrationId}/certificate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+                calibrationId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Open a calibration certificate
+         * @description Permission: assets.read. Sent with Cache-Control: private, no-store. 404 when there is no certificate.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                    calibrationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": unknown;
+                        "image/jpeg": unknown;
+                        "image/png": unknown;
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ambulance/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dispatch board, with active trips and vehicle availability
+         * @description Permission: ambulance.read. Active trips are requested, dispatched or patient picked up (newest first, at most 100). Vehicles are the active fleet.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AmbulanceBoard"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ambulance/vehicles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ambulance vehicles
+         * @description Permission: ambulance.read. Search by registration number.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    status?: "AVAILABLE" | "ON_TRIP" | "MAINTENANCE";
+                    isActive?: "true" | "false";
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "registrationNo" | "-registrationNo" | "vehicleType" | "-vehicleType" | "status" | "-status";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["AmbulanceVehicle"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add a vehicle to the fleet
+         * @description Permission: ambulance.fleet.manage.
+         *     422 DUPLICATE_VEHICLE (same registration number in this branch).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AmbulanceVehicleInput"];
+                };
+            };
+            responses: {
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AmbulanceVehicle"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ambulance/vehicles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit a vehicle, or put it into or out of maintenance
+         * @description Permission: ambulance.fleet.manage. A vehicle on a trip stays ON_TRIP until the trip ends (422 VEHICLE_ON_TRIP when it would be deactivated). 409 when the version is stale.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AmbulanceVehicleInput"] & {
+                        version: number;
+                        /** @enum {string} */
+                        status: "AVAILABLE" | "MAINTENANCE";
+                        isActive: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AmbulanceVehicle"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
+    "/ambulance/crew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Drivers and crew
+         * @description Permission: ambulance.read. Search by name or phone digits.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    role?: "DRIVER" | "PARAMEDIC" | "NURSE" | "OTHER";
+                    isActive?: "true" | "false";
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "fullName" | "-fullName" | "role" | "-role";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["AmbulanceCrew"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add a crew member (a staff member, or a name and phone)
+         * @description Permission: ambulance.fleet.manage.
+         *     With staffId the name comes from the staff record. 422 INVALID_STAFF, DUPLICATE_CREW.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        staffId?: string | null;
+                        /** @description Required without staffId */
+                        fullName?: string | null;
+                        /** @description Indian mobile or landline with STD code */
+                        phone: string;
+                        /**
+                         * @default DRIVER
+                         * @enum {string}
+                         */
+                        role?: "DRIVER" | "PARAMEDIC" | "NURSE" | "OTHER";
+                    };
+                };
+            };
+            responses: {
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AmbulanceCrew"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ambulance/crew/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit a crew member
+         * @description Permission: ambulance.fleet.manage. 409 when the version is stale.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        fullName: string;
+                        phone: string;
+                        /** @enum {string} */
+                        role: "DRIVER" | "PARAMEDIC" | "NURSE" | "OTHER";
+                        isActive: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AmbulanceCrew"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
+    "/ambulance/trips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ambulance trips, newest first
+         * @description Permission: ambulance.read. Search by trip number, caller, patient name or MRN. active=true lists requested, dispatched and picked-up trips. Filtering by patientId is audited as a read of that patient.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    status?: components["schemas"]["AmbulanceTripStatus"];
+                    active?: "true" | "false";
+                    patientId?: string;
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "requestedAt" | "-requestedAt" | "tripNumber" | "-tripNumber";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["AmbulanceTrip"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Book an ambulance trip
+         * @description Permission: ambulance.manage.
+         *     Numbered from the ambulance_trip sequence (AMB). The charge (paise) comes from serviceId (an
+         *     ambulance tariff in settings) when given, else from chargeMinor, else 0.
+         *     422 PATIENT_REQUIRED (transfers and discharge drops need a patient or a name), INVALID_SERVICE.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AmbulanceTripInput"];
+                };
+            };
+            responses: {
+                /** @description Booked */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AmbulanceTrip"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ambulance/trips/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One trip, with its timeline
+         * @description Permission: ambulance.read. Audited as a read of the patient when one is linked.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AmbulanceTrip"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ambulance/trips/{id}/dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dispatch a vehicle and crew (the vehicle goes ON_TRIP)
+         * @description Permission: ambulance.manage.
+         *     odometerStartKm defaults to the vehicle's last reading. 409 when the version is stale.
+         *     422 INVALID_TRIP_STATUS, VEHICLE_NOT_AVAILABLE, CREW_INACTIVE, CREW_ON_TRIP, SAME_CREW.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        /** Format: uuid */
+                        vehicleId: string;
+                        /** Format: uuid */
+                        driverId: string;
+                        /** Format: uuid */
+                        attendantId?: string | null;
+                        odometerStartKm?: number | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Dispatched */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AmbulanceTrip"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ambulance/trips/{id}/pickup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that the patient was picked up
+         * @description Permission: ambulance.manage. Only a dispatched trip. 409 stale version, 422 INVALID_TRIP_STATUS.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AmbulanceTrip"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ambulance/trips/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete a trip (the vehicle is AVAILABLE again)
+         * @description Permission: ambulance.manage.
+         *     Stores the end odometer on the trip and the vehicle. With a linked patient and a charge, publishes
+         *     AmbulanceTripCompleted so billing adds the charge. 409 stale version, 422 INVALID_TRIP_STATUS, INVALID_ODOMETER.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        odometerEndKm: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Completed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AmbulanceTrip"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ambulance/trips/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a trip with a reason (a dispatched vehicle is freed)
+         * @description Permission: ambulance.manage. Not after completion. 409 stale version, 422 INVALID_TRIP_STATUS.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Cancelled */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AmbulanceTrip"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ambulance/trips/{id}/location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Update the last known location of a trip on the road (typed by the dispatcher)
+         * @description Permission: ambulance.manage. Dispatched or picked-up trips only. 409 stale version, 422 INVALID_TRIP_STATUS.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        location: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AmbulanceTrip"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mortuary/chambers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The mortuary board, every cold chamber with its occupant
+         * @description Permission: mortuary.read. Each chamber holds one body. daysInStorage counts whole days since admission. Occupant names are shown, so the read is audited (one entry per occupied chamber).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["MortuaryChamber"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add a cold chamber
+         * @description Permission: mortuary.manage.
+         *     422 DUPLICATE_CHAMBER (the code is in use).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @example CH-01 */
+                        code: string;
+                        note?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["MortuaryChamber"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mortuary/chambers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Rename a chamber, or put it in or out of maintenance
+         * @description Permission: mortuary.manage. 409 when the version is stale.
+         *     422 DUPLICATE_CHAMBER, CHAMBER_OCCUPIED (an occupied chamber cannot go into maintenance; release or move the body first).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        code: string;
+                        /** @description True puts a free chamber into maintenance; false makes it free again */
+                        maintenance: boolean;
+                        note?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["MortuaryChamber"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
+    "/mortuary/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The body register
+         * @description Permission: mortuary.read. Search by case number, patient name or MRN, or the description of an unknown body. Newest admission first.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    status?: "IN_STORAGE" | "RELEASED";
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "caseNumber" | "-caseNumber" | "admittedAt" | "-admittedAt" | "timeOfDeath" | "-timeOfDeath";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["MortuaryCase"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Admit a body to the mortuary
+         * @description Permission: mortuary.manage.
+         *     Either a registered patient (patientId; the patient is marked deceased at timeOfDeath) or an
+         *     unknown or brought-dead person (unknownDescription). A medico-legal body needs the police
+         *     station; emergencyCaseId links the emergency MLC and must belong to the same patient and be MLC.
+         *     The chamber, if given, must be free; it becomes occupied in the same transaction.
+         *     Numbered from the mortuary_case sequence (MRT, resets each calendar year).
+         *     422 PATIENT_REQUIRED, ALREADY_IN_MORTUARY (the patient already has a body in storage),
+         *     CHAMBER_NOT_FREE, NOT_MLC_CASE, CASE_PATIENT_MISMATCH, INVALID_TIME (time of death in the future).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MortuaryAdmitInput"];
+                };
+            };
+            responses: {
+                /** @description Admitted */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["MortuaryCase"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mortuary/cases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One body record, with handover and death certificate details
+         * @description Permission: mortuary.read. Audited. The receiver's ID number is never returned, only its last 4 characters.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["MortuaryCase"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update the cause of death, police details and post-mortem status
+         * @description Permission: mortuary.manage. 409 when the version is stale.
+         *     422 CASE_RELEASED (a released body's record is closed), POST_MORTEM_NOT_REQUESTED (done without requested).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        causeOfDeath: string | null;
+                        isMlc: boolean;
+                        /** @description Required when isMlc */
+                        policeStation?: string | null;
+                        firNumber?: string | null;
+                        postMortemRequested: boolean;
+                        postMortemDone: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["MortuaryCase"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
+    "/mortuary/cases/{id}/chamber": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put the body in a chamber, or move it to another
+         * @description Permission: mortuary.manage. 409 when the version is stale.
+         *     The old chamber is freed and the new one occupied in one transaction.
+         *     422 CASE_RELEASED, CHAMBER_NOT_FREE.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        /** Format: uuid */
+                        chamberId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Moved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["MortuaryCase"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mortuary/cases/{id}/certificate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Record the medical certificate of cause of death details (for Form 4 / 4A)
+         * @description Permission: mortuary.manage. 409 when the version is stale. Can be corrected later; every change is audited.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MortuaryCertificateInput"] & {
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["MortuaryCase"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mortuary/cases/{id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand the body over and free its chamber
+         * @description Permission: mortuary.release. 409 when the version is stale.
+         *     The receiver's ID number is stored encrypted (Aadhaar: last 4 digits only) and never returned.
+         *     The chamber is freed in the same transaction.
+         *     422 CASE_RELEASED, POLICE_NOC_REQUIRED (a medico-legal body), POST_MORTEM_PENDING (requested but not done),
+         *     INVALID_TIME (release before admission or in the future).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MortuaryReleaseInput"];
+                };
+            };
+            responses: {
+                /** @description Released */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["MortuaryCase"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/crm/assignees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Staff who can own enquiries or take complaints
+         * @description Permission: crm.read. Active users of the branch holding crm.manage or crm.complaints.manage.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["CrmUserRef"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/crm/leads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Enquiries (leads), newest first
+         * @description Permission: crm.read. Search by name or phone digits.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    status?: components["schemas"]["CrmLeadStatus"];
+                    source?: components["schemas"]["CrmLeadSource"];
+                    ownerId?: string;
+                    campaignId?: string;
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "fullName" | "-fullName" | "createdAt" | "-createdAt" | "nextFollowUpOn" | "-nextFollowUpOn";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["CrmLead"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Log an enquiry
+         * @description Permission: crm.manage. The owner defaults to the user logging it.
+         *     422 INVALID_DEPARTMENT, INVALID_CAMPAIGN, INVALID_REFERRAL_SOURCE, INVALID_OWNER.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CrmLeadInput"];
+                };
+            };
+            responses: {
+                /** @description Logged */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["CrmLead"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/crm/leads/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One enquiry
+         * @description Permission: crm.read.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["CrmLead"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit an enquiry (details, owner, next follow-up)
+         * @description Permission: crm.manage. 409 when the version is stale. 422 LEAD_CLOSED for a converted or lost enquiry.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CrmLeadInput"] & {
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["CrmLead"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
+    "/crm/leads/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move an enquiry along (contacted, appointment booked, converted, lost)
+         * @description Permission: crm.manage. NEW -> CONTACTED -> APPOINTMENT_BOOKED -> CONVERTED, or LOST from any open
+         *     status. LOST needs a reason. CONVERTED may link the patient record. Converted and lost are final.
+         *     422 INVALID_TRANSITION, LOST_REASON_REQUIRED. 404 when the patient is not found. 409 when the version is stale.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        /** @enum {string} */
+                        status: "CONTACTED" | "APPOINTMENT_BOOKED" | "CONVERTED" | "LOST";
+                        lostReason?: string | null;
+                        /** Format: uuid */
+                        patientId?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Moved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["CrmLead"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/crm/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Follow-up tasks, first due first
+         * @description Permission: crm.read. due=TODAY (open, due today), OVERDUE (open, due before today), OPEN, DONE.
+         *     mine=true keeps the caller's own; ownerId picks another owner.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    due?: "TODAY" | "OVERDUE" | "OPEN" | "DONE";
+                    mine?: "true" | "false";
+                    ownerId?: string;
+                    leadId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["CrmTask"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add a follow-up task to an enquiry
+         * @description Permission: crm.manage. The owner defaults to the enquiry's owner, else the caller. Sets the
+         *     enquiry's next follow-up date when it is later or empty. 422 LEAD_CLOSED, INVALID_OWNER.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        leadId: string;
+                        /** Format: date */
+                        dueOn: string;
+                        note?: string | null;
+                        /** Format: uuid */
+                        ownerId?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["CrmTask"];
+                        };
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/crm/tasks/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the outcome of a follow-up
+         * @description Permission: crm.manage. 422 TASK_DONE when already done. 409 when the version is stale.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        outcome: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Done */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["CrmTask"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/crm/campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Campaigns and camps, newest start first
+         * @description Permission: crm.read. Search by name.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["CrmCampaign"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add a campaign
+         * @description Permission: crm.manage. 422 INVALID_DATES when the end is before the start.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CrmCampaignInput"];
+                };
+            };
+            responses: {
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["CrmCampaign"];
+                        };
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/crm/campaigns/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit a campaign
+         * @description Permission: crm.manage. 409 when the version is stale. 422 INVALID_DATES.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CrmCampaignInput"] & {
+                        version: number;
+                        isActive?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["CrmCampaign"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
+    "/crm/campaigns/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Message the campaign's open enquiries
+         * @description Permission: crm.manage. Queues one SMS or WhatsApp message per open enquiry of the campaign (not
+         *     lost, at most 500) through the notifications outbox. With MESSAGING_PROVIDER off the messages are
+         *     kept as not sent and can be resent from the outbox (decision 0021).
+         *     422 CHANNEL_NOT_MESSAGING (campaign channel is not SMS or WhatsApp), NO_RECIPIENTS.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        body: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Queued */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                queued: number;
+                                messagingEnabled: boolean;
+                                campaign: components["schemas"]["CrmCampaign"];
+                            };
+                        };
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/crm/referral-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Referring doctors and agents
+         * @description Permission: crm.read. Search by name or organisation.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    activeOnly?: "true" | "false";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["CrmReferralSource"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add a referral source
+         * @description Permission: crm.manage. 422 DUPLICATE_SOURCE (same name).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CrmReferralSourceInput"];
+                };
+            };
+            responses: {
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["CrmReferralSource"];
+                        };
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/crm/referral-sources/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Referrals per month by source
+         * @description Permission: crm.read. Enquiries logged with a referral source, counted by month in the hospital time zone. from and to are YYYY-MM (at most 24 months); default the last 6 months.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["CrmReferralReport"];
+                        };
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/crm/referral-sources/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit or retire a referral source
+         * @description Permission: crm.manage. 409 when the version is stale. 422 DUPLICATE_SOURCE.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CrmReferralSourceInput"] & {
+                        version: number;
+                        isActive?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["CrmReferralSource"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
+    "/crm/complaints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Complaints, newest first
+         * @description Permission: crm.read. Search by complainant name. Reading a list filtered to a patient is audited with that patient.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    status?: components["schemas"]["CrmComplaintStatus"];
+                    severity?: components["schemas"]["CrmComplaintSeverity"];
+                    category?: components["schemas"]["CrmComplaintCategory"];
+                    assignedTo?: string;
+                    patientId?: string;
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "createdAt" | "-createdAt" | "severity" | "-severity";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["CrmComplaint"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Log a complaint
+         * @description Permission: crm.complaints.manage. The patient is optional. Response time target by severity:
+         *     HIGH 24 h, MEDIUM 72 h, LOW 7 days. 404 when the patient is not found. 422 INVALID_OWNER.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CrmComplaintInput"];
+                };
+            };
+            responses: {
+                /** @description Logged */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["CrmComplaint"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/crm/complaints/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One complaint
+         * @description Permission: crm.read. Audited with the patient when one is linked.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["CrmComplaint"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit a complaint (category, severity, description, assignee)
+         * @description Permission: crm.complaints.manage. 422 COMPLAINT_CLOSED, INVALID_OWNER. 409 when the version is stale.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        category: components["schemas"]["CrmComplaintCategory"];
+                        severity: components["schemas"]["CrmComplaintSeverity"];
+                        description: string;
+                        /** Format: uuid */
+                        assignedTo?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["CrmComplaint"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
+    "/crm/complaints/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a complaint along (in progress, resolved, closed, or reopen)
+         * @description Permission: crm.complaints.manage. OPEN -> IN_PROGRESS -> RESOLVED -> CLOSED; OPEN may go straight
+         *     to RESOLVED, and RESOLVED may be reopened to IN_PROGRESS. RESOLVED needs the resolution; the
+         *     turnaround time (TAT) is from logging to resolving. 422 INVALID_TRANSITION, RESOLUTION_REQUIRED.
+         *     409 when the version is stale.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        /** @enum {string} */
+                        status: "IN_PROGRESS" | "RESOLVED" | "CLOSED";
+                        resolution?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Moved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["CrmComplaint"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/crm/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Feedback patients left on the patient portal, newest first
+         * @description Permission: crm.read. available is false (and the list empty) until the portal module supplies feedback.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            available: boolean;
+                            data: components["schemas"]["CrmFeedback"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quality/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open incidents by severity, overdue corrective actions, indicators off target
+         * @description Permission: quality.read. Off target is judged on the latest month of each active indicator.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["QualityDashboard"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quality/incidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Incidents, newest first
+         * @description Permission: quality.read. Search by incident number or location. Each listed incident with a patient is audited with its patientId.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    status?: components["schemas"]["IncidentStatus"];
+                    severity?: components["schemas"]["IncidentSeverity"];
+                    type?: components["schemas"]["IncidentType"];
+                    /** @description true for every status except CLOSED */
+                    open?: "true" | "false";
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "occurredAt" | "-occurredAt" | "severity" | "-severity" | "incidentNumber" | "-incidentNumber" | "createdAt" | "-createdAt";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["Incident"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Report an incident
+         * @description Permission: quality.incidents.report (every staff role).
+         *     With anonymous=true no reporter is stored: not on the incident, not in created_by, not in the audit log.
+         *     A named patient is audited with patientId. 422 INVALID_DATE (time in the future). 404 for an unknown patient.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["IncidentInput"];
+                };
+            };
+            responses: {
+                /** @description Reported */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["IncidentReceipt"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quality/incidents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One incident with its corrective actions
+         * @description Permission: quality.read. Audited with the patientId when a patient is named.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Incident"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Move an incident on (REPORTED, UNDER_REVIEW, RCA, CLOSED) and save RCA notes
+         * @description Permission: quality.manage. Status only moves forward. Closing needs RCA notes and every corrective action done.
+         *     422 INCIDENT_CLOSED, INVALID_STATUS, RCA_REQUIRED, CAPA_OPEN. 409 when the version is stale.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        status?: components["schemas"]["IncidentStatus"];
+                        rcaNotes?: string | null;
+                        closureNote?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Incident"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
+    "/quality/incidents/{id}/capas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a corrective or preventive action (CAPA)
+         * @description Permission: quality.manage. 422 INCIDENT_CLOSED.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        action: string;
+                        owner: string;
+                        /** Format: date */
+                        dueOn: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Incident"];
+                        };
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quality/incidents/{id}/capas/{capaId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+                capaId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Mark a corrective action done, or not done
+         * @description Permission: quality.manage. 422 INCIDENT_CLOSED. 409 when the version is stale.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                    capaId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                        done: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Incident"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
+    "/quality/indicators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quality indicators with their latest month
+         * @description Permission: quality.read. Search by name or code.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    isActive?: "true" | "false";
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "name" | "-name" | "code" | "-code";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["QualityIndicator"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add a quality indicator
+         * @description Permission: quality.manage. 422 DUPLICATE_CODE.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["QualityIndicatorInput"];
+                };
+            };
+            responses: {
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["QualityIndicator"];
+                        };
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quality/indicators/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One quality indicator
+         * @description Permission: quality.read.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["QualityIndicator"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit a quality indicator
+         * @description Permission: quality.manage. 422 DUPLICATE_CODE. 409 when the version is stale.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["QualityIndicatorInput"] & {
+                        version: number;
+                        isActive?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["QualityIndicator"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
+    "/quality/indicators/{id}/values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Monthly values of an indicator, oldest first (the trend)
+         * @description Permission: quality.read. from and to are months, YYYY-MM.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["QualityIndicatorTrend"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /**
+         * Enter or correct the value of a month
+         * @description Permission: quality.manage. Rate = numerator / denominator x multiplier (null when the denominator is 0).
+         *     To correct a month already entered, send its version. 422 VALUE_EXISTS, INVALID_MONTH (future). 409 when the version is stale.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        month: string;
+                        numerator: number;
+                        denominator: number;
+                        note?: string | null;
+                        version?: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["QualityIndicatorValue"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quality/checklists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Audit checklist templates
+         * @description Permission: quality.read.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    isActive?: "true" | "false";
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "name" | "-name";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["QualityChecklist"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add a checklist template with its items
+         * @description Permission: quality.manage. 422 DUPLICATE_NAME.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["QualityChecklistInput"];
+                };
+            };
+            responses: {
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["QualityChecklist"];
+                        };
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quality/checklists/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One checklist with its items
+         * @description Permission: quality.read.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["QualityChecklist"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit a checklist (past audits keep their own copy of the items)
+         * @description Permission: quality.manage. 422 DUPLICATE_NAME. 409 when the version is stale.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["QualityChecklistInput"] & {
+                        version: number;
+                        isActive?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["QualityChecklist"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
+    "/quality/audits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Conducted audits, newest first
+         * @description Permission: quality.read. Search by checklist name; from and to are dates.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    checklistId?: string;
+                    departmentId?: string;
+                    from?: string;
+                    to?: string;
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "auditDate" | "-auditDate" | "compliancePct" | "-compliancePct";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["QualityAudit"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Record an audit with a checklist for a department and date
+         * @description Permission: quality.manage. One answer (YES, NO, NOT_APPLICABLE) for every item of the checklist.
+         *     Compliance = YES / (YES + NO) x 100; null when every item is not applicable.
+         *     422 INVALID_DATE (future), CHECKLIST_INACTIVE, INVALID_RESPONSES. 404 unknown department or checklist.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        checklistId: string;
+                        /** Format: uuid */
+                        departmentId: string;
+                        /** Format: date */
+                        auditDate: string;
+                        responses: {
+                            /** Format: uuid */
+                            itemId: string;
+                            result: components["schemas"]["AuditResult"];
+                            note?: string | null;
+                        }[];
+                        note?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Recorded */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["QualityAudit"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/quality/audits/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One audit with every answer
+         * @description Permission: quality.read.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["QualityAudit"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/shifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shift definitions
+         * @description Permission: hr.read.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "name" | "-name" | "startMinute" | "-startMinute";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["HrShift"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add a shift
+         * @description Permission: hr.roster.manage. An end at or before the start crosses midnight. 422 INVALID_SHIFT, DUPLICATE_SHIFT.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["HrShiftInput"];
+                };
+            };
+            responses: {
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HrShift"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/shifts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit or deactivate a shift
+         * @description Permission: hr.roster.manage. 409 when the version is stale.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["HrShiftInput"] & {
+                        version: number;
+                        isActive: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HrShift"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
+    "/hr/roster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A department's duty roster for one week, with overlap warnings
+         * @description Permission: hr.read. warnings lists people on overlapping shifts, also across departments.
+         */
+        get: {
+            parameters: {
+                query: {
+                    departmentId: string;
+                    weekStart: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HrRoster"];
+                        };
+                    };
+                };
+            };
+        };
+        /**
+         * Replace a department's week of duties
+         * @description Permission: hr.roster.manage. Overlapping duties are saved and returned as warnings. 422 OUTSIDE_WEEK, DUPLICATE_DUTY, INVALID_SHIFT, INVALID_STAFF, INVALID_DEPARTMENT.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        departmentId: string;
+                        /** Format: date */
+                        weekStart: string;
+                        entries: {
+                            /** Format: uuid */
+                            staffId: string;
+                            /** Format: uuid */
+                            shiftId: string;
+                            /** Format: date */
+                            dutyDate: string;
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HrRoster"];
+                        };
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/attendance/check-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a staff member's check-in
+         * @description Permission: hr.attendance.manage. at defaults to now. 422 ALREADY_CHECKED_IN, FUTURE_TIME, INVALID_STAFF.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["HrMarkAttendanceInput"];
+                };
+            };
+            responses: {
+                /** @description Checked in */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HrAttendance"];
+                        };
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/attendance/check-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a staff member's check-out (closes the open check-in, also from the day before)
+         * @description Permission: hr.attendance.manage. 422 NOT_CHECKED_IN, INVALID_TIME.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["HrMarkAttendanceInput"];
+                };
+            };
+            responses: {
+                /** @description Checked out */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HrAttendance"];
+                        };
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One staff member's month, day by day
+         * @description Permission: hr.read. A rostered past day with no check-in and no approved leave is ABSENT.
+         */
+        get: {
+            parameters: {
+                query: {
+                    staffId: string;
+                    month: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HrMonthAttendance"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/me/attendance/check-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check yourself in now
+         * @description Permission: hr.attendance.self. 422 NO_STAFF_PROFILE, ALREADY_CHECKED_IN.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        note?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Checked in */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HrAttendance"];
+                        };
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/me/attendance/check-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check yourself out now
+         * @description Permission: hr.attendance.self. 422 NO_STAFF_PROFILE, NOT_CHECKED_IN.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        note?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Checked out */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HrAttendance"];
+                        };
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/me/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your own month, day by day
+         * @description Permission: hr.attendance.self. 422 NO_STAFF_PROFILE.
+         */
+        get: {
+            parameters: {
+                query: {
+                    month: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HrMonthAttendance"];
+                        };
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/leave-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Leave types with their yearly quota
+         * @description Permission: hr.read or hr.leave.apply.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HrLeaveType"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add a leave type
+         * @description Permission: hr.leave.approve. 422 DUPLICATE_LEAVE_TYPE.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["HrLeaveTypeInput"];
+                };
+            };
+            responses: {
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HrLeaveType"];
+                        };
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/leave-types/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit or deactivate a leave type
+         * @description Permission: hr.leave.approve. 409 when the version is stale.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["HrLeaveTypeInput"] & {
+                        version: number;
+                        isActive: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HrLeaveType"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
+    "/hr/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Leave applications, newest first
+         * @description Permission: hr.read.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    status?: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
+                    staffId?: string;
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "fromDate" | "-fromDate" | "createdAt" | "-createdAt";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["HrLeaveApplication"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Apply for leave (your own, or for someone else with hr.leave.approve)
+         * @description Permission: hr.leave.apply. Paid leave is checked against the year's remaining balance, counting pending applications.
+         *     422 NO_STAFF_PROFILE, INVALID_LEAVE_TYPE, LEAVE_OVERLAP, INSUFFICIENT_BALANCE (details.remaining). 403 for someone else without hr.leave.approve.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description Left out for your own leave
+                         */
+                        staffId?: string | null;
+                        /** Format: uuid */
+                        leaveTypeId: string;
+                        /** Format: date */
+                        fromDate: string;
+                        /** Format: date */
+                        toDate: string;
+                        /**
+                         * @description Only for a single day
+                         * @default false
+                         */
+                        halfDay?: boolean;
+                        reason?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Applied */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HrLeaveApplication"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                403: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/leave/balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A staff member's leave balance for a year
+         * @description Permission: hr.read.
+         */
+        get: {
+            parameters: {
+                query: {
+                    staffId: string;
+                    year: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HrLeaveBalance"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/leave/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a pending application
+         * @description Permission: hr.leave.approve. 422 SELF_APPROVAL (your own application), LEAVE_NOT_PENDING. 409 stale version.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["HrDecisionInput"];
+                };
+            };
+            responses: {
+                /** @description Approved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HrLeaveApplication"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/leave/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a pending application
+         * @description Permission: hr.leave.approve. 422 SELF_APPROVAL, LEAVE_NOT_PENDING. 409 stale version.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["HrDecisionInput"];
+                };
+            };
+            responses: {
+                /** @description Rejected */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HrLeaveApplication"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/leave/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a pending or approved application
+         * @description Permission: hr.leave.apply (your own; anyone's with hr.leave.approve). 422 LEAVE_NOT_ACTIVE. 409 stale version.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Cancelled */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HrLeaveApplication"];
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/me/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your own leave applications
+         * @description Permission: hr.leave.apply. 422 NO_STAFF_PROFILE.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "fromDate" | "-fromDate" | "createdAt" | "-createdAt";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["HrLeaveApplication"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/me/leave/balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your own leave balance for a year
+         * @description Permission: hr.leave.apply. 422 NO_STAFF_PROFILE.
+         */
+        get: {
+            parameters: {
+                query: {
+                    year: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HrLeaveBalance"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Staff licences and registrations, soonest expiry first
+         * @description Permission: hr.read. expiring=true lists those expired or expiring within 60 days. Search by kind or number.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    staffId?: string;
+                    expiring?: "true" | "false";
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "expiresOn" | "-expiresOn" | "kind" | "-kind";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["HrCredential"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Record a licence or registration
+         * @description Permission: hr.attendance.manage. 422 INVALID_STAFF, INVALID_DATE.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["HrCredentialInput"] & {
+                        /** Format: uuid */
+                        staffId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Recorded */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HrCredential"];
+                        };
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/credentials/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit a credential (for a renewal)
+         * @description Permission: hr.attendance.manage. 409 when the version is stale.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["HrCredentialInput"] & {
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HrCredential"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
+    "/hr/credentials/{id}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Open the scanned document
+         * @description Permission: hr.read.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/pdf": string;
+                        "image/png": string;
+                        "image/jpeg": string;
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        /**
+         * Upload the scanned document (PDF, JPEG or PNG)
+         * @description Permission: hr.attendance.manage. The type is checked from the contents. 413 FILE_TOO_LARGE; 422 FILE_REQUIRED, UNSUPPORTED_FILE_TYPE.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        /** Format: binary */
+                        file: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Uploaded */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HrCredential"];
+                        };
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/salary-structures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Salary structures
+         * @description Permission: hr.payroll.read. Amounts in paise.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["HrSalaryStructure"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/salary-structures/{staffId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                staffId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One staff member's salary structure
+         * @description Permission: hr.payroll.read. 404 when none is set.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    staffId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HrSalaryStructure"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        /**
+         * Set or change a staff member's salary structure
+         * @description Permission: hr.payroll.manage. version is required when a structure exists (409 when stale). Amounts are not written to the audit log.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    staffId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version?: number;
+                        basicMinor: number;
+                        allowances?: components["schemas"]["HrLineItem"][];
+                        deductions?: components["schemas"]["HrLineItem"][];
+                        /** @description Basis points of the earned basic */
+                        pfRateBp?: number;
+                        /** @description Basis points of the earned gross */
+                        esiRateBp?: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HrSalaryStructure"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/payroll-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Monthly payroll runs, newest first
+         * @description Permission: hr.payroll.read.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    status?: "DRAFT" | "FINALISED";
+                    /** @description Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order. */
+                    sort?: "period" | "-period";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["HrPayrollRun"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Run payroll for a month (DRAFT, one payslip per salary structure)
+         * @description Permission: hr.payroll.manage. Numbered from the hr_payroll_run sequence (PAY).
+         *     Earnings are prorated by payable days: the days in the month less absent rostered days and approved unpaid leave.
+         *     422 RUN_EXISTS.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        year: number;
+                        month: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HrPayrollRunDetail"];
+                        };
+                    };
+                };
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/payroll-runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * A payroll run with its payslips
+         * @description Permission: hr.payroll.read. The read is audited.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HrPayrollRunDetail"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/payroll-runs/{id}/recompute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recompute a draft run from the latest attendance, leave and structures
+         * @description Permission: hr.payroll.manage. 422 RUN_LOCKED. 409 stale version.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Recomputed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HrPayrollRunDetail"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/payroll-runs/{id}/finalise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finalise (lock) a draft run
+         * @description Permission: hr.payroll.manage. 422 RUN_LOCKED, RUN_EMPTY. 409 stale version.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Finalised */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HrPayrollRunDetail"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/payslips/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One payslip, to view and print
+         * @description Permission: hr.payroll.read. The read is audited.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["HrPayslipDetail"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/family-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Family link requests
+         * @description Permission: portal.links.approve. Requests from portal users to see a family member's records, newest first.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    status?: "REQUESTED" | "APPROVED" | "REJECTED" | "REVOKED";
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PortalFamilyLink"][];
+                            meta: components["schemas"]["PageMeta"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/family-links/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a family link
+         * @description Permission: portal.links.approve. Only a REQUESTED link (422 INVALID_STATUS_CHANGE); 409 STALE_RECORD on an old version. Audited for the family member.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PortalFamilyLinkDecision"];
+                };
+            };
+            responses: {
+                /** @description Approved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PortalFamilyLink"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/family-links/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn down a family link
+         * @description Permission: portal.links.approve. Only a REQUESTED link.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PortalFamilyLinkDecision"];
+                };
+            };
+            responses: {
+                /** @description Turned down */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PortalFamilyLink"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/family-links/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch off a family link
+         * @description Permission: portal.links.approve. Only an APPROVED link; the family member's records stop showing at once.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PortalFamilyLinkDecision"];
+                };
+            };
+            responses: {
+                /** @description Switched off */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PortalFamilyLink"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Patient feedback and complaints
+         * @description Permission: portal.feedback.read. Newest first. Audited per patient shown.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    kind?: "FEEDBACK" | "COMPLAINT";
+                    category?: "DOCTOR" | "NURSING" | "FRONT_DESK" | "BILLING" | "CLEANLINESS" | "FOOD" | "WAITING_TIME" | "OTHER";
+                    patientId?: string;
+                    maxRating?: number;
+                    from?: string;
+                    to?: string;
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PortalFeedback"][];
+                            meta: components["schemas"]["PageMeta"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/portal/departments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Departments to book in (patient)
+         * @description Public, with the hs_portal cookie (401 PORTAL_SESSION_ENDED without it). Active clinical departments.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PortalDepartment"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/portal/doctors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Doctors working on a day (patient)
+         * @description Public, with the hs_portal cookie. Doctors with sessions that day, optionally in one department.
+         */
+        get: {
+            parameters: {
+                query: {
+                    date: string;
+                    departmentId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PortalDoctor"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/portal/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A doctor's slots on a day (patient)
+         * @description Public, with the hs_portal cookie. Same slot rules as the desk: available is false for a taken or past slot, or when the doctor is on leave.
+         */
+        get: {
+            parameters: {
+                query: {
+                    doctorId: string;
+                    date: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PortalSlots"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/portal/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Coming appointments (patient)
+         * @description Public, with the hs_portal cookie. ?patientId= for an approved family member (403 NOT_YOUR_RECORD otherwise). Audited as a read of the patient's record.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    patientId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PortalBooking"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Book an appointment (patient)
+         * @description Public, with the hs_portal cookie. A scheduled, in-person visit through the ONLINE channel, up to 60 days ahead (422 TOO_FAR_AHEAD). Same slot rules as the desk (SLOT_TAKEN, SLOT_IN_PAST, NOT_A_SLOT, DOCTOR_ON_LEAVE, ALREADY_BOOKED). Audited.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description An approved family member; left out for the patient themself
+                         */
+                        patientId?: string;
+                        /** Format: uuid */
+                        doctorId: string;
+                        /** Format: date */
+                        date: string;
+                        time: string;
+                        reason?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Booked */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PortalBooking"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/portal/bookings/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel an appointment (patient)
+         * @description Public, with the hs_portal cookie. Only the patient's own (or an approved family member's) BOOKED appointment, up to 2 hours before it starts (422 TOO_LATE_TO_CANCEL, CANNOT_CANCEL). Audited.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        patientId?: string;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Cancelled */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PortalBooking"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/portal/lab-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lab reports (patient)
+         * @description Public, with the hs_portal cookie. Verified reports only, newest first. ?patientId= for an approved family member. Audited.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    patientId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PortalLabReportSummary"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/portal/lab-reports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One lab report (patient)
+         * @description Public, with the hs_portal cookie. 404 unless verified and the patient's own (or an approved family member's). Audited.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    patientId?: string;
+                };
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PortalLabReport"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/portal/prescriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Prescriptions (patient)
+         * @description Public, with the hs_portal cookie. The last 10 finished OPD visits with medicines and advice. ?patientId= for an approved family member. Audited.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    patientId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PortalPrescription"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/portal/discharge-summaries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Discharge summaries (patient)
+         * @description Public, with the hs_portal cookie. Signed summaries of the last 10 discharges. ?patientId= for an approved family member. Audited.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    patientId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PortalDischargeSummary"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/portal/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send feedback or a complaint (patient)
+         * @description Public, with the hs_portal cookie. Rating 1 to 5, a category and a comment, optionally about one of the patient's visits (422 INVALID_VISIT). Read by staff with portal.feedback.read and by crm.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        patientId?: string;
+                        /** Format: uuid */
+                        appointmentId?: string | null;
+                        /** @enum {string} */
+                        kind: "FEEDBACK" | "COMPLAINT";
+                        /** @enum {string} */
+                        category: "DOCTOR" | "NURSING" | "FRONT_DESK" | "BILLING" | "CLEANLINESS" | "FOOD" | "WAITING_TIME" | "OTHER";
+                        rating: number;
+                        comment?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Sent */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: {
+                                /** Format: uuid */
+                                id?: string;
+                                /** @enum {string} */
+                                kind?: "FEEDBACK" | "COMPLAINT";
+                                category?: string;
+                                rating?: number;
+                                /** Format: date-time */
+                                createdAt?: string;
+                            };
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/portal/family": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Linked family members (patient)
+         * @description Public, with the hs_portal cookie. Family members this portal user asked to see, with whether the front desk approved.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PortalFamilyMember"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Ask to link a family member (patient)
+         * @description Public, with the hs_portal cookie. By the family member's MRN and date of birth (422 FAMILY_NOT_FOUND, FAMILY_IS_SELF). Nothing is visible until the front desk approves. Asking again for a pending or approved link returns it.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        mrn: string;
+                        /** Format: date */
+                        dateOfBirth: string;
+                        relation: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Asked */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["PortalFamilyMember"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -14369,7 +26585,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        NotificationKind: "LAB_RESULT" | "LAB_CRITICAL" | "PHARMACY_STOCK_LOW" | "INVENTORY_STOCK_LOW" | "IPD_ADMISSION";
+        NotificationKind: "LAB_RESULT" | "LAB_CRITICAL" | "PHARMACY_STOCK_LOW" | "INVENTORY_STOCK_LOW" | "IPD_ADMISSION" | "CSSD_RECALL";
         Notification: {
             /** Format: uuid */
             id: string;
@@ -15262,7 +27478,7 @@ export interface components {
                 /** Format: uuid */
                 id?: string;
                 /** @enum {string} */
-                type?: "RECEIPT" | "ISSUE" | "ADJUSTMENT";
+                type?: "RECEIPT" | "ISSUE" | "ADJUSTMENT" | "RETURN";
                 /** @description Positive when stock came in */
                 quantity?: number;
                 balanceAfter?: number;
@@ -15336,7 +27552,17 @@ export interface components {
             /** Format: date */
             invoiceDate?: string | null;
             note?: string | null;
+            /**
+             * Format: uuid
+             * @description Receive against this APPROVED or PARTIALLY_RECEIVED purchase order; then every line needs purchaseOrderLineId
+             */
+            purchaseOrderId?: string | null;
             lines: {
+                /**
+                 * Format: uuid
+                 * @description The purchase order line this receives against
+                 */
+                purchaseOrderLineId?: string | null;
                 /** Format: uuid */
                 itemId: string;
                 batchNumber?: string | null;
@@ -15392,6 +27618,13 @@ export interface components {
                 /** Format: uuid */
                 id?: string;
                 name?: string | null;
+            } | null;
+            /** Format: uuid */
+            purchaseOrderId?: string | null;
+            purchaseOrder?: {
+                /** Format: uuid */
+                id?: string;
+                poNumber?: string;
             } | null;
             lines?: {
                 /** Format: uuid */
@@ -16626,6 +28859,11 @@ export interface components {
             todaySalesMinor: number;
         };
         PharmacyMedicineSummary: {
+            /**
+             * @description Controlled-drug schedule; null when not controlled
+             * @enum {string|null}
+             */
+            schedule?: "H" | "H1" | "X" | "NDPS" | null;
             /** Format: uuid */
             id: string;
             code: string;
@@ -16679,6 +28917,8 @@ export interface components {
             batches: components["schemas"]["PharmacyBatchDetail"][];
         };
         CreatePharmacyMedicineInput: {
+            /** @enum {string|null} */
+            schedule?: "H" | "H1" | "X" | "NDPS" | null;
             code: string;
             name: string;
             genericName?: string | null;
@@ -16694,6 +28934,8 @@ export interface components {
             reorderLevel: number;
         };
         UpdatePharmacyMedicineInput: {
+            /** @enum {string|null} */
+            schedule?: "H" | "H1" | "X" | "NDPS" | null;
             version: number;
             name?: string;
             genericName?: string | null;
@@ -16765,12 +29007,19 @@ export interface components {
             /** Format: uuid */
             batchId?: string | null;
             /** @enum {string} */
-            kind: "ADD" | "REMOVE" | "COUNT" | "WRITE_OFF_EXPIRED";
+            kind: "ADD" | "REMOVE" | "COUNT" | "WRITE_OFF_EXPIRED" | "WASTAGE";
+            /**
+             * Format: uuid
+             * @description Required for WASTAGE; another active staff user
+             */
+            witnessId?: string | null;
             reason: string;
             quantityChange: number;
             note?: string | null;
         };
         PharmacyAdjustmentDetail: {
+            /** Format: uuid */
+            witnessId?: string | null;
             /** Format: uuid */
             id: string;
             adjustmentNumber: string;
@@ -16848,6 +29097,9 @@ export interface components {
             substitutionReason?: string | null;
         };
         DispensePrescriptionInput: {
+            /** @description Required for a scheduled medicine; written to the controlled-drug register */
+            prescriberName?: string | null;
+            prescriberRegistrationNumber?: string | null;
             /** Format: uuid */
             visitId: string;
             /** Format: uuid */
@@ -16866,6 +29118,9 @@ export interface components {
             quantity: number;
         };
         CreatePharmacySaleInput: {
+            /** @description Required for a scheduled medicine; written to the controlled-drug register */
+            prescriberName?: string | null;
+            prescriberRegistrationNumber?: string | null;
             /** Format: uuid */
             patientId?: string | null;
             note?: string | null;
@@ -17053,6 +29308,9 @@ export interface components {
             }[];
         };
         DispensePharmacyIndentInput: {
+            /** @description Required for a scheduled medicine; written to the controlled-drug register */
+            prescriberName?: string | null;
+            prescriberRegistrationNumber?: string | null;
             version: number;
             note?: string | null;
             /** @description Required when a medicine matches the patient's recorded drug allergy; without it the API answers 422 ALLERGY_WARNING with details.allergyWarnings */
@@ -18578,6 +30836,2759 @@ export interface components {
                 /** @description Intake minus output */
                 balanceMl: number;
             };
+        };
+        /**
+         * @description AVAILABLE "Sterile", ISSUED "Issued", DIRTY "Returned (dirty)", IN_CYCLE "In cycle", NEEDS_REPROCESSING "Needs reprocessing"
+         * @enum {string}
+         */
+        CssdSetStatus: "AVAILABLE" | "ISSUED" | "DIRTY" | "IN_CYCLE" | "NEEDS_REPROCESSING";
+        /**
+         * @description STEAM, ETO (ethylene oxide) or PLASMA
+         * @enum {string}
+         */
+        CssdMethod: "STEAM" | "ETO" | "PLASMA";
+        /** @enum {string} */
+        CssdIndicatorResult: "PENDING" | "PASS" | "FAIL";
+        /**
+         * @description FAILED: an indicator failed and the load was recalled
+         * @enum {string}
+         */
+        CssdCycleStatus: "IN_PROGRESS" | "COMPLETED" | "FAILED";
+        CssdRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        CssdContentItem: {
+            name: string;
+            quantity: number;
+        };
+        CssdSetInput: {
+            /** @description Stored upper case */
+            code: string;
+            name: string;
+            contents?: components["schemas"]["CssdContentItem"][];
+            /**
+             * Format: uuid
+             * @description Home department (settings)
+             */
+            departmentId?: string | null;
+            /**
+             * @description Days a set stays sterile after its cycle ends
+             * @default 30
+             */
+            sterileDays: number;
+            /** @default true */
+            isActive: boolean;
+        };
+        CssdSetUpdate: {
+            code?: string;
+            name?: string;
+            contents?: components["schemas"]["CssdContentItem"][];
+            /** Format: uuid */
+            departmentId?: string | null;
+            sterileDays?: number;
+            isActive?: boolean;
+        };
+        CssdSet: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            contents: components["schemas"]["CssdContentItem"][];
+            department: components["schemas"]["CssdRef"] | null;
+            sterileDays: number;
+            isActive: boolean;
+            status: components["schemas"]["CssdSetStatus"];
+            /** @description AVAILABLE and past sterileUntil: cannot be issued */
+            expired: boolean;
+            /** Format: date-time */
+            sterileUntil: string | null;
+            lastCycle: {
+                /** Format: uuid */
+                id: string;
+                cycleNumber: string;
+            } | null;
+            /** @description Department holding the set: while ISSUED, or a recalled set not yet taken back */
+            issuedTo: components["schemas"]["CssdRef"] | null;
+            /** Format: date-time */
+            issuedAt: string | null;
+            /** Format: date-time */
+            recalledAt: string | null;
+            version: number;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CssdIssue: {
+            /** Format: uuid */
+            id: string;
+            department: components["schemas"]["CssdRef"];
+            /** @description Cycle the set was sterilised in */
+            cycleNumber: string | null;
+            /** Format: date-time */
+            issuedAt: string;
+            issuedByName: string | null;
+            /** Format: date-time */
+            returnedAt: string | null;
+            returnedByName: string | null;
+            note: string | null;
+        };
+        CssdSetDetail: components["schemas"]["CssdSet"] & {
+            issues: components["schemas"]["CssdIssue"][];
+        };
+        CssdCycleInput: {
+            sterilizerName: string;
+            loadNumber: string;
+            method: components["schemas"]["CssdMethod"];
+            /**
+             * Format: date-time
+             * @description Default: now
+             */
+            startedAt?: string;
+            setIds: string[];
+            note?: string | null;
+        };
+        CssdResultsInput: {
+            chemicalResult?: components["schemas"]["CssdIndicatorResult"];
+            biologicalResult?: components["schemas"]["CssdIndicatorResult"];
+            /** Format: date-time */
+            endedAt?: string | null;
+            note?: string | null;
+        };
+        CssdCycleSet: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            status: components["schemas"]["CssdSetStatus"];
+            expired: boolean;
+            /** @description Loaded again in a later cycle; status belongs to that cycle */
+            movedOn: boolean;
+            issuedTo: components["schemas"]["CssdRef"] | null;
+        };
+        CssdCycle: {
+            /** Format: uuid */
+            id: string;
+            /** @example CSSD-2026-000001 */
+            cycleNumber: string;
+            sterilizerName: string;
+            loadNumber: string;
+            method: components["schemas"]["CssdMethod"];
+            status: components["schemas"]["CssdCycleStatus"];
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            endedAt: string | null;
+            chemicalResult: components["schemas"]["CssdIndicatorResult"];
+            biologicalResult: components["schemas"]["CssdIndicatorResult"];
+            note: string | null;
+            /** Format: date-time */
+            failedAt: string | null;
+            sets: components["schemas"]["CssdCycleSet"][];
+            /** @description Recalled sets of this failed load still out at a department */
+            recalledAtDepartments: number;
+            version: number;
+        };
+        EmrProblemInput: {
+            title: string;
+            icd10Code?: string | null;
+            /** Format: date */
+            onsetDate?: string | null;
+            /**
+             * @default ACTIVE
+             * @enum {string}
+             */
+            status: "ACTIVE" | "RESOLVED";
+            /** Format: date */
+            resolvedDate?: string | null;
+            notes?: string | null;
+        };
+        EmrProblem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            patientId: string;
+            title: string;
+            icd10Code: string | null;
+            /** Format: date */
+            onsetDate: string | null;
+            /** @enum {string} */
+            status: "ACTIVE" | "RESOLVED";
+            /** Format: date */
+            resolvedDate: string | null;
+            notes: string | null;
+            enteredInError: boolean;
+            errorReason: string | null;
+            /** Format: date-time */
+            errorAt: string | null;
+            errorByName: string | null;
+            recordedByName: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            version: number;
+        };
+        EmrSummary: {
+            patient: {
+                /** Format: uuid */
+                id: string;
+                mrn: string;
+                fullName: string;
+                gender: string | null;
+                /** Format: date */
+                dateOfBirth: string;
+                /** Format: date-time */
+                deceasedAt: string | null;
+            };
+            allergies: string[] | null;
+            activeProblems: components["schemas"]["EmrProblem"][];
+            opdVisits: {
+                /** Format: uuid */
+                id: string;
+                visitNumber: string;
+                /** @enum {string} */
+                status: "IN_PROGRESS" | "COMPLETED";
+                doctorName: string | null;
+                /** Format: date-time */
+                startedAt: string;
+                /** Format: date-time */
+                completedAt: string | null;
+            }[] | null;
+            admissions: {
+                /** Format: uuid */
+                id: string;
+                admissionNumber: string;
+                status: string;
+                reason: string | null;
+                doctorName: string;
+                wardName: string;
+                bedCode: string;
+                /** Format: date-time */
+                admittedAt: string;
+                /** Format: date-time */
+                dischargedAt: string | null;
+            }[] | null;
+            labResults: {
+                /** Format: uuid */
+                orderId: string;
+                orderNumber: string;
+                /** Format: date-time */
+                verifiedAt: string | null;
+                testName: string;
+                parameterName: string;
+                value: string;
+                unit: string | null;
+                referenceRange: string | null;
+                /** @enum {string|null} */
+                flag: "NORMAL" | "L" | "H" | "LL" | "HH" | null;
+            }[] | null;
+            vitals: {
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                recordedAt: string;
+                systolic: number | null;
+                diastolic: number | null;
+                pulse: number | null;
+                respiratoryRate: number | null;
+                temperatureC: number | null;
+                spo2: number | null;
+                weightKg: number | null;
+            }[] | null;
+        };
+        MisMetric: {
+            /** @description The range; null when not available */
+            current: number | null;
+            /** @description The previous period of the same length */
+            previous: number | null;
+        };
+        MisServiceTypeRevenue: {
+            /** @description Bill line category (CONSULTATION, LAB_TEST, PHARMACY ...) */
+            category: string;
+            quantity: number;
+            totalMinor: number;
+        };
+        MisCount: {
+            /** @description Triage level (1 to 5) or imaging modality */
+            key: string;
+            count: number;
+        };
+        MisTrendDay: {
+            /** Format: date */
+            day: string;
+            revenueMinor: number | null;
+            opdVisits: number | null;
+        };
+        MisDashboard: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: date */
+            previousFrom: string;
+            /** Format: date */
+            previousTo: string;
+            metrics: {
+                opdVisits: components["schemas"]["MisMetric"];
+                admissions: components["schemas"]["MisMetric"];
+                discharges: components["schemas"]["MisMetric"];
+                alosDays: components["schemas"]["MisMetric"];
+                revenueMinor: components["schemas"]["MisMetric"];
+                collectedMinor: components["schemas"]["MisMetric"];
+                pharmacySalesMinor: components["schemas"]["MisMetric"];
+                labTests: components["schemas"]["MisMetric"];
+                imagingStudies: components["schemas"]["MisMetric"];
+                erCases: components["schemas"]["MisMetric"];
+            };
+            bedOccupancy: {
+                totalBeds: number;
+                occupiedBeds: number;
+                occupancyPercent: number;
+            };
+            revenueByDepartment: components["schemas"]["RevenueGroup"][];
+            revenueByServiceType: components["schemas"]["MisServiceTypeRevenue"][];
+            erByTriage: components["schemas"]["MisCount"][] | null;
+            imagingByModality: components["schemas"]["MisCount"][] | null;
+            trend: components["schemas"]["MisTrendDay"][];
+            /** @description Metric keys whose source is not available */
+            unavailable: string[];
+        };
+        MisDoctorRow: {
+            /** Format: uuid */
+            doctorId: string;
+            name: string;
+            visits: number | null;
+            completed: number | null;
+            admissionsAdvised: number | null;
+            averageWaitMinutes: number | null;
+            revenueMinor: number;
+        };
+        MisDoctorPerformance: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            doctors: components["schemas"]["MisDoctorRow"][];
+            unavailable: string[];
+        };
+        MisDiseaseRow: {
+            diagnosis: string;
+            icdCode: string | null;
+            opdCount: number;
+            ipdCount: number;
+            total: number;
+        };
+        MisDiseaseStats: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            diseases: components["schemas"]["MisDiseaseRow"][];
+            unavailable: string[];
+        };
+        /** @enum {string} */
+        AiFeature: "DISCHARGE_SUMMARY" | "CONSULT_NOTE" | "LAB_EXPLANATION";
+        AiStatus: {
+            enabled: boolean;
+            reason: string | null;
+            model: string | null;
+        };
+        AiDischargeSummaryDraft: {
+            finalDiagnosis: string;
+            treatmentGiven: string;
+            conditionAtDischarge: string;
+            followUpAdvice: string;
+            medicinesAdvice: string;
+        };
+        AiConsultNoteDraft: {
+            complaints: string;
+            examination: string;
+            diagnosis: string;
+            advice: string;
+        };
+        AiLabExplanationDraft: {
+            explanation: string;
+            /** @enum {string} */
+            language: "en" | "hi";
+        };
+        AiRequestLog: {
+            /** Format: uuid */
+            id: string;
+            feature: components["schemas"]["AiFeature"];
+            /** Format: uuid */
+            userId: string;
+            /** Format: uuid */
+            patientId: string | null;
+            /** Format: uuid */
+            sourceId: string | null;
+            model: string;
+            /** @enum {string} */
+            status: "SUCCEEDED" | "FAILED";
+            errorCode: string | null;
+            inputTokens: number | null;
+            outputTokens: number | null;
+            latencyMs: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AiUsageRow: {
+            /**
+             * Format: date
+             * @description Absent in totals
+             */
+            day?: string;
+            feature: components["schemas"]["AiFeature"];
+            count: number;
+            failed: number;
+            inputTokens: number;
+            outputTokens: number;
+        };
+        AiUsage: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            totals: components["schemas"]["AiUsageRow"][];
+            days: components["schemas"]["AiUsageRow"][];
+        };
+        /** @enum {string} */
+        PharmacyDrugSchedule: "H" | "H1" | "X" | "NDPS";
+        PharmacyRegisterEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            medicineId: string;
+            medicineCode: string;
+            medicineName: string;
+            strength: string | null;
+            schedule: components["schemas"]["PharmacyDrugSchedule"];
+            /** Format: uuid */
+            batchId: string;
+            batchNumber: string;
+            /** Format: date */
+            expiryDate: string;
+            /** @enum {string} */
+            entryType: "PURCHASE" | "DISPENSE" | "SALE" | "RETURN" | "ADJUSTMENT" | "WASTAGE" | "SUPPLIER_RETURN";
+            /** @description Signed; received is positive */
+            quantity: number;
+            batchBalanceAfter: number;
+            /** Format: uuid */
+            referenceId: string;
+            referenceNumber: string;
+            /** Format: uuid */
+            patientId: string | null;
+            patientName: string | null;
+            uhid: string | null;
+            prescriberName: string | null;
+            prescriberRegistrationNumber: string | null;
+            witnessName: string | null;
+            recordedByName: string | null;
+            note: string | null;
+        };
+        PharmacyExpiryRow: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            medicineId: string;
+            medicineCode: string;
+            medicineName: string;
+            /** @enum {string|null} */
+            schedule: "H" | "H1" | "X" | "NDPS" | null;
+            batchNumber: string;
+            /** Format: date */
+            expiryDate: string;
+            /** @description Negative when already expired */
+            daysToExpiry: number;
+            quantity: number;
+            unitCostMinor: number;
+            costValueMinor: number;
+            isExpired: boolean;
+        };
+        PharmacyExpiryReport: components["schemas"]["PageMeta"] & {
+            data: components["schemas"]["PharmacyExpiryRow"][];
+            summary: {
+                /** @enum {integer} */
+                days: 30 | 60 | 90;
+                /** Format: date */
+                until: string;
+                costValueMinor: number;
+                expiredCostValueMinor: number;
+            };
+        };
+        PharmacySubstitute: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            genericName: string | null;
+            strength: string | null;
+            form: string;
+            unit: string;
+            priceMinor: number;
+            taxPercent: number;
+            /** @enum {string|null} */
+            schedule: "H" | "H1" | "X" | "NDPS" | null;
+            availableStock: number;
+            /** Format: uuid */
+            firstBatchId: string | null;
+        };
+        PharmacyWitness: {
+            /** Format: uuid */
+            id: string;
+            fullName: string;
+        };
+        PharmacySupplierReturnSummary: {
+            /** Format: uuid */
+            id: string;
+            returnNumber: string;
+            /** Format: uuid */
+            supplierId: string;
+            supplierName: string;
+            /** @enum {string} */
+            status: "DRAFT" | "SENT" | "CREDITED";
+            reason: string;
+            /** @description Value at cost */
+            totalMinor: number;
+            creditAmountMinor: number | null;
+            lineCount: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            sentAt: string | null;
+            /** Format: date-time */
+            creditedAt: string | null;
+        };
+        PharmacySupplierReturnLine: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            medicineId: string;
+            medicineCode: string;
+            medicineName: string;
+            /** Format: uuid */
+            batchId: string;
+            batchNumber: string;
+            /** Format: date */
+            expiryDate: string;
+            quantity: number;
+            unitCostMinor: number;
+            lineTotalMinor: number;
+        };
+        PharmacySupplierReturnDetail: components["schemas"]["PharmacySupplierReturnSummary"] & {
+            note: string | null;
+            creditNoteNumber: string | null;
+            createdByName: string | null;
+            sentByName: string | null;
+            creditedByName: string | null;
+            version: number;
+            lines: components["schemas"]["PharmacySupplierReturnLine"][];
+        };
+        CreatePharmacySupplierReturnInput: {
+            /** Format: uuid */
+            supplierId: string;
+            reason: string;
+            note?: string | null;
+            /** @description Each batch once */
+            lines: {
+                /** Format: uuid */
+                batchId: string;
+                quantity: number;
+            }[];
+        };
+        CreditPharmacySupplierReturnInput: {
+            version: number;
+            /** @description Paise; at most the return's totalMinor */
+            creditAmountMinor: number;
+            creditNoteNumber?: string | null;
+        };
+        SpecialtyMarkError: {
+            version: number;
+            reason: string;
+        };
+        Gestation: {
+            weeks: number;
+            days: number;
+            totalDays: number;
+        } | null;
+        PregnancyFields: {
+            gravida: number;
+            para: number;
+            living: number;
+            abortions: number;
+            riskFlags?: ("PREVIOUS_CSECTION" | "HYPERTENSION" | "GESTATIONAL_DIABETES" | "DIABETES" | "ANAEMIA" | "MULTIPLE_PREGNANCY" | "PREVIOUS_STILLBIRTH" | "RH_NEGATIVE" | "ELDERLY_PRIMI" | "TEENAGE" | "THYROID" | "OTHER")[];
+            note?: string | null;
+        };
+        AncVisit: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            visitDate: string;
+            gestation: components["schemas"]["Gestation"];
+            bpSystolic: number | null;
+            bpDiastolic: number | null;
+            /** @description BP 140/90 or above */
+            highBp: boolean;
+            weightKg: number | null;
+            fundalHeightCm: number | null;
+            fetalHeartRate: number | null;
+            presentation: string | null;
+            oedema: string | null;
+            note: string | null;
+            recordedByName: string | null;
+            enteredInError: boolean;
+            errorReason: string | null;
+            /** Format: date-time */
+            errorAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            version: number;
+        };
+        Pregnancy: {
+            /** Format: uuid */
+            id: string;
+            patient: components["schemas"]["PatientRef"];
+            /** Format: date */
+            lmp: string;
+            /** Format: date */
+            edd: string;
+            /** @description EDD differs from LMP + 280 days */
+            eddCorrected: boolean;
+            gravida: number;
+            para: number;
+            living: number;
+            abortions: number;
+            riskFlags: string[];
+            /** @enum {string} */
+            status: "ONGOING" | "DELIVERED" | "CLOSED";
+            /** Format: date */
+            endedOn: string | null;
+            outcomeNote: string | null;
+            note: string | null;
+            gestationToday: components["schemas"]["Gestation"];
+            /** @description Visits not in error */
+            visitCount: number;
+            /** Format: date */
+            lastVisitDate: string | null;
+            highBpVisits: number;
+            enteredInError: boolean;
+            errorReason: string | null;
+            /** Format: date-time */
+            errorAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            version: number;
+            visits: components["schemas"]["AncVisit"][];
+        };
+        DialysisSession: {
+            /** Format: uuid */
+            id: string;
+            patient: components["schemas"]["PatientRef"];
+            /** Format: date */
+            sessionDate: string;
+            machine: string | null;
+            /** @enum {string} */
+            accessType: "AV_FISTULA" | "AV_GRAFT" | "CATHETER";
+            preWeightKg: number;
+            postWeightKg: number | null;
+            /** @description Pre minus post weight */
+            weightLossKg: number | null;
+            preBpSystolic: number | null;
+            preBpDiastolic: number | null;
+            postBpSystolic: number | null;
+            postBpDiastolic: number | null;
+            ufGoalMl: number | null;
+            ufRemovedMl: number | null;
+            durationMinutes: number | null;
+            heparinUnits: number | null;
+            complications: string | null;
+            nurse: {
+                /** Format: uuid */
+                id: string;
+                name: string | null;
+            };
+            note: string | null;
+            enteredInError: boolean;
+            errorReason: string | null;
+            /** Format: date-time */
+            errorAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            version: number;
+        };
+        PhysioPlanFields: {
+            diagnosis: string;
+            goals: string;
+            /** @example 3 times a week */
+            frequency: string;
+            plannedSessions: number;
+            note?: string | null;
+        };
+        PhysioSession: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            sessionDate: string;
+            modalities: string;
+            exercises: string | null;
+            painBefore: number | null;
+            painAfter: number | null;
+            note: string | null;
+            recordedByName: string | null;
+            enteredInError: boolean;
+            errorReason: string | null;
+            /** Format: date-time */
+            errorAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            version: number;
+        };
+        PhysioPlan: {
+            /** Format: uuid */
+            id: string;
+            patient: components["schemas"]["PatientRef"];
+            diagnosis: string;
+            goals: string;
+            frequency: string;
+            plannedSessions: number;
+            /** @description Sessions not in error */
+            sessionsDone: number;
+            /** Format: date */
+            startDate: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "COMPLETED" | "DISCONTINUED";
+            note: string | null;
+            enteredInError: boolean;
+            errorReason: string | null;
+            /** Format: date-time */
+            errorAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            version: number;
+            sessions: components["schemas"]["PhysioSession"][];
+        };
+        /** @enum {string} */
+        PurchaseOrderStatus: "DRAFT" | "SUBMITTED" | "APPROVED" | "REJECTED" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED";
+        PersonRef: {
+            /** Format: uuid */
+            id: string;
+            name: string | null;
+        } | null;
+        PurchaseOrderInput: {
+            /** Format: uuid */
+            supplierId: string;
+            /** Format: date */
+            expectedDate?: string | null;
+            notes?: string | null;
+            /** @description Each item once */
+            lines: {
+                /** Format: uuid */
+                itemId: string;
+                quantity: number;
+                /** @description Paise per unit before tax */
+                unitRateMinor: number;
+                /**
+                 * @description 1800 is 18%
+                 * @default 0
+                 */
+                taxRateBasisPoints: number;
+            }[];
+        };
+        PurchaseOrderSummary: {
+            /** Format: uuid */
+            id: string;
+            /** @example PO-26-27-00001 */
+            poNumber: string;
+            supplier: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            status: components["schemas"]["PurchaseOrderStatus"];
+            /** Format: date */
+            expectedDate: string | null;
+            /** @description Paise before tax */
+            subtotalMinor: number;
+            taxMinor: number;
+            totalMinor: number;
+            lineCount: number;
+            createdBy: components["schemas"]["PersonRef"];
+            /** Format: date-time */
+            createdAt: string;
+            version: number;
+        };
+        PurchaseOrderDetail: {
+            /** Format: uuid */
+            id: string;
+            poNumber: string;
+            supplier: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            status: components["schemas"]["PurchaseOrderStatus"];
+            /** Format: date */
+            expectedDate: string | null;
+            notes: string | null;
+            subtotalMinor: number;
+            taxMinor: number;
+            totalMinor: number;
+            createdBy: components["schemas"]["PersonRef"];
+            /** Format: date-time */
+            createdAt: string;
+            submittedBy: components["schemas"]["PersonRef"];
+            /** Format: date-time */
+            submittedAt: string | null;
+            approvedBy: components["schemas"]["PersonRef"];
+            /** Format: date-time */
+            approvedAt: string | null;
+            rejectedBy: components["schemas"]["PersonRef"];
+            /** Format: date-time */
+            rejectedAt: string | null;
+            rejectionReason: string | null;
+            cancelledBy: components["schemas"]["PersonRef"];
+            /** Format: date-time */
+            cancelledAt: string | null;
+            cancelReason: string | null;
+            version: number;
+            lines: {
+                /** Format: uuid */
+                id: string;
+                item: components["schemas"]["InventoryItemRef"];
+                quantityOrdered: number;
+                quantityReceived: number;
+                /** @description Ordered minus received; a goods received note may take at most this */
+                quantityOpen: number;
+                unitRateMinor: number;
+                taxRateBasisPoints: number;
+                lineSubtotalMinor: number;
+                lineTaxMinor: number;
+                lineTotalMinor: number;
+            }[];
+            /** @description Goods received notes against this order */
+            receipts: {
+                /** Format: uuid */
+                id: string;
+                purchaseNumber: string;
+                /** Format: date-time */
+                receivedAt: string;
+                totalMinor: number;
+            }[];
+        };
+        /** @enum {string} */
+        VendorReturnReason: "DAMAGED" | "EXPIRED" | "WRONG_ITEM" | "QUALITY_ISSUE" | "EXCESS" | "OTHER";
+        VendorReturnInput: {
+            /** Format: uuid */
+            supplierId: string;
+            reason: components["schemas"]["VendorReturnReason"];
+            note?: string | null;
+            /** @description Each batch once */
+            lines: {
+                /** Format: uuid */
+                batchId: string;
+                quantity: number;
+            }[];
+        };
+        VendorReturnSummary: {
+            /** Format: uuid */
+            id: string;
+            /** @example VR-26-27-00001 */
+            returnNumber: string;
+            supplier: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            reason: components["schemas"]["VendorReturnReason"];
+            note: string | null;
+            /** @description Paise */
+            totalMinor: number;
+            /** Format: date-time */
+            returnedAt: string;
+            lineCount: number;
+        };
+        VendorReturnDetail: {
+            /** Format: uuid */
+            id: string;
+            returnNumber: string;
+            supplier: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            reason: components["schemas"]["VendorReturnReason"];
+            note: string | null;
+            totalMinor: number;
+            /** Format: date-time */
+            returnedAt: string;
+            returnedBy: components["schemas"]["PersonRef"];
+            lines: {
+                /** Format: uuid */
+                id: string;
+                item: components["schemas"]["InventoryItemRef"];
+                /** Format: uuid */
+                batchId: string;
+                batchNumber: string | null;
+                /** Format: date */
+                expiryDate: string | null;
+                quantity: number;
+                unitCostMinor: number;
+                lineTotalMinor: number;
+            }[];
+        };
+        /** @enum {string} */
+        AccountNature: "ASSET" | "LIABILITY" | "INCOME" | "EXPENSE" | "EQUITY";
+        /** @enum {string} */
+        VoucherType: "RECEIPT" | "PAYMENT" | "JOURNAL" | "CONTRA";
+        AccountGroup: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            nature: components["schemas"]["AccountNature"];
+            isSystem: boolean;
+        };
+        AccountLedgerInput: {
+            /** Format: uuid */
+            groupId: string;
+            code: string;
+            name: string;
+            /** @default false */
+            cashOrBank: boolean;
+            /**
+             * @description Paise; positive is a debit balance
+             * @default 0
+             */
+            openingBalanceMinor: number;
+        };
+        AccountLedger: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            groupId: string;
+            groupName: string;
+            nature: components["schemas"]["AccountNature"];
+            code: string;
+            name: string;
+            /** @description Set on the default ledgers the day-end posting uses (CASH, BANK, PATIENT_RECEIVABLES ...) */
+            systemKey: string | null;
+            cashOrBank: boolean;
+            openingBalanceMinor: number;
+            isActive: boolean;
+            version: number;
+        };
+        AccountChart: {
+            groups: (components["schemas"]["AccountGroup"] & {
+                ledgers: components["schemas"]["AccountLedger"][];
+            })[];
+        };
+        AccountVoucherInput: {
+            type: components["schemas"]["VoucherType"];
+            /** Format: date */
+            voucherDate: string;
+            narration: string;
+            lines: {
+                /** Format: uuid */
+                ledgerId: string;
+                debitMinor: number;
+                creditMinor: number;
+                note?: string | null;
+            }[];
+        };
+        AccountVoucherLine: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            ledgerId: string;
+            ledgerCode: string;
+            ledgerName: string;
+            debitMinor: number;
+            creditMinor: number;
+            note: string | null;
+        };
+        AccountVoucher: {
+            /** Format: uuid */
+            id: string;
+            /** @example JV-2026-000123 */
+            voucherNumber: string;
+            type: components["schemas"]["VoucherType"];
+            /** Format: date */
+            voucherDate: string;
+            narration: string;
+            /** @description Total of the debits (equal to the credits) */
+            totalMinor: number;
+            /** @enum {string} */
+            status: "POSTED" | "REVERSED";
+            /** @enum {string} */
+            source: "MANUAL" | "DAY_END" | "REVERSAL";
+            /**
+             * Format: date
+             * @description The billing day a day-end journal posts
+             */
+            dayEndDate: string | null;
+            reversalOf: {
+                /** Format: uuid */
+                id: string;
+                voucherNumber: string;
+            } | null;
+            reversedBy: {
+                /** Format: uuid */
+                id: string;
+                voucherNumber: string;
+            } | null;
+            /** Format: date-time */
+            reversedAt: string | null;
+            reverseReason: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            createdByName: string | null;
+            lines: components["schemas"]["AccountVoucherLine"][];
+            version: number;
+        };
+        LedgerStatement: {
+            ledger: components["schemas"]["AccountLedger"];
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** @description Signed; positive is debit */
+            openingMinor: number;
+            debitMinor: number;
+            creditMinor: number;
+            closingMinor: number;
+            entries: {
+                /** Format: uuid */
+                voucherId: string;
+                voucherNumber: string;
+                /** Format: date */
+                voucherDate: string;
+                type: components["schemas"]["VoucherType"];
+                narration: string;
+                debitMinor: number;
+                creditMinor: number;
+                balanceMinor: number;
+            }[];
+        };
+        TrialBalance: {
+            /** Format: date */
+            asOn: string;
+            rows: {
+                /** Format: uuid */
+                ledgerId: string;
+                code: string;
+                name: string;
+                groupName: string;
+                nature: components["schemas"]["AccountNature"];
+                /** @description The closing balance when it is a debit */
+                debitMinor: number;
+                /** @description The closing balance when it is a credit */
+                creditMinor: number;
+            }[];
+            debitMinor: number;
+            creditMinor: number;
+        };
+        DayBook: {
+            /** Format: date */
+            date: string;
+            vouchers: components["schemas"]["AccountVoucher"][];
+            debitMinor: number;
+            creditMinor: number;
+        };
+        DayEndPreview: {
+            /** Format: date */
+            date: string;
+            posted: boolean;
+            voucher: components["schemas"]["AccountVoucher"] | null;
+            /** @description Net money taken (payments and deposits less refunds) */
+            collectedMinor: number;
+            /** @description Total of bills finalised that day */
+            billedMinor: number;
+            lines: {
+                /** Format: uuid */
+                ledgerId: string;
+                ledgerName: string;
+                debitMinor: number;
+                creditMinor: number;
+            }[];
+        };
+        /** @enum {string} */
+        InsurancePayerKind: "INSURER" | "TPA" | "CORPORATE" | "SCHEME";
+        /** @enum {string} */
+        InsurancePreauthStatus: "DRAFT" | "SUBMITTED" | "QUERY" | "APPROVED" | "PARTIALLY_APPROVED" | "REJECTED";
+        /** @enum {string} */
+        InsuranceClaimStatus: "SUBMITTED" | "QUERY" | "SETTLED" | "PARTIALLY_SETTLED" | "REJECTED";
+        InsurancePayerInput: {
+            kind: components["schemas"]["InsurancePayerKind"];
+            name: string;
+            /** @description Letters, digits, - and _; stored upper case */
+            code: string;
+            contactName?: string | null;
+            phone?: string | null;
+            email?: string | null;
+        };
+        InsurancePayer: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["InsurancePayerKind"];
+            name: string;
+            code: string;
+            contactName: string | null;
+            phone: string | null;
+            email: string | null;
+            isActive: boolean;
+            version: number;
+        };
+        InsurancePayerRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            code: string;
+            kind: string;
+        } | null;
+        InsurancePolicyInput: {
+            /** Format: uuid */
+            insurerId: string;
+            /** Format: uuid */
+            tpaId?: string | null;
+            memberId?: string | null;
+            sumInsuredMinor: number;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: string;
+            /** @enum {string} */
+            relationship?: "SELF" | "SPOUSE" | "CHILD" | "PARENT" | "OTHER";
+            primaryHolderName?: string | null;
+        };
+        InsurancePolicy: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            patientId: string;
+            insurer: components["schemas"]["InsurancePayerRef"];
+            tpa: components["schemas"]["InsurancePayerRef"];
+            policyNumberLast4: string;
+            memberId: string | null;
+            sumInsuredMinor: number;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo: string;
+            /** @description Active and valid today */
+            inForce: boolean;
+            /** @enum {string} */
+            relationship: "SELF" | "SPOUSE" | "CHILD" | "PARENT" | "OTHER";
+            primaryHolderName: string | null;
+            isActive: boolean;
+            version: number;
+        };
+        InsurancePolicyBrief: {
+            /** Format: uuid */
+            id: string;
+            policyNumberLast4: string;
+            insurer: components["schemas"]["InsurancePayerRef"];
+            tpa: components["schemas"]["InsurancePayerRef"];
+            sumInsuredMinor: number;
+        };
+        InsuranceDocument: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            fileName: string;
+            mimeType: string;
+            sizeBytes: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        InsurancePreauth: {
+            /** Format: uuid */
+            id: string;
+            /** @example PA-2026-000123 */
+            preauthNumber: string;
+            patient: components["schemas"]["PatientRef"];
+            policy: components["schemas"]["InsurancePolicyBrief"];
+            /** Format: uuid */
+            admissionId: string | null;
+            admissionNumber: string | null;
+            diagnosis: string;
+            plannedProcedure: string | null;
+            requestedMinor: number;
+            /** @description Includes approved enhancements */
+            approvedMinor: number | null;
+            status: components["schemas"]["InsurancePreauthStatus"];
+            payerReference: string | null;
+            queryNote: string | null;
+            decisionNote: string | null;
+            /** Format: date-time */
+            submittedAt: string | null;
+            /** Format: date-time */
+            decidedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            enhancements: {
+                /** Format: uuid */
+                id: string;
+                requestedMinor: number;
+                reason: string;
+                /** @enum {string} */
+                status: "PENDING" | "APPROVED" | "REJECTED";
+                approvedMinor: number | null;
+                /** Format: date-time */
+                decidedAt: string | null;
+                decisionNote: string | null;
+                /** Format: date-time */
+                createdAt: string;
+            }[];
+            documents: components["schemas"]["InsuranceDocument"][];
+            version: number;
+        };
+        InsuranceClaim: {
+            /** Format: uuid */
+            id: string;
+            /** @example CLM-2026-000123 */
+            claimNumber: string;
+            patient: components["schemas"]["PatientRef"];
+            policy: components["schemas"]["InsurancePolicyBrief"];
+            preauth: {
+                /** Format: uuid */
+                id: string;
+                preauthNumber: string;
+                approvedMinor: number | null;
+            } | null;
+            /** Format: uuid */
+            billId: string;
+            billNumber: string;
+            billTotalMinor: number;
+            claimedMinor: number;
+            status: components["schemas"]["InsuranceClaimStatus"];
+            /** Format: date-time */
+            submittedAt: string;
+            /** @description Days waiting on the payer, or days it took to close */
+            ageDays: number;
+            queryNote: string | null;
+            settledMinor: number | null;
+            tdsMinor: number | null;
+            disallowedMinor: number | null;
+            disallowanceReason: string | null;
+            /** Format: date */
+            settledOn: string | null;
+            settlementReference: string | null;
+            rejectionReason: string | null;
+            /** Format: date-time */
+            closedAt: string | null;
+            documents: components["schemas"]["InsuranceDocument"][];
+            version: number;
+        };
+        /** @enum {string} */
+        DietMeal: "BREAKFAST" | "LUNCH" | "SNACKS" | "DINNER";
+        /** @enum {string} */
+        DietTexture: "NORMAL" | "SOFT" | "MINCED" | "PUREED" | "LIQUID";
+        DietType: {
+            /** Format: uuid */
+            id: string;
+            /** @example Diabetic */
+            name: string;
+            description: string | null;
+            /** @description Daily charge in paise; null when not charged */
+            dailyChargeMinor: number | null;
+            /**
+             * Format: uuid
+             * @description The settings service the charge is billed as
+             */
+            serviceId: string | null;
+            isActive: boolean;
+            version: number;
+        };
+        DietTypeInput: {
+            name: string;
+            description?: string | null;
+            dailyChargeMinor?: number | null;
+            /** Format: uuid */
+            serviceId?: string | null;
+        };
+        DietOrderInput: {
+            /** Format: uuid */
+            dietTypeId: string;
+            texture?: components["schemas"]["DietTexture"];
+            restrictions?: string | null;
+            meals: components["schemas"]["DietMeal"][];
+            /** Format: date-time */
+            startAt?: string | null;
+            /** Format: date-time */
+            endAt?: string | null;
+            notes?: string | null;
+        };
+        DietOrder: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            admissionId: string;
+            /** Format: uuid */
+            patientId: string;
+            dietType: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            texture: components["schemas"]["DietTexture"];
+            restrictions: string | null;
+            meals: components["schemas"]["DietMeal"][];
+            /** Format: date-time */
+            startAt: string;
+            /** Format: date-time */
+            endAt: string | null;
+            notes: string | null;
+            /** @enum {string} */
+            status: "ACTIVE" | "SUPERSEDED" | "STOPPED";
+            /** @description ACTIVE and the patient is still admitted */
+            inForce: boolean;
+            orderedBy: {
+                /** Format: uuid */
+                id: string;
+                name: string | null;
+            };
+            /** Format: date-time */
+            endedAt: string | null;
+            endReason: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            version: number;
+        };
+        AdmissionDiet: {
+            admission: {
+                /** Format: uuid */
+                id: string;
+                admissionNumber: string;
+                /** Format: uuid */
+                patientId: string;
+                /** @enum {string} */
+                status: "ADMITTED" | "DISCHARGED";
+                wardName: string;
+                bedCode: string;
+            };
+            allergies: string[];
+            orders: components["schemas"]["DietOrder"][];
+        };
+        DietServing: {
+            /** Format: uuid */
+            orderId: string;
+            /** Format: uuid */
+            admissionId: string;
+            meal: components["schemas"]["DietMeal"];
+            /** Format: date */
+            date: string;
+            /** Format: date-time */
+            servedAt: string;
+            servedByName: string | null;
+        };
+        KitchenList: {
+            /** Format: date */
+            date: string;
+            entries: {
+                /** Format: uuid */
+                orderId: string;
+                /** Format: uuid */
+                admissionId: string;
+                admissionNumber: string;
+                /** Format: uuid */
+                patientId: string;
+                patientName: string;
+                mrn: string;
+                wardName: string;
+                bedCode: string;
+                dietType: {
+                    /** Format: uuid */
+                    id: string;
+                    name: string;
+                };
+                texture: components["schemas"]["DietTexture"];
+                restrictions: string | null;
+                notes: string | null;
+                allergies: string[];
+                meals: {
+                    meal: components["schemas"]["DietMeal"];
+                    /** Format: date-time */
+                    servedAt: string | null;
+                    servedByName: string | null;
+                }[];
+            }[];
+            counts: {
+                meal: components["schemas"]["DietMeal"];
+                wardName: string;
+                /** Format: uuid */
+                dietTypeId: string;
+                dietTypeName: string;
+                count: number;
+            }[];
+        };
+        /**
+         * @description DISCHARGE is the terminal clean after a patient leaves the bed.
+         * @enum {string}
+         */
+        HousekeepingCleaningType: "ROUTINE" | "DISCHARGE" | "SPILL" | "ISOLATION";
+        /** @enum {string} */
+        HousekeepingPriority: "ROUTINE" | "URGENT" | "EMERGENCY";
+        /** @enum {string} */
+        HousekeepingStatus: "OPEN" | "ASSIGNED" | "IN_PROGRESS" | "DONE" | "VERIFIED" | "CANCELLED";
+        HousekeepingRequest: {
+            /** Format: uuid */
+            id: string;
+            cleaningType: components["schemas"]["HousekeepingCleaningType"];
+            priority: components["schemas"]["HousekeepingPriority"];
+            status: components["schemas"]["HousekeepingStatus"];
+            bed: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+            } | null;
+            /** @description The ward of the bed */
+            area: string;
+            note: string | null;
+            /**
+             * Format: uuid
+             * @description Set when raised by a bed release
+             */
+            admissionId: string | null;
+            checklist: {
+                item: string;
+                done: boolean;
+            }[];
+            assignedStaff: {
+                /** Format: uuid */
+                id: string;
+                name: string | null;
+            } | null;
+            /** Format: date-time */
+            assignedAt: string | null;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            doneAt: string | null;
+            doneNote: string | null;
+            /** Format: date-time */
+            verifiedAt: string | null;
+            verifiedByName: string | null;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            cancelReason: string | null;
+            requestedByName: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Minutes from request to verification */
+            turnaroundMinutes: number | null;
+            version: number;
+        };
+        HousekeepingBoard: {
+            areas: {
+                area: string;
+                requests: (components["schemas"]["HousekeepingRequest"] & {
+                    /** @description Minutes since the request was raised */
+                    waitingMinutes: number;
+                })[];
+            }[];
+            counts: {
+                open: number;
+                assigned: number;
+                inProgress: number;
+                done: number;
+            };
+            turnaround: {
+                verifiedLast7Days: number;
+                averageMinutes: number | null;
+            };
+        };
+        HousekeepingChecklist: {
+            cleaningType: components["schemas"]["HousekeepingCleaningType"];
+            items: string[];
+            isDefault: boolean;
+            version: number | null;
+        };
+        /** @enum {string} */
+        AssetCategory: "MEDICAL_EQUIPMENT" | "IT" | "FURNITURE" | "VEHICLE" | "ELECTRICAL" | "OTHER";
+        /** @enum {string} */
+        AssetStatus: "IN_USE" | "UNDER_MAINTENANCE" | "OUT_OF_ORDER" | "CONDEMNED";
+        AssetInput: {
+            name: string;
+            category: components["schemas"]["AssetCategory"];
+            make?: string | null;
+            model?: string | null;
+            serialNumber?: string | null;
+            /** Format: uuid */
+            departmentId?: string | null;
+            location?: string | null;
+            supplier?: string | null;
+            /** Format: date */
+            purchaseDate?: string | null;
+            /** @default 0 */
+            costPaise: number;
+            /**
+             * @description Not more than costPaise
+             * @default 0
+             */
+            salvagePaise: number;
+            usefulLifeYears?: number | null;
+            /** Format: date */
+            warrantyEndsOn?: string | null;
+            /** Format: date */
+            amcEndsOn?: string | null;
+        };
+        /** @description Straight line from the purchase date over the useful life, down to the salvage value. Computed on each read. */
+        AssetDepreciation: {
+            annualPaise: number;
+            accumulatedPaise: number;
+            bookValuePaise: number;
+            /** @description 0 to 1 */
+            lifeUsed: number;
+            /** Format: date */
+            fullyDepreciatedOn: string;
+        };
+        Asset: {
+            /** Format: uuid */
+            id: string;
+            /** @example AST-000123 */
+            assetTag: string;
+            name: string;
+            category: components["schemas"]["AssetCategory"];
+            make: string | null;
+            model: string | null;
+            serialNumber: string | null;
+            department: {
+                /** Format: uuid */
+                id: string;
+                name: string | null;
+            } | null;
+            location: string | null;
+            supplier: string | null;
+            /** Format: date */
+            purchaseDate: string | null;
+            costPaise: number;
+            salvagePaise: number;
+            usefulLifeYears: number | null;
+            /** Format: date */
+            warrantyEndsOn: string | null;
+            /** Format: date */
+            amcEndsOn: string | null;
+            underWarranty: boolean;
+            underAmc: boolean;
+            status: components["schemas"]["AssetStatus"];
+            /** Format: date-time */
+            condemnedAt: string | null;
+            condemnReason: string | null;
+            depreciation: components["schemas"]["AssetDepreciation"] | null;
+            /** Format: date-time */
+            createdAt: string;
+            version: number;
+        };
+        AssetRef: {
+            /** Format: uuid */
+            id: string;
+            assetTag: string;
+            name: string;
+            status: components["schemas"]["AssetStatus"];
+        };
+        AssetPmScheduleInput: {
+            title: string;
+            frequencyDays: number;
+            /** Format: date */
+            nextDueOn: string;
+            checklist?: string[];
+        };
+        AssetPmSchedule: {
+            /** Format: uuid */
+            id: string;
+            asset: components["schemas"]["AssetRef"];
+            title: string;
+            frequencyDays: number;
+            /** Format: date */
+            nextDueOn: string;
+            /** Format: date */
+            lastDoneOn: string | null;
+            checklist: string[];
+            isActive: boolean;
+            overdue: boolean;
+            /** @description Negative when overdue */
+            daysUntilDue: number;
+            version: number;
+        };
+        AssetPmVisit: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            scheduleId: string;
+            /** Format: date */
+            doneOn: string;
+            results: {
+                item: string;
+                ok: boolean;
+            }[];
+            vendor: string | null;
+            costPaise: number;
+            notes: string | null;
+            recordedBy: {
+                /** Format: uuid */
+                id: string;
+                name: string | null;
+            } | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AssetBreakdown: {
+            /** Format: uuid */
+            id: string;
+            asset: components["schemas"]["AssetRef"];
+            description: string;
+            /** @enum {string} */
+            status: "OPEN" | "ASSIGNED" | "RESOLVED";
+            /** Format: date-time */
+            reportedAt: string;
+            reportedBy: {
+                /** Format: uuid */
+                id: string;
+                name: string | null;
+            };
+            assignedTo: string | null;
+            /** Format: date-time */
+            assignedAt: string | null;
+            /** Format: date-time */
+            resolvedAt: string | null;
+            resolvedBy: {
+                /** Format: uuid */
+                id: string;
+                name: string | null;
+            } | null;
+            resolution: string | null;
+            vendor: string | null;
+            costPaise: number;
+            downtimeMinutes: number | null;
+            version: number;
+        };
+        AssetCalibration: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            calibratedOn: string;
+            /** Format: date */
+            dueOn: string;
+            overdue: boolean;
+            agency: string | null;
+            certificateNumber: string | null;
+            /** @enum {string} */
+            result: "PASS" | "FAIL";
+            notes: string | null;
+            certificate: {
+                fileName: string;
+                mimeType: string;
+                sizeBytes: number;
+            } | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AssetDetail: components["schemas"]["Asset"] & {
+            schedules: components["schemas"]["AssetPmSchedule"][];
+            visits: components["schemas"]["AssetPmVisit"][];
+            breakdowns: components["schemas"]["AssetBreakdown"][];
+            calibrations: components["schemas"]["AssetCalibration"][];
+        };
+        /** @enum {string} */
+        AmbulanceTripStatus: "REQUESTED" | "DISPATCHED" | "PATIENT_PICKED" | "COMPLETED" | "CANCELLED";
+        AmbulanceVehicleInput: {
+            /** @description Stored upper case without spaces or dashes, e.g. KA01AB1234 */
+            registrationNo: string;
+            /** @enum {string} */
+            vehicleType: "BLS" | "ALS" | "TRANSPORT";
+            /** Format: date */
+            fitnessExpiresOn?: string | null;
+            /** Format: date */
+            insuranceExpiresOn?: string | null;
+            note?: string | null;
+        };
+        AmbulanceVehicle: {
+            /** Format: uuid */
+            id: string;
+            registrationNo: string;
+            /** @enum {string} */
+            vehicleType: "BLS" | "ALS" | "TRANSPORT";
+            /** @enum {string} */
+            status: "AVAILABLE" | "ON_TRIP" | "MAINTENANCE";
+            /** Format: date */
+            fitnessExpiresOn: string | null;
+            /** Format: date */
+            insuranceExpiresOn: string | null;
+            odometerKm: number | null;
+            note: string | null;
+            isActive: boolean;
+            version: number;
+        };
+        AmbulanceCrew: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            staffId: string | null;
+            fullName: string;
+            phone: string;
+            /** @enum {string} */
+            role: "DRIVER" | "PARAMEDIC" | "NURSE" | "OTHER";
+            isActive: boolean;
+            version: number;
+        };
+        AmbulanceTripInput: {
+            /** @enum {string} */
+            tripType: "EMERGENCY_PICKUP" | "INTER_FACILITY" | "DISCHARGE_DROP";
+            callerName: string;
+            callerPhone: string;
+            pickupAddress: string;
+            /** @default true */
+            dropToHospital: boolean;
+            /** @description Required when dropToHospital is false */
+            dropAddress?: string | null;
+            /** Format: uuid */
+            patientId?: string | null;
+            /** @description For a patient not registered yet */
+            patientName?: string | null;
+            /**
+             * Format: uuid
+             * @description An ambulance tariff (settings service); its price wins over chargeMinor
+             */
+            serviceId?: string | null;
+            /** @description Paise */
+            chargeMinor?: number | null;
+            note?: string | null;
+        };
+        AmbulanceCrewRef: {
+            /** Format: uuid */
+            id: string;
+            fullName: string;
+            phone: string;
+        } | null;
+        AmbulanceTrip: {
+            /** Format: uuid */
+            id: string;
+            /** @example AMB-2026-000123 */
+            tripNumber: string;
+            /** @enum {string} */
+            tripType: "EMERGENCY_PICKUP" | "INTER_FACILITY" | "DISCHARGE_DROP";
+            status: components["schemas"]["AmbulanceTripStatus"];
+            callerName: string;
+            callerPhone: string;
+            pickupAddress: string;
+            dropToHospital: boolean;
+            dropAddress: string | null;
+            patient: {
+                /** Format: uuid */
+                id: string;
+                mrn: string;
+                fullName: string;
+            } | null;
+            patientName: string | null;
+            /** Format: uuid */
+            serviceId: string | null;
+            /** @description Paise */
+            chargeMinor: number;
+            vehicle: {
+                /** Format: uuid */
+                id: string;
+                registrationNo: string;
+                /** @enum {string} */
+                vehicleType: "BLS" | "ALS" | "TRANSPORT";
+            } | null;
+            driver: components["schemas"]["AmbulanceCrewRef"];
+            attendant: components["schemas"]["AmbulanceCrewRef"];
+            /** Format: date-time */
+            requestedAt: string;
+            /** Format: date-time */
+            dispatchedAt: string | null;
+            /** Format: date-time */
+            pickedAt: string | null;
+            /** Format: date-time */
+            completedAt: string | null;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            cancelReason: string | null;
+            odometerStartKm: number | null;
+            odometerEndKm: number | null;
+            distanceKm: number | null;
+            lastKnownLocation: string | null;
+            /** Format: date-time */
+            locationUpdatedAt: string | null;
+            note: string | null;
+            version: number;
+        };
+        AmbulanceBoard: {
+            vehicles: components["schemas"]["AmbulanceVehicle"][];
+            counts: {
+                available: number;
+                onTrip: number;
+                maintenance: number;
+            };
+            activeTrips: components["schemas"]["AmbulanceTrip"][];
+        };
+        MortuaryChamber: {
+            /** Format: uuid */
+            id: string;
+            /** @example CH-01 */
+            code: string;
+            /** @enum {string} */
+            status: "FREE" | "OCCUPIED" | "MAINTENANCE";
+            note: string | null;
+            occupant: {
+                /** Format: uuid */
+                caseId: string;
+                caseNumber: string;
+                /** @description The patient's name */
+                displayName: string;
+                /** Format: date-time */
+                admittedAt: string;
+                daysInStorage: number;
+                isMlc: boolean;
+                postMortemRequested: boolean;
+                postMortemDone: boolean;
+            } | null;
+            version: number;
+        };
+        MortuaryAdmitInput: {
+            /** Format: uuid */
+            patientId?: string | null;
+            /** @description Required without patientId, e.g. "Unknown male, about 40, brought by 108 ambulance" */
+            unknownDescription?: string | null;
+            /** Format: date-time */
+            timeOfDeath: string;
+            causeOfDeath?: string | null;
+            /** @enum {string} */
+            source: "IPD_DEATH" | "EMERGENCY" | "BROUGHT_DEAD";
+            isMlc: boolean;
+            /** @description Required when isMlc */
+            policeStation?: string | null;
+            firNumber?: string | null;
+            /**
+             * Format: uuid
+             * @description The emergency case whose medico-legal record this body belongs to
+             */
+            emergencyCaseId?: string | null;
+            /** Format: uuid */
+            chamberId?: string | null;
+            /** @default false */
+            postMortemRequested: boolean;
+        };
+        MortuaryCertificateInput: {
+            /** @description Part I (a) */
+            immediateCause: string;
+            /** @description Interval between onset and death */
+            immediateInterval?: string | null;
+            /** @description Part I (b) */
+            antecedentCause?: string | null;
+            antecedentInterval?: string | null;
+            /** @description Part I (c) */
+            underlyingCause?: string | null;
+            underlyingInterval?: string | null;
+            /** @description Part II */
+            otherConditions?: string | null;
+            /** @enum {string} */
+            mannerOfDeath: "NATURAL" | "ACCIDENT" | "SUICIDE" | "HOMICIDE" | "PENDING_INVESTIGATION";
+            certifyingDoctorName: string;
+            /** @description Medical council registration number */
+            certifyingDoctorRegNo?: string | null;
+        };
+        MortuaryCertificate: {
+            immediateCause: string;
+            immediateInterval: string | null;
+            antecedentCause: string | null;
+            antecedentInterval: string | null;
+            underlyingCause: string | null;
+            underlyingInterval: string | null;
+            otherConditions: string | null;
+            /** @enum {string} */
+            mannerOfDeath: "NATURAL" | "ACCIDENT" | "SUICIDE" | "HOMICIDE" | "PENDING_INVESTIGATION";
+            certifyingDoctorName: string;
+            certifyingDoctorRegNo: string | null;
+            /** Format: date-time */
+            certifiedAt: string;
+        };
+        MortuaryReleaseInput: {
+            version: number;
+            receiverName: string;
+            /** @example Son */
+            receiverRelation: string;
+            /** @enum {string} */
+            receiverIdType: "AADHAAR" | "PAN" | "VOTER_ID" | "PASSPORT" | "DRIVING_LICENCE" | "OTHER";
+            /** @description Stored encrypted; never returned */
+            receiverIdNumber: string;
+            /** @description Indian mobile or landline with STD code */
+            receiverPhone: string;
+            witnessName: string;
+            /** Format: date-time */
+            releasedAt: string;
+            /** @description Required for a medico-legal body */
+            policeNocReference?: string | null;
+            note?: string | null;
+        };
+        MortuaryRelease: {
+            /** Format: date-time */
+            releasedAt: string;
+            receiverName: string;
+            receiverRelation: string;
+            /** @enum {string} */
+            receiverIdType: "AADHAAR" | "PAN" | "VOTER_ID" | "PASSPORT" | "DRIVING_LICENCE" | "OTHER";
+            receiverIdLast4: string;
+            receiverPhone: string;
+            witnessName: string;
+            policeNocReference: string | null;
+            note: string | null;
+            releasedByName: string | null;
+        };
+        MortuaryCase: {
+            /** Format: uuid */
+            id: string;
+            /** @example MRT-2026-000001 */
+            caseNumber: string;
+            patient: {
+                /** Format: uuid */
+                id: string;
+                mrn: string;
+                fullName: string;
+            } | null;
+            unknownDescription: string | null;
+            displayName: string;
+            /** Format: date-time */
+            timeOfDeath: string;
+            causeOfDeath: string | null;
+            /** @enum {string} */
+            source: "IPD_DEATH" | "EMERGENCY" | "BROUGHT_DEAD";
+            isMlc: boolean;
+            policeStation: string | null;
+            firNumber: string | null;
+            /** Format: uuid */
+            emergencyCaseId: string | null;
+            chamber: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+            } | null;
+            /** Format: date-time */
+            admittedAt: string;
+            /** @description Whole days from admission to release (or now) */
+            daysInStorage: number;
+            /** @enum {string} */
+            status: "IN_STORAGE" | "RELEASED";
+            postMortemRequested: boolean;
+            postMortemDone: boolean;
+            release: components["schemas"]["MortuaryRelease"] | null;
+            certificate: components["schemas"]["MortuaryCertificate"] | null;
+            version: number;
+        };
+        CrmUserRef: {
+            /** Format: uuid */
+            id: string;
+            name: string | null;
+        };
+        CrmNamedRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        /** @enum {string} */
+        CrmLeadSource: "WALK_IN" | "PHONE" | "WEBSITE" | "CAMP" | "REFERRAL" | "CAMPAIGN";
+        /** @enum {string} */
+        CrmLeadStatus: "NEW" | "CONTACTED" | "APPOINTMENT_BOOKED" | "CONVERTED" | "LOST";
+        CrmLeadInput: {
+            fullName: string;
+            /** @description Indian mobile or landline; stored as digits */
+            phone: string;
+            source: components["schemas"]["CrmLeadSource"];
+            /** @description Service or treatment asked about */
+            interest?: string | null;
+            /** Format: uuid */
+            departmentId?: string | null;
+            /** Format: uuid */
+            campaignId?: string | null;
+            /** Format: uuid */
+            referralSourceId?: string | null;
+            /** Format: uuid */
+            ownerId?: string | null;
+            /** Format: date */
+            nextFollowUpOn?: string | null;
+            note?: string | null;
+        };
+        CrmLead: {
+            /** Format: uuid */
+            id: string;
+            fullName: string;
+            phone: string;
+            source: components["schemas"]["CrmLeadSource"];
+            interest: string | null;
+            department: components["schemas"]["CrmNamedRef"] | null;
+            campaign: components["schemas"]["CrmNamedRef"] | null;
+            referralSource: components["schemas"]["CrmNamedRef"] | null;
+            status: components["schemas"]["CrmLeadStatus"];
+            lostReason: string | null;
+            owner: components["schemas"]["CrmUserRef"] | null;
+            /** Format: date */
+            nextFollowUpOn: string | null;
+            /** Format: uuid */
+            patientId: string | null;
+            /** Format: date-time */
+            convertedAt: string | null;
+            note: string | null;
+            openTasks: number;
+            /** Format: date-time */
+            createdAt: string;
+            version: number;
+        };
+        CrmTask: {
+            /** Format: uuid */
+            id: string;
+            lead: {
+                /** Format: uuid */
+                id: string;
+                fullName: string;
+                phone: string;
+                status: components["schemas"]["CrmLeadStatus"];
+            };
+            owner: components["schemas"]["CrmUserRef"];
+            /** Format: date */
+            dueOn: string;
+            note: string | null;
+            /** @enum {string} */
+            status: "OPEN" | "DONE";
+            outcome: string | null;
+            /** Format: date-time */
+            completedAt: string | null;
+            /** @description Open and due before today */
+            overdue: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            version: number;
+        };
+        /** @enum {string} */
+        CrmCampaignChannel: "SMS" | "WHATSAPP" | "EMAIL" | "CAMP" | "SOCIAL" | "PRINT" | "OTHER";
+        CrmCampaignInput: {
+            name: string;
+            channel: components["schemas"]["CrmCampaignChannel"];
+            audience?: string | null;
+            /** Format: date */
+            startsOn: string;
+            /** Format: date */
+            endsOn?: string | null;
+        };
+        CrmCampaign: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            channel: components["schemas"]["CrmCampaignChannel"];
+            audience: string | null;
+            /** Format: date */
+            startsOn: string;
+            /** Format: date */
+            endsOn: string | null;
+            isActive: boolean;
+            leadCount: number;
+            messagesQueued: number;
+            /** Format: date-time */
+            lastSentAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            version: number;
+        };
+        /** @enum {string} */
+        CrmReferralKind: "DOCTOR" | "AGENT" | "HOSPITAL" | "OTHER";
+        CrmReferralSourceInput: {
+            name: string;
+            kind: components["schemas"]["CrmReferralKind"];
+            phone?: string | null;
+            organisation?: string | null;
+        };
+        CrmReferralSource: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            kind: components["schemas"]["CrmReferralKind"];
+            phone: string | null;
+            organisation: string | null;
+            isActive: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            version: number;
+        };
+        CrmReferralReport: {
+            months: string[];
+            rows: {
+                source: {
+                    /** Format: uuid */
+                    id: string;
+                    name: string;
+                    kind: components["schemas"]["CrmReferralKind"];
+                };
+                /** @description One per month in months */
+                counts: number[];
+                total: number;
+            }[];
+            /** @description All sources */
+            totals: number[];
+        };
+        /** @enum {string} */
+        CrmComplaintCategory: "CLINICAL_CARE" | "STAFF_BEHAVIOUR" | "BILLING" | "WAITING_TIME" | "FACILITIES" | "FOOD" | "OTHER";
+        /** @enum {string} */
+        CrmComplaintSeverity: "LOW" | "MEDIUM" | "HIGH";
+        /** @enum {string} */
+        CrmComplaintStatus: "OPEN" | "IN_PROGRESS" | "RESOLVED" | "CLOSED";
+        CrmComplaintInput: {
+            /** Format: uuid */
+            patientId?: string | null;
+            complainantName: string;
+            complainantPhone?: string | null;
+            category: components["schemas"]["CrmComplaintCategory"];
+            severity: components["schemas"]["CrmComplaintSeverity"];
+            description: string;
+            /** Format: uuid */
+            assignedTo?: string | null;
+        };
+        CrmComplaint: {
+            /** Format: uuid */
+            id: string;
+            patient: components["schemas"]["PatientRef"] | null;
+            complainantName: string;
+            complainantPhone: string | null;
+            category: components["schemas"]["CrmComplaintCategory"];
+            severity: components["schemas"]["CrmComplaintSeverity"];
+            description: string;
+            assignedTo: components["schemas"]["CrmUserRef"] | null;
+            status: components["schemas"]["CrmComplaintStatus"];
+            resolution: string | null;
+            /** Format: date-time */
+            resolvedAt: string | null;
+            /** Format: date-time */
+            closedAt: string | null;
+            /**
+             * Format: date-time
+             * @description Target time to resolve
+             */
+            dueBy: string;
+            /** @description Not resolved and past dueBy */
+            overdue: boolean;
+            /** @description Hours from logging to resolving */
+            tatHours: number | null;
+            /** Format: date-time */
+            createdAt: string;
+            version: number;
+        };
+        CrmFeedback: {
+            /** Format: uuid */
+            id: string;
+            patient: components["schemas"]["PatientRef"] | null;
+            rating: number | null;
+            comment: string | null;
+            /** Format: date-time */
+            submittedAt: string;
+        };
+        /** @enum {string} */
+        IncidentType: "MEDICATION_ERROR" | "FALL" | "NEEDLE_STICK" | "NEAR_MISS" | "ADVERSE_DRUG_REACTION" | "EQUIPMENT" | "OTHER";
+        /** @enum {string} */
+        IncidentSeverity: "NO_HARM" | "MILD" | "MODERATE" | "SEVERE" | "DEATH";
+        /** @enum {string} */
+        IncidentStatus: "REPORTED" | "UNDER_REVIEW" | "RCA" | "CLOSED";
+        /** @enum {string} */
+        AuditResult: "YES" | "NO" | "NOT_APPLICABLE";
+        /** @enum {string} */
+        TargetStatus: "MET" | "NOT_MET" | "NO_DATA";
+        IncidentInput: {
+            type: components["schemas"]["IncidentType"];
+            severity: components["schemas"]["IncidentSeverity"];
+            /** Format: date-time */
+            occurredAt: string;
+            location: string;
+            /** Format: uuid */
+            patientId?: string | null;
+            description: string;
+            /** @default false */
+            anonymous: boolean;
+        };
+        IncidentReceipt: {
+            /** Format: uuid */
+            id: string;
+            incidentNumber: string;
+            status: components["schemas"]["IncidentStatus"];
+            anonymous: boolean;
+        };
+        IncidentCapa: {
+            /** Format: uuid */
+            id: string;
+            action: string;
+            owner: string;
+            /** Format: date */
+            dueOn: string;
+            done: boolean;
+            /** Format: date-time */
+            doneAt: string | null;
+            doneByName: string | null;
+            overdue: boolean;
+            version: number;
+        };
+        Incident: {
+            /** Format: uuid */
+            id: string;
+            incidentNumber: string;
+            type: components["schemas"]["IncidentType"];
+            severity: components["schemas"]["IncidentSeverity"];
+            /** Format: date-time */
+            occurredAt: string;
+            location: string;
+            patient: {
+                /** Format: uuid */
+                id: string;
+                mrn: string;
+                fullName: string;
+            } | null;
+            description: string;
+            anonymous: boolean;
+            /** @description Null for an anonymous report */
+            reportedByName: string | null;
+            status: components["schemas"]["IncidentStatus"];
+            rcaNotes: string | null;
+            /** Format: date-time */
+            closedAt: string | null;
+            closureNote: string | null;
+            capas: components["schemas"]["IncidentCapa"][];
+            /** Format: date-time */
+            createdAt: string;
+            version: number;
+        };
+        QualityIndicatorInput: {
+            code: string;
+            name: string;
+            numeratorDefinition: string;
+            denominatorDefinition: string;
+            /**
+             * @description 100 for a percentage, 1000 for per 1000 ...
+             * @default 100
+             */
+            multiplier: number;
+            unit: string;
+            target: number;
+            /**
+             * @default HIGHER_BETTER
+             * @enum {string}
+             */
+            direction: "HIGHER_BETTER" | "LOWER_BETTER";
+        };
+        QualityIndicatorValue: {
+            /** Format: uuid */
+            id: string;
+            /** @example 2026-11 */
+            month: string;
+            numerator: number;
+            denominator: number;
+            rate: number | null;
+            status: components["schemas"]["TargetStatus"];
+            note: string | null;
+            version: number;
+        };
+        QualityIndicator: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            numeratorDefinition: string;
+            denominatorDefinition: string;
+            multiplier: number;
+            unit: string;
+            target: number;
+            /** @enum {string} */
+            direction: "HIGHER_BETTER" | "LOWER_BETTER";
+            /** @enum {string} */
+            frequency: "MONTHLY";
+            isActive: boolean;
+            latest: components["schemas"]["QualityIndicatorValue"] | null;
+            version: number;
+        };
+        QualityIndicatorTrend: {
+            indicator: components["schemas"]["QualityIndicator"];
+            values: components["schemas"]["QualityIndicatorValue"][];
+        };
+        QualityChecklistInput: {
+            name: string;
+            description?: string | null;
+            items: string[];
+        };
+        QualityChecklist: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string | null;
+            isActive: boolean;
+            items: {
+                /** Format: uuid */
+                id: string;
+                position: number;
+                text: string;
+            }[];
+            version: number;
+        };
+        QualityAudit: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            checklistId: string;
+            checklistName: string;
+            department: {
+                /** Format: uuid */
+                id: string;
+                name: string | null;
+            };
+            /** Format: date */
+            auditDate: string;
+            auditedByName: string | null;
+            compliantCount: number;
+            applicableCount: number;
+            compliancePct: number | null;
+            note: string | null;
+            responses: {
+                position: number;
+                itemText: string;
+                result: components["schemas"]["AuditResult"];
+                note: string | null;
+            }[];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        QualityDashboard: {
+            openIncidents: {
+                severity: components["schemas"]["IncidentSeverity"];
+                count: number;
+            }[];
+            openIncidentsTotal: number;
+            overdueCapas: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                incidentId: string;
+                incidentNumber: string;
+                action: string;
+                owner: string;
+                /** Format: date */
+                dueOn: string;
+            }[];
+            indicatorsOffTarget: components["schemas"]["QualityIndicator"][];
+        };
+        HrShiftInput: {
+            name: string;
+            /** @example 20:00 */
+            startTime: string;
+            /**
+             * @description At or before startTime means the next day
+             * @example 08:00
+             */
+            endTime: string;
+        };
+        HrShift: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @example 20:00 */
+            startTime: string;
+            /** @example 08:00 */
+            endTime: string;
+            crossesMidnight: boolean;
+            isActive: boolean;
+            version: number;
+        };
+        HrRoster: {
+            /** Format: uuid */
+            departmentId: string;
+            /** Format: date */
+            weekStart: string;
+            /** Format: date */
+            weekEnd: string;
+            entries: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                staffId: string;
+                staffName: string | null;
+                /** Format: uuid */
+                shiftId: string;
+                shiftName: string;
+                /** Format: date */
+                dutyDate: string;
+            }[];
+            warnings: {
+                /** Format: uuid */
+                staffId: string;
+                staffName: string | null;
+                message: string;
+            }[];
+        };
+        HrMarkAttendanceInput: {
+            /** Format: uuid */
+            staffId: string;
+            /**
+             * Format: date-time
+             * @description Defaults to now
+             */
+            at?: string | null;
+            note?: string | null;
+        };
+        HrAttendance: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            staffId: string;
+            /** Format: date */
+            workDate: string;
+            /** Format: date-time */
+            checkInAt: string;
+            /** Format: date-time */
+            checkOutAt: string | null;
+            /** @enum {string} */
+            source: "SELF" | "HR";
+            note: string | null;
+            version: number;
+        };
+        HrMonthAttendance: {
+            /** Format: uuid */
+            staffId: string;
+            staffName: string | null;
+            /** @example 2026-12 */
+            month: string;
+            days: {
+                /** Format: date */
+                date: string;
+                /** @enum {string} */
+                status: "PRESENT" | "ABSENT" | "LEAVE" | "OFF";
+                shifts: string[];
+                attendance: components["schemas"]["HrAttendance"] | null;
+                leaveType: string | null;
+            }[];
+            summary: {
+                present: number;
+                absent: number;
+                onLeave: number;
+                off: number;
+            };
+        };
+        HrLeaveTypeInput: {
+            code: string;
+            name: string;
+            yearlyQuota: number;
+            /** @description Unpaid leave reduces the month's salary */
+            isPaid: boolean;
+        };
+        HrLeaveType: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            yearlyQuota: number;
+            isPaid: boolean;
+            isActive: boolean;
+            version: number;
+        };
+        HrDecisionInput: {
+            version: number;
+            note?: string | null;
+        };
+        HrLeaveApplication: {
+            /** Format: uuid */
+            id: string;
+            staff: {
+                /** Format: uuid */
+                id: string;
+                name: string | null;
+            };
+            leaveType: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+                name: string;
+                isPaid: boolean;
+            };
+            /** Format: date */
+            fromDate: string;
+            /** Format: date */
+            toDate: string;
+            halfDay: boolean;
+            /** @example 2.5 */
+            days: number;
+            reason: string | null;
+            /** @enum {string} */
+            status: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
+            appliedByName: string | null;
+            decidedByName: string | null;
+            /** Format: date-time */
+            decidedAt: string | null;
+            decisionNote: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            version: number;
+        };
+        HrLeaveBalance: {
+            /** Format: uuid */
+            staffId: string;
+            year: number;
+            balances: {
+                leaveType: components["schemas"]["HrLeaveType"];
+                quota: number;
+                used: number;
+                pending: number;
+                /** @description Null for unpaid leave */
+                remaining: number | null;
+            }[];
+        };
+        HrCredentialInput: {
+            /** @example Medical council registration */
+            kind: string;
+            number: string;
+            authority: string;
+            /** Format: date */
+            issuedOn?: string | null;
+            /** Format: date */
+            expiresOn?: string | null;
+        };
+        HrCredential: {
+            /** Format: uuid */
+            id: string;
+            staff: {
+                /** Format: uuid */
+                id: string;
+                name: string | null;
+            };
+            kind: string;
+            number: string;
+            authority: string;
+            /** Format: date */
+            issuedOn: string | null;
+            /** Format: date */
+            expiresOn: string | null;
+            /**
+             * @description EXPIRING means within 60 days
+             * @enum {string}
+             */
+            status: "VALID" | "EXPIRING" | "EXPIRED" | "NO_EXPIRY";
+            document: {
+                fileName: string | null;
+                mimeType: string | null;
+                sizeBytes: number | null;
+            } | null;
+            version: number;
+        };
+        HrLineItem: {
+            name: string;
+            /** @description Paise */
+            amountMinor: number;
+        };
+        HrSalaryStructure: {
+            /** Format: uuid */
+            id: string;
+            staff: {
+                /** Format: uuid */
+                id: string;
+                name: string | null;
+            };
+            basicMinor: number;
+            allowances: components["schemas"]["HrLineItem"][];
+            deductions: components["schemas"]["HrLineItem"][];
+            pfRateBp: number;
+            esiRateBp: number;
+            version: number;
+        };
+        HrPayrollRun: {
+            /** Format: uuid */
+            id: string;
+            /** @example PAY-2026-000012 */
+            runNumber: string;
+            year: number;
+            month: number;
+            /** @enum {string} */
+            status: "DRAFT" | "FINALISED";
+            grossMinor: number;
+            netMinor: number;
+            /** Format: date-time */
+            finalisedAt: string | null;
+            version: number;
+        };
+        HrPayslip: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            runId: string;
+            /** Format: uuid */
+            staffId: string;
+            staffName: string;
+            daysInMonth: number;
+            absentDays: number;
+            unpaidLeaveDays: number;
+            payableDays: number;
+            earnings: components["schemas"]["HrLineItem"][];
+            deductions: components["schemas"]["HrLineItem"][];
+            grossMinor: number;
+            totalDeductionsMinor: number;
+            netMinor: number;
+        };
+        HrPayrollRunDetail: components["schemas"]["HrPayrollRun"] & {
+            payslips: components["schemas"]["HrPayslip"][];
+        };
+        HrPayslipDetail: components["schemas"]["HrPayslip"] & {
+            run: components["schemas"]["HrPayrollRun"];
+        };
+        PortalPatientRef: {
+            /** Format: uuid */
+            id: string;
+            fullName: string;
+            mrn: string;
+        };
+        PortalFamilyLink: {
+            /** Format: uuid */
+            id: string;
+            account: components["schemas"]["PortalPatientRef"];
+            member: components["schemas"]["PortalPatientRef"];
+            relation: string;
+            /** @enum {string} */
+            status: "REQUESTED" | "APPROVED" | "REJECTED" | "REVOKED";
+            /** Format: date-time */
+            requestedAt: string;
+            /** Format: date-time */
+            decidedAt: string | null;
+            decisionNote: string | null;
+            version: number;
+        };
+        PortalFamilyLinkDecision: {
+            version: number;
+            note?: string | null;
+        };
+        PortalFamilyMember: {
+            /** Format: uuid */
+            id: string;
+            member: components["schemas"]["PortalPatientRef"];
+            relation: string;
+            /** @enum {string} */
+            status: "REQUESTED" | "APPROVED" | "REJECTED" | "REVOKED";
+            /** Format: date-time */
+            requestedAt: string;
+        };
+        PortalFeedback: {
+            /** Format: uuid */
+            id: string;
+            patient: components["schemas"]["PortalPatientRef"];
+            /** Format: uuid */
+            sentByPatientId: string;
+            /** Format: uuid */
+            appointmentId: string | null;
+            /** @enum {string} */
+            kind: "FEEDBACK" | "COMPLAINT";
+            /** @enum {string} */
+            category: "DOCTOR" | "NURSING" | "FRONT_DESK" | "BILLING" | "CLEANLINESS" | "FOOD" | "WAITING_TIME" | "OTHER";
+            rating: number;
+            comment: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        PortalDepartment: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        PortalDoctor: {
+            /** Format: uuid */
+            id: string;
+            fullName: string;
+            specialty: string | null;
+            department: {
+                /** Format: uuid */
+                id?: string;
+                name?: string | null;
+            } | null;
+            onLeave: boolean;
+            freeSlots: number;
+        };
+        PortalSlots: {
+            /** Format: date */
+            date: string;
+            doctor: {
+                /** Format: uuid */
+                id?: string;
+                fullName?: string;
+            };
+            slots: {
+                time: string;
+                available: boolean;
+            }[];
+        };
+        PortalBooking: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            date: string;
+            time: string | null;
+            doctorName: string | null;
+            tokenNumber: number;
+            /** @enum {string} */
+            status: "BOOKED" | "CHECKED_IN" | "IN_CONSULTATION" | "COMPLETED" | "NO_SHOW" | "CANCELLED";
+            canCancel: boolean;
+        };
+        PortalLabReportSummary: {
+            /** Format: uuid */
+            id: string;
+            orderNumber: string;
+            /** Format: date-time */
+            verifiedAt: string | null;
+            doctorName: string | null;
+            testCount: number;
+            hasAbnormal: boolean;
+        };
+        PortalLabReport: {
+            /** Format: uuid */
+            id: string;
+            orderNumber: string;
+            /** Format: date-time */
+            verifiedAt: string | null;
+            doctorName: string | null;
+            tests: {
+                name: string;
+                results: {
+                    name: string;
+                    value: string;
+                    unit: string | null;
+                    referenceRange: string | null;
+                    /** @enum {string|null} */
+                    flag: "NORMAL" | "L" | "H" | "LL" | "HH" | null;
+                }[];
+            }[];
+        };
+        PortalPrescription: {
+            /** Format: uuid */
+            visitId: string;
+            visitNumber: string;
+            /** Format: date-time */
+            date: string;
+            doctorName: string | null;
+            diagnosis: string | null;
+            advice: string | null;
+            /** Format: date */
+            followUpDate: string | null;
+            medicines: {
+                medicine: string;
+                dose: string;
+                frequency: string;
+                duration: string;
+                instructions: string | null;
+            }[];
+        };
+        PortalDischargeSummary: {
+            admissionNumber: string;
+            /** Format: date-time */
+            admittedAt: string;
+            /** Format: date-time */
+            dischargedAt: string | null;
+            doctorName: string;
+            departmentName: string | null;
+            finalDiagnosis: string;
+            treatmentGiven: string;
+            conditionAtDischarge: string;
+            followUpAdvice: string | null;
+            medicinesAdvice: string | null;
+            signedByName: string;
+            /** Format: date-time */
+            signedAt: string;
         };
     };
     responses: {

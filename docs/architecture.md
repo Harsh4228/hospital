@@ -43,6 +43,7 @@ Every hospital module has the same name on both sides:
 | frontdesk | `frontend/features/frontdesk` | `backend/src/modules/frontdesk` | `frontdesk_visitor_pass` (reads beds, IPD, emergency and appointments through their services) | + |
 | icu | `frontend/features/icu` | `backend/src/modules/icu` | `icu_flowsheet_entry` (ICU patients are the occupants of `ICU`-type beds, read through beds and IPD services) | + |
 | nursing | `frontend/features/nursing` | `backend/src/modules/nursing` | `nursing_handover`, `nursing_io_entry` (nurse tasks stay in emergency) | + |
+| cssd | `frontend/features/cssd` | `backend/src/modules/cssd` | `cssd_set`, `cssd_cycle`, `cssd_cycle_set`, `cssd_issue` (a failed indicator recalls the load) | + |
 | ot | `frontend/features/ot` | `backend/src/modules/ot` | `ot_theatre`, `ot_surgery` (checklist as JSON, notes locked after completion), `ot_addendum` | + |
 | portal | `frontend/features/portal` | `backend/src/modules/portal` | `portal_link` | + |
 

@@ -68,6 +68,8 @@ const envSchema = z.object({
     .string()
     .optional()
     .or(z.literal('').transform(() => undefined)),
+  // The Claude model the AI helpers use.
+  AI_MODEL: z.string().min(1).default('claude-opus-5-5'),
 });
 
 export type Env = z.infer<typeof envSchema>;

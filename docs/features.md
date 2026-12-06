@@ -155,7 +155,7 @@ A basic emergency flow belongs in v1; full OT and ICU tooling can come later.
 | OT consumables and implants charged to bill | Later | OT staff |
 | ICU charting (hourly vitals, ventilator settings) | v1 (built, `icu` module: flowsheet by day, MAP computed, out-of-range readings flagged Low/High, entries marked entered in error) | ICU nurses |
 | Ambulance booking and tracking | Later | Front desk |
-| Blood bank (donors, stock, cross-match, issue) | Later | Blood bank |
+| Blood bank (donors, stock, cross-match, issue) | v1 (built, `bloodbank` module: donor eligibility, bags per component with expiry and screening, requests, cross-match, issue, reactions; issue not yet charged to the bill) | Blood bank |
 
 ## 8. Pharmacy (`pharmacy`)
 
@@ -170,8 +170,9 @@ A basic emergency flow belongs in v1; full OT and ICU tooling can come later.
 | Purchase from suppliers (goods received note) | v1 (built) | Pharmacist |
 | Barcode scanning | Later | Pharmacist |
 | Substitute / generic suggestions | Later | Pharmacist |
-| Narcotic and controlled drug register | Later | Pharmacist |
-| Return expired stock to supplier | Later | Pharmacist |
+| Narcotic and controlled drug register | v1 (built: Schedule H/H1/X/NDPS flag, running balance per batch on every stock change, prescriber reg. no. on dispense, witness for wastage, printable register) | Pharmacist |
+| Return expired stock to supplier | v1 (built: draft, sent (takes stock), credited; expiry report 30/60/90 days at cost; generic substitutes in the dispense dialog) | Pharmacist |
+| CSSD: instrument sets, sterilisation cycles, issue and return (`cssd`) | v1 (built: chemical and biological indicators, a failed indicator recalls the whole load and alerts CSSD staff, sterile-until date, expired sets cannot be issued) | CSSD staff |
 
 ## 9. Laboratory and radiology (`lab`)
 
