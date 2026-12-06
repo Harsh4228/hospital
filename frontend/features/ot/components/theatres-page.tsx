@@ -9,7 +9,8 @@ import { Button } from "@/shared/components/button";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input } from "@/shared/components/field";
 import { PageHeader } from "@/shared/components/page-header";
-import { SkeletonList } from "@/shared/components/skeleton";
+import { ContentSkeleton } from "@/shared/components/skeleton";
+import { useMinimumLoading } from "@/shared/hooks/use-minimum-loading";
 import { StatusPill } from "@/shared/components/status-pill";
 import { applyApiErrors } from "@/shared/lib/forms";
 import { toast } from "@/shared/lib/toast";
@@ -81,6 +82,7 @@ function TheatreDialog({ theatre, onClose }: { theatre: OtTheatre | null; onClos
 
 export function TheatresPage() {
   const { data, isPending, error } = useTheatres(true);
+  const showLoading = useMinimumLoading(isPending);
   const [editing, setEditing] = useState<OtTheatre | null | undefined>(undefined);
   return (
     <div className="flex flex-col gap-6">
@@ -93,8 +95,8 @@ export function TheatresPage() {
           </Button>
         }
       />
-      {isPending ? (
-        <SkeletonList />
+      {showLoading || isPending ? (
+        <ContentSkeleton />
       ) : error ? (
         <Alert tone="warning" title="Theatres could not load">
           Try again in a moment.

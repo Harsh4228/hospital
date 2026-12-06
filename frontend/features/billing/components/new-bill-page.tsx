@@ -7,6 +7,7 @@ import { Button } from "@/shared/components/button";
 import { Combobox } from "@/shared/components/combobox";
 import { Field, Input } from "@/shared/components/field";
 import { PageHeader } from "@/shared/components/page-header";
+import { PanelLoader } from "@/shared/components/skeleton";
 import { toast } from "@/shared/lib/toast";
 import { useCreateBill, usePatientTariff, useTariff, useTariffs } from "../hooks/use-billing";
 import { PATIENT_CATEGORY_LABELS, PAYER_KIND_LABELS, type TariffRate } from "../types";
@@ -36,7 +37,7 @@ function TariffChoice({ choice, reasonError }: { choice: ReturnType<typeof useTa
   const info = choice.byCategory.data;
   const fallback = info?.tariff;
   const options = tariffs.data?.data ?? [];
-  if (choice.byCategory.isPending) return <p className="text-label text-ink-muted">Finding the patient&apos;s tariff…</p>;
+  if (choice.byCategory.isPending) return <PanelLoader label="Finding the patient's tariff" />;
   if (options.length === 0 && !fallback) return null;
 
   return (

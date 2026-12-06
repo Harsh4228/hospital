@@ -11,7 +11,7 @@ import { Button } from "@/shared/components/button";
 import { Combobox } from "@/shared/components/combobox";
 import { Checkbox, Field, Input, Select } from "@/shared/components/field";
 import { PageHeader } from "@/shared/components/page-header";
-import { Skeleton } from "@/shared/components/skeleton";
+import { ContentSkeleton } from "@/shared/components/skeleton";
 import { formatDay, todayIn } from "@/shared/lib/format";
 import { applyApiErrors } from "@/shared/lib/forms";
 import { useSessionInfo } from "@/shared/lib/session-context";
@@ -231,7 +231,7 @@ export function BookAppointmentPage({ patientId, patientHeader }: { patientId?: 
               </Button>
             </p>
           )}
-          {today ? <BookingForm patientId={forPatient} today={today} /> : <Skeleton className="h-64 w-full" />}
+          {today ? <BookingForm patientId={forPatient} today={today} /> : <ContentSkeleton />}
         </>
       )}
     </>

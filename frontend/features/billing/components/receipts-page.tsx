@@ -5,7 +5,7 @@ import { Card } from "@/shared/components/card";
 import { Field, Input, Select } from "@/shared/components/field";
 import { PageHeader } from "@/shared/components/page-header";
 import { SearchInput } from "@/shared/components/search-input";
-import { Skeleton } from "@/shared/components/skeleton";
+import { PanelLoader } from "@/shared/components/skeleton";
 import { useListState } from "@/shared/hooks/use-list-state";
 import { formatDay, formatMoney, todayIn } from "@/shared/lib/format";
 import { useSessionInfo } from "@/shared/lib/session-context";
@@ -35,7 +35,7 @@ function DailyCollection() {
       }
     >
       {!d ? (
-        <Skeleton className="h-24 w-full" />
+        <PanelLoader label="Loading the collection" />
       ) : (
         <table className="w-full text-left">
           <caption className="sr-only">Collection by payment mode</caption>

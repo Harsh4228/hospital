@@ -8,6 +8,7 @@ import { HealingLoader } from "./healing-loader";
 //   <CardSkeleton rows={5} />           a titled card of label / value rows
 //   <ContentSkeleton />                 cards with the loader, under a header already shown
 //   <PageSkeleton />                    a whole detail page (variant="patient" on patient screens)
+//   <PanelLoader label="Loading bills" />  a card, panel, tab or dialog body
 
 export function Skeleton({ className = "" }: { className?: string }) {
   return <span aria-hidden className={`block animate-pulse rounded-sm bg-surface-sunken motion-reduce:animate-none ${className}`} />;
@@ -93,6 +94,15 @@ export function PageSkeleton({ variant = "page", tabs = false }: { variant?: "pa
         </div>
       )}
       <ContentSkeleton />
+    </div>
+  );
+}
+
+// A card, panel, tab or dialog body loading: the small HealingLoader, centred, with short words.
+export function PanelLoader({ label }: { label: string }) {
+  return (
+    <div className="grid place-items-center py-6">
+      <HealingLoader size="sm" label={label} />
     </div>
   );
 }

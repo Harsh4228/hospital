@@ -4,7 +4,7 @@ import { useIsFetching, useIsMutating } from "@tanstack/react-query";
 import { Menu, X } from "lucide-react";
 import { animate, stagger } from "motion";
 import { LayoutGroup, motion } from "motion/react";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { NAVIGATION } from "@/shared/config/navigation";
@@ -63,6 +63,17 @@ function Logo({ busy }: { busy: boolean }) {
   );
 }
 
+// A small dot on the clicked link while its page is still on the way.
+function PendingDot() {
+  const { pending } = useLinkStatus();
+  return (
+    <span
+      aria-hidden
+      className={`relative ml-auto size-1.5 shrink-0 rounded-pill bg-primary transition-opacity motion-safe:animate-pulse motion-reduce:transition-none ${pending ? "opacity-100" : "opacity-0"}`}
+    />
+  );
+}
+
 function matches(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
@@ -111,6 +122,7 @@ function Sidebar({ id, onNavigate }: { id: string; onNavigate?: () => void }) {
                 )}
                 <Icon size={20} strokeWidth={1.75} aria-hidden className="relative shrink-0 transition-transform group-hover:scale-110" />
                 <span className="relative truncate">{item.label}</span>
+                <PendingDot />
               </Link>
             );
           })}

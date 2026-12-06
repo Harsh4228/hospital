@@ -11,7 +11,7 @@ import { Card } from "@/shared/components/card";
 import { DetailList, DetailRow } from "@/shared/components/detail-list";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input, Select, Textarea } from "@/shared/components/field";
-import { CardSkeleton } from "@/shared/components/skeleton";
+import { PanelLoader } from "@/shared/components/skeleton";
 import { StatusPill } from "@/shared/components/status-pill";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { applyApiErrors } from "@/shared/lib/forms";
@@ -297,7 +297,7 @@ export function MlcCard({ caseId }: { caseId: string }) {
   const [reference, setReference] = useState<PoliceIntimation | null>(null);
 
   if (!canRead) return null;
-  if (query.isPending) return <CardSkeleton rows={3} />;
+  if (query.isPending) return <PanelLoader label="Loading medico-legal details" />;
   if (query.isError)
     return (
       <Alert tone="warning" title="Medico-legal details could not load">

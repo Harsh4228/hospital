@@ -1,13 +1,15 @@
 "use client";
 
-import { Skeleton } from "@/shared/components/skeleton";
+import { PanelLoader } from "@/shared/components/skeleton";
+import { useMinimumLoading } from "@/shared/hooks/use-minimum-loading";
 import { useSlots } from "../hooks/use-appointments";
 
 // A doctor's slots on a day as buttons: free ones can be chosen; taken and past ones say so in
 // words and cannot be.
 export function SlotPicker({ doctorId, date, value, onChange }: { doctorId: string; date: string; value: string; onChange: (time: string) => void }) {
   const slots = useSlots(doctorId, date);
-  if (slots.isPending) return <Skeleton className="h-24 w-full" />;
+  const showLoading = useMinimumLoading(slots.isPending);
+  if (showLoading || slots.isPending) return <PanelLoader label="Loading slots" />;
   if (slots.isError) return <p className="text-critical">{slots.error.message}</p>;
   const day = slots.data;
   if (day.doctor.onLeave) return <p className="text-ink-muted">{day.doctor.fullName} is on leave that day.</p>;

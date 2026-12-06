@@ -7,7 +7,7 @@ import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
 import { Field, Input } from "@/shared/components/field";
 import { PageHeader } from "@/shared/components/page-header";
-import { Skeleton } from "@/shared/components/skeleton";
+import { ContentSkeleton } from "@/shared/components/skeleton";
 import { ApiError } from "@/shared/lib/api-client";
 import { formatDay, formatPhone } from "@/shared/lib/format";
 import { toast } from "@/shared/lib/toast";
@@ -45,7 +45,7 @@ export function MergePatientsPage({ keepId, mergeId }: { keepId: string; mergeId
   if (keep.isError || drop.isError) {
     return <Alert tone="warning" title="A record could not load">{(keep.error ?? drop.error)?.message}</Alert>;
   }
-  if (!keep.data || !drop.data) return <Skeleton className="h-96 w-full" />;
+  if (!keep.data || !drop.data) return <ContentSkeleton />;
   const k = keep.data;
   const d = drop.data;
 

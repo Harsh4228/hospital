@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
-import { Skeleton } from "@/shared/components/skeleton";
+import { ContentSkeleton } from "@/shared/components/skeleton";
 import { EASE_OUT } from "@/shared/lib/motion";
 import { useSessionInfo } from "@/shared/lib/session-context";
 import { useQueueBoard } from "../hooks/use-appointments";
@@ -175,11 +175,7 @@ export function QueueDisplay({ doctorId, departmentId }: { doctorId?: string; de
       )}
 
       {board.isPending ? (
-        <div className="grid flex-1 gap-6 lg:grid-cols-3">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-[28rem] w-full" />
-          ))}
-        </div>
+        <ContentSkeleton />
       ) : board.isError && !board.data ? (
         <Alert tone="critical" title="The queue could not load">
           {board.error.message}

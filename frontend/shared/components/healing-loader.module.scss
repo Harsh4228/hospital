@@ -34,6 +34,7 @@ $rise: 3.2s; // one heart or plus drifting up
   flex-direction: column;
   align-items: center;
   gap: 0.5rem;
+  max-width: 100%;
   color: var(--ink-muted);
 }
 
