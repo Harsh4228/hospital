@@ -38,7 +38,7 @@ export function PendingDuesPage() {
       header: "Patient",
       cell: (d) => (
         <span>
-          {d.patient.fullName} <span className="font-mono text-caption text-ink-muted">{d.patient.mrn}</span>
+          {d.patient.fullName}
         </span>
       ),
     },

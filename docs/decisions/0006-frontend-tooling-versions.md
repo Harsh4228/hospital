@@ -23,3 +23,7 @@ TypeScript 7 and ESLint 10 are out, but Next.js 16.4's lint setup (`eslint-confi
 
 - `npm install` shows the `braces` warning until Next.js ships a lint plugin without it. It only affects linting on a developer's machine, not the app.
 - Revisit when `eslint-config-next` supports TypeScript 7 and ESLint 10.
+
+## Update (2026-11-22)
+
+`npm audit` in `frontend/` is clean. The `braces` issue is gone with the Next.js 16.4.6 lint plugin, and `npm audit fix` (without `--force`) cleared a moderate `minimatch` issue by moving typescript-eslint from 8.72 to 8.73, which still supports TypeScript 5 and ESLint 9. Plain `npm audit fix` is fine when it only bumps within the same major; check the diff before committing.

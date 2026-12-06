@@ -37,9 +37,7 @@ export function EmergencyBoardPage() {
       header: "Patient",
       cell: (c) => (
         <div className="flex flex-col items-start gap-1">
-          <span>
-            {c.patientName} <span className="font-mono text-caption text-ink-muted">{c.mrn}</span>
-          </span>
+          <span>{c.patientName}</span>
           {c.detailsIncomplete && <StatusPill tone="warning">Details to complete</StatusPill>}
         </div>
       ),
@@ -52,7 +50,6 @@ export function EmergencyBoardPage() {
       cell: (c) => (
         <span className="font-mono text-label whitespace-nowrap">
           {formatDateTime(c.arrivalTime, hospital.timezone)}
-          <span className="block text-ink-muted">{c.caseNumber}</span>
         </span>
       ),
     },

@@ -103,6 +103,24 @@ describe('BedsService', () => {
       expect(repo.createAssignment).toHaveBeenCalled();
     });
 
+    it("refuses a bed in a ward kept for the other gender, before taking the bed", async () => {
+      vi.mocked(repo.findBedById).mockResolvedValueOnce({ id: 'bed-1', room: { ward: { name: 'General ward (female)', gender: 'FEMALE' } } } as never);
+      // The mocked patient is MALE.
+      await expect(bedsService.assign(ctx, { bedId: 'bed-1', admissionId: 'adm-1', patientId: 'patient-1' })).rejects.toThrow(
+        'General ward (female) is for female patients only. Choose a bed in another ward.',
+      );
+      expect(repo.conditionalUpdateBedStatus).not.toHaveBeenCalled();
+    });
+
+    it('lets a patient whose gender is not known into any ward', async () => {
+      const { patientsService } = await import('../patients/index.ts');
+      vi.mocked(patientsService.brief).mockResolvedValueOnce({ id: 'patient-1', gender: 'UNKNOWN' } as never);
+      vi.mocked(repo.findBedById).mockResolvedValueOnce({ id: 'bed-1', room: { ward: { name: 'General ward (female)', gender: 'FEMALE' } } } as never);
+      vi.mocked(repo.conditionalUpdateBedStatus).mockResolvedValue(1);
+      vi.mocked(repo.createAssignment).mockResolvedValue({ id: 'asgn-1' } as never);
+      await expect(bedsService.assign(ctx, { bedId: 'bed-1', admissionId: 'adm-1', patientId: 'patient-1' })).resolves.toMatchObject({ id: 'asgn-1' });
+    });
+
     it('refuses double assignment when bed is no longer free', async () => {
       vi.mocked(repo.conditionalUpdateBedStatus).mockResolvedValue(0);
 
@@ -172,6 +190,14 @@ describe('BedsService', () => {
       expect(repo.conditionalUpdateBedStatus).toHaveBeenCalledWith(ctx.user.branchId, 'bed-1', 'OCCUPIED', 'CLEANING', expect.anything());
       expect(repo.closeActiveAssignment).toHaveBeenCalledWith('bed-1', 'adm-1', expect.any(Date), expect.anything());
       expect(repo.conditionalUpdateBedStatus).toHaveBeenCalledWith(ctx.user.branchId, 'bed-2', 'FREE', 'OCCUPIED', expect.anything());
+    });
+
+    it("refuses a move into a ward kept for the other gender", async () => {
+      vi.mocked(repo.findBedById).mockResolvedValueOnce({ id: 'bed-2', room: { ward: { name: 'Female ward', gender: 'FEMALE' } } } as never);
+      await expect(
+        bedsService.transfer(ctx, { fromBedId: 'bed-1', toBedId: 'bed-2', admissionId: 'adm-1', patientId: 'patient-1' }),
+      ).rejects.toThrow(/for female patients only/);
+      expect(repo.conditionalUpdateBedStatus).not.toHaveBeenCalled();
     });
 
     it('refuses transfer if target bed is not free', async () => {
@@ -291,3 +317,18 @@ describe('BedsService', () => {
   });
 });
 
+
+describe('ward and bed update bodies', async () => {
+  const { updateWardBody, updateBedBody } = await import('./beds.schemas.ts');
+
+  it('leave out what the update does not mention, so saved values stay', () => {
+    // Changing only the gender must not clear the floor or description.
+    expect(updateWardBody.parse({ gender: 'FEMALE' })).toEqual({ gender: 'FEMALE' });
+    expect(updateBedBody.parse({ isActive: false })).toEqual({ isActive: false });
+  });
+
+  it('clear a value only when it is sent empty', () => {
+    expect(updateWardBody.parse({ floor: '' })).toEqual({ floor: null });
+    expect(updateBedBody.parse({ notes: null })).toEqual({ notes: null });
+  });
+});

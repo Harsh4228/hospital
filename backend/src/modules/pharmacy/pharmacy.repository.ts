@@ -107,6 +107,17 @@ export const pharmacyRepository = {
     });
   },
 
+  // A prescription line names its medicine as the doctor wrote it: the code, or the name from
+  // the medicine list (any case).
+  async findMedicineByCodeOrName(branchId: string, text: string, db: Db = prisma) {
+    const value = text.trim();
+    if (!value) return null;
+    return db.pharmacyMedicine.findFirst({
+      where: { branchId, OR: [{ code: value }, { name: { equals: value, mode: 'insensitive' } }] },
+      orderBy: { code: 'asc' },
+    });
+  },
+
   async findMedicinesByIds(branchId: string, ids: string[], db: Db = prisma) {
     return db.pharmacyMedicine.findMany({
       where: { branchId, id: { in: ids } },

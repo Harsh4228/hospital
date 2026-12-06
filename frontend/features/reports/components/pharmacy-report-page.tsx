@@ -26,7 +26,7 @@ export function PharmacyReportPage() {
       sortValue: (m) => m.name,
       cell: (m) => (
         <span>
-          {m.name} <span className="font-mono text-caption text-ink-muted">{m.code}</span>
+          {m.name}
         </span>
       ),
     },

@@ -49,7 +49,7 @@ export function SampleBarcodeDialog({
         onClick={() => onCollect?.(selectedType)}
         disabled={isCollecting}
       >
-        {isCollecting ? "Collecting…" : "Collect & Print Label"}
+        {isCollecting ? "Collecting…" : "Collect and print label"}
       </Button>
     </>
   );
@@ -58,7 +58,7 @@ export function SampleBarcodeDialog({
     <Dialog
       open={open}
       onClose={() => onOpenChange(false)}
-      title={sampleNumber ? "Sample Barcode Label" : "Collect Sample"}
+      title={sampleNumber ? "Sample label" : "Collect sample"}
       footer={footer}
     >
       <div className="space-y-4 py-2">
@@ -69,7 +69,7 @@ export function SampleBarcodeDialog({
             </label>
             <select
               id="sample-type-select"
-              aria-label="Select Sample Specimen Type"
+              aria-label="Sample type"
               value={selectedType}
               onChange={(e) => setSelectedType(e.target.value as LabSampleType)}
               className="w-full rounded-md border border-border bg-surface px-3 py-2 text-body text-ink"
@@ -93,7 +93,7 @@ export function SampleBarcodeDialog({
           </div>
           <div className="mt-1 text-label font-medium text-ink">{patientName}</div>
           <div className="flex justify-center gap-4 text-caption text-ink-muted mt-1">
-            <span>UHID: {uhid}</span>
+            <span>MRN: {uhid}</span>
             <span>Type: {sampleNumber ? defaultSampleType : selectedType}</span>
           </div>
           {/* Visual Simulated Barcode */}

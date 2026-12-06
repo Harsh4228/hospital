@@ -4402,7 +4402,7 @@ export interface paths {
         put?: never;
         /**
          * Finalise a draft bill and give it its bill number
-         * @description Permission: billing.bills.create. A bill with a discount also needs billing.discount.approve (403 DISCOUNT_APPROVAL_REQUIRED); the approver is recorded. The bill can then take payments and no longer changes. 422 BILL_NOT_DRAFT, IPD_BILL (an inpatient running bill is finalised at discharge).
+         * @description Permission: billing.bills.create. A bill with a discount also needs billing.discount.approve (403 DISCOUNT_APPROVAL_REQUIRED); the approver is recorded. The bill can then take payments and no longer changes. 422 BILL_NOT_DRAFT, BILL_EMPTY, IPD_BILL (an inpatient running bill is finalised at discharge).
          */
         post: {
             parameters: {
@@ -4433,6 +4433,10 @@ export interface paths {
                         };
                     };
                 };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -4487,6 +4491,11 @@ export interface paths {
                         };
                     };
                 };
+                400: components["responses"]["ValidationError"];
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -6256,7 +6265,7 @@ export interface paths {
         };
         /**
          * List medicines in catalog
-         * @description Permission: pharmacy.read. Filter by search, category, active status, low stock.
+         * @description Permission: pharmacy.read, opd.consult or ipd.medications.order (doctors pick from the list when prescribing). Filter by search, category, active status, low stock.
          */
         get: {
             parameters: {
@@ -7768,7 +7777,7 @@ export interface paths {
         };
         /**
          * List inpatient admissions
-         * @description Permission: ipd.read. Filter by status, patient, ward, doctor.
+         * @description Permission: ipd.read. Filter by status, patient, ward, doctor. `search` matches the admission number, the reason, or the patient's name, MRN or phone. Paginated: page, pageSize, total.
          */
         get: {
             parameters: {
@@ -11968,6 +11977,11 @@ export interface components {
             /** Format: uuid */
             wardId: string;
             wardName: string;
+            /**
+             * @description Ward kept for one gender; null: anyone
+             * @enum {string|null}
+             */
+            wardGender?: "MALE" | "FEMALE" | null;
             /** Format: uuid */
             roomId: string;
             roomName: string;
@@ -12003,6 +12017,11 @@ export interface components {
             /** Format: uuid */
             wardId: string;
             wardName: string;
+            /**
+             * @description Ward kept for one gender; null: anyone
+             * @enum {string|null}
+             */
+            wardGender?: "MALE" | "FEMALE" | null;
             /** Format: uuid */
             roomId: string;
             roomName: string;
@@ -12029,6 +12048,11 @@ export interface components {
             code: string;
             floor?: string | null;
             description?: string | null;
+            /**
+             * @description Ward kept for one gender; null: anyone
+             * @enum {string|null}
+             */
+            gender?: "MALE" | "FEMALE" | null;
             isActive: boolean;
             roomCount?: number;
             bedCount?: number;
@@ -12056,11 +12080,21 @@ export interface components {
             code: string;
             floor?: string | null;
             description?: string | null;
+            /**
+             * @description Ward kept for one gender; null: anyone
+             * @enum {string|null}
+             */
+            gender?: "MALE" | "FEMALE" | null;
         };
         UpdateWardInput: {
             name?: string;
             floor?: string | null;
             description?: string | null;
+            /**
+             * @description Ward kept for one gender; null: anyone
+             * @enum {string|null}
+             */
+            gender?: "MALE" | "FEMALE" | null;
             isActive?: boolean;
         };
         CreateRoomInput: {
@@ -12457,6 +12491,11 @@ export interface components {
         UpdateEmergencyStatusInput: {
             /** @enum {string} */
             status: "IN_TREATMENT" | "DISCHARGED" | "TRANSFERRED";
+            /**
+             * Format: uuid
+             * @description IN_TREATMENT: the treating doctor's login (must be a doctor). Left out: the user, only if they are a doctor.
+             */
+            doctorId?: string | null;
             /** @description Required for DISCHARGED and TRANSFERRED. */
             disposition?: string | null;
             dispositionNotes?: string | null;

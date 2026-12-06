@@ -5,7 +5,6 @@ import { UserCountStat } from "@/features/auth";
 import { LowStockStat } from "@/features/inventory";
 import { PatientCountStat, RecentPatientsCard } from "@/features/patients";
 import { StaffCountStat } from "@/features/staff";
-import { Alert } from "@/shared/components/alert";
 import { buttonClass } from "@/shared/components/button";
 import { HomeHero } from "@/shared/components/home-hero";
 import { ModuleDirectory } from "@/shared/components/module-directory";
@@ -43,12 +42,7 @@ export default function HomePage() {
         <UserCountStat />
       </section>
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <RecentPatientsCard />
-        <Alert tone="info" title="Coming next">
-          Appointments and the OPD queue, consultations with e-prescriptions, and OPD billing.
-        </Alert>
-      </div>
+      <RecentPatientsCard />
 
       <ModuleDirectory />
     </>

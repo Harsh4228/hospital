@@ -30,6 +30,8 @@ vi.mock('../ipd/index.ts', () => ({
   },
 }));
 vi.mock('../beds/index.ts', () => ({ bedsService: { listWards: vi.fn(), bedsBriefs: vi.fn() } }));
+// 'doctor-user' is a doctor's login; ctx.user (the test user) is not.
+vi.mock('../staff/index.ts', () => ({ staffService: { isDoctorLogin: vi.fn(async (_ctx: unknown, userId: string) => userId === 'doctor-user' || userId === 'doctor-2') } }));
 vi.mock('./emergency.repository.ts', () => ({
   emergencyRepository: {
     createCase: vi.fn(async (data: Record<string, unknown>) => ({ id: 'case-1', ...data })),
@@ -223,9 +225,25 @@ describe('status', () => {
     expect(canMove('ADMITTED', 'DISCHARGED')).toBe(false);
   });
 
-  it('starts treatment, recording when and who', async () => {
+  it('starts treatment with the doctor chosen', async () => {
+    await emergencyService.updateStatus(ctx, 'case-1', { status: 'IN_TREATMENT', doctorId: 'doctor-2', disposition: null, dispositionNotes: null, version: 2 });
+    expect(repo.updateCase).toHaveBeenCalledWith('case-1', expect.objectContaining({ status: 'IN_TREATMENT', treatmentStartedAt: NOW, assignedDoctorId: 'doctor-2' }), 2, tx);
+  });
+
+  it('records the user as the doctor only when they are one', async () => {
+    // The test user is not a doctor: treatment starts with no doctor named.
     await emergencyService.updateStatus(ctx, 'case-1', { status: 'IN_TREATMENT', disposition: null, dispositionNotes: null, version: 2 });
-    expect(repo.updateCase).toHaveBeenCalledWith('case-1', expect.objectContaining({ status: 'IN_TREATMENT', treatmentStartedAt: NOW, assignedDoctorId: ctx.user.id }), 2, tx);
+    expect(repo.updateCase).toHaveBeenCalledWith('case-1', expect.objectContaining({ status: 'IN_TREATMENT', assignedDoctorId: null }), 2, tx);
+
+    const doctor = { ...ctx, user: { ...ctx.user, id: 'doctor-user' } };
+    await emergencyService.updateStatus(doctor, 'case-1', { status: 'IN_TREATMENT', disposition: null, dispositionNotes: null, version: 2 });
+    expect(repo.updateCase).toHaveBeenLastCalledWith('case-1', expect.objectContaining({ assignedDoctorId: 'doctor-user' }), 2, tx);
+  });
+
+  it('refuses someone who is not a doctor as the treating doctor', async () => {
+    await expect(
+      emergencyService.updateStatus(ctx, 'case-1', { status: 'IN_TREATMENT', doctorId: 'nurse-user', disposition: null, dispositionNotes: null, version: 2 }),
+    ).rejects.toMatchObject({ code: 'NOT_A_DOCTOR' });
   });
 
   it('discharges with the disposition and closing time', async () => {

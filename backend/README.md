@@ -255,6 +255,7 @@ Using `patients` as the example:
 - An editable record gets a `version Int @default(1)` column. Its update schema includes `version`, the service calls `assertVersion`, and the repository updates with `where: { id, ...versionWhere(v) }` and `data: { ...bumpVersion }`. See `src/common/optimistic-lock.ts`.
 - Money is stored in minor units (paise) as integers, tax rates in basis points, times in UTC.
 - Imports use `.ts` extensions and `import type` for types; no enums, namespaces or constructor parameter properties (Node strips types, it does not compile them).
+- `package.json` `overrides` force patched versions of two indirect dependencies the newest upstream releases still pin: `effect` (pinned by Prisma's CLI config) and `uuid` (used by `exceljs`). Remove each override once Prisma or exceljs ships the fix, then check `npm audit`. Never run `npm audit fix --force`: it downgrades Prisma and exceljs.
 
 ## Database workflow
 

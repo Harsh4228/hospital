@@ -127,11 +127,14 @@ export interface PatientDocument {
 }
 
 export interface TimelineEvent {
-  type: "registered" | "vitals" | "document";
+  // registered, vitals and document come from the patient record; the rest from other features.
+  type: "registered" | "vitals" | "document" | "visit" | "lab" | "admission" | "discharge" | "bill" | "medicines";
   at: string;
   title: string;
   detail: string | null;
   by: string | null;
+  // Where the record opens, for events from other features.
+  href?: string;
 }
 
 // ---- Consents ----

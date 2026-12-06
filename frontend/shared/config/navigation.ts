@@ -64,7 +64,7 @@ export const NAVIGATION: NavGroup[] = [
       { href: "/patients", label: "Patients", icon: UsersRound, description: "Find a patient, see history, vitals and documents", permission: "patients.read" },
       { href: "/patients/new", label: "Register patient", icon: UserPlus, description: "Give a new patient an MRN and card", permission: "patients.create" },
       { href: "/appointments", label: "Today's queue", icon: ListOrdered, description: "Appointments and walk-ins in token order, check in and call in", permission: "appointments.read" },
-      { href: "/appointments/new", label: "Book appointment", icon: CalendarPlus, description: "A time with a doctor, or a walk-in for today", permission: "appointments.book" },
+      { href: "/appointments/new", label: "Book a visit", icon: CalendarPlus, description: "A time with a doctor, or a walk-in for today", permission: "appointments.book" },
       { href: "/opd", label: "OPD visits", icon: ClipboardCheck, description: "Consultations, prescriptions, orders and bills", permission: "opd.visits.list" },
     ],
   },
@@ -72,7 +72,7 @@ export const NAVIGATION: NavGroup[] = [
     label: "Laboratory",
     items: [
       { href: "/lab", label: "Lab worklist", icon: FlaskConical, description: "Specimens, orders, results and verified reports", permission: "lab.read" },
-      { href: "/lab/orders/new", label: "New walk-in order", icon: FilePlus2, description: "Order lab tests for walk-in patients", permission: "lab.orders.create" },
+      { href: "/lab/orders/new", label: "Walk-in order", icon: FilePlus2, description: "Order lab tests for walk-in patients", permission: "lab.orders.create" },
       { href: "/lab/tests", label: "Test master", icon: ListOrdered, description: "Catalog of tests, specimens and normal ranges", permission: "lab.tests.manage" },
     ],
   },
@@ -86,7 +86,7 @@ export const NAVIGATION: NavGroup[] = [
       { href: "/pharmacy/returns", label: "Medicine returns", icon: Undo2, description: "Medicines brought back against a sale, and the refund", permission: "pharmacy.returns.create" },
       { href: "/pharmacy/medicines", label: "Medicines", icon: Boxes, description: "The medicine list, prices and GST", permission: "pharmacy.read" },
       { href: "/pharmacy/batches", label: "Medicine batches", icon: CalendarClock, description: "Stock by batch and expiry, first to expire first", permission: "pharmacy.read" },
-      { href: "/pharmacy/purchases", label: "Pharmacy purchases", icon: PackageCheck, description: "Medicines received from suppliers", permission: "pharmacy.read" },
+      { href: "/pharmacy/purchases", label: "Purchases", icon: PackageCheck, description: "Medicines received from suppliers", permission: "pharmacy.read" },
     ],
   },
   {
@@ -150,7 +150,7 @@ export const NAVIGATION: NavGroup[] = [
     items: [
       { href: "/settings/hospital", label: "Hospital profile", icon: Building2, description: "Name, address and registration details on prints" },
       { href: "/settings/departments", label: "Departments", icon: Layers, description: "Clinical and support departments", permission: "settings.read" },
-      { href: "/settings/services", label: "Services and prices", icon: ReceiptText, description: "What the hospital charges for, and how much", permission: "settings.read" },
+      { href: "/settings/services", label: "Services", icon: ReceiptText, description: "What the hospital charges for, and how much", permission: "settings.read" },
       { href: "/settings/taxes", label: "Taxes", icon: Percent, description: "GST and other rates on bills", permission: "settings.read" },
       { href: "/settings/id-formats", label: "ID formats", icon: Hash, description: "How MRNs and bill numbers are made", permission: "settings.read" },
     ],

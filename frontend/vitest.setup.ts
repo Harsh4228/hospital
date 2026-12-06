@@ -49,5 +49,6 @@ if (!HTMLDialogElement.prototype.showModal) {
 // use-minimum-loading.test.ts checks the real hook with vi.importActual.
 vi.mock("@/shared/hooks/use-minimum-loading", () => ({
   LOADER_MIN_MS: 1500,
+  IN_PAGE_LOADER_MIN_MS: 500,
   useMinimumLoading: (loading: boolean | undefined) => Boolean(loading),
 }));

@@ -3,7 +3,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { useBeds } from "@/features/beds";
+import { bedSuits, useBeds } from "@/features/beds";
+import { usePatient } from "@/features/patients";
 import { useActiveDepartments } from "@/features/settings";
 import { useStaffList } from "@/features/staff";
 import { Alert } from "@/shared/components/alert";
@@ -11,6 +12,7 @@ import { Button } from "@/shared/components/button";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input, Select } from "@/shared/components/field";
 import { applyApiErrors } from "@/shared/lib/forms";
+import { useSessionInfo } from "@/shared/lib/session-context";
 import { toast } from "@/shared/lib/toast";
 import { useAdmitCase, useCompleteDetails, useMarkNoteInError, useUpdateStatus } from "../hooks/use-emergency";
 import {
@@ -29,6 +31,53 @@ import {
 import type { EmergencyCaseDetail, EmergencyNote } from "../types";
 
 type Close = { onClose: () => void };
+
+// Starting treatment names the treating doctor: the user when they are a doctor, else whoever
+// they choose. A nurse or administrator who opens the case is not recorded as the doctor.
+export function StartTreatmentDialog({ c, open, onClose }: { c: EmergencyCaseDetail; open: boolean } & Close) {
+  const start = useUpdateStatus(c.id);
+  const { userId } = useSessionInfo();
+  const doctors = useStaffList({ page: 1, pageSize: 100, staffType: "DOCTOR", isActive: true, sort: "fullName" });
+  const withLogin = doctors.data?.data.filter((d) => d.userId) ?? [];
+  const [chosen, setChosen] = useState<string | null>(null);
+  const doctorId = chosen ?? (withLogin.some((d) => d.userId === userId) ? userId : "");
+  const [error, setError] = useState<string | null>(null);
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!doctorId) return setError("Choose the doctor treating the patient.");
+    start.mutate(
+      { status: "IN_TREATMENT", doctorId, disposition: null, dispositionNotes: null, version: c.version },
+      {
+        onSuccess: () => {
+          toast("Treatment started");
+          onClose();
+        },
+        onError: (e) => setError(e.message),
+      },
+    );
+  };
+  return (
+    <Dialog open={open} onClose={onClose} title="Start treatment" footer={<Footer form="er-start" label="Start treatment" pending={start.isPending} onClose={onClose} />}>
+      <form id="er-start" onSubmit={submit} noValidate className="flex flex-col gap-4">
+        {error && (
+          <Alert tone="critical" title="Treatment not started">
+            {error}
+          </Alert>
+        )}
+        <Field label="Treating doctor" htmlFor="er-start-doctor" required>
+          <Select id="er-start-doctor" value={doctorId} onChange={(e) => setChosen(e.target.value)}>
+            <option value="">Choose a doctor</option>
+            {withLogin.map((d) => (
+              <option key={d.id} value={d.userId!}>
+                {d.fullName}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </form>
+    </Dialog>
+  );
+}
 
 function Footer({ form, label, pending, onClose }: { form: string; label: string; pending: boolean } & Close) {
   return (
@@ -161,6 +210,9 @@ export function AdmitDialog({ c, open, onClose }: { c: EmergencyCaseDetail; open
   const admit = useAdmitCase(c.id);
   const doctors = useStaffList({ page: 1, pageSize: 100, staffType: "DOCTOR", isActive: true, sort: "fullName" });
   const beds = useBeds({ status: "FREE" });
+  // Only beds whose ward takes this patient (any ward while their gender is not known).
+  const patient = usePatient(c.patientId);
+  const suitableBeds = (beds.data?.data ?? []).filter((b) => bedSuits(b, patient.data?.gender));
   const departments = useActiveDepartments();
   const [formError, setFormError] = useState<string | null>(null);
   const {
@@ -208,8 +260,8 @@ export function AdmitDialog({ c, open, onClose }: { c: EmergencyCaseDetail; open
         </Field>
         <Field label="Bed" htmlFor="er-bed" required error={errors.bedId?.message}>
           <Select id="er-bed" invalid={!!errors.bedId} className="font-mono" {...register("bedId")}>
-            <option value="">{beds.data?.data.length === 0 ? "No free bed" : "Choose a free bed"}</option>
-            {beds.data?.data.map((b) => (
+            <option value="">{suitableBeds.length === 0 ? "No free bed" : "Choose a free bed"}</option>
+            {suitableBeds.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.code} · {b.wardName}
               </option>

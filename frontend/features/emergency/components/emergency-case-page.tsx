@@ -20,10 +20,10 @@ import { applyApiErrors } from "@/shared/lib/forms";
 import { formatDateTime } from "@/shared/lib/format";
 import { useSessionInfo } from "@/shared/lib/session-context";
 import { toast } from "@/shared/lib/toast";
-import { useAddNote, useEmergencyCase, useUpdateStatus, useUpdateTriage } from "../hooks/use-emergency";
+import { useAddNote, useEmergencyCase, useUpdateTriage } from "../hooks/use-emergency";
 import { noteSchema, triageSchema, type NoteBody, type TriageFormInput } from "../schemas/emergency-schemas";
 import type { EmergencyCaseDetail, EmergencyNote } from "../types";
-import { AdmitDialog, CompleteDetailsDialog, LeaveDialog, NoteErrorDialog } from "./case-dialogs";
+import { AdmitDialog, CompleteDetailsDialog, LeaveDialog, NoteErrorDialog, StartTreatmentDialog } from "./case-dialogs";
 import { CaseStatus, CaseWait } from "./case-status";
 
 const isOpen = (c: EmergencyCaseDetail) => c.status === "WAITING" || c.status === "IN_TREATMENT";
@@ -36,8 +36,7 @@ export function EmergencyCasePage({ caseId }: { caseId: string }) {
   const canReadPatients = usePermission("patients.read");
   const canRegister = usePermission("emergency.register");
   const canDispose = usePermission("emergency.disposition");
-  const startTreatment = useUpdateStatus(caseId);
-  const [dialog, setDialog] = useState<"details" | "admit" | "DISCHARGED" | "TRANSFERRED" | null>(null);
+  const [dialog, setDialog] = useState<"start" | "details" | "admit" | "DISCHARGED" | "TRANSFERRED" | null>(null);
 
   if (query.isPending) return <PageSkeleton variant="patient" />;
   if (query.isError) {
@@ -62,12 +61,7 @@ export function EmergencyCasePage({ caseId }: { caseId: string }) {
           open && (
             <>
               {c.status === "WAITING" && (
-                <Button
-                  disabled={startTreatment.isPending}
-                  onClick={() => startTreatment.mutate({ status: "IN_TREATMENT", disposition: null, dispositionNotes: null, version: c.version }, { onSuccess: () => toast("Treatment started") })}
-                >
-                  Start treatment
-                </Button>
+                <Button onClick={() => setDialog("start")}>Start treatment</Button>
               )}
               <Button variant="secondary" onClick={() => setDialog("admit")}>
                 Admit patient
@@ -82,11 +76,6 @@ export function EmergencyCasePage({ caseId }: { caseId: string }) {
           )
         }
       />
-      {startTreatment.isError && (
-        <Alert tone="critical" title="Not saved">
-          {startTreatment.error.message}
-        </Alert>
-      )}
       {c.overdue && (
         <Alert tone="critical" title={c.overdueText ?? "Past target time"}>
           A level {c.triageLevel} patient should be seen within {c.targetMinutes} min. See them now or change the triage level.
@@ -135,6 +124,7 @@ export function EmergencyCasePage({ caseId }: { caseId: string }) {
       <NotesCard c={c} />
 
       <CompleteDetailsDialog c={c} open={dialog === "details"} onClose={() => setDialog(null)} />
+      <StartTreatmentDialog c={c} open={dialog === "start"} onClose={() => setDialog(null)} />
       <AdmitDialog c={c} open={dialog === "admit"} onClose={() => setDialog(null)} />
       <LeaveDialog c={c} status={dialog === "DISCHARGED" || dialog === "TRANSFERRED" ? dialog : null} onClose={() => setDialog(null)} />
     </div>

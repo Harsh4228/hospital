@@ -42,7 +42,7 @@ export function NurseTasksPage() {
       header: "Patient",
       cell: (p) => (
         <span>
-          {p.patientName} <span className="block font-mono text-caption text-ink-muted">{p.mrn}</span>
+          {p.patientName}
         </span>
       ),
     },

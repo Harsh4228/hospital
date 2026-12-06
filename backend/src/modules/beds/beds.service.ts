@@ -2,7 +2,7 @@ import { auditService } from '../../audit/index.ts';
 import { businessRule, conflict, notFound } from '../../common/errors.ts';
 import type { AuthedContext } from '../../common/request-context.ts';
 import { prisma, type Db } from '../../database/client.ts';
-import type { BedStatus, BedType } from '../../database/generated/client.ts';
+import type { BedStatus, BedType, WardGender } from '../../database/generated/client.ts';
 import { patientsService } from '../patients/index.ts';
 import { settingsService } from '../settings/index.ts';
 import { bedsRepository as repo } from './beds.repository.ts';
@@ -10,6 +10,23 @@ import { countRoomCharges } from './room-charges.ts';
 
 const stamp = (ctx: AuthedContext) => ({ createdBy: ctx.user.id, updatedBy: ctx.user.id });
 const scope = (ctx: AuthedContext) => ({ hospitalId: ctx.user.hospitalId, branchId: ctx.user.branchId });
+
+const GENDER_WORD: Record<WardGender, string> = { MALE: 'male', FEMALE: 'female' };
+
+// A ward kept for one gender takes only patients of that gender. A patient whose gender is
+// OTHER or not known yet (an unidentified emergency arrival) is not held back: the desk decides.
+async function assertWardSuits(ctx: AuthedContext, bedId: string, patientId: string, tx: Db) {
+  const bed = await repo.findBedById(ctx.user.branchId, bedId, tx);
+  const wardGender = bed?.room.ward.gender;
+  if (!bed || !wardGender) return;
+  const patient = await patientsService.brief(ctx, patientId, tx);
+  if ((patient.gender === 'MALE' || patient.gender === 'FEMALE') && patient.gender !== wardGender) {
+    throw businessRule(
+      'WARD_GENDER',
+      `${bed.room.ward.name} is for ${GENDER_WORD[wardGender]} patients only. Choose a bed in another ward.`,
+    );
+  }
+}
 
 export const bedsService = {
   // ---- For reports (read-only aggregates) ----
@@ -79,6 +96,7 @@ export const bedsService = {
           notes: b.notes,
           wardId: b.room.wardId,
           wardName: b.room.ward.name,
+          wardGender: b.room.ward.gender ?? null,
           roomId: b.roomId,
           roomName: b.room.name,
           isActive: b.isActive,
@@ -139,6 +157,7 @@ export const bedsService = {
         notes: bed.notes,
         wardId: bed.room.wardId,
         wardName: bed.room.ward.name,
+        wardGender: bed.room.ward.gender ?? null,
         roomId: bed.roomId,
         roomName: bed.room.name,
         isActive: bed.isActive,
@@ -162,6 +181,7 @@ export const bedsService = {
           roomName: b.room.name,
           wardId: b.room.wardId,
           wardName: b.room.ward.name,
+          wardGender: b.room.ward.gender ?? null,
         },
       ]),
     );
@@ -207,6 +227,7 @@ export const bedsService = {
         notes: updated.notes,
         wardId: updated.room.wardId,
         wardName: updated.room.ward.name,
+        wardGender: updated.room.ward.gender ?? null,
         roomId: updated.roomId,
         roomName: updated.room.name,
         isActive: updated.isActive,
@@ -229,6 +250,7 @@ export const bedsService = {
     tx: Db = prisma,
   ) {
     const assignedAt = input.assignedAt ?? new Date();
+    await assertWardSuits(ctx, input.bedId, input.patientId, tx);
 
     // Conditional atomic update: only a FREE, active bed of this branch becomes OCCUPIED.
     const updatedCount = await repo.conditionalUpdateBedStatus(ctx.user.branchId, input.bedId, 'FREE', 'OCCUPIED', tx);
@@ -310,6 +332,7 @@ export const bedsService = {
   ) {
     const run = async (tx: Db) => {
       const now = input.transferredAt ?? new Date();
+      await assertWardSuits(ctx, input.toBedId, input.patientId, tx);
 
       const claimed = await repo.conditionalUpdateBedStatus(ctx.user.branchId, input.toBedId, 'FREE', 'OCCUPIED', tx);
       if (claimed === 0) {
@@ -380,6 +403,7 @@ export const bedsService = {
         code: w.code,
         floor: w.floor,
         description: w.description,
+        gender: w.gender ?? null,
         isActive: w.isActive,
         roomCount: w.rooms.length,
         bedCount: w.rooms.reduce((acc: number, r) => acc + (r._count?.beds ?? 0), 0),
@@ -398,7 +422,7 @@ export const bedsService = {
 
   async createWard(
     ctx: AuthedContext,
-    input: { name: string; code: string; floor?: string | null; description?: string | null },
+    input: { name: string; code: string; floor?: string | null; description?: string | null; gender?: WardGender | null },
   ) {
     const existing = await repo.findWardByCode(ctx.user.branchId, input.code);
     if (existing) {
@@ -412,6 +436,7 @@ export const bedsService = {
       code: input.code,
       floor: input.floor ?? null,
       description: input.description ?? null,
+      gender: input.gender ?? null,
     });
 
     await auditService.record(ctx, {
@@ -428,6 +453,7 @@ export const bedsService = {
         code: ward.code,
         floor: ward.floor,
         description: ward.description,
+        gender: ward.gender ?? null,
         isActive: ward.isActive,
         roomCount: 0,
         bedCount: 0,
@@ -439,7 +465,7 @@ export const bedsService = {
   async updateWard(
     ctx: AuthedContext,
     id: string,
-    input: { name?: string; floor?: string | null; description?: string | null; isActive?: boolean },
+    input: { name?: string; floor?: string | null; description?: string | null; gender?: WardGender | null; isActive?: boolean },
   ) {
     const ward = await repo.findWardById(ctx.user.branchId, id);
     if (!ward) throw notFound('Ward');
@@ -449,6 +475,7 @@ export const bedsService = {
       ...(input.name ? { name: input.name } : {}),
       ...(input.floor !== undefined ? { floor: input.floor } : {}),
       ...(input.description !== undefined ? { description: input.description } : {}),
+      ...(input.gender !== undefined ? { gender: input.gender } : {}),
       ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
     });
 
@@ -466,6 +493,7 @@ export const bedsService = {
         code: updated.code,
         floor: updated.floor,
         description: updated.description,
+        gender: updated.gender ?? null,
         isActive: updated.isActive,
         roomCount: ward.rooms.length,
         bedCount: ward.rooms.reduce((acc: number, r) => acc + (r._count?.beds ?? 0), 0),
@@ -560,6 +588,7 @@ export const bedsService = {
         notes: bed.notes,
         wardId: bed.room.wardId,
         wardName: bed.room.ward.name,
+        wardGender: bed.room.ward.gender ?? null,
         roomId: bed.roomId,
         roomName: bed.room.name,
         isActive: bed.isActive,
@@ -608,6 +637,7 @@ export const bedsService = {
         notes: updated.notes,
         wardId: updated.room.wardId,
         wardName: updated.room.ward.name,
+        wardGender: updated.room.ward.gender ?? null,
         roomId: updated.roomId,
         roomName: updated.room.name,
         isActive: updated.isActive,

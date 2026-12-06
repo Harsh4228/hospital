@@ -184,13 +184,21 @@ function Clearance({ admission, bill }: { admission: IpdAdmissionDetail; bill: I
         </li>
         <li className="flex items-center justify-between gap-3">
           <span>2. Final bill, with room charges and the deposit used</span>
-          <StatusPill tone={billFinal ? 'success' : 'warning'}>{billFinal ? `Final: ${bill.billNumber}` : 'Not made'}</StatusPill>
+          {/* Discharging makes the final bill if no one has yet. */}
+          <StatusPill tone={billFinal ? 'success' : 'warning'}>{billFinal ? `Final: ${bill.billNumber}` : 'Not made yet'}</StatusPill>
         </li>
         <li className="flex items-center justify-between gap-3">
           <span>3. Balance</span>
-          <StatusPill tone={balanceDue > 0 ? 'critical' : 'success'}>
-            {balanceDue > 0 ? `${formatMoney(balanceDue, hospital.currency)} unpaid` : 'Paid in full'}
-          </StatusPill>
+          {billFinal ? (
+            <StatusPill tone={balanceDue > 0 ? 'critical' : 'success'}>
+              {balanceDue > 0 ? `${formatMoney(balanceDue, hospital.currency)} unpaid` : 'Paid in full'}
+            </StatusPill>
+          ) : (
+            // Before the final bill the total can still change: an estimate, not "paid".
+            <StatusPill tone={balanceDue > 0 ? 'warning' : 'neutral'}>
+              {balanceDue > 0 ? `About ${formatMoney(balanceDue, hospital.currency)} to pay` : 'Covered by the deposit'}
+            </StatusPill>
+          )}
         </li>
       </ol>
 
@@ -247,12 +255,24 @@ function Clearance({ admission, bill }: { admission: IpdAdmissionDetail; bill: I
   );
 }
 
-function Discharged({ admission }: { admission: IpdAdmissionDetail }) {
+function Discharged({ admission, depositHeldMinor }: { admission: IpdAdmissionDetail; depositHeldMinor: number }) {
   const { hospital } = useSessionInfo();
   return (
-    <Alert tone={admission.dischargeReason ? 'warning' : 'success'} title={`Discharged on ${formatDateTime(admission.dischargedAt, hospital.timezone)}`}>
-      {admission.dischargeReason ? `Cleared with a balance unpaid: ${admission.dischargeReason}` : 'The bill was paid in full.'}
-    </Alert>
+    <>
+      <Alert tone={admission.dischargeReason ? 'warning' : 'success'} title={`Discharged on ${formatDateTime(admission.dischargedAt, hospital.timezone)}`}>
+        {admission.dischargeReason ? `Cleared with a balance unpaid: ${admission.dischargeReason}` : 'The bill was paid in full.'}
+      </Alert>
+      {/* Money the hospital still holds for someone who has left: easy to forget at the desk. */}
+      {depositHeldMinor > 0 && (
+        <Alert tone="warning" title={`${formatMoney(depositHeldMinor, hospital.currency)} of the deposit is still held`}>
+          Refund it to the patient from the Bills and payments tab of{' '}
+          <Link href={`/patients/${admission.patientId}`} className="font-medium text-primary underline">
+            their record
+          </Link>
+          .
+        </Alert>
+      )}
+    </>
   );
 }
 
@@ -291,7 +311,7 @@ export function DischargePanel({ admission }: { admission: IpdAdmissionDetail })
           Bill and clearance
         </h2>
         {!admitted ? (
-          <Discharged admission={admission} />
+          <Discharged admission={admission} depositHeldMinor={bill?.depositBalanceMinor ?? 0} />
         ) : loading || !bill ? (
           <ContentSkeleton />
         ) : canClear ? (

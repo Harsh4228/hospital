@@ -43,7 +43,7 @@ export function Tabs<K extends string>({ label, tabs, active, onChange }: TabsPr
   return (
     <div className="flex flex-col gap-4">
       <LayoutGroup id={id}>
-        <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto border-b border-border">
+        <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-border">
           {tabs.map((tab) => {
             const selected = tab.key === current.key;
             return (
@@ -60,7 +60,7 @@ export function Tabs<K extends string>({ label, tabs, active, onChange }: TabsPr
                 className={`relative whitespace-nowrap px-3 py-2 text-[14px] transition-colors ${selected ? "font-semibold text-primary" : "text-ink-muted hover:text-ink"}`}
               >
                 {tab.label}
-                {selected && <motion.span layoutId="tab-underline" transition={SPRING} aria-hidden className="absolute inset-x-0 -bottom-px h-0.5 rounded-pill bg-primary" />}
+                {selected && <motion.span layoutId="tab-underline" transition={SPRING} aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 rounded-pill bg-primary" />}
               </button>
             );
           })}

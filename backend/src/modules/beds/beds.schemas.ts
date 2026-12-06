@@ -8,6 +8,15 @@ const optionalText = (max: number) =>
     .max(max)
     .nullish()
     .transform((value) => value || null);
+// For updates: left out keeps the saved value; null or "" clears it.
+const keptText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullable()
+    .optional()
+    .transform((value) => (value === undefined ? undefined : value || null));
 const required = (max: number, message: string) => z.string().trim().min(1, message).max(max);
 
 export const idParams = z.object({ id });
@@ -24,17 +33,22 @@ export const updateBedStatusBody = z.object({
   notes: optionalText(500),
 });
 
+// A ward for one gender only (MALE or FEMALE); null or left out: anyone.
+const wardGender = z.enum(['MALE', 'FEMALE']).nullish().transform((value) => value ?? null);
+
 export const createWardBody = z.object({
   name: required(100, 'Enter the ward name'),
   code: required(20, 'Enter the ward code').toUpperCase(),
   floor: optionalText(50),
   description: optionalText(500),
+  gender: wardGender,
 });
 
 export const updateWardBody = z.object({
   name: z.string().trim().min(1).max(100).optional(),
-  floor: optionalText(50),
-  description: optionalText(500),
+  floor: keptText(50),
+  description: keptText(500),
+  gender: z.enum(['MALE', 'FEMALE']).nullable().optional(),
   isActive: z.boolean().optional(),
 });
 
@@ -55,7 +69,7 @@ export const createBedBody = z.object({
 export const updateBedBody = z.object({
   code: z.string().trim().min(1).max(20).toUpperCase().optional(),
   bedType: z.enum(['GENERAL', 'SEMI_PRIVATE', 'PRIVATE', 'ICU']).optional(),
-  notes: optionalText(500),
+  notes: keptText(500),
   isActive: z.boolean().optional(),
 });
 

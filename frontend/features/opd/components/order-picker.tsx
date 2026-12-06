@@ -84,7 +84,7 @@ export function OrderPicker({
               <li key={s.id} className="flex items-center justify-between gap-3 px-3 py-2 hover:bg-surface-sunken">
                 <div className="flex flex-col">
                   <span className="font-medium text-body">
-                    {s.name} <span className="font-mono text-caption text-ink-muted">({s.code})</span>
+                    {s.name}
                   </span>
                   <span className="text-caption text-ink-muted">
                     {s.category === "LAB_TEST" ? "Lab Test" : "Imaging"} · {formatMoney(s.priceMinor, hospital.currency)}

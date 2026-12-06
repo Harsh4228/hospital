@@ -100,6 +100,12 @@ export const staffService = {
     return (await repo.findFee(id, visitType, db))?.feeMinor ?? null;
   },
 
+  // Whether this login belongs to an active doctor: only a doctor is recorded as treating a patient.
+  async isDoctorLogin(ctx: AuthedContext, userId: string, db: Db = prisma) {
+    const staff = await repo.findByUserId(ctx.user.hospitalId, userId, db);
+    return Boolean(staff && staff.isActive && staff.staffType === 'DOCTOR');
+  },
+
   // The login of a staff member (a doctor on an order), or null when they have none.
   async userId(ctx: AuthedContext, id: string | null, db: Db = prisma) {
     return id ? repo.findUserId(ctx.user.hospitalId, id, db) : null;

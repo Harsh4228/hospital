@@ -36,7 +36,7 @@ export function AppointmentsTable({
             header: "Patient",
             cell: (a: Appointment) => (
               <Link href={`/patients/${a.patient.id}`} className="text-primary hover:underline">
-                <span className="font-medium">{a.patient.fullName}</span> <span className="font-mono text-caption text-ink-muted">{a.patient.mrn}</span>
+                <span className="font-medium">{a.patient.fullName}</span>
               </Link>
             ),
           },

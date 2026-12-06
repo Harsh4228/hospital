@@ -59,8 +59,10 @@ describe("OpdVisitsPage", () => {
     });
 
     expect(await screen.findByRole("heading", { name: "OPD visits" })).toBeInTheDocument();
-    expect(await screen.findByText("OPD-2026-0001")).toBeInTheDocument();
-    expect(screen.getByText("OPD-2026-0002")).toBeInTheDocument();
+    // Each visit opens from its date; visit numbers are not shown in the list.
+    await vi.waitFor(() => expect(document.querySelector('a[href="/opd/visits/visit-1"]')).not.toBeNull());
+    expect(document.querySelector('a[href="/opd/visits/visit-2"]')).not.toBeNull();
+    expect(screen.queryByText("OPD-2026-0001")).not.toBeInTheDocument();
 
     const makeBillBtn = screen.getByRole("button", { name: "Make bill" });
     await user.click(makeBillBtn);

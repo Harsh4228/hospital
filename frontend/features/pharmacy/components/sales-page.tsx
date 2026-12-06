@@ -53,7 +53,6 @@ export function SalesPage() {
             cell: (row) => (
               <span>
                 <span className="font-medium">{row.patientName ?? "Walk-in customer"}</span>
-                {row.uhid && <span className="ml-2 font-mono text-label text-ink-muted">{row.uhid}</span>}
               </span>
             ),
           },

@@ -28,7 +28,7 @@ export function RevenuePage() {
       sortValue: (s) => s.name,
       cell: (s) => (
         <span>
-          {s.name} <span className="font-mono text-caption text-ink-muted">{s.code}</span>
+          {s.name}
         </span>
       ),
     },

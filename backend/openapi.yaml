@@ -3281,7 +3281,7 @@ paths:
     get:
       tags: [ Pharmacy ]
       summary: List medicines in catalog
-      description: 'Permission: pharmacy.read. Filter by search, category, active status, low stock.'
+      description: 'Permission: pharmacy.read, opd.consult or ipd.medications.order (doctors pick from the list when prescribing). Filter by search, category, active status, low stock.'
       parameters:
         - $ref: '#/components/parameters/page'
         - $ref: '#/components/parameters/pageSize'
@@ -4080,7 +4080,7 @@ paths:
     get:
       tags: [ IPD ]
       summary: List inpatient admissions
-      description: 'Permission: ipd.read. Filter by status, patient, ward, doctor.'
+      description: "Permission: ipd.read. Filter by status, patient, ward, doctor. `search` matches the admission number, the reason, or the patient's name, MRN or phone. Paginated: page, pageSize, total."
       parameters:
         - name: status
           in: query
@@ -7476,6 +7476,7 @@ components:
         notes: { type: string, nullable: true }
         wardId: { type: string, format: uuid }
         wardName: { type: string }
+        wardGender: { type: string, enum: [ MALE, FEMALE ], nullable: true, description: 'Ward kept for one gender; null: anyone' }
         roomId: { type: string, format: uuid }
         roomName: { type: string }
         isActive: { type: boolean }
@@ -7506,6 +7507,7 @@ components:
         notes: { type: string, nullable: true }
         wardId: { type: string, format: uuid }
         wardName: { type: string }
+        wardGender: { type: string, enum: [ MALE, FEMALE ], nullable: true, description: 'Ward kept for one gender; null: anyone' }
         roomId: { type: string, format: uuid }
         roomName: { type: string }
         isActive: { type: boolean }
@@ -7533,6 +7535,7 @@ components:
         code: { type: string }
         floor: { type: string, nullable: true }
         description: { type: string, nullable: true }
+        gender: { type: string, enum: [ MALE, FEMALE ], nullable: true, description: 'Ward kept for one gender; null: anyone' }
         isActive: { type: boolean }
         roomCount: { type: integer }
         bedCount: { type: integer }
@@ -7566,6 +7569,7 @@ components:
         code: { type: string, minLength: 1 }
         floor: { type: string, nullable: true }
         description: { type: string, nullable: true }
+        gender: { type: string, enum: [ MALE, FEMALE ], nullable: true, description: 'Ward kept for one gender; null: anyone' }
 
     UpdateWardInput:
       type: object
@@ -7573,6 +7577,7 @@ components:
         name: { type: string, minLength: 1 }
         floor: { type: string, nullable: true }
         description: { type: string, nullable: true }
+        gender: { type: string, enum: [ MALE, FEMALE ], nullable: true, description: 'Ward kept for one gender; null: anyone' }
         isActive: { type: boolean }
 
     CreateRoomInput:
@@ -7981,6 +7986,7 @@ components:
       required: [ status, version ]
       properties:
         status: { type: string, enum: [ IN_TREATMENT, DISCHARGED, TRANSFERRED ] }
+        doctorId: { type: string, format: uuid, nullable: true, description: "IN_TREATMENT: the treating doctor's login (must be a doctor). Left out: the user, only if they are a doctor." }
         disposition: { type: string, nullable: true, maxLength: 300, description: 'Required for DISCHARGED and TRANSFERRED.' }
         dispositionNotes: { type: string, nullable: true, maxLength: 1000 }
         version: { type: integer }

@@ -114,7 +114,7 @@ export function StayBillPanel({ admissionId }: { admissionId: string }) {
             {bill.items.map((item) => (
               <tr key={item.id}>
                 <td className={cell}>
-                  {item.name} <span className="font-mono text-caption text-ink-muted">{item.code}</span>
+                  {item.name}
                 </td>
                 <td className={num}>{item.quantity}</td>
                 <td className={num}>{money(item.unitPriceMinor)}</td>

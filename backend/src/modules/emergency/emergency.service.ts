@@ -10,6 +10,7 @@ import { bedsService } from '../beds/index.ts';
 import { ipdService } from '../ipd/index.ts';
 import { patientsService } from '../patients/index.ts';
 import { settingsService } from '../settings/index.ts';
+import { staffService } from '../staff/index.ts';
 import { emergencyRepository as repo, type EmergencyCaseRow } from './emergency.repository.ts';
 import type {
   AdmitEmergencyCaseInput,
@@ -286,12 +287,25 @@ export const emergencyService = {
     assertVersion('emergency case', c, input.version);
     const now = new Date();
     const ending = input.status !== 'IN_TREATMENT';
+    // The treating doctor is a doctor: the one chosen, or the user when they are one. A nurse or
+    // an administrator starting treatment does not become the patient's doctor.
+    let doctorId = c.assignedDoctorId;
+    if (input.status === 'IN_TREATMENT') {
+      if (input.doctorId) {
+        if (!(await staffService.isDoctorLogin(ctx, input.doctorId))) {
+          throw businessRule('NOT_A_DOCTOR', 'Choose a doctor with a login to treat the patient.');
+        }
+        doctorId = input.doctorId;
+      } else if (!doctorId && (await staffService.isDoctorLogin(ctx, ctx.user.id))) {
+        doctorId = ctx.user.id;
+      }
+    }
     await prisma.$transaction(async (tx) => {
       await repo.updateCase(
         id,
         {
           status: input.status,
-          ...(input.status === 'IN_TREATMENT' ? { treatmentStartedAt: c.treatmentStartedAt ?? now, assignedDoctorId: c.assignedDoctorId ?? ctx.user.id } : {}),
+          ...(input.status === 'IN_TREATMENT' ? { treatmentStartedAt: c.treatmentStartedAt ?? now, assignedDoctorId: doctorId } : {}),
           ...(ending ? { disposition: input.disposition, dispositionNotes: input.dispositionNotes, dischargedAt: now } : {}),
           updatedBy: ctx.user.id,
         },

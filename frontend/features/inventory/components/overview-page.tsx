@@ -23,7 +23,6 @@ type Expiring = StockOverview["expiring"][number];
 const itemLink = (item: { id: string; name: string; code: string }) => (
   <Link href={`/inventory/items/${item.id}`} className="font-semibold text-primary hover:underline">
     {item.name}
-    <span className="ml-2 font-mono text-caption font-normal text-ink-muted">{item.code}</span>
   </Link>
 );
 

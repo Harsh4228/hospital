@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { PatientHeader } from "@/features/patients";
+import { MedicineSuggestions } from "@/features/pharmacy";
 import { Alert } from "@/shared/components/alert";
 import { Button, buttonClass } from "@/shared/components/button";
 import { Card } from "@/shared/components/card";
@@ -155,7 +156,6 @@ function CompletedVisitView({
               <thead>
                 <tr className="border-b border-border text-label text-ink-muted">
                   <th className="py-2 pr-3">#</th>
-                  <th className="py-2 pr-3">Code</th>
                   <th className="py-2 pr-3">Investigation</th>
                   <th className="py-2 pr-3">Category</th>
                   <th className="py-2">Note</th>
@@ -165,9 +165,8 @@ function CompletedVisitView({
                 {visit.orders.map((o, idx) => (
                   <tr key={o.id || idx}>
                     <td className="py-2.5 pr-3 font-mono text-ink-muted text-caption">{idx + 1}</td>
-                    <td className="py-2.5 pr-3 font-mono text-caption">{o.code}</td>
                     <td className="py-2.5 pr-3 font-medium text-ink">{o.name}</td>
-                    <td className="py-2.5 pr-3 text-caption">{o.category === "LAB_TEST" ? "Lab Test" : "Imaging"}</td>
+                    <td className="py-2.5 pr-3 text-caption">{o.category === "LAB_TEST" ? "Lab test" : "Imaging"}</td>
                     <td className="py-2.5 text-ink-muted text-caption">{o.note || "—"}</td>
                   </tr>
                 ))}
@@ -235,6 +234,7 @@ export function VisitDetailPage({ visitId }: { visitId: string }) {
 
   const watchedAdviseAdmit = useWatch({ control, name: "admissionAdvised" });
   const watchedOrders = useWatch({ control, name: "orders" }) ?? [];
+  const watchedMedicines = useWatch({ control, name: "medicines" }) ?? [];
   const existingServiceIds = new Set(watchedOrders.map((o) => o.serviceId));
 
   if (visitQuery.isPending) return <PageSkeleton variant="patient" />;
@@ -436,11 +436,15 @@ export function VisitDetailPage({ visitId }: { visitId: string }) {
                   <Field label="Medicine" htmlFor={`med-${idx}-name`} required error={e?.medicine?.message}>
                     <Input
                       id={`med-${idx}-name`}
-                      placeholder="e.g. Paracetamol"
+                      placeholder="e.g. Paracetamol 500 mg"
+                      list={`med-${idx}-list`}
+                      autoComplete="off"
                       invalid={!!e?.medicine}
                       {...register(`medicines.${idx}.medicine`)}
                     />
                   </Field>
+                  {/* Names the pharmacy dispenses by; anything else has to be matched by hand. */}
+                  <MedicineSuggestions id={`med-${idx}-list`} search={watchedMedicines[idx]?.medicine ?? ""} />
                   <Field label="Dose" htmlFor={`med-${idx}-dose`} required error={e?.dose?.message}>
                     <Input
                       id={`med-${idx}-dose`}
@@ -508,7 +512,7 @@ export function VisitDetailPage({ visitId }: { visitId: string }) {
                   <div key={field.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
                     <div className="flex flex-col">
                       <span className="font-medium text-body">
-                        {field.name} <span className="font-mono text-caption text-ink-muted">({field.code})</span>
+                        {field.name}
                       </span>
                       <span className="text-caption text-ink-muted">
                         {field.category === "LAB_TEST" ? "Lab Test" : "Imaging"}

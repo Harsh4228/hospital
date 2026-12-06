@@ -34,7 +34,8 @@ export function StatCard({ label, value, meta, icon: Icon, href, loading: pendin
         )}
       </div>
       {loading ? <Skeleton className="my-1 h-7 w-20" /> : <span className="font-mono text-[28px] leading-[34px] font-medium">{value}</span>}
-      {meta && <span className="text-caption text-ink-muted">{meta}</span>}
+      {/* While loading, the caption would describe data not yet here ("Nothing owed"). */}
+      {meta && (loading ? <Skeleton className="my-0.5 h-3 w-32" /> : <span className="text-caption text-ink-muted">{meta}</span>)}
     </>
   );
   const frame = "flex flex-col gap-1 rounded-md border border-border bg-surface p-4";

@@ -78,6 +78,21 @@ describe("BillDetailPage", () => {
     await vi.waitFor(() => expect(finalise).toHaveBeenCalledWith("bill-1", 3, expect.any(String)));
   });
 
+  it("will not finalise while changes on screen are not saved", async () => {
+    const draft = bill({ status: "DRAFT", billNumber: null, discountMinor: 0, discountReason: null, paidMinor: 0, dueMinor: 0, payments: [] });
+    const user = setup(draft, [...cashier, "billing.discount.approve"]);
+    const finalise = vi.spyOn(billingApi, "finaliseBill");
+    const finaliseButton = await screen.findByRole("button", { name: "Finalise bill" });
+    expect(finaliseButton).toBeEnabled();
+
+    // A discount typed but not saved: finalising now would lock the bill without it.
+    await user.type(screen.getAllByLabelText(/Discount/)[0]!, "50");
+    expect(finaliseButton).toBeDisabled();
+    expect(screen.getByText("Save your changes before finalising.")).toBeInTheDocument();
+    await user.click(finaliseButton);
+    expect(finalise).not.toHaveBeenCalled();
+  });
+
   it("shows where the bill came from, and leaves an inpatient running bill to discharge", async () => {
     const manager = [...cashier, "billing.discount.approve", "billing.bills.cancel"];
     setup(bill({ source: "IPD", status: "DRAFT", billNumber: null, paidMinor: 0, dueMinor: 0, payments: [] }), manager);

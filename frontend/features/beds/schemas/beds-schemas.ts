@@ -10,12 +10,14 @@ export const createWardSchema = z.object({
   code: z.string().trim().min(1, 'Enter ward code').max(20).toUpperCase(),
   floor: z.string().trim().max(50).nullish(),
   description: z.string().trim().max(500).nullish(),
+  gender: z.enum(['MALE', 'FEMALE']).nullish(),
 });
 
 export const updateWardSchema = z.object({
   name: z.string().trim().min(1).max(100).optional(),
   floor: z.string().trim().max(50).nullish(),
   description: z.string().trim().max(500).nullish(),
+  gender: z.enum(['MALE', 'FEMALE']).nullish(),
   isActive: z.boolean().optional(),
 });
 

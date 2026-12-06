@@ -11,8 +11,19 @@ import { emergencyCase, emergencyNote, nurseTasks } from "./test-fixtures";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
-vi.mock("@/features/beds", () => ({ useBeds: () => ({ data: { data: [] } }) }));
-vi.mock("@/features/staff", () => ({ useStaffList: () => ({ data: { data: [] } }) }));
+vi.mock("@/features/beds", () => ({ useBeds: () => ({ data: { data: [] } }), bedSuits: () => true }));
+// The signed-in test user (renderWithApp) is Dr. Rao's login.
+const ME = "00000000-0000-4000-8000-000000000001";
+vi.mock("@/features/staff", () => ({
+  useStaffList: () => ({
+    data: {
+      data: [
+        { id: "staff-1", fullName: "Dr. Meera Rao", userId: "00000000-0000-4000-8000-000000000001" },
+        { id: "staff-2", fullName: "Dr. Anil Shah", userId: "user-anil" },
+      ],
+    },
+  }),
+}));
 vi.mock("@/features/settings", () => ({ useActiveDepartments: () => ({ data: { data: [] } }) }));
 
 const erDoctor = ["emergency.read", "emergency.register", "emergency.triage", "emergency.notes.write", "emergency.disposition"];
@@ -102,5 +113,22 @@ describe("NurseTasksPage", () => {
     expect(within(table).getByText("Overdue")).toBeInTheDocument();
     expect(within(table).getByText("Due now")).toBeInTheDocument();
     expect(within(table).getByText("09:00")).toBeInTheDocument();
+  });
+});
+
+describe("Start treatment", () => {
+  it("names the signed-in doctor, or another doctor chosen, as the treating doctor", async () => {
+    vi.spyOn(emergencyApi, "getCase").mockResolvedValue(emergencyCase({ status: "WAITING" }));
+    const update = vi.spyOn(emergencyApi, "updateStatus").mockResolvedValue(emergencyCase({ status: "IN_TREATMENT" }));
+    renderWithApp(<EmergencyCasePage caseId="case-1" />, { permissions: erDoctor });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Start treatment" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByLabelText(/Treating doctor/)).toHaveValue(ME);
+    await user.selectOptions(within(dialog).getByLabelText(/Treating doctor/), "user-anil");
+    await user.click(within(dialog).getByRole("button", { name: "Start treatment" }));
+
+    await vi.waitFor(() => expect(update).toHaveBeenCalledWith("case-1", expect.objectContaining({ status: "IN_TREATMENT", doctorId: "user-anil" })));
   });
 });

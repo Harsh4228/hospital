@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { PatientHeader } from '@/features/patients';
-import { useBeds } from '@/features/beds';
+import { BED_TYPE_LABELS, bedSuits, useBeds } from '@/features/beds';
 import { Alert } from '@/shared/components/alert';
 import { Button, buttonClass } from '@/shared/components/button';
 import { Dialog } from '@/shared/components/dialog';
@@ -397,7 +397,8 @@ function MedicationsTab({ admission }: { admission: IpdAdmissionDetail }) {
 function TransferDialog({ admission, onClose }: { admission: IpdAdmissionDetail; onClose: () => void }) {
   const transfer = useTransferBed(admission.id);
   const freeBeds = useBeds({ status: 'FREE' });
-  const beds = freeBeds.data?.data;
+  // Only beds whose ward takes this patient.
+  const beds = freeBeds.data?.data.filter((b) => bedSuits(b, admission.gender));
   const [chosen, setChosen] = useState('');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -433,7 +434,7 @@ function TransferDialog({ admission, onClose }: { admission: IpdAdmissionDetail;
           <Select id="transfer-bed" value={bedId} onChange={(e) => setChosen(e.target.value)} required>
             {(beds ?? []).map((b) => (
               <option key={b.id} value={b.id}>
-                {b.wardName} · {b.code} ({b.bedType})
+                {b.wardName} · {b.code} ({BED_TYPE_LABELS[b.bedType]})
               </option>
             ))}
           </Select>

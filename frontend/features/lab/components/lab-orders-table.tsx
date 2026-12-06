@@ -31,25 +31,17 @@ export function LabOrdersTable({
 
   const columns: Column<LabOrderSummary>[] = [
     {
-      key: "number",
-      header: "Order #",
+      key: "createdAt",
+      header: "When",
+      // The order opens from its date; the order number is on the order and the report.
       cell: (o) =>
         canRead ? (
-          <Link href={`/lab/orders/${o.id}`} className="font-mono font-medium text-primary hover:underline">
-            {o.orderNumber}
+          <Link href={`/lab/orders/${o.id}`} className="font-mono text-label whitespace-nowrap text-primary hover:underline">
+            {formatDateTime(o.createdAt, hospital.timezone)}
           </Link>
         ) : (
-          <span className="font-mono font-medium">{o.orderNumber}</span>
+          <span className="font-mono text-label whitespace-nowrap">{formatDateTime(o.createdAt, hospital.timezone)}</span>
         ),
-    },
-    {
-      key: "createdAt",
-      header: "Ordered At",
-      cell: (o) => (
-        <span className="font-mono text-label whitespace-nowrap">
-          {formatDateTime(o.createdAt, hospital.timezone)}
-        </span>
-      ),
     },
     ...(showPatient
       ? [
@@ -57,12 +49,9 @@ export function LabOrdersTable({
             key: "patient",
             header: "Patient",
             cell: (o: LabOrderSummary) => (
-              <span className="flex flex-col">
-                <Link href={`/patients/${o.patientId}`} className="font-medium text-primary hover:underline">
-                  {o.patientName}
-                </Link>
-                <span className="font-mono text-caption text-ink-muted">{o.uhid}</span>
-              </span>
+              <Link href={`/patients/${o.patientId}`} className="font-medium text-primary hover:underline">
+                {o.patientName}
+              </Link>
             ),
           },
         ]
@@ -98,13 +87,13 @@ export function LabOrdersTable({
       cell: (o) => (
         <div className="flex items-center gap-1.5 flex-wrap">
           {o.hasCritical && (
-            <StatusPill tone="critical">Panic Flag</StatusPill>
+            <StatusPill tone="critical">Critical</StatusPill>
           )}
           {o.hasAbnormal && !o.hasCritical && (
             <StatusPill tone="warning">Abnormal</StatusPill>
           )}
           {!o.hasAbnormal && !o.hasCritical && o.status === "VERIFIED" && (
-            <span className="text-caption text-ink-muted">All Normal</span>
+            <span className="text-caption text-ink-muted">All normal</span>
           )}
           {o.status !== "VERIFIED" && (
             <span className="text-ink-muted">—</span>

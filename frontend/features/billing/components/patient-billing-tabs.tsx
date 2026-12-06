@@ -109,7 +109,7 @@ export function PatientServicesTab({ patientId }: { patientId: string }) {
       header: "Service",
       cell: (s) => (
         <span>
-          {s.name} <span className="font-mono text-caption text-ink-muted">{s.code}</span>
+          {s.name}
         </span>
       ),
     },

@@ -414,8 +414,8 @@ async function main() {
   // ---- Wards, rooms, beds, tariffs (admin) ----
   const beds: Record<string, string> = {};
   const WARDS = [
-    { code: 'GW-M', name: 'General ward (male)', floor: 'First floor', type: 'GENERAL', rooms: [['GWM-A', 'Bay A', ['GM-01', 'GM-02', 'GM-03', 'GM-04', 'GM-05', 'GM-06']]] },
-    { code: 'GW-F', name: 'General ward (female)', floor: 'First floor', type: 'GENERAL', rooms: [['GWF-A', 'Bay A', ['GF-01', 'GF-02', 'GF-03', 'GF-04', 'GF-05', 'GF-06']]] },
+    { code: 'GW-M', name: 'General ward (male)', floor: 'First floor', gender: 'MALE', type: 'GENERAL', rooms: [['GWM-A', 'Bay A', ['GM-01', 'GM-02', 'GM-03', 'GM-04', 'GM-05', 'GM-06']]] },
+    { code: 'GW-F', name: 'General ward (female)', floor: 'First floor', gender: 'FEMALE', type: 'GENERAL', rooms: [['GWF-A', 'Bay A', ['GF-01', 'GF-02', 'GF-03', 'GF-04', 'GF-05', 'GF-06']]] },
     { code: 'PAED-W', name: 'Paediatric ward', floor: 'First floor', type: 'GENERAL', rooms: [['PW-A', 'Bay A', ['PD-01', 'PD-02', 'PD-03', 'PD-04']]] },
     { code: 'SPW', name: 'Semi-private ward', floor: 'Second floor', type: 'SEMI_PRIVATE', rooms: [['201', 'Room 201', ['201-A', '201-B']], ['202', 'Room 202', ['202-A', '202-B']]] },
     { code: 'PVT', name: 'Private rooms', floor: 'Third floor', type: 'PRIVATE', rooms: [['301', 'Room 301', ['301']], ['302', 'Room 302', ['302']], ['303', 'Room 303', ['303']], ['304', 'Room 304', ['304']]] },
@@ -423,7 +423,7 @@ async function main() {
   ] as const;
   let bedCount = 0;
   for (const w of WARDS) {
-    const ward = await admin('POST', '/beds/wards', { name: w.name, code: w.code, floor: w.floor });
+    const ward = await admin('POST', '/beds/wards', { name: w.name, code: w.code, floor: w.floor, gender: 'gender' in w ? w.gender : null });
     for (const [code, name, codes] of w.rooms) {
       const room = await admin('POST', '/beds/rooms', { wardId: ward.id, name, code, roomType: w.type });
       for (const bed of codes) {

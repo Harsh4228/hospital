@@ -23,7 +23,7 @@ export function usePatientSearch(query: { page: number; pageSize: number; search
 }
 
 export function usePatient(id: string) {
-  return useQuery({ queryKey: patientKeys.detail(id), queryFn: () => patientsApi.get(id) });
+  return useQuery({ queryKey: patientKeys.detail(id), queryFn: () => patientsApi.get(id), enabled: Boolean(id) });
 }
 
 export function useRegisterPatient() {

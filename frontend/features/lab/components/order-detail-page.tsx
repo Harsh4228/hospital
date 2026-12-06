@@ -9,9 +9,11 @@ import { PageHeader } from "@/shared/components/page-header";
 import { PageSkeleton } from "@/shared/components/skeleton";
 import { StatusPill } from "@/shared/components/status-pill";
 import { usePermission } from "@/shared/hooks/use-permission";
-import { formatAge, formatDateTime } from "@/shared/lib/format";
+import { formatDateTime } from "@/shared/lib/format";
 import { ApiError } from "@/shared/lib/api-client";
 import { useSessionInfo } from "@/shared/lib/session-context";
+import { toast } from "@/shared/lib/toast";
+import { PatientHeader } from "@/features/patients";
 import {
   useCancelLabOrder,
   useCollectSample,
@@ -23,6 +25,8 @@ import {
 import {
   LAB_FLAG_INFO,
   LAB_ORDER_STATUS_INFO,
+  LAB_SAMPLE_TYPE_LABELS,
+  LAB_SOURCE_LABELS,
   type LabResultFlag,
   type LabSampleType,
 } from "../types";
@@ -61,6 +65,7 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
   // Dialog states
   const [barcodeOpen, setBarcodeOpen] = useState(false);
   const [resultsEntryOpen, setResultsEntryOpen] = useState(false);
+  const [verifyOpen, setVerifyOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [correctOpen, setCorrectOpen] = useState(false);
@@ -97,7 +102,10 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
         body: { sampleType },
       },
       {
-        onSuccess: () => setBarcodeOpen(false),
+        onSuccess: () => {
+          setBarcodeOpen(false);
+          toast("Sample collected");
+        },
       },
     );
   };
@@ -111,18 +119,24 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
         body: { reason: cancelReason.trim() },
       },
       {
-        onSuccess: () => setCancelOpen(false),
+        onSuccess: () => {
+          setCancelOpen(false);
+          toast("Lab order cancelled");
+        },
       },
     );
   };
 
   const handleVerify = () => {
-    if (confirm("Verify and release official lab results? This action will generate verified reports and publish clinical events.")) {
-      verifyMutation.mutate({
-        id: order.id,
-        version: order.version,
-      });
-    }
+    verifyMutation.mutate(
+      { id: order.id, version: order.version },
+      {
+        onSuccess: () => {
+          setVerifyOpen(false);
+          toast("Results verified and released");
+        },
+      },
+    );
   };
 
   const handleCorrect = () => {
@@ -143,6 +157,7 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
           setCorrectTarget(null);
           setCorrectedValue("");
           setCorrectionReason("");
+          toast("Result corrected");
         },
       },
     );
@@ -150,122 +165,105 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
 
   return (
     <div className="space-y-6">
+      {/* Every patient screen shows who the patient is and their allergies. */}
+      <PatientHeader patientId={order.patientId} />
       <PageHeader
-        title={`Lab Order: ${order.orderNumber}`}
-        description={`Ordered on ${formatDateTime(order.createdAt, hospital.timezone)} · Source: ${order.source}`}
+        title="Lab order"
+        description={`${order.orderNumber} · ordered ${formatDateTime(order.createdAt, hospital.timezone)} · ${LAB_SOURCE_LABELS[order.source] ?? order.source}`}
         actions={
           <div className="flex items-center gap-2">
             <StatusPill tone={statusInfo.tone}>{statusInfo.label}</StatusPill>
 
             {order.billId && (
               <Link href={`/billing/${order.billId}`} className={buttonClass("secondary", "md")}>
-                View Bill
+                View bill
               </Link>
             )}
 
             {order.status === "ORDERED" && canCollect && (
               <Button variant="primary" onClick={() => setBarcodeOpen(true)}>
-                Collect Sample
+                Collect sample
               </Button>
             )}
 
             {sample && (
               <Button variant="secondary" onClick={() => setBarcodeOpen(true)}>
-                View Barcode Label
+                Sample label
               </Button>
             )}
 
             {(order.status === "COLLECTED" || order.status === "RESULT_ENTERED") && canEnter && (
               <Button variant="primary" onClick={() => setResultsEntryOpen(true)}>
-                {order.status === "RESULT_ENTERED" ? "Edit Results" : "Enter Results"}
+                {order.status === "RESULT_ENTERED" ? "Edit results" : "Enter results"}
               </Button>
             )}
 
             {order.status === "RESULT_ENTERED" && canVerify && (
-              <Button variant="primary" onClick={handleVerify} disabled={verifyMutation.isPending}>
-                {verifyMutation.isPending ? "Verifying…" : "Verify & Release"}
+              <Button variant="primary" onClick={() => setVerifyOpen(true)} disabled={verifyMutation.isPending}>
+                Verify results
               </Button>
             )}
 
             {order.status === "VERIFIED" && (
               <Link href={`/lab/orders/${order.id}/report`} className={buttonClass("primary", "md")}>
-                Print Official Report
+                Print report
               </Link>
             )}
 
             {order.status === "ORDERED" && canCreate && (
               <Button variant="ghost" onClick={() => setCancelOpen(true)}>
-                Cancel Order
+                Cancel order
               </Button>
             )}
           </div>
         }
       />
 
-      <ActionError error={verifyMutation.error} fallbackTitle="Could not verify the results" />
       <ActionError error={collectMutation.error} fallbackTitle="Could not record the sample" />
 
       {order.hasCritical && (
-        <Alert tone="critical" title="CRITICAL / PANIC LAB VALUE REPORTED">
-          One or more results fall into the hospital panic threshold. Immediate clinical review is required.
+        <Alert tone="critical" title="Critical result">
+          At least one result is in the critical range. Tell the doctor now.
         </Alert>
       )}
 
       {order.status === "CANCELLED" && (
-        <Alert tone="info" title="Order Cancelled">
+        <Alert tone="info" title="Order cancelled">
           This order was cancelled. Reason: {order.cancelReason || "No reason given."}
         </Alert>
       )}
 
-      {/* Patient & Order Details Banner */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 rounded-lg border border-border bg-surface p-5">
+      {/* The order and its sample; the patient is in the banner above. */}
+      <div className="grid grid-cols-1 gap-4 rounded-lg border border-border bg-surface p-5 md:grid-cols-2">
         <div>
-          <div className="text-caption font-semibold uppercase text-ink-muted">Patient Details</div>
-          <div className="mt-1 font-medium text-body text-ink">
-            <Link href={`/patients/${order.patientId}`} className="text-primary hover:underline">
-              {order.patientName}
-            </Link>
-          </div>
-          <div className="text-label text-ink-muted">
-            UHID: <span className="font-mono">{order.uhid}</span>
-          </div>
-          <div className="text-label text-ink-muted">
-            {formatAge(order.patient.dateOfBirth)} · {order.patient.gender}
-          </div>
-        </div>
-
-        <div>
-          <div className="text-caption font-semibold uppercase text-ink-muted">Clinical Context</div>
-          <div className="mt-1 text-label text-ink">
-            Ordering Doctor: {order.orderingDoctorName || "None (Walk-in)"}
-          </div>
-          <div className="text-label text-ink-muted">Order Source: {order.source}</div>
+          <div className="text-caption font-semibold uppercase text-ink-muted">Ordered by</div>
+          <div className="mt-1 text-body text-ink">{order.orderingDoctorName || "No doctor (walk-in)"}</div>
           {order.verifiedAt && (
-            <div className="text-label text-ink-muted">
-              Verified At: {formatDateTime(order.verifiedAt, hospital.timezone)}
-            </div>
+            <div className="text-label text-ink-muted">Verified {formatDateTime(order.verifiedAt, hospital.timezone)}</div>
           )}
         </div>
 
         <div>
-          <div className="text-caption font-semibold uppercase text-ink-muted">Specimen & Sample</div>
+          <div className="text-caption font-semibold uppercase text-ink-muted">Sample</div>
           {sample ? (
             <div className="mt-1 space-y-0.5">
-              <div className="font-mono font-medium text-ink">{sample.sampleNumber}</div>
-              <div className="text-label text-ink-muted">Specimen: {sample.sampleType}</div>
+              <div className="text-body text-ink">
+                {LAB_SAMPLE_TYPE_LABELS[sample.sampleType as LabSampleType] ?? sample.sampleType}
+                <span className="ml-2 font-mono text-label text-ink-muted">{sample.sampleNumber}</span>
+              </div>
               <div className="text-caption text-ink-muted">
-                Collected: {formatDateTime(sample.collectedAt, hospital.timezone)} by {sample.collectedBy?.name ?? "Staff"}
+                Collected {formatDateTime(sample.collectedAt, hospital.timezone)} by {sample.collectedBy?.name ?? "staff"}
               </div>
             </div>
           ) : (
-            <div className="mt-1 text-label text-ink-muted italic">No sample collected yet.</div>
+            <div className="mt-1 text-label text-ink-muted">Not collected yet.</div>
           )}
         </div>
       </div>
 
       {/* Results / Test Items Section */}
       <div className="space-y-4">
-        <h3 className="text-section-title font-semibold text-ink">Test Items & Results</h3>
+        <h3 className="text-section-title font-semibold text-ink">Tests and results</h3>
 
         {order.items.map((item) => (
           <div key={item.id} className="rounded-lg border border-border bg-surface overflow-hidden">
@@ -276,15 +274,12 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
                   {LAB_ORDER_STATUS_INFO[item.status].label}
                 </StatusPill>
               </div>
-              {item.sampleNumber && (
-                <span className="font-mono text-label text-ink-muted">Sample: {item.sampleNumber}</span>
-              )}
             </div>
 
             {item.results.length === 0 ? (
               <div className="p-6 text-center text-label text-ink-muted italic">
                 {order.status === "ORDERED"
-                  ? "Waiting for sample collection before results can be recorded."
+                  ? "Results can be entered once the sample is collected."
                   : "No results recorded yet."}
               </div>
             ) : (
@@ -295,7 +290,7 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
                       <th className="px-4 py-2.5">Parameter</th>
                       <th className="px-4 py-2.5">Value</th>
                       <th className="px-4 py-2.5">Unit</th>
-                      <th className="px-4 py-2.5">Ref. Range</th>
+                      <th className="px-4 py-2.5">Normal range</th>
                       <th className="px-4 py-2.5">Flag</th>
                       <th className="px-4 py-2.5">Notes</th>
                       {order.status === "VERIFIED" && canVerify && <th className="px-4 py-2.5 text-right">Action</th>}
@@ -374,7 +369,7 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
       <Dialog
         open={resultsEntryOpen}
         onClose={() => setResultsEntryOpen(false)}
-        title={`Enter Lab Results: ${order.orderNumber}`}
+        title="Enter results"
       >
         <ActionError error={enterMutation.error} fallbackTitle="Could not save the results" />
         <ResultsEntryForm
@@ -389,18 +384,46 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
                 body: { results },
               },
               {
-                onSuccess: () => setResultsEntryOpen(false),
+                onSuccess: () => {
+                  setResultsEntryOpen(false);
+                  toast("Results saved");
+                },
               },
             );
           }}
         />
       </Dialog>
 
+      {/* Verify dialog: releasing results makes them the official report */}
+      <Dialog
+        open={verifyOpen}
+        onClose={() => setVerifyOpen(false)}
+        title={`Verify ${order.orderNumber}?`}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setVerifyOpen(false)} disabled={verifyMutation.isPending}>
+              Back
+            </Button>
+            <Button onClick={handleVerify} disabled={verifyMutation.isPending}>
+              {verifyMutation.isPending ? "Verifying…" : "Verify and release"}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-3 py-2">
+          <ActionError error={verifyMutation.error} fallbackTitle="Could not verify the results" />
+          <p className="text-body">
+            The results become the official report for {order.patientName}, and the ordering doctor can see them. A released result can only be changed
+            by a correction with a reason.
+          </p>
+        </div>
+      </Dialog>
+
       {/* Cancel Order Dialog */}
       <Dialog
         open={cancelOpen}
         onClose={() => setCancelOpen(false)}
-        title="Cancel Lab Order"
+        title="Cancel lab order"
         footer={
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setCancelOpen(false)} disabled={cancelMutation.isPending}>
@@ -411,7 +434,7 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
               onClick={handleCancel}
               disabled={!cancelReason.trim() || cancelMutation.isPending}
             >
-              {cancelMutation.isPending ? "Cancelling…" : "Confirm Cancel"}
+              {cancelMutation.isPending ? "Cancelling…" : "Cancel order"}
             </Button>
           </div>
         }
@@ -423,16 +446,16 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
           </p>
           <div>
             <label htmlFor="cancel-reason-input" className="block text-label font-medium text-ink mb-1">
-              Reason for Cancellation *
+              Reason *
             </label>
             <textarea
               id="cancel-reason-input"
-              aria-label="Reason for Cancellation"
+              aria-label="Reason for cancelling"
               required
               rows={3}
               value={cancelReason}
               onChange={(e) => setCancelReason(e.target.value)}
-              placeholder="Enter cancellation reason..."
+              placeholder="Why the order is cancelled"
               className="w-full rounded border border-border bg-surface p-2 text-body"
             />
           </div>
@@ -443,7 +466,7 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
       <Dialog
         open={correctOpen}
         onClose={() => setCorrectOpen(false)}
-        title="Correct Verified Result"
+        title="Correct a verified result"
         footer={
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setCorrectOpen(false)} disabled={correctMutation.isPending}>
@@ -454,7 +477,7 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
               onClick={handleCorrect}
               disabled={!correctedValue.trim() || !correctionReason.trim() || correctMutation.isPending}
             >
-              {correctMutation.isPending ? "Saving Correction…" : "Save Correction"}
+              {correctMutation.isPending ? "Saving…" : "Save correction"}
             </Button>
           </div>
         }
@@ -467,11 +490,11 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
             </p>
             <div>
               <label htmlFor="corrected-value-input" className="block text-label font-medium text-ink mb-1">
-                Corrected Value *
+                Corrected value *
               </label>
               <input
                 id="corrected-value-input"
-                aria-label="Corrected Value"
+                aria-label="Corrected value"
                 type="text"
                 required
                 value={correctedValue}
@@ -481,11 +504,11 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
             </div>
             <div>
               <label htmlFor="correction-reason-input" className="block text-label font-medium text-ink mb-1">
-                Reason for Correction *
+                Reason for the correction *
               </label>
               <textarea
                 id="correction-reason-input"
-                aria-label="Reason for Correction"
+                aria-label="Reason for the correction"
                 required
                 rows={3}
                 value={correctionReason}

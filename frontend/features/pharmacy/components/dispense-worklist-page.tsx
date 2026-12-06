@@ -21,16 +21,7 @@ export function DispenseWorklistPage() {
   const [visitId, setVisitId] = useState<string | null>(null);
 
   const columns: Column<PharmacyPrescriptionSummary>[] = [
-    { key: "visit", header: "Visit", cell: (p) => <span className="font-mono">{p.visitNumber}</span> },
-    {
-      key: "patient",
-      header: "Patient",
-      cell: (p) => (
-        <span>
-          {p.patientName} <span className="font-mono text-caption text-ink-muted">{p.uhid}</span>
-        </span>
-      ),
-    },
+    { key: "patient", header: "Patient", cell: (p) => p.patientName },
     { key: "doctor", header: "Doctor", cell: (p) => p.doctorName },
     { key: "at", header: "Seen", cell: (p) => <span className="font-mono text-label whitespace-nowrap">{formatDateTime(p.completedAt, hospital.timezone)}</span> },
     { key: "items", header: "Medicines", numeric: true, cell: (p) => p.itemCount },

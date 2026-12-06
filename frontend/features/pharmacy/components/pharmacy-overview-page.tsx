@@ -31,7 +31,7 @@ export function PharmacyOverviewPage() {
       header: "Medicine",
       cell: (m) => (
         <span>
-          {m.name} <span className="font-mono text-caption text-ink-muted">{m.code}</span>
+          {m.name}
         </span>
       ),
     },

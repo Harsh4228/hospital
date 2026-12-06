@@ -104,15 +104,24 @@ function DraftBill({ bill }: { bill: BillDetail }) {
         submitLabel="Save changes"
         submitting={update.isPending}
         onSubmit={(body, { onError }) => update.mutate({ ...body, version: bill.version }, { onSuccess: () => toast("Draft bill saved"), onError })}
-        extraActions={
+        extraActions={({ dirty }) =>
           !runningBill && (
-            <Button
-              variant="secondary"
-              disabled={finalise.isPending || needsApproval || bill.items.length === 0}
-              onClick={() => finalise.mutate(bill.version, { onSuccess: (b) => toast(`${b.billNumber} finalised`) })}
-            >
-              <BadgeCheck size={18} aria-hidden /> Finalise bill
-            </Button>
+            <>
+              <Button
+                variant="secondary"
+                disabled={finalise.isPending || needsApproval || bill.items.length === 0 || dirty}
+                aria-describedby={dirty ? "finalise-unsaved" : undefined}
+                onClick={() => finalise.mutate(bill.version, { onSuccess: (b) => toast(`${b.billNumber} finalised`) })}
+              >
+                <BadgeCheck size={18} aria-hidden /> Finalise bill
+              </Button>
+              {/* Finalise locks the saved bill; edits on screen would be lost without a word. */}
+              {dirty && (
+                <span id="finalise-unsaved" className="self-center text-label text-ink-muted">
+                  Save your changes before finalising.
+                </span>
+              )}
+            </>
           )
         }
       />
@@ -128,7 +137,7 @@ function BillLines({ bill }: { bill: BillDetail }) {
       header: "Service",
       cell: (i) => (
         <span>
-          {i.name} <span className="font-mono text-caption text-ink-muted">{i.code}</span>
+          {i.name}
         </span>
       ),
     },

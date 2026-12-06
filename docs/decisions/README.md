@@ -22,6 +22,7 @@ Short records of the big choices: what was decided, why, and what it costs. Add 
 | [0016](0016-patient-link-without-patient-accounts.md) | Patients see their bills and appointments through a shared, expiring link, not an account | Accepted |
 | [0017](0017-in-process-domain-events.md) | In-process synchronous domain events executed inside the caller's transaction | Accepted |
 | [0018](0018-pharmacy-sales-billed-through-billing.md) | Pharmacy sales are billed through billing, priced from the medicine master | Accepted |
+| [0019](0019-one-gender-wards.md) | A ward can be kept for one gender; admission and transfer enforce it | Accepted |
 
 Template:
 
