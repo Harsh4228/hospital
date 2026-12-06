@@ -69,8 +69,7 @@ cd backend  && npm run typecheck && npm test
 cd frontend && npm run lint && npx tsc --noEmit && npx next build
 ```
 
-**Commits:** one topic per commit, a plain-English subject that says what changed ("Sort lists on the API with ?sort=field"), and a body that says why. Docs-only commits do not run CI.
-
+**Commits:** one topic per commit, a plain-English subject that says what changed ("Sort lists on the API with ?sort=field"), and a body that says why.
 ## Getting started
 
 ### 1. Prerequisites
@@ -157,40 +156,21 @@ The `migrate` service applies migrations, creates the restricted `hospital_app` 
 | frontend | `npx next build` | Production build |
 | frontend | `npm run gen:api` | Regenerate types from `backend/openapi.yaml` (checked by `tsc`) |
 
-CI (`.github/workflows/ci.yml`) runs these checks on every push to `main` and every pull request, plus a migration drift check and the API tests against PostgreSQL. The Docker image builds run on version tags or by hand (see below).
+There is no CI (the GitHub Actions workflows were removed): run these checks locally before pushing.
 
-## GitHub and CI
+## Deploys
 
-The project uses only free GitHub features. `.github/workflows/ci.yml` lints, typechecks and tests both apps on every push to `main` or `develop` and every pull request:
+Render (API, `backend/render.yaml`) and Vercel (web app, `frontend/vercel.json`) deploy straight from Git on every push to `main`. Nothing checks the code in between, so a push to `main` goes live.
 
-- Standard `ubuntu-latest` runners only. No larger, macOS or Windows runners (they cost money or use minutes at 2 to 10 times the rate), no paid Marketplace actions, no paid services.
-- A private repository gets 2,000 free Actions minutes a month. To stay inside them, changes to docs alone do not run CI, each job stops after 15 to 20 minutes, and the Docker image build runs only on a version tag (`v1.2.0`) or when started by hand (Actions tab > CI > Run workflow).
-- In the account's Billing settings, keep the Actions budget (spending limit) at $0: when the free minutes run out, CI pauses until next month instead of charging. A job that fails with a message about payments or the spending limit means the account has a billing problem (for example an expired card for another product, or used-up minutes), not that the code is broken.
-
-### Development and production deploys
-
-`.github/workflows/deploy.yml` runs after CI passes on a push: `develop` deploys to the **development** environment, `main` to **production**. It calls the hosts' deploy hooks, so build and runtime settings stay where they are (`backend/render.yaml` for the API on Render, the Vercel project for the web app).
-
-Set up once, in GitHub Settings > Environments:
-
-| Environment | Secrets | Variables | Protection |
-| --- | --- | --- | --- |
-| `development` | `RENDER_DEPLOY_HOOK_URL`, `VERCEL_DEPLOY_HOOK_URL` (of the dev services) | `API_HEALTH_URL`, `WEB_URL` | none |
-| `production` | `RENDER_DEPLOY_HOOK_URL`, `VERCEL_DEPLOY_HOOK_URL` (of the live services) | `API_HEALTH_URL`, `WEB_URL` | Required reviewers; deployment branch `main` only |
-
-- Render: service > Settings > Deploy Hook. Turn off Render's own auto-deploy on that service, or it deploys twice. Vercel: Project > Settings > Git > Deploy Hooks (one per branch); turn off automatic Git deploys for that branch, or deploy twice.
-- A missing hook or health URL is skipped with a notice, not a failure.
-
-#### Vercel project for the web app (once)
+### Vercel project for the web app (once)
 
 1. Vercel > Add New > Project > import the GitHub repo. Set **Root Directory** to `frontend`. Framework, install (`npm ci`) and build come from `frontend/vercel.json`.
 2. Environment Variables, per environment (Production for `main`, Preview for `develop`):
    - `API_URL`: the Render API's base URL, e.g. `https://hospital-api.onrender.com` (no trailing `/api`). It is read at **build** time: `next.config.ts` forwards `/api/*` there, so the auth cookies stay same-origin. Change it, then redeploy.
 3. On Render, set the API's `CORS_ORIGIN` to the Vercel URL, and `COOKIE_SECURE=true`.
-4. Vercel deploys `main` straight from Git on every push (`vercel.json`), without waiting for CI; other branches get preview deploys. So leave `VERCEL_DEPLOY_HOOK_URL` unset in the `production` GitHub environment, or `main` deploys twice. To deploy only after a green CI run instead, set `"main": false` in `vercel.json` and add the hook (Project > Settings > Git > Deploy Hooks).
+4. Vercel deploys `main` straight from Git on every push (`vercel.json`); other branches get preview deploys.
 5. `regions: ["bom1"]` (Mumbai) keeps the server functions in India ([decision 0010](docs/decisions/0010-hosting-in-india.md)).
-- Runtime settings (`NODE_ENV`, `COOKIE_SECURE`, `CORS_ORIGIN`, `DATABASE_URL`, `API_URL`...) stay in Render and Vercel, one set per environment, never in Actions or in the repo.
-- Promote: merge `develop` into `main` with a pull request; after CI and the production approval, it deploys.
+- Runtime settings (`NODE_ENV`, `COOKIE_SECURE`, `CORS_ORIGIN`, `DATABASE_URL`, `API_URL`...) stay in Render and Vercel, never in the repo.
 
 ## Build status
 
