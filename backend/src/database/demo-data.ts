@@ -260,7 +260,7 @@ const STAFF: { key: string; fullName: string; staffType: string; dept: string | 
   { key: 'prajapati', fullName: 'Jignesh Prajapati', staffType: 'TECHNICIAN', dept: 'PATH', designation: 'Lab technician', qualifications: 'DMLT', phone: '9558034127', email: 'jignesh.prajapati@sanjeevani.example', roles: ['lab'] },
   { key: 'modi', fullName: 'Bhavesh Modi', staffType: 'PHARMACIST', dept: 'PHARM', designation: 'Chief pharmacist', qualifications: 'B.Pharm', reg: 'GSPC-23419', phone: '9714456230', email: 'bhavesh.modi@sanjeevani.example', roles: ['pharmacist'] },
   { key: 'thakor', fullName: 'Ramesh Thakor', staffType: 'OTHER', dept: null, designation: 'Store keeper', qualifications: 'HSC', phone: '9638521470', email: 'ramesh.thakor@sanjeevani.example', roles: ['store'] },
-  { key: 'kapadia', fullName: 'Nirav Kapadia', staffType: 'ADMINISTRATIVE', dept: null, designation: 'Hospital administrator', qualifications: 'MBA (Hospital Administration)', phone: '9824098761', email: 'nirav.kapadia@sanjeevani.example', roles: ['management', 'billing'] },
+  { key: 'kapadia', fullName: 'Nirav Kapadia', staffType: 'ADMINISTRATIVE', dept: null, designation: 'Hospital administrator', qualifications: 'MBA (Hospital Administration)', phone: '9824098761', email: 'nirav.kapadia@sanjeevani.example', roles: ['hospital_admin'] },
 ];
 
 const AREAS = [

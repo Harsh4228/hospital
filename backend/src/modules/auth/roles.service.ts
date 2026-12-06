@@ -36,6 +36,8 @@ export const rolesService = {
       const role = await repo.findRole(ctx.user.hospitalId, roleId, tx);
       if (!role) throw notFound('Role');
       if (role.isSystem) throw businessRule('SYSTEM_ROLE_LOCKED', `${role.name} always has every permission and cannot be edited.`);
+      // Editing your own role could lock you out (or widen your own access); someone else must do it.
+      if (ctx.user.roleIds.includes(role.id)) throw businessRule('OWN_ROLE_LOCKED', `You hold the ${role.name} role, so someone else has to change its permissions.`);
       assertVersion('role', role, version);
 
       const current = new Set(role.permissions.map((p) => p.permissionKey));

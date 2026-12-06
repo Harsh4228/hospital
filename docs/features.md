@@ -250,7 +250,7 @@ Health data is sensitive, so access control is part of v1, not an add-on.
 | Feature | Priority | Main users |
 |---|---|---|
 | Secure login with password rules | v1 (built) | All staff |
-| Roles: Admin, Doctor, Nurse, Front desk, Billing, Pharmacist, Lab, Store, Management | v1 (built) | Admin |
+| Roles: System admin (locked, everything), Hospital admin (everything except system status and backups; edits every other role), Doctor, Nurse, Front desk, Billing, Pharmacist, Lab, Store, Management and the department roles. Each role gets only the permissions its job needs. `npm run db:reset-roles` writes the default bundles into the database | v1 (built) | Admin |
 | Permissions per role (who can view, create, edit, delete, approve) | v1 (built) | Admin |
 | Audit log: who viewed or changed which record, and when | v1 (built) | Admin |
 | Automatic logout on inactivity | v1 (built) | System |

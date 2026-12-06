@@ -27,6 +27,12 @@ describe('rolesService.updatePermissions', () => {
     await expect(rolesService.updatePermissions(ctx, 'r1', ['users.read'], 1)).rejects.toMatchObject({ code: 'SYSTEM_ROLE_LOCKED' });
   });
 
+  it('never lets an editor change a role they hold', async () => {
+    const own = ctx.user.roleIds[0]!;
+    vi.mocked(repo.findRole).mockResolvedValue({ id: own, name: 'Hospital admin', isSystem: false, version: 1, permissions: [] } as never);
+    await expect(rolesService.updatePermissions(ctx, own, [], 1)).rejects.toMatchObject({ code: 'OWN_ROLE_LOCKED' });
+  });
+
   it('refuses to add a permission the editor does not have', async () => {
     vi.mocked(repo.findRole).mockResolvedValue({ id: 'r1', name: 'Nurse', isSystem: false, version: 1, permissions: [{ permissionKey: 'settings.read' }] } as never);
     await expect(rolesService.updatePermissions(ctx, 'r1', ['settings.read', 'audit.read'], 1)).rejects.toMatchObject({

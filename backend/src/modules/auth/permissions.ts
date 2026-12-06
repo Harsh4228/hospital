@@ -216,7 +216,13 @@ export function isPermission(value: string): value is Permission {
   return Object.hasOwn(PERMISSIONS, value);
 }
 
-// Default roles from docs/features.md. Admin always has every permission and cannot be edited.
+// System-level permissions kept for the System admin and IT, not the hospital admin.
+const SYSTEM_ONLY: readonly Permission[] = ['sysadmin.read', 'sysadmin.announcements.manage', 'sysadmin.backups.manage'];
+
+// Default roles from docs/features.md. Each role gets only what its job needs (no extra read access).
+// System admin always has every permission and cannot be edited. Hospital admin has everything
+// except the system-level permissions, so it can change the permissions of every other role.
+// `npm run db:reset-roles` writes these bundles over the roles in the database.
 export const DEFAULT_ROLES: ReadonlyArray<{
   key: string;
   name: string;
@@ -224,12 +230,20 @@ export const DEFAULT_ROLES: ReadonlyArray<{
   isSystem?: boolean;
   permissions: readonly Permission[];
 }> = [
-  { key: 'admin', name: 'Admin', description: 'Full access, including users, roles and settings.', isSystem: true, permissions: ALL_PERMISSIONS },
+  { key: 'admin', name: 'System admin', description: 'Full access to everything, including system status and backups. Cannot be edited.', isSystem: true, permissions: ALL_PERMISSIONS },
+  {
+    key: 'hospital_admin',
+    name: 'Hospital admin',
+    description: 'Runs the hospital: users, roles and permissions, settings and every module, except system status and backups.',
+    permissions: ALL_PERMISSIONS.filter((key) => !SYSTEM_ONLY.includes(key)),
+  },
   {
     key: 'doctor',
     name: 'Doctor',
     description: 'Consultations, prescriptions, orders, rounds.',
     permissions: [
+      'lab.orders.create',
+      'ipd.transfer',
       'settings.read',
       'patients.read',
       'patients.history.update',
@@ -283,6 +297,7 @@ export const DEFAULT_ROLES: ReadonlyArray<{
     name: 'Nurse',
     description: 'Vitals, nursing notes, medication charts.',
     permissions: [
+      'ipd.transfer',
       'settings.read',
       'patients.read',
       'patients.history.update',
@@ -368,6 +383,8 @@ export const DEFAULT_ROLES: ReadonlyArray<{
       'emergency.register',
       'ipd.read',
       'ipd.admit',
+      'ipd.transfer',
+      'staff.schedules.manage',
       'housekeeping.read',
       'housekeeping.request',
       'ambulance.read',
@@ -396,7 +413,7 @@ export const DEFAULT_ROLES: ReadonlyArray<{
     key: 'billing',
     name: 'Billing',
     description: 'Bills, payments, deposits, refunds.',
-    permissions: ['settings.read', 'patients.read', 'staff.read', 'billing.read', 'billing.bills.create', 'billing.payments.record', 'billing.refunds.create', 'billing.credit_notes.create', 'portal.links.manage', 'opd.visits.list', 'opd.visits.bill', 'insurance.read', 'quality.incidents.report', 'hr.leave.apply', 'hr.attendance.self', 'billing.payment_links.manage', 'billing.packages.manage'],
+    permissions: ['settings.read', 'patients.read', 'staff.read', 'billing.read', 'billing.bills.create', 'billing.payments.record', 'billing.refunds.create', 'billing.credit_notes.create', 'ipd.read', 'ipd.discharge.clear', 'portal.links.manage', 'opd.visits.list', 'opd.visits.bill', 'insurance.read', 'quality.incidents.report', 'hr.leave.apply', 'hr.attendance.self', 'billing.payment_links.manage', 'billing.packages.manage'],
   },
   {
     key: 'accountant',
@@ -586,6 +603,8 @@ export const DEFAULT_ROLES: ReadonlyArray<{
     permissions: [
       'settings.read',
       'staff.read',
+      'staff.manage',
+      'staff.schedules.manage',
       'hr.read',
       'hr.roster.manage',
       'hr.attendance.manage',
@@ -607,6 +626,6 @@ export const DEFAULT_ROLES: ReadonlyArray<{
     key: 'it_admin',
     name: 'IT admin',
     description: 'System status, announcements and maintenance notices, the backup log; sees users, settings and the audit log.',
-    permissions: ['settings.read', 'audit.read', 'users.read', 'sysadmin.read', 'sysadmin.announcements.manage', 'sysadmin.backups.manage', 'hr.leave.apply', 'hr.attendance.self'],
+    permissions: ['settings.read', 'audit.read', 'users.read', 'users.create', 'users.update', 'users.deactivate', 'users.reset_password', 'users.sessions.manage', 'roles.read', 'ai.usage.read', 'sysadmin.read', 'sysadmin.announcements.manage', 'sysadmin.backups.manage', 'hr.leave.apply', 'hr.attendance.self'],
   },
 ];

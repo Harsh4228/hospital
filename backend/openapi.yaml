@@ -507,7 +507,7 @@ paths:
       tags: [ Roles ]
       summary: Replace the permissions of a role
       description: |
-        Permission: roles.update. 422 SYSTEM_ROLE_LOCKED for Admin.
+        Permission: roles.update. 422 SYSTEM_ROLE_LOCKED for System admin. 422 OWN_ROLE_LOCKED for a role you hold yourself.
         403 PRIVILEGE_ESCALATION: you can only add permissions you have yourself (`details.missing`). Removing is always allowed.
       requestBody:
         required: true
