@@ -375,7 +375,8 @@ async function main() {
     profile = await admin('POST', `/staff/${profile.id}/account`, { email: s.email, roleIds: s.roles.map(roleId), temporaryPassword });
     if (s.fees) {
       profile = await admin('PUT', `/staff/${profile.id}/fees`, { fees: [{ visitType: 'NEW', feeMinor: rupees(s.fees[0]) }, { visitType: 'FOLLOW_UP', feeMinor: rupees(s.fees[1]) }], version: profile.version });
-      const sessions = [1, 2, 3, 4, 5, 6].flatMap((dayOfWeek) => [
+      // Every day of the week, Sunday included, so a demo can book on any day.
+      const sessions = [0, 1, 2, 3, 4, 5, 6].flatMap((dayOfWeek) => [
         { dayOfWeek, startTime: '09:30', endTime: '13:30', slotMinutes: 15, room: `OPD ${STAFF.indexOf(s) + 1}` },
         { dayOfWeek, startTime: '17:00', endTime: '20:00', slotMinutes: 15, room: `OPD ${STAFF.indexOf(s) + 1}` },
       ]);
@@ -456,12 +457,16 @@ async function main() {
     unitCostMinor: Math.round(mrp * 100 * 0.68),
     mrpMinor: Math.round(mrp * 100),
   }));
-  await pharmacist('POST', '/pharmacy/purchases', { supplierId: pharmaSupplier.id, supplierInvoiceNumber: 'SAPD/26-27/1184', invoiceDate: today, note: 'Opening stock', lines: purchaseLines });
+  // Several small invoices rather than one: each receipt runs in one transaction, and a long one
+  // can pass Prisma's 5 s transaction limit on a remote database.
+  for (let i = 0; i < purchaseLines.length; i += 4) {
+    await pharmacist('POST', '/pharmacy/purchases', { supplierId: pharmaSupplier.id, supplierInvoiceNumber: `SAPD/26-27/${1184 + i / 4}`, invoiceDate: today, note: 'Opening stock', lines: purchaseLines.slice(i, i + 4) });
+  }
   const batchOf = async (code: string) => {
     const list: Data[] = await pharmacist('GET', '/pharmacy/batches', undefined, `medicineId=${medicine[code].id}&inStock=true`);
     return list[0].id as string;
   };
-  log(`${MEDICINES.length} medicines, 1 supplier, purchase with ${purchaseLines.length} batches`);
+  log(`${MEDICINES.length} medicines, 1 supplier, ${Math.ceil(purchaseLines.length / 4)} purchases with ${purchaseLines.length} batches`);
 
   // ---- Store items and a goods receipt (store keeper) ----
   const locations: Data[] = await storeKeeper('GET', '/inventory/locations', undefined, 'pageSize=100');
@@ -473,11 +478,11 @@ async function main() {
   }
   const COSTS: Record<string, number> = { 'GLV-EXM': 320, 'SYR-5': 4, GAUZE: 28, COTTON: 140, 'IV-SET': 18, 'CANN-20': 22, 'MASK-3P': 2, BEDSHEET: 260, 'GOWN-PT': 340, 'BP-APP': 1450 };
   const QTY: Record<string, number> = { 'GLV-EXM': 60, 'SYR-5': 2000, GAUZE: 400, COTTON: 60, 'IV-SET': 600, 'CANN-20': 500, 'MASK-3P': 3000, BEDSHEET: 120, 'GOWN-PT': 100, 'BP-APP': 6 };
-  await storeKeeper('POST', '/inventory/purchases', {
-    supplierId: storeSupplier.id, supplierInvoiceNumber: 'AMS/INV/88213', invoiceDate: today, note: 'Opening stock for the new financial half',
-    lines: STORE_ITEMS.map(([code, , category]) => ({ itemId: item[code], batchNumber: category === 'CONSUMABLE' ? `L${code.replace(/-/g, '')}26` : null, expiryDate: category === 'CONSUMABLE' ? '2029-06-30' : null, quantity: QTY[code], unitCostMinor: rupees(COSTS[code]!), locationId: null })),
-  });
-  log(`${STORE_ITEMS.length} store items, 1 goods receipt`);
+  const storeLines = STORE_ITEMS.map(([code, , category]) => ({ itemId: item[code], batchNumber: category === 'CONSUMABLE' ? `L${code.replace(/-/g, '')}26` : null, expiryDate: category === 'CONSUMABLE' ? '2029-06-30' : null, quantity: QTY[code], unitCostMinor: rupees(COSTS[code]!), locationId: null }));
+  for (let i = 0; i < storeLines.length; i += 4) {
+    await storeKeeper('POST', '/inventory/purchases', { supplierId: storeSupplier.id, supplierInvoiceNumber: `AMS/INV/${88213 + i / 4}`, invoiceDate: today, note: 'Opening stock for the new financial half', lines: storeLines.slice(i, i + 4) });
+  }
+  log(`${STORE_ITEMS.length} store items, ${Math.ceil(storeLines.length / 4)} goods receipts`);
 
   // ---- Patients (front desk) ----
   const patients: { id: string; name: string; gender: string; version: number; phone: string }[] = [];
