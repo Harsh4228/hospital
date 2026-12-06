@@ -10,6 +10,7 @@
 // automatically (default privileges), as long as migrations run as the same owner.
 import 'dotenv/config';
 import pg from 'pg';
+import { moduleSchemas } from './module-schemas.ts';
 import { buildPgConfig } from './pg-config.ts';
 
 const ownerUrl = process.env['MIGRATION_DATABASE_URL'] || process.env['DATABASE_URL'];
@@ -48,14 +49,21 @@ try {
     EXCEPTION WHEN insufficient_privilege THEN NULL;
     END $$;
   `);
+  // public holds only _prisma_migrations and the pg_trgm extension; USAGE lets the login use the
+  // extension's operators (patient name search). It gets no rights on the migrations table.
   await client.query(`GRANT USAGE ON SCHEMA public TO ${id(role)}`);
-  await client.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${id(role)}`);
-  await client.query(`GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ${id(role)}`);
-  await client.query(`ALTER DEFAULT PRIVILEGES FOR ROLE ${id(owner)} IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${id(role)}`);
-  await client.query(`ALTER DEFAULT PRIVILEGES FOR ROLE ${id(owner)} IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO ${id(role)}`);
+  // Each module keeps its tables in its own schema (decision 0024).
+  for (const schema of moduleSchemas()) {
+    const s = id(schema);
+    await client.query(`GRANT USAGE ON SCHEMA ${s} TO ${id(role)}`);
+    await client.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ${s} TO ${id(role)}`);
+    await client.query(`GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA ${s} TO ${id(role)}`);
+    await client.query(`ALTER DEFAULT PRIVILEGES FOR ROLE ${id(owner)} IN SCHEMA ${s} GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${id(role)}`);
+    await client.query(`ALTER DEFAULT PRIVILEGES FOR ROLE ${id(owner)} IN SCHEMA ${s} GRANT USAGE, SELECT ON SEQUENCES TO ${id(role)}`);
+  }
   // The audit log: add rows and read them, nothing else. The migrations table is the owner's.
-  await client.query(`REVOKE UPDATE, DELETE, TRUNCATE ON audit_log FROM ${id(role)}`);
-  await client.query(`REVOKE ALL ON _prisma_migrations FROM ${id(role)}`);
+  await client.query(`REVOKE UPDATE, DELETE, TRUNCATE ON audit.audit_log FROM ${id(role)}`);
+  await client.query(`REVOKE ALL ON public._prisma_migrations FROM ${id(role)}`);
   await client.query('COMMIT');
   console.log(`${exists ? 'Updated' : 'Created'} ${role} on ${db}. Point DATABASE_URL at it.`);
 } catch (error) {

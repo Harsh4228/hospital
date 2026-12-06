@@ -25,4 +25,5 @@ model AuditLog {
   @@index([userId, occurredAt])
   @@index([patientId, occurredAt])
   @@map("audit_log")
+  @@schema("audit")
 }

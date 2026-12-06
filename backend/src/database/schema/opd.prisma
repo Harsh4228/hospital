@@ -8,6 +8,7 @@ enum OpdVisitStatus {
   COMPLETED
 
   @@map("opd_visit_status")
+  @@schema("opd")
 }
 
 model OpdVisit {
@@ -49,6 +50,7 @@ model OpdVisit {
   @@index([branchId, patientId, startedAt])
   @@index([branchId, status, billId])
   @@map("opd_visit")
+  @@schema("opd")
 }
 
 model OpdPrescriptionItem {
@@ -73,6 +75,7 @@ model OpdPrescriptionItem {
 
   @@index([visitId])
   @@map("opd_prescription_item")
+  @@schema("opd")
 }
 
 // A lab test or imaging study the doctor ordered, from the service master.
@@ -98,4 +101,5 @@ model OpdOrder {
 
   @@index([visitId])
   @@map("opd_order")
+  @@schema("opd")
 }

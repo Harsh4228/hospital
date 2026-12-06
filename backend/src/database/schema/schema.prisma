@@ -1,6 +1,8 @@
 // Hospital database schema.
 // One file per module (auth.prisma, settings.prisma, patients.prisma ...). Each module owns its
-// tables, named with the module prefix (auth_, settings_, patients_ ...).
+// tables, named with the module prefix (auth_, settings_, patients_ ...), and keeps them in its
+// own Postgres schema named after the file: every model and enum carries @@schema("<module>").
+// A new module adds its schema name to `schemas` below. Prisma's _prisma_migrations stays in public.
 // Cross-module references are plain UUID columns, not Prisma relations: another module's data
 // is read through that module's exported service, never by joining its tables.
 
@@ -12,4 +14,5 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+  schemas  = ["accounts", "ai", "ambulance", "appointments", "assets", "audit", "auth", "beds", "billing", "bloodbank", "crm", "cssd", "diet", "emergency", "emr", "frontdesk", "housekeeping", "hr", "icu", "idempotency", "insurance", "inventory", "ipd", "lab", "mortuary", "notifications", "nursing", "opd", "ot", "patients", "pharmacy", "portal", "quality", "radiology", "settings", "specialty", "staff", "sysadmin"]
 }

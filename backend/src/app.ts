@@ -100,7 +100,8 @@ export function createApp(): Express {
 
   app.get('/api/health', async (_req, res) => {
     try {
-      await prisma.$queryRaw`SELECT 1`;
+      // A table in a module schema, so a missing schema move or grant shows up, not just the connection.
+      await prisma.$queryRaw`SELECT 1 FROM auth.auth_user LIMIT 1`;
       res.json({ status: 'ok', database: 'ok' });
     } catch {
       res.status(503).json({ status: 'error', database: 'unreachable' });

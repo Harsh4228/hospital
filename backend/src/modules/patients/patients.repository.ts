@@ -100,8 +100,8 @@ export const patientsRepository = {
         (a.id_proof_hash IS NOT NULL AND a.id_proof_hash = b.id_proof_hash) AS same_proof,
         (a.abha_number IS NOT NULL AND a.abha_number = b.abha_number) AS same_abha,
         (lower(a.full_name) = lower(b.full_name) AND abs(extract(year from a.date_of_birth) - extract(year from b.date_of_birth)) <= 1) AS same_name
-      FROM patients_patient a
-      JOIN patients_patient b ON a.hospital_id = b.hospital_id AND a.id < b.id
+      FROM patients.patients_patient a
+      JOIN patients.patients_patient b ON a.hospital_id = b.hospital_id AND a.id < b.id
       WHERE a.hospital_id = ${hospitalId}::uuid AND a.deleted_at IS NULL AND b.deleted_at IS NULL
         AND (
           (right(a.phone, 10) = right(b.phone, 10) AND length(a.phone) >= 10 AND lower(a.first_name) = lower(b.first_name))

@@ -105,7 +105,7 @@ export const tariffsRepository = {
   // Patient money still owed to the hospital by the company, for its credit limit.
   async corporateOutstanding(corporateId: string, db: Db = prisma) {
     const [row] = await db.$queryRaw<{ due: bigint | null }[]>`
-      SELECT SUM(payer_share_minor)::bigint AS due FROM billing_bill
+      SELECT SUM(payer_share_minor)::bigint AS due FROM billing.billing_bill
       WHERE corporate_id = ${corporateId}::uuid AND status = 'FINAL'`;
     return Number(row?.due ?? 0);
   },
@@ -119,7 +119,7 @@ export const tariffsRepository = {
   // Adds a credit to a final bill only while it does not exceed what the patient still owes.
   async addCredit(billId: string, amountMinor: number, db: Db) {
     const count = await db.$executeRaw`
-      UPDATE billing_bill SET credited_minor = credited_minor + ${amountMinor}, version = version + 1, updated_at = now()
+      UPDATE billing.billing_bill SET credited_minor = credited_minor + ${amountMinor}, version = version + 1, updated_at = now()
       WHERE id = ${billId}::uuid AND status = 'FINAL'
         AND credited_minor + ${amountMinor} <= total_minor - payer_share_minor - paid_minor`;
     return count === 1;

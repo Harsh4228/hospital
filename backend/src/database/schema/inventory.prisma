@@ -11,6 +11,7 @@ enum InventoryCategory {
   OTHER
 
   @@map("inventory_category")
+  @@schema("inventory")
 }
 
 enum InventoryIndentStatus {
@@ -20,6 +21,7 @@ enum InventoryIndentStatus {
   CANCELLED
 
   @@map("inventory_indent_status")
+  @@schema("inventory")
 }
 
 enum InventoryMovementType {
@@ -31,6 +33,7 @@ enum InventoryMovementType {
   RETURN
 
   @@map("inventory_movement_type")
+  @@schema("inventory")
 }
 
 enum InventoryAdjustmentKind {
@@ -41,6 +44,7 @@ enum InventoryAdjustmentKind {
   ITEM_REMOVED
 
   @@map("inventory_adjustment_kind")
+  @@schema("inventory")
 }
 
 enum InventoryAdjustmentReason {
@@ -56,6 +60,7 @@ enum InventoryAdjustmentReason {
   OTHER
 
   @@map("inventory_adjustment_reason")
+  @@schema("inventory")
 }
 
 // Where stock is kept: a store room, a rack, a shelf. Items have a usual place; each batch can
@@ -80,6 +85,7 @@ model InventoryLocation {
   @@unique([branchId, code])
   @@index([hospitalId])
   @@map("inventory_location")
+  @@schema("inventory")
 }
 
 // One stock change made by hand (ADJ-26-27-00001): what kind, why, and the net change. Its
@@ -105,6 +111,7 @@ model InventoryAdjustment {
   @@unique([branchId, adjustmentNumber])
   @@index([itemId, createdAt])
   @@map("inventory_adjustment")
+  @@schema("inventory")
 }
 
 model InventoryItem {
@@ -150,6 +157,7 @@ model InventoryItem {
   @@index([branchId, category])
   @@index([hospitalId])
   @@map("inventory_item")
+  @@schema("inventory")
 }
 
 // Stock as received: one row per batch, used up first-expiry-first when issuing.
@@ -180,6 +188,7 @@ model InventoryBatch {
   @@index([itemId, expiryDate])
   @@index([branchId, expiryDate])
   @@map("inventory_batch")
+  @@schema("inventory")
 }
 
 model InventorySupplier {
@@ -214,6 +223,7 @@ model InventorySupplier {
 
   @@unique([hospitalId, name])
   @@map("inventory_supplier")
+  @@schema("inventory")
 }
 
 // Goods received from a supplier (a goods received note). Financial: never deleted.
@@ -244,6 +254,7 @@ model InventoryPurchase {
   @@unique([branchId, purchaseNumber])
   @@index([branchId, receivedAt])
   @@map("inventory_purchase")
+  @@schema("inventory")
 }
 
 model InventoryPurchaseLine {
@@ -267,6 +278,7 @@ model InventoryPurchaseLine {
 
   @@index([purchaseId])
   @@map("inventory_purchase_line")
+  @@schema("inventory")
 }
 
 // A department asking the store for items, then the store issuing them.
@@ -296,6 +308,7 @@ model InventoryIndent {
   @@unique([branchId, indentNumber])
   @@index([branchId, status])
   @@map("inventory_indent")
+  @@schema("inventory")
 }
 
 model InventoryIndentLine {
@@ -314,6 +327,7 @@ model InventoryIndentLine {
 
   @@unique([indentId, itemId])
   @@map("inventory_indent_line")
+  @@schema("inventory")
 }
 
 // Every change to stock, append-only: what moved, from which batch, why, and the balance after.
@@ -340,6 +354,7 @@ model InventoryMovement {
 
   @@index([itemId, createdAt])
   @@map("inventory_movement")
+  @@schema("inventory")
 }
 
 enum InventoryPoStatus {
@@ -352,6 +367,7 @@ enum InventoryPoStatus {
   CANCELLED
 
   @@map("inventory_po_status")
+  @@schema("inventory")
 }
 
 enum InventoryReturnReason {
@@ -363,6 +379,7 @@ enum InventoryReturnReason {
   OTHER
 
   @@map("inventory_return_reason")
+  @@schema("inventory")
 }
 
 // An order to a supplier (PO-26-27-00001): drafted, submitted, approved by someone other than
@@ -405,6 +422,7 @@ model InventoryPurchaseOrder {
   @@index([branchId, status])
   @@index([supplierId])
   @@map("inventory_purchase_order")
+  @@schema("inventory")
 }
 
 model InventoryPurchaseOrderLine {
@@ -430,6 +448,7 @@ model InventoryPurchaseOrderLine {
 
   @@index([orderId])
   @@map("inventory_purchase_order_line")
+  @@schema("inventory")
 }
 
 // Stock sent back to a supplier (VR-26-27-00001), with a reason. Financial: never deleted.
@@ -456,6 +475,7 @@ model InventoryVendorReturn {
   @@unique([branchId, returnNumber])
   @@index([branchId, returnedAt])
   @@map("inventory_vendor_return")
+  @@schema("inventory")
 }
 
 model InventoryVendorReturnLine {
@@ -476,4 +496,5 @@ model InventoryVendorReturnLine {
 
   @@index([returnId])
   @@map("inventory_vendor_return_line")
+  @@schema("inventory")
 }

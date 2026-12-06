@@ -9,6 +9,7 @@ enum MortuaryChamberStatus {
   MAINTENANCE
 
   @@map("mortuary_chamber_status")
+  @@schema("mortuary")
 }
 
 enum MortuaryCaseSource {
@@ -17,6 +18,7 @@ enum MortuaryCaseSource {
   BROUGHT_DEAD
 
   @@map("mortuary_case_source")
+  @@schema("mortuary")
 }
 
 enum MortuaryCaseStatus {
@@ -24,6 +26,7 @@ enum MortuaryCaseStatus {
   RELEASED
 
   @@map("mortuary_case_status")
+  @@schema("mortuary")
 }
 
 model MortuaryChamber {
@@ -45,6 +48,7 @@ model MortuaryChamber {
 
   @@unique([branchId, code])
   @@map("mortuary_chamber")
+  @@schema("mortuary")
 }
 
 model MortuaryCase {
@@ -108,4 +112,5 @@ model MortuaryCase {
   @@index([patientId])
   @@index([chamberId])
   @@map("mortuary_case")
+  @@schema("mortuary")
 }

@@ -14,6 +14,7 @@ enum LabSampleType {
   OTHER
 
   @@map("lab_sample_type")
+  @@schema("lab")
 }
 
 enum LabOrderStatus {
@@ -24,6 +25,7 @@ enum LabOrderStatus {
   CANCELLED
 
   @@map("lab_order_status")
+  @@schema("lab")
 }
 
 enum LabOrderSource {
@@ -32,6 +34,7 @@ enum LabOrderSource {
   WALK_IN
 
   @@map("lab_order_source")
+  @@schema("lab")
 }
 
 enum LabResultFlag {
@@ -42,6 +45,7 @@ enum LabResultFlag {
   HH
 
   @@map("lab_result_flag")
+  @@schema("lab")
 }
 
 model LabTest {
@@ -63,6 +67,7 @@ model LabTest {
   @@unique([branchId, serviceId])
   @@index([branchId, isActive])
   @@map("lab_test")
+  @@schema("lab")
 }
 
 model LabTestParameter {
@@ -89,6 +94,7 @@ model LabTestParameter {
 
   @@index([branchId, testId])
   @@map("lab_test_parameter")
+  @@schema("lab")
 }
 
 model LabTestRange {
@@ -112,6 +118,7 @@ model LabTestRange {
 
   @@index([branchId, parameterId])
   @@map("lab_test_range")
+  @@schema("lab")
 }
 
 model LabSample {
@@ -132,6 +139,7 @@ model LabSample {
   @@unique([branchId, sampleNumber])
   @@index([branchId, collectedAt])
   @@map("lab_sample")
+  @@schema("lab")
 }
 
 model LabOrder {
@@ -163,6 +171,7 @@ model LabOrder {
   @@index([branchId, patientId, createdAt])
   @@index([branchId, status, createdAt])
   @@map("lab_order")
+  @@schema("lab")
 }
 
 model LabOrderItem {
@@ -199,6 +208,7 @@ model LabOrderItem {
   @@index([branchId, sampleId])
   @@index([branchId, outsourcedAt, outsourceReceivedAt])
   @@map("lab_order_item")
+  @@schema("lab")
 }
 
 model LabResult {
@@ -233,6 +243,7 @@ model LabResult {
   @@index([branchId, orderId])
   @@index([branchId, orderItemId])
   @@map("lab_result")
+  @@schema("lab")
 }
 
 // A test package / panel (e.g. full body checkup). Its code, name and one package price (paise)
@@ -256,6 +267,7 @@ model LabPackage {
   @@unique([branchId, serviceId])
   @@index([branchId, isActive])
   @@map("lab_package")
+  @@schema("lab")
 }
 
 model LabPackageTest {
@@ -275,4 +287,5 @@ model LabPackageTest {
   @@unique([packageId, testId])
   @@index([branchId, testId])
   @@map("lab_package_test")
+  @@schema("lab")
 }

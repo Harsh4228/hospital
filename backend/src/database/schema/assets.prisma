@@ -12,6 +12,7 @@ enum AssetsCategory {
   OTHER
 
   @@map("assets_category")
+  @@schema("assets")
 }
 
 enum AssetsStatus {
@@ -21,6 +22,7 @@ enum AssetsStatus {
   CONDEMNED
 
   @@map("assets_status")
+  @@schema("assets")
 }
 
 enum AssetsBreakdownStatus {
@@ -29,6 +31,7 @@ enum AssetsBreakdownStatus {
   RESOLVED
 
   @@map("assets_breakdown_status")
+  @@schema("assets")
 }
 
 enum AssetsCalibrationResult {
@@ -36,6 +39,7 @@ enum AssetsCalibrationResult {
   FAIL
 
   @@map("assets_calibration_result")
+  @@schema("assets")
 }
 
 model AssetsAsset {
@@ -79,6 +83,7 @@ model AssetsAsset {
   @@index([branchId, status])
   @@index([branchId, name])
   @@map("assets_asset")
+  @@schema("assets")
 }
 
 model AssetsPmSchedule {
@@ -105,6 +110,7 @@ model AssetsPmSchedule {
   @@index([branchId, isActive, nextDueOn])
   @@index([assetId])
   @@map("assets_pm_schedule")
+  @@schema("assets")
 }
 
 model AssetsPmVisit {
@@ -131,6 +137,7 @@ model AssetsPmVisit {
   @@index([scheduleId, doneOn])
   @@index([assetId, doneOn])
   @@map("assets_pm_visit")
+  @@schema("assets")
 }
 
 model AssetsBreakdown {
@@ -164,6 +171,7 @@ model AssetsBreakdown {
   @@index([branchId, status, reportedAt])
   @@index([assetId, reportedAt])
   @@map("assets_breakdown")
+  @@schema("assets")
 }
 
 model AssetsCalibration {
@@ -192,4 +200,5 @@ model AssetsCalibration {
   @@index([assetId, calibratedOn])
   @@index([branchId, dueOn])
   @@map("assets_calibration")
+  @@schema("assets")
 }

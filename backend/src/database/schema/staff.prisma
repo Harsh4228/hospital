@@ -10,6 +10,7 @@ enum StaffType {
   OTHER
 
   @@map("staff_type")
+  @@schema("staff")
 }
 
 model StaffMember {
@@ -49,6 +50,7 @@ model StaffMember {
   @@unique([hospitalId, staffCode])
   @@index([hospitalId, staffType])
   @@map("staff_member")
+  @@schema("staff")
 }
 
 enum VisitType {
@@ -56,6 +58,7 @@ enum VisitType {
   FOLLOW_UP
 
   @@map("staff_visit_type")
+  @@schema("staff")
 }
 
 model StaffConsultationFee {
@@ -75,6 +78,7 @@ model StaffConsultationFee {
 
   @@unique([staffId, visitType])
   @@map("staff_consultation_fee")
+  @@schema("staff")
 }
 
 // One working session on a weekday, e.g. Monday 09:00-13:00 in 15-minute slots.
@@ -99,6 +103,7 @@ model StaffSchedule {
 
   @@index([staffId, dayOfWeek])
   @@map("staff_schedule")
+  @@schema("staff")
 }
 
 model StaffLeave {
@@ -120,4 +125,5 @@ model StaffLeave {
 
   @@index([staffId, startDate])
   @@map("staff_leave")
+  @@schema("staff")
 }

@@ -29,7 +29,7 @@ export const aiRepository = {
              COUNT(*) FILTER (WHERE status = 'FAILED') AS "failed",
              SUM(input_tokens) AS "inputTokens",
              SUM(output_tokens) AS "outputTokens"
-      FROM ai_request_log
+      FROM ai.ai_request_log
       WHERE branch_id = ${branchId}::uuid AND created_at >= ${start} AND created_at < ${end}
       GROUP BY 1, 2
       ORDER BY 1 DESC, 2`;

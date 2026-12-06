@@ -10,6 +10,7 @@ enum HrAttendanceSource {
   HR
 
   @@map("hr_attendance_source")
+  @@schema("hr")
 }
 
 enum HrLeaveStatus {
@@ -19,6 +20,7 @@ enum HrLeaveStatus {
   CANCELLED
 
   @@map("hr_leave_status")
+  @@schema("hr")
 }
 
 enum HrPayrollStatus {
@@ -27,6 +29,7 @@ enum HrPayrollStatus {
   FINALISED
 
   @@map("hr_payroll_status")
+  @@schema("hr")
 }
 
 model HrShift {
@@ -48,6 +51,7 @@ model HrShift {
 
   @@unique([branchId, name])
   @@map("hr_shift")
+  @@schema("hr")
 }
 
 model HrRosterEntry {
@@ -72,6 +76,7 @@ model HrRosterEntry {
   @@index([branchId, departmentId, dutyDate])
   @@index([staffId, dutyDate])
   @@map("hr_roster_entry")
+  @@schema("hr")
 }
 
 model HrAttendance {
@@ -94,6 +99,7 @@ model HrAttendance {
   @@unique([staffId, workDate])
   @@index([branchId, workDate])
   @@map("hr_attendance")
+  @@schema("hr")
 }
 
 model HrLeaveType {
@@ -117,6 +123,7 @@ model HrLeaveType {
 
   @@unique([branchId, code])
   @@map("hr_leave_type")
+  @@schema("hr")
 }
 
 model HrLeaveApplication {
@@ -148,6 +155,7 @@ model HrLeaveApplication {
   @@index([branchId, status, fromDate])
   @@index([staffId, fromDate])
   @@map("hr_leave_application")
+  @@schema("hr")
 }
 
 model HrCredential {
@@ -176,6 +184,7 @@ model HrCredential {
   @@index([branchId, expiresOn])
   @@index([staffId])
   @@map("hr_credential")
+  @@schema("hr")
 }
 
 model HrSalaryStructure {
@@ -200,6 +209,7 @@ model HrSalaryStructure {
 
   @@index([branchId])
   @@map("hr_salary_structure")
+  @@schema("hr")
 }
 
 model HrPayrollRun {
@@ -226,6 +236,7 @@ model HrPayrollRun {
   @@unique([branchId, runNumber])
   @@unique([branchId, year, month])
   @@map("hr_payroll_run")
+  @@schema("hr")
 }
 
 model HrPayslip {
@@ -258,4 +269,5 @@ model HrPayslip {
   @@unique([runId, staffId])
   @@index([staffId])
   @@map("hr_payslip")
+  @@schema("hr")
 }

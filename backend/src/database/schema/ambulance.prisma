@@ -9,6 +9,7 @@ enum AmbulanceVehicleType {
   TRANSPORT
 
   @@map("ambulance_vehicle_type")
+  @@schema("ambulance")
 }
 
 enum AmbulanceVehicleStatus {
@@ -17,6 +18,7 @@ enum AmbulanceVehicleStatus {
   MAINTENANCE
 
   @@map("ambulance_vehicle_status")
+  @@schema("ambulance")
 }
 
 enum AmbulanceCrewRole {
@@ -26,6 +28,7 @@ enum AmbulanceCrewRole {
   OTHER
 
   @@map("ambulance_crew_role")
+  @@schema("ambulance")
 }
 
 enum AmbulanceTripType {
@@ -34,6 +37,7 @@ enum AmbulanceTripType {
   DISCHARGE_DROP
 
   @@map("ambulance_trip_type")
+  @@schema("ambulance")
 }
 
 enum AmbulanceTripStatus {
@@ -44,6 +48,7 @@ enum AmbulanceTripStatus {
   CANCELLED
 
   @@map("ambulance_trip_status")
+  @@schema("ambulance")
 }
 
 model AmbulanceVehicle {
@@ -71,6 +76,7 @@ model AmbulanceVehicle {
   @@unique([branchId, registrationNo])
   @@index([branchId, status])
   @@map("ambulance_vehicle")
+  @@schema("ambulance")
 }
 
 model AmbulanceCrew {
@@ -96,6 +102,7 @@ model AmbulanceCrew {
   @@index([branchId, fullName])
   @@index([staffId])
   @@map("ambulance_crew")
+  @@schema("ambulance")
 }
 
 model AmbulanceTrip {
@@ -148,4 +155,5 @@ model AmbulanceTrip {
   @@index([patientId])
   @@index([vehicleId])
   @@map("ambulance_trip")
+  @@schema("ambulance")
 }

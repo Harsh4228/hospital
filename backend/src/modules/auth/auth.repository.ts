@@ -162,7 +162,7 @@ export const authRepository = {
   // Holds the role row until the transaction ends, so two requests that each remove an Admin
   // run one after the other and the second one sees the first one's change.
   async lockRole(roleId: string, db: Db) {
-    await db.$queryRaw`SELECT id FROM auth_role WHERE id = ${roleId}::uuid FOR UPDATE`;
+    await db.$queryRaw`SELECT id FROM auth.auth_role WHERE id = ${roleId}::uuid FOR UPDATE`;
   },
 
   async countActiveUsersWithRole(roleId: string, db: Db = prisma) {

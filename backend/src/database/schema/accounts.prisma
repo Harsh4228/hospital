@@ -11,6 +11,7 @@ enum AccountsNature {
   EQUITY
 
   @@map("accounts_nature")
+  @@schema("accounts")
 }
 
 enum AccountsVoucherType {
@@ -20,6 +21,7 @@ enum AccountsVoucherType {
   CONTRA
 
   @@map("accounts_voucher_type")
+  @@schema("accounts")
 }
 
 enum AccountsVoucherStatus {
@@ -27,6 +29,7 @@ enum AccountsVoucherStatus {
   REVERSED
 
   @@map("accounts_voucher_status")
+  @@schema("accounts")
 }
 
 enum AccountsVoucherSource {
@@ -37,6 +40,7 @@ enum AccountsVoucherSource {
   REVERSAL
 
   @@map("accounts_voucher_source")
+  @@schema("accounts")
 }
 
 model AccountsGroup {
@@ -57,6 +61,7 @@ model AccountsGroup {
 
   @@unique([branchId, code])
   @@map("accounts_group")
+  @@schema("accounts")
 }
 
 model AccountsLedger {
@@ -86,6 +91,7 @@ model AccountsLedger {
   @@unique([branchId, systemKey])
   @@index([groupId])
   @@map("accounts_ledger")
+  @@schema("accounts")
 }
 
 model AccountsVoucher {
@@ -121,6 +127,7 @@ model AccountsVoucher {
   @@index([branchId, voucherDate])
   @@index([branchId, dayEndDate])
   @@map("accounts_voucher")
+  @@schema("accounts")
 }
 
 model AccountsVoucherLine {
@@ -145,4 +152,5 @@ model AccountsVoucherLine {
   @@index([voucherId])
   @@index([ledgerId])
   @@map("accounts_voucher_line")
+  @@schema("accounts")
 }

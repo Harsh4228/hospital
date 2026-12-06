@@ -13,7 +13,7 @@ export const sysadminRepository = {
   async lastMigration() {
     const rows = await prisma.$queryRaw<{ name: string; finishedAt: Date | null }[]>`
       SELECT migration_name AS "name", finished_at AS "finishedAt"
-      FROM _prisma_migrations
+      FROM public._prisma_migrations
       WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL
       ORDER BY finished_at DESC, migration_name DESC
       LIMIT 1`;

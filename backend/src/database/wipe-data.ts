@@ -7,6 +7,7 @@
 //   npm run db:wipe -- --yes
 import 'dotenv/config';
 import pg from 'pg';
+import { moduleSchemas } from './module-schemas.ts';
 import { buildPgConfig } from './pg-config.ts';
 
 const ownerUrl = process.env['MIGRATION_DATABASE_URL'];
@@ -21,13 +22,16 @@ if (!ownerUrl) throw new Error('Set MIGRATION_DATABASE_URL to the database owner
 const client = new pg.Client(buildPgConfig(ownerUrl, { sslCa: process.env['DATABASE_SSL_CA'] }));
 await client.connect();
 try {
-  const { rows } = await client.query<{ tablename: string }>(
-    "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations' ORDER BY tablename",
+  // Every table in the module schemas; _prisma_migrations lives in public and is kept.
+  const { rows } = await client.query<{ schemaname: string; tablename: string }>(
+    'SELECT schemaname, tablename FROM pg_tables WHERE schemaname = ANY($1::text[]) ORDER BY schemaname, tablename',
+    [moduleSchemas()],
   );
   if (rows.length === 0) {
     console.log('No tables to empty.');
   } else {
-    const tables = rows.map((r) => `public.${client.escapeIdentifier(r.tablename)}`).join(', ');
+    const id = client.escapeIdentifier.bind(client);
+    const tables = rows.map((r) => `${id(r.schemaname)}.${id(r.tablename)}`).join(', ');
     await client.query('BEGIN');
     await client.query('SET LOCAL session_replication_role = replica');
     await client.query(`TRUNCATE ${tables} RESTART IDENTITY CASCADE`);

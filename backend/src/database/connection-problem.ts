@@ -12,6 +12,7 @@ const SQLSTATE_TO_CODE: Record<string, string> = {
   '3D000': 'P1003', // database does not exist
   '42501': 'P1010', // insufficient privilege
   '42P01': 'P2021', // table does not exist
+  '3F000': 'P2021', // schema does not exist (module schemas come from a migration)
 };
 
 function prismaCode(err: unknown) {

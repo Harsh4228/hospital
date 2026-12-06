@@ -8,6 +8,7 @@ enum EmergencyCaseStatus {
   TRANSFERRED
 
   @@map("emergency_case_status")
+  @@schema("emergency")
 }
 
 model EmergencyCase {
@@ -46,6 +47,7 @@ model EmergencyCase {
   @@index([branchId, status, triageLevel])
   @@index([branchId, patientId])
   @@map("emergency_case")
+  @@schema("emergency")
 }
 
 model EmergencyNote {
@@ -71,6 +73,7 @@ model EmergencyNote {
 
   @@index([branchId, caseId, createdAt])
   @@map("emergency_note")
+  @@schema("emergency")
 }
 
 // Medico-legal case: one per emergency case, once marked never removed (only "marked in error").
@@ -83,6 +86,7 @@ enum EmergencyMlcType {
   OTHER
 
   @@map("emergency_mlc_type")
+  @@schema("emergency")
 }
 
 model EmergencyMlc {
@@ -117,6 +121,7 @@ model EmergencyMlc {
   @@index([branchId, markedAt])
   @@index([patientId])
   @@map("emergency_mlc")
+  @@schema("emergency")
 }
 
 enum EmergencyIntimationMode {
@@ -125,6 +130,7 @@ enum EmergencyIntimationMode {
   WRITTEN
 
   @@map("emergency_intimation_mode")
+  @@schema("emergency")
 }
 
 model EmergencyPoliceIntimation {
@@ -149,4 +155,5 @@ model EmergencyPoliceIntimation {
 
   @@index([mlcId])
   @@map("emergency_police_intimation")
+  @@schema("emergency")
 }

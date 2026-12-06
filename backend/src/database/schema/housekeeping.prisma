@@ -10,6 +10,7 @@ enum HousekeepingCleaningType {
   ISOLATION
 
   @@map("housekeeping_cleaning_type")
+  @@schema("housekeeping")
 }
 
 enum HousekeepingPriority {
@@ -18,6 +19,7 @@ enum HousekeepingPriority {
   EMERGENCY
 
   @@map("housekeeping_priority")
+  @@schema("housekeeping")
 }
 
 enum HousekeepingStatus {
@@ -29,6 +31,7 @@ enum HousekeepingStatus {
   CANCELLED
 
   @@map("housekeeping_status")
+  @@schema("housekeeping")
 }
 
 model HousekeepingRequest {
@@ -67,6 +70,7 @@ model HousekeepingRequest {
   @@index([branchId, bedId, status])
   @@index([branchId, verifiedAt])
   @@map("housekeeping_request")
+  @@schema("housekeeping")
 }
 
 model HousekeepingChecklistTemplate {
@@ -84,4 +88,5 @@ model HousekeepingChecklistTemplate {
 
   @@unique([branchId, cleaningType])
   @@map("housekeeping_checklist_template")
+  @@schema("housekeeping")
 }

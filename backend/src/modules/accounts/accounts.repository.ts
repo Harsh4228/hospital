@@ -153,8 +153,8 @@ export const accountsRepository = {
   async totalsByLedger(branchId: string, upTo: Date) {
     return prisma.$queryRaw<{ ledgerId: string; debit: bigint | null; credit: bigint | null }[]>`
       SELECT l.ledger_id AS "ledgerId", SUM(l.debit_minor)::bigint AS debit, SUM(l.credit_minor)::bigint AS credit
-      FROM accounts_voucher_line l
-      JOIN accounts_voucher v ON v.id = l.voucher_id
+      FROM accounts.accounts_voucher_line l
+      JOIN accounts.accounts_voucher v ON v.id = l.voucher_id
       WHERE v.branch_id = ${branchId}::uuid AND v.deleted_at IS NULL AND v.voucher_date <= ${upTo}
       GROUP BY l.ledger_id`;
   },

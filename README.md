@@ -146,7 +146,8 @@ The `migrate` service applies migrations, creates the restricted `hospital_app` 
 | backend | `npm test` | Unit tests and the route and permission matrix (Vitest, no database) |
 | backend | `npm run test:api` | Contract and concurrency tests against a running API on a test database |
 | backend | `npm run typecheck` | TypeScript check |
-| backend | `npm run db:migrate` | Create a migration after changing a schema file in `src/database/schema/` |
+| backend | `npm run db:migrate -- --name x` | Create (not apply) a migration after changing a schema file in `src/database/schema/` ([docs/migrations.md](docs/migrations.md)) |
+| backend | `npm run db:check` | Check the schema and migrations agree (needs `npm run db:shadow`) |
 | backend | `npm run db:deploy` | Apply migrations |
 | backend | `npm run db:app-role` | Create or update the API's restricted database login (run after the first deploy) |
 | backend | `npm run db:seed` | Sync permissions and roles; safe to re-run |

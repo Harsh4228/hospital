@@ -12,6 +12,7 @@ enum PharmacyMovementType {
   SUPPLIER_RETURN
 
   @@map("pharmacy_movement_type")
+  @@schema("pharmacy")
 }
 
 enum PharmacyAdjustmentKind {
@@ -23,6 +24,7 @@ enum PharmacyAdjustmentKind {
   WASTAGE
 
   @@map("pharmacy_adjustment_kind")
+  @@schema("pharmacy")
 }
 
 // A ward's request for an admitted patient's medicines. Dispensed once (in part when stock is
@@ -33,6 +35,7 @@ enum PharmacyIndentStatus {
   CANCELLED
 
   @@map("pharmacy_indent_status")
+  @@schema("pharmacy")
 }
 
 enum PharmacySaleStatus {
@@ -40,6 +43,7 @@ enum PharmacySaleStatus {
   CANCELLED
 
   @@map("pharmacy_sale_status")
+  @@schema("pharmacy")
 }
 
 model PharmacyMedicine {
@@ -82,6 +86,7 @@ model PharmacyMedicine {
   @@index([branchId, isActive])
   @@index([hospitalId])
   @@map("pharmacy_medicine")
+  @@schema("pharmacy")
 }
 
 model PharmacyBatch {
@@ -111,6 +116,7 @@ model PharmacyBatch {
   @@index([medicineId, expiryDate])
   @@index([branchId, expiryDate])
   @@map("pharmacy_batch")
+  @@schema("pharmacy")
 }
 
 model PharmacyPurchase {
@@ -134,6 +140,7 @@ model PharmacyPurchase {
   @@unique([branchId, purchaseNumber])
   @@index([branchId, receivedAt])
   @@map("pharmacy_purchase")
+  @@schema("pharmacy")
 }
 
 model PharmacyPurchaseLine {
@@ -155,6 +162,7 @@ model PharmacyPurchaseLine {
 
   @@index([purchaseId])
   @@map("pharmacy_purchase_line")
+  @@schema("pharmacy")
 }
 
 model PharmacySale {
@@ -182,6 +190,7 @@ model PharmacySale {
   @@index([branchId, createdAt])
   @@index([patientId, createdAt])
   @@map("pharmacy_sale")
+  @@schema("pharmacy")
 }
 
 model PharmacySaleLine {
@@ -206,6 +215,7 @@ model PharmacySaleLine {
 
   @@index([saleId])
   @@map("pharmacy_sale_line")
+  @@schema("pharmacy")
 }
 
 model PharmacyReturn {
@@ -228,6 +238,7 @@ model PharmacyReturn {
   @@unique([branchId, returnNumber])
   @@index([branchId, createdAt])
   @@map("pharmacy_return")
+  @@schema("pharmacy")
 }
 
 model PharmacyReturnLine {
@@ -250,6 +261,7 @@ model PharmacyReturnLine {
   @@index([returnId])
   @@index([saleLineId])
   @@map("pharmacy_return_line")
+  @@schema("pharmacy")
 }
 
 // Admission, patient, ward and bed are copied from IPD when the ward asks: plain UUIDs, no relations.
@@ -285,6 +297,7 @@ model PharmacyIndent {
   @@index([branchId, status, createdAt])
   @@index([admissionId])
   @@map("pharmacy_indent")
+  @@schema("pharmacy")
 }
 
 model PharmacyIndentLine {
@@ -303,6 +316,7 @@ model PharmacyIndentLine {
 
   @@index([indentId])
   @@map("pharmacy_indent_line")
+  @@schema("pharmacy")
 }
 
 model PharmacyMovement {
@@ -325,6 +339,7 @@ model PharmacyMovement {
 
   @@index([medicineId, createdAt])
   @@map("pharmacy_movement")
+  @@schema("pharmacy")
 }
 
 model PharmacyAdjustment {
@@ -350,6 +365,7 @@ model PharmacyAdjustment {
   @@unique([branchId, adjustmentNumber])
   @@index([medicineId, createdAt])
   @@map("pharmacy_adjustment")
+  @@schema("pharmacy")
 }
 
 // ---- Pharmacy extras (wave 4) ------------------------------------------------
@@ -361,6 +377,7 @@ enum PharmacyDrugSchedule {
   NDPS
 
   @@map("pharmacy_drug_schedule")
+  @@schema("pharmacy")
 }
 
 enum PharmacyRegisterEntryType {
@@ -373,6 +390,7 @@ enum PharmacyRegisterEntryType {
   SUPPLIER_RETURN
 
   @@map("pharmacy_register_entry_type")
+  @@schema("pharmacy")
 }
 
 enum PharmacySupplierReturnStatus {
@@ -381,6 +399,7 @@ enum PharmacySupplierReturnStatus {
   CREDITED
 
   @@map("pharmacy_supplier_return_status")
+  @@schema("pharmacy")
 }
 
 // The controlled-drug register: one row per stock change of a scheduled medicine, written in the
@@ -415,6 +434,7 @@ model PharmacyControlledRegister {
   @@index([branchId, medicineId, createdAt], map: "pharmacy_controlled_register_branch_medicine_created_idx")
   @@index([batchId, createdAt])
   @@map("pharmacy_controlled_register")
+  @@schema("pharmacy")
 }
 
 // Expired or near-expiry stock going back to its supplier. DRAFT while it is put together, SENT
@@ -448,6 +468,7 @@ model PharmacySupplierReturn {
   @@unique([branchId, returnNumber])
   @@index([branchId, status, createdAt])
   @@map("pharmacy_supplier_return")
+  @@schema("pharmacy")
 }
 
 model PharmacySupplierReturnLine {
@@ -469,4 +490,5 @@ model PharmacySupplierReturnLine {
   @@index([returnId])
   @@index([batchId])
   @@map("pharmacy_supplier_return_line")
+  @@schema("pharmacy")
 }

@@ -16,6 +16,7 @@ enum CssdSetStatus {
   NEEDS_REPROCESSING
 
   @@map("cssd_set_status")
+  @@schema("cssd")
 }
 
 enum CssdMethod {
@@ -24,6 +25,7 @@ enum CssdMethod {
   PLASMA
 
   @@map("cssd_method")
+  @@schema("cssd")
 }
 
 enum CssdIndicatorResult {
@@ -32,6 +34,7 @@ enum CssdIndicatorResult {
   FAIL
 
   @@map("cssd_indicator_result")
+  @@schema("cssd")
 }
 
 enum CssdCycleStatus {
@@ -40,6 +43,7 @@ enum CssdCycleStatus {
   FAILED
 
   @@map("cssd_cycle_status")
+  @@schema("cssd")
 }
 
 model CssdSet {
@@ -76,6 +80,7 @@ model CssdSet {
   @@index([branchId, status])
   @@index([lastCycleId])
   @@map("cssd_set")
+  @@schema("cssd")
 }
 
 model CssdCycle {
@@ -105,6 +110,7 @@ model CssdCycle {
   @@unique([branchId, cycleNumber])
   @@index([branchId, startedAt])
   @@map("cssd_cycle")
+  @@schema("cssd")
 }
 
 // One set in one load. Kept as loaded, even after the set changes.
@@ -125,6 +131,7 @@ model CssdCycleSet {
   @@unique([cycleId, setId])
   @@index([setId])
   @@map("cssd_cycle_set")
+  @@schema("cssd")
 }
 
 // A set issued to a department, and when it came back.
@@ -151,4 +158,5 @@ model CssdIssue {
   @@index([setId, issuedAt])
   @@index([cycleId])
   @@map("cssd_issue")
+  @@schema("cssd")
 }

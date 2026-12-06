@@ -8,6 +8,7 @@ enum OtSurgeryStatus {
   CANCELLED
 
   @@map("ot_surgery_status")
+  @@schema("ot")
 }
 
 enum OtPriority {
@@ -15,6 +16,7 @@ enum OtPriority {
   EMERGENCY
 
   @@map("ot_priority")
+  @@schema("ot")
 }
 
 model OtTheatre {
@@ -32,6 +34,7 @@ model OtTheatre {
 
   @@unique([branchId, code])
   @@map("ot_theatre")
+  @@schema("ot")
 }
 
 model OtSurgery {
@@ -84,6 +87,7 @@ model OtSurgery {
   @@index([branchId, plannedStart])
   @@index([patientId])
   @@map("ot_surgery")
+  @@schema("ot")
 }
 
 // Added to the operative note after the surgery was completed. Never edited or deleted.
@@ -103,4 +107,5 @@ model OtAddendum {
 
   @@index([surgeryId])
   @@map("ot_addendum")
+  @@schema("ot")
 }

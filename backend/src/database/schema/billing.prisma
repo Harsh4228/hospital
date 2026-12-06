@@ -9,6 +9,7 @@ enum BillingBillStatus {
   CANCELLED
 
   @@map("billing_bill_status")
+  @@schema("billing")
 }
 
 // Where a bill was made. Only IPD discharge finalises an IPD running bill.
@@ -19,6 +20,7 @@ enum BillingBillSource {
   PHARMACY
 
   @@map("billing_bill_source")
+  @@schema("billing")
 }
 
 enum BillingPaymentKind {
@@ -30,6 +32,7 @@ enum BillingPaymentKind {
   REFUND
 
   @@map("billing_payment_kind")
+  @@schema("billing")
 }
 
 enum BillingPaymentMode {
@@ -42,6 +45,7 @@ enum BillingPaymentMode {
   ADVANCE
 
   @@map("billing_payment_mode")
+  @@schema("billing")
 }
 
 model BillingBill {
@@ -101,6 +105,7 @@ model BillingBill {
   @@index([branchId, patientId, createdAt])
   @@index([branchId, status, createdAt])
   @@map("billing_bill")
+  @@schema("billing")
 }
 
 // One line of a bill: a service from the master, with its price and tax as they were then.
@@ -136,6 +141,7 @@ model BillingBillItem {
 
   @@index([billId])
   @@map("billing_bill_item")
+  @@schema("billing")
 }
 
 // A receipt: money in (payment, deposit) or out (refund). Never edited or deleted; a mistake is
@@ -165,6 +171,7 @@ model BillingPayment {
   @@index([branchId, receivedAt])
   @@index([billId])
   @@map("billing_payment")
+  @@schema("billing")
 }
 
 enum BillingPayerKind {
@@ -174,6 +181,7 @@ enum BillingPayerKind {
   SCHEME
 
   @@map("billing_payer_kind")
+  @@schema("billing")
 }
 
 // A rate list: what each service costs for one kind of patient (cash, a company, a scheme such
@@ -202,6 +210,7 @@ model BillingTariff {
 
   @@unique([branchId, code])
   @@map("billing_tariff")
+  @@schema("billing")
 }
 
 model BillingTariffRate {
@@ -221,6 +230,7 @@ model BillingTariffRate {
 
   @@unique([tariffId, serviceId])
   @@map("billing_tariff_rate")
+  @@schema("billing")
 }
 
 // A company that pays for its employees' treatment, on credit.
@@ -246,6 +256,7 @@ model BillingCorporate {
 
   @@unique([branchId, code])
   @@map("billing_corporate")
+  @@schema("billing")
 }
 
 // Takes money off a final bill (a wrong charge, a goodwill reduction). Numbered like invoices;
@@ -271,6 +282,7 @@ model BillingCreditNote {
   @@index([billId])
   @@index([branchId, issuedAt])
   @@map("billing_credit_note")
+  @@schema("billing")
 }
 
 // A fixed-price package (normal delivery, cataract surgery ...): one price for the services it
@@ -299,6 +311,7 @@ model BillingPackage {
 
   @@unique([branchId, code])
   @@map("billing_package")
+  @@schema("billing")
 }
 
 model BillingPackageService {
@@ -320,6 +333,7 @@ model BillingPackageService {
 
   @@unique([packageId, serviceId])
   @@map("billing_package_service")
+  @@schema("billing")
 }
 
 enum BillingPaymentLinkStatus {
@@ -329,6 +343,7 @@ enum BillingPaymentLinkStatus {
   CANCELLED
 
   @@map("billing_payment_link_status")
+  @@schema("billing")
 }
 
 // An online payment link for a final bill's balance (decision 0021: PAYMENT_GATEWAY). With the
@@ -363,4 +378,5 @@ model BillingPaymentLink {
   @@index([billId])
   @@index([branchId, status, expiresAt])
   @@map("billing_payment_link")
+  @@schema("billing")
 }

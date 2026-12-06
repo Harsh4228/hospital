@@ -20,11 +20,11 @@ export const pharmacyRepository = {
     const [sales, returns] = await Promise.all([
       prisma.$queryRaw<{ count: bigint; total: bigint | null; tax: bigint | null }[]>`
         SELECT COUNT(*)::bigint AS count, SUM(total_minor)::bigint AS total, SUM(tax_minor)::bigint AS tax
-        FROM pharmacy_sale
+        FROM pharmacy.pharmacy_sale
         WHERE branch_id = ${branchId}::uuid AND status = 'COMPLETED' AND created_at >= ${range.start} AND created_at < ${range.end}`,
       prisma.$queryRaw<{ total: bigint | null }[]>`
         SELECT SUM(total_minor)::bigint AS total
-        FROM pharmacy_return
+        FROM pharmacy.pharmacy_return
         WHERE branch_id = ${branchId}::uuid AND created_at >= ${range.start} AND created_at < ${range.end}`,
     ]);
     return { count: sales[0]?.count ?? 0n, total: sales[0]?.total ?? 0n, tax: sales[0]?.tax ?? 0n, returns: returns[0]?.total ?? 0n };
@@ -33,9 +33,9 @@ export const pharmacyRepository = {
   async salesByMedicine(branchId: string, range: { start: Date; end: Date }, limit: number) {
     return prisma.$queryRaw<{ medicineId: string; code: string; name: string; quantity: bigint; total: bigint }[]>`
       SELECT m.id AS "medicineId", m.code, m.name, SUM(l.quantity)::bigint AS quantity, SUM(l.total_minor)::bigint AS total
-      FROM pharmacy_sale_line l
-      JOIN pharmacy_sale s ON s.id = l.sale_id
-      JOIN pharmacy_medicine m ON m.id = l.medicine_id
+      FROM pharmacy.pharmacy_sale_line l
+      JOIN pharmacy.pharmacy_sale s ON s.id = l.sale_id
+      JOIN pharmacy.pharmacy_medicine m ON m.id = l.medicine_id
       WHERE s.branch_id = ${branchId}::uuid AND s.status = 'COMPLETED' AND s.created_at >= ${range.start} AND s.created_at < ${range.end}
       GROUP BY m.id, m.code, m.name
       ORDER BY total DESC, m.name ASC
@@ -49,7 +49,7 @@ export const pharmacyRepository = {
              SUM(quantity::bigint * unit_cost_minor)::bigint AS cost,
              SUM(quantity::bigint * mrp_minor)::bigint AS mrp,
              SUM(quantity::bigint * unit_cost_minor) FILTER (WHERE expiry_date < ${today}::date)::bigint AS expired
-      FROM pharmacy_batch
+      FROM pharmacy.pharmacy_batch
       WHERE branch_id = ${branchId}::uuid AND quantity > 0`;
     return rows[0] ?? { batches: 0n, cost: 0n, mrp: 0n, expired: 0n };
   },
@@ -233,7 +233,7 @@ export const pharmacyRepository = {
 
   // Holds the sale row until the transaction ends, so returns on one sale run one after the other.
   async lockSale(branchId: string, saleId: string, db: Db) {
-    const rows = await db.$queryRaw<{ id: string }[]>`SELECT id FROM pharmacy_sale WHERE id = ${saleId}::uuid AND branch_id = ${branchId}::uuid FOR UPDATE`;
+    const rows = await db.$queryRaw<{ id: string }[]>`SELECT id FROM pharmacy.pharmacy_sale WHERE id = ${saleId}::uuid AND branch_id = ${branchId}::uuid FOR UPDATE`;
     return rows.length === 1;
   },
 
@@ -616,7 +616,7 @@ export const pharmacyRepository = {
     const rows = await prisma.$queryRaw<{ cost: bigint | null; expired: bigint | null }[]>`
       SELECT SUM(quantity::bigint * unit_cost_minor)::bigint AS cost,
              SUM(quantity::bigint * unit_cost_minor) FILTER (WHERE expiry_date < ${today}::date)::bigint AS expired
-      FROM pharmacy_batch
+      FROM pharmacy.pharmacy_batch
       WHERE branch_id = ${branchId}::uuid AND quantity > 0 AND expiry_date <= ${until}::date`;
     return { cost: rows[0]?.cost ?? 0n, expired: rows[0]?.expired ?? 0n };
   },
@@ -688,7 +688,7 @@ export const pharmacyRepository = {
 
     const lowStockMedicines = await db.$queryRaw<Array<{ count: bigint }>>`
       SELECT COUNT(*)::bigint as count
-      FROM pharmacy_medicine
+      FROM pharmacy.pharmacy_medicine
       WHERE branch_id = ${branchId}::uuid
         AND is_active = true
         AND reorder_level > 0

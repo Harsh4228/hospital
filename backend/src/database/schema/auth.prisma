@@ -10,6 +10,7 @@ model Permission {
   roles RolePermission[]
 
   @@map("auth_permission")
+  @@schema("auth")
 }
 
 model Role {
@@ -32,6 +33,7 @@ model Role {
 
   @@unique([hospitalId, key])
   @@map("auth_role")
+  @@schema("auth")
 }
 
 model RolePermission {
@@ -45,6 +47,7 @@ model RolePermission {
 
   @@id([roleId, permissionKey])
   @@map("auth_role_permission")
+  @@schema("auth")
 }
 
 model User {
@@ -73,6 +76,7 @@ model User {
   refreshTokens RefreshToken[]
 
   @@map("auth_user")
+  @@schema("auth")
 }
 
 // A user can hold several roles; their permissions are the union of all of them.
@@ -88,6 +92,7 @@ model UserRole {
   @@id([userId, roleId])
   @@index([roleId])
   @@map("auth_user_role")
+  @@schema("auth")
 }
 
 // One row per issued refresh token. Rotated on every refresh; a reused (revoked) token
@@ -110,4 +115,5 @@ model RefreshToken {
   @@index([userId])
   @@index([familyId])
   @@map("auth_refresh_token")
+  @@schema("auth")
 }

@@ -6,6 +6,7 @@ enum IpdAdmissionStatus {
   DISCHARGED
 
   @@map("ipd_admission_status")
+  @@schema("ipd")
 }
 
 enum IpdNoteKind {
@@ -14,6 +15,7 @@ enum IpdNoteKind {
   NURSING
 
   @@map("ipd_note_kind")
+  @@schema("ipd")
 }
 
 enum IpdDoseStatus {
@@ -22,6 +24,7 @@ enum IpdDoseStatus {
   MISSED
 
   @@map("ipd_dose_status")
+  @@schema("ipd")
 }
 
 model IpdAdmission {
@@ -56,6 +59,7 @@ model IpdAdmission {
   @@index([branchId, patientId, status])
   @@index([branchId, status, admittedAt])
   @@map("ipd_admission")
+  @@schema("ipd")
 }
 
 model IpdNote {
@@ -79,6 +83,7 @@ model IpdNote {
 
   @@index([branchId, admissionId, createdAt])
   @@map("ipd_note")
+  @@schema("ipd")
 }
 
 model IpdMedicationOrder {
@@ -110,6 +115,7 @@ model IpdMedicationOrder {
 
   @@index([branchId, admissionId, isStopped])
   @@map("ipd_medication_order")
+  @@schema("ipd")
 }
 
 model IpdMedicationDose {
@@ -137,6 +143,7 @@ model IpdMedicationDose {
   @@index([branchId, admissionId, dueTime])
   @@index([branchId, orderId, dueTime])
   @@map("ipd_medication_dose")
+  @@schema("ipd")
 }
 
 model IpdDischargeSummary {
@@ -161,4 +168,5 @@ model IpdDischargeSummary {
   admission IpdAdmission @relation(fields: [admissionId], references: [id])
 
   @@map("ipd_discharge_summary")
+  @@schema("ipd")
 }

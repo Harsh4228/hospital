@@ -13,6 +13,7 @@ enum QualityIncidentType {
   OTHER
 
   @@map("quality_incident_type")
+  @@schema("quality")
 }
 
 enum QualityIncidentSeverity {
@@ -23,6 +24,7 @@ enum QualityIncidentSeverity {
   DEATH
 
   @@map("quality_incident_severity")
+  @@schema("quality")
 }
 
 enum QualityIncidentStatus {
@@ -32,6 +34,7 @@ enum QualityIncidentStatus {
   CLOSED
 
   @@map("quality_incident_status")
+  @@schema("quality")
 }
 
 enum QualityIndicatorDirection {
@@ -41,6 +44,7 @@ enum QualityIndicatorDirection {
   LOWER_BETTER
 
   @@map("quality_indicator_direction")
+  @@schema("quality")
 }
 
 enum QualityAuditResult {
@@ -49,6 +53,7 @@ enum QualityAuditResult {
   NOT_APPLICABLE
 
   @@map("quality_audit_result")
+  @@schema("quality")
 }
 
 model QualityIncident {
@@ -84,6 +89,7 @@ model QualityIncident {
   @@index([branchId, occurredAt])
   @@index([patientId])
   @@map("quality_incident")
+  @@schema("quality")
 }
 
 // A corrective or preventive action raised from an incident.
@@ -109,6 +115,7 @@ model QualityCapa {
   @@index([incidentId])
   @@index([branchId, doneAt, dueOn])
   @@map("quality_capa")
+  @@schema("quality")
 }
 
 model QualityIndicator {
@@ -137,6 +144,7 @@ model QualityIndicator {
 
   @@unique([branchId, code])
   @@map("quality_indicator")
+  @@schema("quality")
 }
 
 model QualityIndicatorValue {
@@ -161,6 +169,7 @@ model QualityIndicatorValue {
 
   @@unique([indicatorId, month])
   @@map("quality_indicator_value")
+  @@schema("quality")
 }
 
 // A checklist template, e.g. "Hand hygiene audit".
@@ -181,6 +190,7 @@ model QualityChecklist {
 
   @@unique([branchId, name])
   @@map("quality_checklist")
+  @@schema("quality")
 }
 
 model QualityChecklistItem {
@@ -195,6 +205,7 @@ model QualityChecklistItem {
 
   @@index([checklistId, position])
   @@map("quality_checklist_item")
+  @@schema("quality")
 }
 
 // One audit conducted with a checklist in a department on a day. Item text is copied, so a
@@ -224,6 +235,7 @@ model QualityAudit {
   @@index([branchId, departmentId, auditDate])
   @@index([checklistId])
   @@map("quality_audit")
+  @@schema("quality")
 }
 
 model QualityAuditResponse {
@@ -239,4 +251,5 @@ model QualityAuditResponse {
 
   @@index([auditId, position])
   @@map("quality_audit_response")
+  @@schema("quality")
 }

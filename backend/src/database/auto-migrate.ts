@@ -56,7 +56,7 @@ async function readAppliedRows(connectionString: string, sslCa?: string): Promis
   await client.connect();
   try {
     const res = await client.query<AppliedMigrationRow>(
-      'SELECT migration_name, finished_at, rolled_back_at FROM _prisma_migrations',
+      'SELECT migration_name, finished_at, rolled_back_at FROM public._prisma_migrations',
     );
     return res.rows;
   } catch (err) {

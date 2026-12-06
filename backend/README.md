@@ -40,7 +40,9 @@ Check it is up: http://localhost:4100/api/health returns `{"status":"ok","databa
 | `npm run test:api` | Contract and concurrency tests against a running API on a test database (see [Tests](#tests)) |
 | `npm run typecheck` | `tsc`, types only (Node runs the code; nothing is compiled) |
 | `npm run db:generate` | Regenerate the Prisma client after editing the schema |
-| `npm run db:migrate` | Create and apply a new migration (development) |
+| `npm run db:migrate -- --name x` | Create a new migration file only, for review; apply it with `db:deploy` ([docs/migrations.md](../docs/migrations.md)) |
+| `npm run db:shadow` | Start the throwaway Docker Postgres that Prisma uses as its shadow database |
+| `npm run db:check` | Fail if the schema and migrations differ, timestamps clash, or a pushed migration was edited |
 | `npm run db:deploy` | Apply committed migrations (any environment) |
 | `npm run db:app-role` | Create or update the restricted login the API runs as ([decision 0009](../docs/decisions/0009-restricted-database-login.md)) |
 | `npm run db:seed` | Create missing system data and sync permissions. Safe to re-run |
@@ -263,12 +265,13 @@ Using `patients` as the example:
 | --- | --- |
 | Change the schema | Edit `src/database/schema/<module>.prisma`, then `npm run db:migrate -- --name what_changed` |
 | Apply migrations (any machine) | `npm run db:deploy` (runs as `MIGRATION_DATABASE_URL`) |
-| After adding tables | `npm run db:app-role` grants them to the app login (tables added later are granted automatically) |
+| After adding tables | `npm run db:app-role` grants them to the app login (tables added later in an existing module schema are granted automatically; a new schema needs `db:app-role` again) |
 | New permission or role bundle | `npm run db:seed` |
 | Look at the data | `npm run db:studio` |
 
 - Migrations are committed and never edited once applied anywhere: Prisma refuses to deploy a changed migration. Write a new one instead.
-- CI checks that the schema files and the migrations agree (`prisma migrate diff --exit-code`).
+- Each module's tables live in its own Postgres schema (`billing.billing_bill`, [decision 0024](../docs/decisions/0024-schema-per-module-and-generated-migrations.md)); a new module adds its schema to `schemas` in `schema.prisma`, then re-runs `db:app-role` after deploying.
+- `npm run db:check` checks that the schema files and the migrations agree, before every push ([docs/migrations.md](../docs/migrations.md)).
 - The app login cannot change the schema and cannot UPDATE or DELETE `audit_log` ([decision 0009](../docs/decisions/0009-restricted-database-login.md)).
 
 ## Tests

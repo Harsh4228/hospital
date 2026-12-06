@@ -23,6 +23,7 @@ model PortalLink {
 
   @@index([patientId, createdAt])
   @@map("portal_link")
+  @@schema("portal")
 }
 
 // ---- Portal extras: family links and patient feedback ----
@@ -34,6 +35,7 @@ enum PortalFamilyLinkStatus {
   REVOKED
 
   @@map("portal_family_link_status")
+  @@schema("portal")
 }
 
 enum PortalFeedbackKind {
@@ -41,6 +43,7 @@ enum PortalFeedbackKind {
   COMPLAINT
 
   @@map("portal_feedback_kind")
+  @@schema("portal")
 }
 
 enum PortalFeedbackCategory {
@@ -54,6 +57,7 @@ enum PortalFeedbackCategory {
   OTHER
 
   @@map("portal_feedback_category")
+  @@schema("portal")
 }
 
 // A portal account (the patient a link was shared with) asks to see a family member's records.
@@ -82,6 +86,7 @@ model PortalFamilyLink {
   @@index([branchId, status, requestedAt])
   @@index([memberPatientId])
   @@map("portal_family_link")
+  @@schema("portal")
 }
 
 // A rating, category and comment a patient leaves from the portal. Read by crm through
@@ -109,4 +114,5 @@ model PortalFeedback {
   @@index([branchId, createdAt])
   @@index([patientId, createdAt])
   @@map("portal_feedback")
+  @@schema("portal")
 }

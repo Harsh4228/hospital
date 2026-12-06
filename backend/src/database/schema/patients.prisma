@@ -9,6 +9,7 @@ enum Gender {
   UNKNOWN
 
   @@map("patients_gender")
+  @@schema("patients")
 }
 
 enum BloodGroup {
@@ -22,6 +23,7 @@ enum BloodGroup {
   O_NEG
 
   @@map("patients_blood_group")
+  @@schema("patients")
 }
 
 enum IdProofType {
@@ -34,6 +36,7 @@ enum IdProofType {
   OTHER
 
   @@map("patients_id_proof_type")
+  @@schema("patients")
 }
 
 // Who pays and how the patient is treated at the desk. Corporate and scheme patients carry a
@@ -49,6 +52,7 @@ enum PatientCategory {
   OTHER_SCHEME
 
   @@map("patients_category")
+  @@schema("patients")
 }
 
 model Patient {
@@ -128,6 +132,7 @@ model Patient {
   @@index([mergedIntoId])
   @@index([fullName(ops: raw("gin_trgm_ops"))], type: Gin, map: "patients_patient_full_name_trgm_idx")
   @@map("patients_patient")
+  @@schema("patients")
 }
 
 // Drug allergies drive prescribing alerts, so they are told apart from food and others.
@@ -137,6 +142,7 @@ enum AllergyKind {
   OTHER
 
   @@map("patients_allergy_kind")
+  @@schema("patients")
 }
 
 enum AllergySeverity {
@@ -145,6 +151,7 @@ enum AllergySeverity {
   SEVERE
 
   @@map("patients_allergy_severity")
+  @@schema("patients")
 }
 
 model PatientAllergy {
@@ -166,6 +173,7 @@ model PatientAllergy {
 
   @@index([patientId])
   @@map("patients_allergy")
+  @@schema("patients")
 }
 
 enum HistoryItemKind {
@@ -173,6 +181,7 @@ enum HistoryItemKind {
   PAST_SURGERY
 
   @@map("patients_history_item_kind")
+  @@schema("patients")
 }
 
 model PatientHistoryItem {
@@ -196,6 +205,7 @@ model PatientHistoryItem {
 
   @@index([patientId])
   @@map("patients_history_item")
+  @@schema("patients")
 }
 
 model PatientVitals {
@@ -223,6 +233,7 @@ model PatientVitals {
 
   @@index([patientId, recordedAt])
   @@map("patients_vitals")
+  @@schema("patients")
 }
 
 enum DocumentKind {
@@ -234,6 +245,7 @@ enum DocumentKind {
   OTHER
 
   @@map("patients_document_kind")
+  @@schema("patients")
 }
 
 model PatientDocument {
@@ -258,6 +270,7 @@ model PatientDocument {
 
   @@index([patientId])
   @@map("patients_document")
+  @@schema("patients")
 }
 
 enum ConsentType {
@@ -273,6 +286,7 @@ enum ConsentType {
   OTHER
 
   @@map("patients_consent_type")
+  @@schema("patients")
 }
 
 enum ConsentGivenBy {
@@ -280,6 +294,7 @@ enum ConsentGivenBy {
   GUARDIAN
 
   @@map("patients_consent_given_by")
+  @@schema("patients")
 }
 
 enum ConsentStatus {
@@ -287,6 +302,7 @@ enum ConsentStatus {
   WITHDRAWN
 
   @@map("patients_consent_status")
+  @@schema("patients")
 }
 
 // A consent the patient (or their guardian) gave, signed on screen or on a paper form that was
@@ -321,4 +337,5 @@ model PatientConsent {
 
   @@index([patientId, givenAt])
   @@map("patients_consent")
+  @@schema("patients")
 }

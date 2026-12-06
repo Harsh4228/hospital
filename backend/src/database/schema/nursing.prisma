@@ -11,6 +11,7 @@ enum NursingShift {
   NIGHT
 
   @@map("nursing_shift")
+  @@schema("nursing")
 }
 
 enum NursingIoKind {
@@ -18,6 +19,7 @@ enum NursingIoKind {
   OUTPUT
 
   @@map("nursing_io_kind")
+  @@schema("nursing")
 }
 
 enum NursingIoRoute {
@@ -32,6 +34,7 @@ enum NursingIoRoute {
   STOOL
 
   @@map("nursing_io_route")
+  @@schema("nursing")
 }
 
 // One handover per admission per shift, from the nurse going off duty to the one coming on.
@@ -67,6 +70,7 @@ model NursingHandover {
   @@index([branchId, receivedById, acknowledgedAt])
   @@index([patientId])
   @@map("nursing_handover")
+  @@schema("nursing")
 }
 
 // One intake or output measurement. Never deleted: a wrong entry is marked entered in error and
@@ -96,4 +100,5 @@ model NursingIoEntry {
   @@index([admissionId, recordedAt])
   @@index([patientId])
   @@map("nursing_io_entry")
+  @@schema("nursing")
 }

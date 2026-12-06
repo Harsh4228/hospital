@@ -37,4 +37,5 @@ model IcuFlowsheetEntry {
   @@index([admissionId, recordedAt])
   @@index([patientId])
   @@map("icu_flowsheet_entry")
+  @@schema("icu")
 }

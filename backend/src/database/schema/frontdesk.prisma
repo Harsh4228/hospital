@@ -11,6 +11,7 @@ enum FrontdeskPassStatus {
   EXPIRED
 
   @@map("frontdesk_pass_status")
+  @@schema("frontdesk")
 }
 
 enum FrontdeskPassKind {
@@ -19,6 +20,7 @@ enum FrontdeskPassKind {
   ATTENDANT
 
   @@map("frontdesk_pass_kind")
+  @@schema("frontdesk")
 }
 
 model FrontdeskVisitorPass {
@@ -52,4 +54,5 @@ model FrontdeskVisitorPass {
   @@index([branchId, status, validUntil])
   @@index([patientId, status])
   @@map("frontdesk_visitor_pass")
+  @@schema("frontdesk")
 }

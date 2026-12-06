@@ -12,6 +12,7 @@ enum CrmLeadSource {
   CAMPAIGN
 
   @@map("crm_lead_source")
+  @@schema("crm")
 }
 
 enum CrmLeadStatus {
@@ -22,6 +23,7 @@ enum CrmLeadStatus {
   LOST
 
   @@map("crm_lead_status")
+  @@schema("crm")
 }
 
 enum CrmTaskStatus {
@@ -29,6 +31,7 @@ enum CrmTaskStatus {
   DONE
 
   @@map("crm_task_status")
+  @@schema("crm")
 }
 
 enum CrmCampaignChannel {
@@ -41,6 +44,7 @@ enum CrmCampaignChannel {
   OTHER
 
   @@map("crm_campaign_channel")
+  @@schema("crm")
 }
 
 enum CrmReferralKind {
@@ -50,6 +54,7 @@ enum CrmReferralKind {
   OTHER
 
   @@map("crm_referral_kind")
+  @@schema("crm")
 }
 
 enum CrmComplaintCategory {
@@ -62,6 +67,7 @@ enum CrmComplaintCategory {
   OTHER
 
   @@map("crm_complaint_category")
+  @@schema("crm")
 }
 
 enum CrmComplaintSeverity {
@@ -70,6 +76,7 @@ enum CrmComplaintSeverity {
   HIGH
 
   @@map("crm_complaint_severity")
+  @@schema("crm")
 }
 
 enum CrmComplaintStatus {
@@ -79,6 +86,7 @@ enum CrmComplaintStatus {
   CLOSED
 
   @@map("crm_complaint_status")
+  @@schema("crm")
 }
 
 model CrmCampaign {
@@ -104,6 +112,7 @@ model CrmCampaign {
 
   @@index([branchId, startsOn])
   @@map("crm_campaign")
+  @@schema("crm")
 }
 
 model CrmReferralSource {
@@ -125,6 +134,7 @@ model CrmReferralSource {
 
   @@index([branchId, name])
   @@map("crm_referral_source")
+  @@schema("crm")
 }
 
 model CrmLead {
@@ -165,6 +175,7 @@ model CrmLead {
   @@index([referralSourceId, createdAt])
   @@index([patientId])
   @@map("crm_lead")
+  @@schema("crm")
 }
 
 model CrmTask {
@@ -191,6 +202,7 @@ model CrmTask {
   @@index([branchId, status, dueOn])
   @@index([leadId])
   @@map("crm_task")
+  @@schema("crm")
 }
 
 model CrmComplaint {
@@ -221,4 +233,5 @@ model CrmComplaint {
   @@index([branchId, assignedTo, status])
   @@index([patientId, createdAt])
   @@map("crm_complaint")
+  @@schema("crm")
 }

@@ -68,7 +68,7 @@ export const billingRepository = {
   // the bill before this payment is refused.
   async changePaid(billId: string, amountMinor: number, db: Db) {
     const count = await db.$executeRaw`
-      UPDATE billing_bill SET paid_minor = paid_minor + ${amountMinor}, version = version + 1, updated_at = now()
+      UPDATE billing.billing_bill SET paid_minor = paid_minor + ${amountMinor}, version = version + 1, updated_at = now()
       WHERE id = ${billId}::uuid AND status = 'FINAL'
         AND paid_minor + ${amountMinor} >= 0 AND paid_minor + ${amountMinor} <= total_minor - credited_minor`;
     return count === 1;
@@ -129,7 +129,7 @@ export const billingRepository = {
         WHEN kind = 'REFUND' AND bill_id IS NULL THEN -amount_minor
         WHEN kind = 'REFUND' AND bill_id IS NOT NULL AND mode = 'ADVANCE' THEN amount_minor
         ELSE 0 END) AS balance
-      FROM billing_payment
+      FROM billing.billing_payment
       WHERE branch_id = ${branchId}::uuid AND patient_id = ${patientId}::uuid`;
     return Number(row?.balance ?? 0);
   },
@@ -189,7 +189,7 @@ export const billingRepository = {
              SUM(amount_minor) FILTER (WHERE kind <> 'REFUND') AS received,
              SUM(amount_minor) FILTER (WHERE kind = 'REFUND') AS refunded,
              COUNT(*) AS count
-      FROM billing_payment
+      FROM billing.billing_payment
       WHERE branch_id = ${branchId}::uuid AND received_at >= ${range.start} AND received_at < ${range.end}
       GROUP BY mode`;
   },
@@ -201,8 +201,8 @@ export const billingRepository = {
     return prisma.$queryRaw<{ billId: string; serviceId: string | null; code: string; name: string; category: string; quantity: bigint; total: bigint }[]>`
       SELECT i.bill_id AS "billId", i.service_id AS "serviceId", i.code, i.name, i.category,
              SUM(i.quantity)::bigint AS quantity, SUM(i.total_minor)::bigint AS total
-      FROM billing_bill_item i
-      JOIN billing_bill b ON b.id = i.bill_id
+      FROM billing.billing_bill_item i
+      JOIN billing.billing_bill b ON b.id = i.bill_id
       WHERE b.branch_id = ${branchId}::uuid AND b.status = 'FINAL' AND i.deleted_at IS NULL
         AND b.finalised_at >= ${range.start} AND b.finalised_at < ${range.end}
       GROUP BY i.bill_id, i.service_id, i.code, i.name, i.category`;
@@ -225,11 +225,11 @@ export const billingRepository = {
       prisma.$queryRaw<{ id: string; billNumber: string; patientId: string; finalisedAt: Date; totalMinor: number; paidMinor: number; creditedMinor: number }[]>`
         SELECT id, bill_number AS "billNumber", patient_id AS "patientId", finalised_at AS "finalisedAt",
                total_minor AS "totalMinor", paid_minor AS "paidMinor", credited_minor AS "creditedMinor"
-        FROM billing_bill WHERE ${where}
+        FROM billing.billing_bill WHERE ${where}
         ORDER BY ${column} ${direction}, id ASC
         LIMIT ${q.take} OFFSET ${q.skip}`,
       prisma.$queryRaw<{ count: bigint; due: bigint | null }[]>`
-        SELECT COUNT(*)::bigint AS count, SUM(total_minor - credited_minor - paid_minor)::bigint AS due FROM billing_bill WHERE ${where}`,
+        SELECT COUNT(*)::bigint AS count, SUM(total_minor - credited_minor - paid_minor)::bigint AS due FROM billing.billing_bill WHERE ${where}`,
     ]);
     return { rows, total: Number(totals[0]?.count ?? 0), dueMinor: Number(totals[0]?.due ?? 0) };
   },

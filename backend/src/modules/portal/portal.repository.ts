@@ -31,7 +31,7 @@ export const portalRepository = {
   // Counts a wrong try in one statement (so parallel guesses all count) and locks the link at the limit.
   async recordFailure(id: string, maxAttempts: number) {
     const [row] = await prisma.$queryRaw<{ locked_at: Date | null }[]>`
-      UPDATE portal_link
+      UPDATE portal.portal_link
       SET failed_attempts = failed_attempts + 1,
           locked_at = CASE WHEN failed_attempts + 1 >= ${maxAttempts} THEN COALESCE(locked_at, now()) ELSE locked_at END,
           updated_at = now()

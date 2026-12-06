@@ -9,6 +9,7 @@ enum AiFeature {
   LAB_EXPLANATION
 
   @@map("ai_feature")
+  @@schema("ai")
 }
 
 enum AiRequestStatus {
@@ -16,6 +17,7 @@ enum AiRequestStatus {
   FAILED
 
   @@map("ai_request_status")
+  @@schema("ai")
 }
 
 model AiRequestLog {
@@ -42,4 +44,5 @@ model AiRequestLog {
   @@index([branchId, createdAt])
   @@index([branchId, feature, createdAt])
   @@map("ai_request_log")
+  @@schema("ai")
 }

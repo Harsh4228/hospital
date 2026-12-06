@@ -8,9 +8,9 @@ export const bedsRepository = {
   async countByWardAndStatus(branchId: string) {
     return prisma.$queryRaw<{ wardId: string; wardName: string; status: string; count: bigint }[]>`
       SELECT w.id AS "wardId", w.name AS "wardName", b.status::text AS status, COUNT(*)::bigint AS count
-      FROM beds_bed b
-      JOIN beds_room r ON r.id = b.room_id
-      JOIN beds_ward w ON w.id = r.ward_id
+      FROM beds.beds_bed b
+      JOIN beds.beds_room r ON r.id = b.room_id
+      JOIN beds.beds_ward w ON w.id = r.ward_id
       WHERE b.branch_id = ${branchId}::uuid AND b.is_active
       GROUP BY w.id, w.name, b.status`;
   },

@@ -8,6 +8,7 @@ enum BedType {
   ICU
 
   @@map("beds_bed_type")
+  @@schema("beds")
 }
 
 enum BedStatus {
@@ -17,6 +18,7 @@ enum BedStatus {
   CLEANING
 
   @@map("beds_bed_status")
+  @@schema("beds")
 }
 
 // Who a ward takes, when it is for one gender only (a female general ward). No value: anyone.
@@ -25,6 +27,7 @@ enum WardGender {
   FEMALE
 
   @@map("beds_ward_gender")
+  @@schema("beds")
 }
 
 model BedsWard {
@@ -48,6 +51,7 @@ model BedsWard {
   @@unique([branchId, code])
   @@index([branchId, isActive])
   @@map("beds_ward")
+  @@schema("beds")
 }
 
 model BedsRoom {
@@ -71,6 +75,7 @@ model BedsRoom {
   @@unique([wardId, code])
   @@index([branchId, wardId, isActive])
   @@map("beds_room")
+  @@schema("beds")
 }
 
 model BedsBed {
@@ -96,6 +101,7 @@ model BedsBed {
   @@index([branchId, status, isActive])
   @@index([branchId, roomId])
   @@map("beds_bed")
+  @@schema("beds")
 }
 
 model BedsTariff {
@@ -115,6 +121,7 @@ model BedsTariff {
 
   @@index([branchId, bedType, effectiveFrom])
   @@map("beds_tariff")
+  @@schema("beds")
 }
 
 model BedsAssignment {
@@ -139,4 +146,5 @@ model BedsAssignment {
   @@index([branchId, patientId])
   @@index([branchId, bedId, to])
   @@map("beds_assignment")
+  @@schema("beds")
 }

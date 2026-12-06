@@ -14,6 +14,7 @@ enum BloodbankBloodGroup {
   O_NEG
 
   @@map("bloodbank_blood_group")
+  @@schema("bloodbank")
 }
 
 enum BloodbankComponent {
@@ -24,6 +25,7 @@ enum BloodbankComponent {
   CRYO
 
   @@map("bloodbank_component")
+  @@schema("bloodbank")
 }
 
 enum BloodbankDonationKind {
@@ -31,6 +33,7 @@ enum BloodbankDonationKind {
   APHERESIS
 
   @@map("bloodbank_donation_kind")
+  @@schema("bloodbank")
 }
 
 enum BloodbankScreeningStatus {
@@ -39,6 +42,7 @@ enum BloodbankScreeningStatus {
   REACTIVE
 
   @@map("bloodbank_screening_status")
+  @@schema("bloodbank")
 }
 
 enum BloodbankUnitStatus {
@@ -49,6 +53,7 @@ enum BloodbankUnitStatus {
   DISCARDED
 
   @@map("bloodbank_unit_status")
+  @@schema("bloodbank")
 }
 
 enum BloodbankRequestUrgency {
@@ -57,6 +62,7 @@ enum BloodbankRequestUrgency {
   EMERGENCY
 
   @@map("bloodbank_request_urgency")
+  @@schema("bloodbank")
 }
 
 enum BloodbankRequestStatus {
@@ -65,6 +71,7 @@ enum BloodbankRequestStatus {
   CANCELLED
 
   @@map("bloodbank_request_status")
+  @@schema("bloodbank")
 }
 
 enum BloodbankCrossmatchResult {
@@ -72,6 +79,7 @@ enum BloodbankCrossmatchResult {
   INCOMPATIBLE
 
   @@map("bloodbank_crossmatch_result")
+  @@schema("bloodbank")
 }
 
 enum BloodbankReactionSeverity {
@@ -80,6 +88,7 @@ enum BloodbankReactionSeverity {
   SEVERE
 
   @@map("bloodbank_reaction_severity")
+  @@schema("bloodbank")
 }
 
 model BloodbankDonor {
@@ -111,6 +120,7 @@ model BloodbankDonor {
   @@index([branchId, fullName])
   @@index([branchId, phone])
   @@map("bloodbank_donor")
+  @@schema("bloodbank")
 }
 
 model BloodbankDonation {
@@ -141,6 +151,7 @@ model BloodbankDonation {
   @@index([branchId, screeningStatus, donatedAt])
   @@index([donorId, donatedAt])
   @@map("bloodbank_donation")
+  @@schema("bloodbank")
 }
 
 model BloodbankUnit {
@@ -177,6 +188,7 @@ model BloodbankUnit {
   @@index([branchId, status, bloodGroup, component, expiresAt], map: "bloodbank_unit_stock_idx")
   @@index([issuedToPatientId])
   @@map("bloodbank_unit")
+  @@schema("bloodbank")
 }
 
 model BloodbankRequest {
@@ -211,6 +223,7 @@ model BloodbankRequest {
   @@index([branchId, status, createdAt])
   @@index([patientId, createdAt])
   @@map("bloodbank_request")
+  @@schema("bloodbank")
 }
 
 model BloodbankCrossmatch {
@@ -235,6 +248,7 @@ model BloodbankCrossmatch {
   @@index([requestId, createdAt])
   @@index([unitId])
   @@map("bloodbank_crossmatch")
+  @@schema("bloodbank")
 }
 
 model BloodbankReaction {
@@ -260,4 +274,5 @@ model BloodbankReaction {
   @@index([requestId])
   @@index([patientId, occurredAt])
   @@map("bloodbank_reaction")
+  @@schema("bloodbank")
 }

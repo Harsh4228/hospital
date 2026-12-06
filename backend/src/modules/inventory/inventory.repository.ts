@@ -198,8 +198,8 @@ export const inventoryRepository = {
              COUNT(DISTINCT i.id) AS items,
              SUM(b.quantity) AS units,
              SUM(b.quantity::bigint * b.unit_cost_minor) AS value
-      FROM inventory_item i
-      LEFT JOIN inventory_batch b ON b.item_id = i.id AND b.quantity > 0
+      FROM inventory.inventory_item i
+      LEFT JOIN inventory.inventory_batch b ON b.item_id = i.id AND b.quantity > 0
       WHERE i.branch_id = ${branchId}::uuid AND i.deleted_at IS NULL AND i.is_active
       GROUP BY i.category`;
     return rows.map((r) => ({ category: r.category, items: Number(r.items), units: Number(r.units ?? 0), valueMinor: Number(r.value ?? 0) }));
@@ -278,8 +278,8 @@ export const inventoryRepository = {
     if (locationIds.length === 0) return new Map<string, { batches: number; units: number; valueMinor: number }>();
     const rows = await prisma.$queryRaw<{ location_id: string; batches: bigint; units: bigint; value: bigint }[]>`
       SELECT b.location_id, COUNT(*) AS batches, SUM(b.quantity) AS units, SUM(b.quantity::bigint * b.unit_cost_minor) AS value
-      FROM inventory_batch b
-      JOIN inventory_item i ON i.id = b.item_id AND i.deleted_at IS NULL
+      FROM inventory.inventory_batch b
+      JOIN inventory.inventory_item i ON i.id = b.item_id AND i.deleted_at IS NULL
       WHERE b.branch_id = ${branchId}::uuid AND b.quantity > 0 AND b.location_id IN (${Prisma.join(locationIds.map((id) => Prisma.sql`${id}::uuid`))})
       GROUP BY b.location_id`;
     return new Map(rows.map((r) => [r.location_id, { batches: Number(r.batches), units: Number(r.units), valueMinor: Number(r.value) }]));

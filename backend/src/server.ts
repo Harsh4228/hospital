@@ -32,7 +32,8 @@ async function start() {
 // running either way, so it recovers as soon as the database is fixed.
 async function checkDatabase() {
   try {
-    await prisma.$queryRaw`SELECT 1`;
+    // A table in a module schema (decision 0024): proves the login can reach the tables, not just connect.
+    await prisma.$queryRaw`SELECT 1 FROM auth.auth_user LIMIT 1`;
     logger.info('Database connected');
   } catch (err) {
     logger.error(describeConnectionProblem(err) ?? `Database check failed: ${(err as Error).message}`);

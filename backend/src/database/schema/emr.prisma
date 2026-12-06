@@ -7,6 +7,7 @@ enum EmrProblemStatus {
   RESOLVED
 
   @@map("emr_problem_status")
+  @@schema("emr")
 }
 
 model EmrProblem {
@@ -33,4 +34,5 @@ model EmrProblem {
 
   @@index([patientId, status])
   @@map("emr_problem")
+  @@schema("emr")
 }

@@ -32,6 +32,7 @@ model Hospital {
   branches Branch[]
 
   @@map("settings_hospital")
+  @@schema("settings")
 }
 
 model Branch {
@@ -50,6 +51,7 @@ model Branch {
 
   @@unique([hospitalId, code])
   @@map("settings_branch")
+  @@schema("settings")
 }
 
 enum DepartmentKind {
@@ -59,6 +61,7 @@ enum DepartmentKind {
   ADMINISTRATIVE
 
   @@map("settings_department_kind")
+  @@schema("settings")
 }
 
 model Department {
@@ -80,6 +83,7 @@ model Department {
 
   @@unique([branchId, code])
   @@map("settings_department")
+  @@schema("settings")
 }
 
 model Tax {
@@ -100,6 +104,7 @@ model Tax {
 
   @@unique([hospitalId, name])
   @@map("settings_tax")
+  @@schema("settings")
 }
 
 enum ServiceCategory {
@@ -112,6 +117,7 @@ enum ServiceCategory {
   OTHER
 
   @@map("settings_service_category")
+  @@schema("settings")
 }
 
 // The service / charge master: anything the hospital bills for.
@@ -141,6 +147,7 @@ model ServiceItem {
   @@unique([branchId, code])
   @@index([branchId, category])
   @@map("settings_service")
+  @@schema("settings")
 }
 
 // Running numbers for human-readable IDs: MRN-2026-000123, BILL-2026-000045.
@@ -152,6 +159,7 @@ enum IdResetRule {
   FINANCIAL_YEAR
 
   @@map("settings_id_reset_rule")
+  @@schema("settings")
 }
 
 model IdSequence {
@@ -179,4 +187,5 @@ model IdSequence {
 
   @@unique([branchId, key])
   @@map("settings_id_sequence")
+  @@schema("settings")
 }

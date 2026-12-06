@@ -200,10 +200,10 @@ export const settingsRepository = {
     const rows = await db.$queryRaw<{ value: number; prefix: string; include_year: boolean; padding: number; reset_rule: ResetRule }[]>`
       WITH target AS (
         SELECT id, CASE reset_rule WHEN 'FINANCIAL_YEAR' THEN ${periods.financialYear}::int ELSE ${periods.calendarYear}::int END AS period
-        FROM settings_id_sequence
+        FROM settings.settings_id_sequence
         WHERE branch_id = ${branchId}::uuid AND key = ${key}
       )
-      UPDATE settings_id_sequence s
+      UPDATE settings.settings_id_sequence s
       SET next_value = CASE
             WHEN s.reset_rule <> 'NEVER' AND s.current_period IS NOT NULL AND s.current_period <> target.period THEN 2
             ELSE s.next_value + 1

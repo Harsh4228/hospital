@@ -9,6 +9,7 @@ enum SpecialtyPregnancyStatus {
   CLOSED
 
   @@map("specialty_pregnancy_status")
+  @@schema("specialty")
 }
 
 enum SpecialtyDialysisAccess {
@@ -17,6 +18,7 @@ enum SpecialtyDialysisAccess {
   CATHETER
 
   @@map("specialty_dialysis_access")
+  @@schema("specialty")
 }
 
 enum SpecialtyPhysioPlanStatus {
@@ -25,6 +27,7 @@ enum SpecialtyPhysioPlanStatus {
   DISCONTINUED
 
   @@map("specialty_physio_plan_status")
+  @@schema("specialty")
 }
 
 // One pregnancy of a patient. Gestational age is not stored: it is worked out from the EDD
@@ -63,6 +66,7 @@ model SpecialtyPregnancy {
   @@index([branchId, status, edd])
   @@index([patientId, createdAt])
   @@map("specialty_pregnancy")
+  @@schema("specialty")
 }
 
 model SpecialtyAncVisit {
@@ -98,6 +102,7 @@ model SpecialtyAncVisit {
   @@index([pregnancyId, visitDate])
   @@index([patientId])
   @@map("specialty_anc_visit")
+  @@schema("specialty")
 }
 
 model SpecialtyDialysisSession {
@@ -135,6 +140,7 @@ model SpecialtyDialysisSession {
   @@index([branchId, sessionDate])
   @@index([patientId, sessionDate])
   @@map("specialty_dialysis_session")
+  @@schema("specialty")
 }
 
 model SpecialtyPhysioPlan {
@@ -165,6 +171,7 @@ model SpecialtyPhysioPlan {
   @@index([branchId, status, createdAt])
   @@index([patientId, createdAt])
   @@map("specialty_physio_plan")
+  @@schema("specialty")
 }
 
 model SpecialtyPhysioSession {
@@ -196,4 +203,5 @@ model SpecialtyPhysioSession {
   @@index([planId, sessionDate])
   @@index([patientId])
   @@map("specialty_physio_session")
+  @@schema("specialty")
 }

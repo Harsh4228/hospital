@@ -26,6 +26,7 @@ model NotificationsNotification {
   @@index([userId, readAt, createdAt])
   @@index([userId, kind, entityId])
   @@map("notifications_notification")
+  @@schema("notifications")
 }
 
 enum NotificationsChannel {
@@ -34,6 +35,7 @@ enum NotificationsChannel {
   EMAIL
 
   @@map("notifications_channel")
+  @@schema("notifications")
 }
 
 enum NotificationsOutboundStatus {
@@ -44,6 +46,7 @@ enum NotificationsOutboundStatus {
   NOT_SENT_DISABLED
 
   @@map("notifications_outbound_status")
+  @@schema("notifications")
 }
 
 // Messages to patients (reminders, receipts, report ready, campaigns). Every message is stored
@@ -76,4 +79,5 @@ model NotificationsOutboundMessage {
   @@index([branchId, status])
   @@index([patientId])
   @@map("notifications_outbound_message")
+  @@schema("notifications")
 }

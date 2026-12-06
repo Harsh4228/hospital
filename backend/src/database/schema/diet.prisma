@@ -11,6 +11,7 @@ enum DietTexture {
   LIQUID
 
   @@map("diet_texture")
+  @@schema("diet")
 }
 
 enum DietMeal {
@@ -20,6 +21,7 @@ enum DietMeal {
   DINNER
 
   @@map("diet_meal")
+  @@schema("diet")
 }
 
 enum DietOrderStatus {
@@ -28,6 +30,7 @@ enum DietOrderStatus {
   STOPPED
 
   @@map("diet_order_status")
+  @@schema("diet")
 }
 
 model DietType {
@@ -52,6 +55,7 @@ model DietType {
 
   @@unique([branchId, name])
   @@map("diet_type")
+  @@schema("diet")
 }
 
 model DietOrder {
@@ -87,6 +91,7 @@ model DietOrder {
   @@index([branchId, status])
   @@index([patientId])
   @@map("diet_order")
+  @@schema("diet")
 }
 
 // One meal served to one patient on one day.
@@ -113,4 +118,5 @@ model DietServing {
   @@index([branchId, mealDate])
   @@index([patientId])
   @@map("diet_serving")
+  @@schema("diet")
 }

@@ -18,4 +18,5 @@ model IdempotencyKey {
   @@unique([userId, key])
   @@index([expiresAt])
   @@map("common_idempotency_key")
+  @@schema("idempotency")
 }
