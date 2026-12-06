@@ -13858,6 +13858,497 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/nursing/handovers/ward": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ward handover list
+         * @description Permission: nursing.read. Patients lying in one ward now, each with their latest handover and whether the running shift's handover is written. Omitted wardId: the first active ward. Each patient listed is audited as a read of their record. Shift times are hospital local time.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    wardId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["WardHandoverList"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/nursing/handovers/receivers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Staff who can take over a handover
+         * @description Permission: nursing.handover.manage. Active logins on this branch holding nursing.handover.manage, without the caller.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["NursingStaffRef"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/nursing/handovers/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Handovers waiting for my acknowledgement
+         * @description Permission: nursing.handover.manage. Handovers given to the caller and not yet acknowledged, oldest first (at most 100). Each is audited as a read.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["NursingPendingHandover"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/nursing/handovers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One handover
+         * @description Permission: nursing.read. Audited as a read of the patient record.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["NursingHandover"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a handover not yet acknowledged
+         * @description Permission: nursing.handover.manage. Only the nurse who wrote it (403), only until acknowledged (422 ALREADY_ACKNOWLEDGED), only while the patient is admitted (422 NOT_ADMITTED). Optimistic locking: 409 STALE_RECORD. Changes are audited field by field.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NursingHandoverUpdate"] & components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["NursingHandover"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                403: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
+    "/nursing/handovers/{id}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Acknowledge a handover given to me
+         * @description Permission: nursing.handover.manage. Only the receiver (403), once (422 ALREADY_ACKNOWLEDGED). Until then the handover reads "Waiting for acknowledgement" (status WAITING). Optimistic locking: 409 STALE_RECORD.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["NursingHandover"];
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/nursing/admissions/{admissionId}/handovers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                admissionId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Handovers of one admission, newest shift first
+         * @description Permission: nursing.read. Paginated. Audited as a read of the patient record.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                };
+                header?: never;
+                path: {
+                    admissionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data?: components["schemas"]["NursingHandover"][];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /**
+         * Write the SBAR handover for a shift
+         * @description Permission: nursing.handover.manage. Handed by the caller to receivedById, who must hold nursing.handover.manage on this branch (422 RECEIVER_NOT_ALLOWED) and not be the caller (422 SELF_HANDOVER). Shift defaults to the one running now (Morning 08:00-14:00, Evening 14:00-20:00, Night 20:00-08:00, hospital time; a night belongs to the date it starts). One per admission per shift (422 HANDOVER_EXISTS, details.handoverId). Not a shift still to come (422 FUTURE_SHIFT) or over 2 days back (422 TOO_LATE). Open admissions only (422 NOT_ADMITTED).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    admissionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NursingHandoverInput"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["NursingHandover"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/nursing/admissions/{admissionId}/intake-output": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                admissionId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One day of the intake/output chart
+         * @description Permission: nursing.read. The local day from 00:00 to 24:00 in the hospital time zone (default today), with totals by route and the balance (intake minus output) of entries not entered in error. Entries in error are returned, flagged. Audited as a read of the patient record.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    date?: string;
+                };
+                header?: never;
+                path: {
+                    admissionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["IoChart"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /**
+         * Chart one intake or output
+         * @description Permission: nursing.io.chart. INTAKE routes ORAL, IV, TUBE; OUTPUT routes URINE, DRAIN, VOMIT, STOOL (400 otherwise). Volume 1 to 5000 ml. Not in the future (422 FUTURE_TIME) or over 48 hours ago (422 TOO_LATE). Open admissions only (422 NOT_ADMITTED).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    admissionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["IoEntryInput"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["IoEntry"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/nursing/admissions/{admissionId}/intake-output/{entryId}/entered-in-error": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                admissionId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark an intake/output entry entered in error
+         * @description Permission: nursing.io.chart. Never deleted: the entry stays on the chart with the reason and leaves the totals. Once only (422 ALREADY_IN_ERROR). Optimistic locking: 409 STALE_RECORD.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    admissionId: string;
+                    entryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason: string;
+                    } & components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["IoEntry"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -17905,6 +18396,188 @@ export interface components {
                 note: string | null;
             }[];
             version: number;
+        };
+        /**
+         * @description MORNING 08:00-14:00, EVENING 14:00-20:00, NIGHT 20:00-08:00 (hospital time)
+         * @enum {string}
+         */
+        NursingShift: "MORNING" | "EVENING" | "NIGHT";
+        NursingStaffRef: {
+            /**
+             * Format: uuid
+             * @description Login (user) id
+             */
+            id: string;
+            name: string;
+        };
+        NursingHandoverInput: {
+            shift?: components["schemas"]["NursingShift"];
+            /**
+             * Format: date
+             * @description Local date the shift starts on. Default: that of the running shift.
+             */
+            shiftDate?: string;
+            /** Format: uuid */
+            receivedById: string;
+            situation: string;
+            background: string;
+            assessment: string;
+            recommendation: string;
+        };
+        NursingHandoverUpdate: {
+            /** Format: uuid */
+            receivedById?: string;
+            situation?: string;
+            background?: string;
+            assessment?: string;
+            recommendation?: string;
+        };
+        NursingHandover: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            admissionId: string;
+            /** Format: uuid */
+            patientId: string;
+            shift: components["schemas"]["NursingShift"];
+            /** @example Morning 08:00 to 14:00 */
+            shiftLabel: string;
+            /** Format: date */
+            shiftDate: string;
+            /** @description Ward when it was written */
+            wardName: string;
+            /** @description Bed when it was written */
+            bedCode: string;
+            situation: string;
+            background: string;
+            assessment: string;
+            recommendation: string;
+            handedBy: components["schemas"]["NursingStaffRef"];
+            receivedBy: components["schemas"]["NursingStaffRef"];
+            /**
+             * @description WAITING reads "Waiting for acknowledgement"
+             * @enum {string}
+             */
+            status: "WAITING" | "ACKNOWLEDGED";
+            /** Format: date-time */
+            acknowledgedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            version: number;
+        };
+        NursingPendingHandover: components["schemas"]["NursingHandover"] & {
+            patient: components["schemas"]["PatientRef"];
+        };
+        WardHandoverList: {
+            wards: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            }[];
+            ward: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            } | null;
+            shift: components["schemas"]["NursingShift"];
+            shiftLabel: string;
+            /**
+             * Format: date
+             * @description Local date the running shift started on
+             */
+            shiftDate: string;
+            patients: {
+                /** Format: uuid */
+                admissionId: string;
+                patient: components["schemas"]["PatientRef"];
+                bedCode: string;
+                roomName: string;
+                /** Format: date-time */
+                admittedAt: string;
+                lastHandover: components["schemas"]["NursingHandover"] | null;
+                handedOverThisShift: boolean;
+            }[];
+        };
+        /** @enum {string} */
+        IoKind: "INTAKE" | "OUTPUT";
+        /**
+         * @description INTAKE: ORAL, IV, TUBE. OUTPUT: URINE, DRAIN, VOMIT, STOOL.
+         * @enum {string}
+         */
+        IoRoute: "ORAL" | "IV" | "TUBE" | "URINE" | "DRAIN" | "VOMIT" | "STOOL";
+        IoEntryInput: {
+            /** Format: date-time */
+            recordedAt: string;
+            kind: components["schemas"]["IoKind"];
+            route: components["schemas"]["IoRoute"];
+            volumeMl: number;
+            note?: string | null;
+        };
+        IoEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            admissionId: string;
+            /** Format: date-time */
+            recordedAt: string;
+            kind: components["schemas"]["IoKind"];
+            route: components["schemas"]["IoRoute"];
+            volumeMl: number;
+            note: string | null;
+            enteredInError: boolean;
+            errorReason: string | null;
+            /** Format: date-time */
+            errorAt: string | null;
+            /** @description Name of who charted it */
+            recordedBy: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            version: number;
+        };
+        IoChart: {
+            /** Format: date */
+            date: string;
+            /** @example Asia/Kolkata */
+            timezone: string;
+            /**
+             * Format: date-time
+             * @description Local midnight starting the day
+             */
+            dayStart: string;
+            /**
+             * Format: date-time
+             * @description Next local midnight
+             */
+            dayEnd: string;
+            admission: {
+                /** Format: uuid */
+                id: string;
+                admissionNumber: string;
+                status: string;
+                wardName: string;
+                bedCode: string;
+            };
+            patient: components["schemas"]["PatientRef"];
+            entries: components["schemas"]["IoEntry"][];
+            totals: {
+                intake: {
+                    ORAL: number;
+                    IV: number;
+                    TUBE: number;
+                    total: number;
+                };
+                output: {
+                    URINE: number;
+                    DRAIN: number;
+                    VOMIT: number;
+                    STOOL: number;
+                    total: number;
+                };
+                /** @description Intake minus output */
+                balanceMl: number;
+            };
         };
     };
     responses: {

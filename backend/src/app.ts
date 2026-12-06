@@ -47,6 +47,8 @@ import { icuRoutes } from './modules/icu/icu.routes.ts';
 import { registerIcuPatientsMerged } from './modules/icu/index.ts';
 import { otRoutes } from './modules/ot/ot.routes.ts';
 import { registerOtPatientsMerged } from './modules/ot/index.ts';
+import { nursingRoutes } from './modules/nursing/nursing.routes.ts';
+import { registerNursingPatientsMerged } from './modules/nursing/index.ts';
 import { radiologyRoutes } from './modules/radiology/radiology.routes.ts';
 import { registerRadiologyOpdVisitCompleted, registerRadiologyPatientsMerged } from './modules/radiology/index.ts';
 import { bloodbankRoutes } from './modules/bloodbank/bloodbank.routes.ts';
@@ -108,6 +110,7 @@ export function createApp(): Express {
   v1.use(frontdeskRoutes);
   v1.use(icuRoutes);
   v1.use(otRoutes);
+  v1.use(nursingRoutes);
   v1.use(bloodbankRoutes);
   app.use('/api/v1', v1);
 
@@ -129,6 +132,7 @@ export function createApp(): Express {
   registerFrontdeskPatientsMerged();
   registerIcuPatientsMerged();
   registerOtPatientsMerged();
+  registerNursingPatientsMerged();
   registerRadiologyPatientsMerged();
   registerBloodbankPatientsMerged();
 

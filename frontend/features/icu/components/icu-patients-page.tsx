@@ -15,8 +15,8 @@ const HOUR = 3_600_000;
 // Each ICU patient with their last charted hour. A chart older than two hours says so in words.
 export function IcuPatientsPage() {
   const { hospital } = useSessionInfo();
-  const { data, isPending, error } = useIcuPatients();
-  const now = Date.now();
+  // "Now" is when the list was last fetched: pure in render, and it moves on with every poll.
+  const { data, isPending, error, dataUpdatedAt: now } = useIcuPatients();
 
   const columns: Column<IcuPatient>[] = [
     { key: "bed", header: "Bed", cell: (r) => <span className="font-mono">{r.bedCode}</span>, sortValue: (r) => r.bedCode },

@@ -49,7 +49,8 @@ const VENT_FIELDS: typeof FIELDS = [
 function ChartHourDialog({ admissionId, open, onClose, timeZone }: { admissionId: string; open: boolean; onClose: () => void; timeZone: string }) {
   const add = useAddIcuEntry(admissionId);
   const [formError, setFormError] = useState<string | null>(null);
-  const hours = recentHours(timeZone, new Date(), 24);
+  // Fixed when the dialog opens (it mounts on open), so the hour options do not shift mid-entry.
+  const [hours] = useState(() => recentHours(timeZone, new Date(), 24));
   const {
     register,
     handleSubmit,

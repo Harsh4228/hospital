@@ -4,7 +4,7 @@ import { assertVersion } from '../../common/optimistic-lock.ts';
 import { toPage } from '../../common/pagination.ts';
 import type { AuthedContext } from '../../common/request-context.ts';
 import { dayRangeIn } from '../../common/time-zone.ts';
-import { prisma } from '../../database/client.ts';
+import { prisma, type Db } from '../../database/client.ts';
 import type { EmergencyPoliceIntimation } from '../../database/generated/client.ts';
 import { usersService } from '../auth/index.ts';
 import { patientsService } from '../patients/index.ts';
@@ -63,13 +63,13 @@ function toMlc(m: MlcRow, patient: PatientRef | undefined, names: Map<string, st
   };
 }
 
-async function caseOrThrow(ctx: AuthedContext, caseId: string, db = prisma) {
+async function caseOrThrow(ctx: AuthedContext, caseId: string, db: Db = prisma) {
   const c = await emergencyRepository.findCaseById(ctx.user.branchId, caseId, db);
   if (!c) throw notFound('Emergency case');
   return c;
 }
 
-async function mlcOrThrow(ctx: AuthedContext, caseId: string, db = prisma) {
+async function mlcOrThrow(ctx: AuthedContext, caseId: string, db: Db = prisma) {
   const m = await repo.findByCase(ctx.user.branchId, caseId, db);
   if (!m) throw notFound('Medico-legal case');
   return m;

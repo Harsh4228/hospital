@@ -4,7 +4,7 @@ import { assertVersion } from '../../common/optimistic-lock.ts';
 import { toPage } from '../../common/pagination.ts';
 import type { AuthedContext } from '../../common/request-context.ts';
 import { dayRangeIn, todayIn } from '../../common/time-zone.ts';
-import { prisma } from '../../database/client.ts';
+import { prisma, type Db } from '../../database/client.ts';
 import type { OtTheatre } from '../../database/generated/client.ts';
 import { usersService } from '../auth/index.ts';
 import { ipdService } from '../ipd/index.ts';
@@ -101,7 +101,7 @@ async function one(ctx: AuthedContext, row: SurgeryRow) {
   return (await present(ctx, [row]))[0]!;
 }
 
-async function surgeryOrThrow(ctx: AuthedContext, id: string, db = prisma) {
+async function surgeryOrThrow(ctx: AuthedContext, id: string, db: Db = prisma) {
   const s = await repo.findSurgery(ctx.user.branchId, id, db);
   if (!s) throw notFound('Surgery');
   return s;

@@ -31,6 +31,7 @@ Same name on both sides: `frontend/features/<module>` and `backend/src/modules/<
 | Notifications | `notifications` | notifications, outbound messages | 6 |
 | Front desk | `frontdesk` | visitor passes | + |
 | ICU | `icu` | hourly flowsheet entries | + |
+| Nursing | `nursing` | SBAR shift handovers, intake/output chart | + |
 | Operation theatre | `ot` | theatres, surgery bookings, safety checklist, operation notes, addenda | + |
 
 ## Build order
@@ -146,6 +147,8 @@ A basic emergency flow belongs in v1; full OT and ICU tooling can come later.
 | Quick emergency registration (minimal details, fill the rest later) | v1 (built) | Emergency desk |
 | Triage level and emergency case notes | v1 (built) | Emergency doctors |
 | Nurse task list per shift (meds due, vitals due) | v1 (built) | Nurses |
+| Shift handover (SBAR) per patient, acknowledged by the receiving nurse | v1 (built, `nursing` module: one per admission per shift, editable by the writer until acknowledged, ward list shows which patients still need this shift's handover) | Nurses |
+| Intake/output chart with 24-hour balance | v1 (built, `nursing` module: intake oral/IV/tube, output urine/drain/vomit/stool, totals by route, entries marked entered in error) | Nurses |
 | Medico-legal case (MLC) flag and police intimation details | v1 (built: MLC number, never removed only marked in error, police intimations with FIR number later, MLC register, printable intimation) | Emergency doctors |
 | OT scheduling (theatre, surgeon, anaesthetist, date) | v1 (built, `ot` module: day schedule per theatre, no overlapping bookings, admission linked automatically, cancel with reason) | OT coordinator |
 | Pre-op checklist, surgery notes, anaesthesia record | v1 (built: WHO sign in / time out / sign out ticked in order, notes required to complete, locked after completion with addenda) | Surgeons |

@@ -180,6 +180,15 @@ Set up once, in GitHub Settings > Environments:
 
 - Render: service > Settings > Deploy Hook. Turn off Render's own auto-deploy on that service, or it deploys twice. Vercel: Project > Settings > Git > Deploy Hooks (one per branch); turn off automatic Git deploys for that branch, or deploy twice.
 - A missing hook or health URL is skipped with a notice, not a failure.
+
+#### Vercel project for the web app (once)
+
+1. Vercel > Add New > Project > import the GitHub repo. Set **Root Directory** to `frontend`. Framework, install (`npm ci`) and build come from `frontend/vercel.json`.
+2. Environment Variables, per environment (Production for `main`, Preview for `develop`):
+   - `API_URL`: the Render API's base URL, e.g. `https://hospital-api.onrender.com` (no trailing `/api`). It is read at **build** time: `next.config.ts` forwards `/api/*` there, so the auth cookies stay same-origin. Change it, then redeploy.
+3. On Render, set the API's `CORS_ORIGIN` to the Vercel URL, and `COOKIE_SECURE=true`.
+4. Vercel deploys `main` straight from Git on every push (`vercel.json`), without waiting for CI; other branches get preview deploys. So leave `VERCEL_DEPLOY_HOOK_URL` unset in the `production` GitHub environment, or `main` deploys twice. To deploy only after a green CI run instead, set `"main": false` in `vercel.json` and add the hook (Project > Settings > Git > Deploy Hooks).
+5. `regions: ["bom1"]` (Mumbai) keeps the server functions in India ([decision 0010](docs/decisions/0010-hosting-in-india.md)).
 - Runtime settings (`NODE_ENV`, `COOKIE_SECURE`, `CORS_ORIGIN`, `DATABASE_URL`, `API_URL`...) stay in Render and Vercel, one set per environment, never in Actions or in the repo.
 - Promote: merge `develop` into `main` with a pull request; after CI and the production approval, it deploys.
 
