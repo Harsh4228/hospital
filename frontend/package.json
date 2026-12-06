@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev -p 3100",
     "build": "next build",
-    "start": "next start -p 3100",
+    "start": "node -e \"const { spawn } = require('node:child_process'); spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', process.env.PORT || '3100'], { stdio: 'inherit' }).on('exit', (c) => process.exit(c ?? 0));\"",
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",

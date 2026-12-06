@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-cert
 # Full install, then the Prisma client is generated into src/database/generated.
 FROM base AS deps
 COPY package.json package-lock.json ./
-RUN npm ci --include=dev --ignore-scripts
+RUN npm ci --include=dev --ignore-scripts && node node_modules/@prisma/engines/scripts/postinstall.js
 COPY prisma.config.ts ./
 COPY src/database/schema ./src/database/schema
 RUN npx prisma generate
@@ -23,13 +23,14 @@ CMD ["sh", "-c", "npm run db:deploy && npm run db:app-role && npm run db:seed"]
 
 FROM base AS runtime
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
+RUN npm ci --omit=dev --ignore-scripts && node node_modules/@prisma/engines/scripts/postinstall.js && npm cache clean --force
 COPY --from=deps /app/src/database/generated ./src/database/generated
+COPY prisma.config.ts ./
 COPY src ./src
 COPY openapi.yaml ./
 # Uploaded files live on a volume (STORAGE_LOCAL_DIR); never in the image.
 RUN mkdir -p /app/uploads && chown node:node /app/uploads
 USER node
 EXPOSE 4100
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD node -e "fetch('http://localhost:4100/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD node -e "fetch('http://localhost:' + (process.env.PORT || 4100) + '/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 CMD ["node", "src/server.ts"]
