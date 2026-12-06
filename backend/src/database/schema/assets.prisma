@@ -1,0 +1,195 @@
+// assets: the equipment and asset register, preventive maintenance (PM) schedules and visits,
+// breakdown tickets and calibration records. Owned by the assets module; only its repository
+// queries these tables. Departments are plain UUID columns. Nothing here is deleted: an asset is
+// condemned with a reason, tickets are resolved, visits and calibrations kept as recorded.
+
+enum AssetsCategory {
+  MEDICAL_EQUIPMENT
+  IT
+  FURNITURE
+  VEHICLE
+  ELECTRICAL
+  OTHER
+
+  @@map("assets_category")
+}
+
+enum AssetsStatus {
+  IN_USE
+  UNDER_MAINTENANCE
+  OUT_OF_ORDER
+  CONDEMNED
+
+  @@map("assets_status")
+}
+
+enum AssetsBreakdownStatus {
+  OPEN
+  ASSIGNED
+  RESOLVED
+
+  @@map("assets_breakdown_status")
+}
+
+enum AssetsCalibrationResult {
+  PASS
+  FAIL
+
+  @@map("assets_calibration_result")
+}
+
+model AssetsAsset {
+  id              String         @id @default(uuid(7)) @db.Uuid
+  hospitalId      String         @map("hospital_id") @db.Uuid
+  branchId        String         @map("branch_id") @db.Uuid
+  // AST-000123, from settings nextId('asset_tag'); never resets.
+  assetTag        String         @map("asset_tag")
+  name            String
+  category        AssetsCategory
+  make            String?
+  model           String?
+  serialNumber    String?        @map("serial_number")
+  departmentId    String?        @map("department_id") @db.Uuid
+  location        String?
+  supplier        String?
+  purchaseDate    DateTime?      @map("purchase_date") @db.Date
+  // Paise.
+  costPaise       Int            @default(0) @map("cost_paise")
+  // Paise left at the end of the useful life; straight-line depreciation is computed, not stored.
+  salvagePaise    Int            @default(0) @map("salvage_paise")
+  usefulLifeYears Int?           @map("useful_life_years")
+  warrantyEndsOn  DateTime?      @map("warranty_ends_on") @db.Date
+  amcEndsOn       DateTime?      @map("amc_ends_on") @db.Date
+  status          AssetsStatus   @default(IN_USE)
+  condemnedAt     DateTime?      @map("condemned_at") @db.Timestamptz(3)
+  condemnedBy     String?        @map("condemned_by") @db.Uuid
+  condemnReason   String?        @map("condemn_reason")
+  version         Int            @default(1)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy       String?        @map("created_by") @db.Uuid
+  updatedBy       String?        @map("updated_by") @db.Uuid
+
+  pmSchedules  AssetsPmSchedule[]
+  pmVisits     AssetsPmVisit[]
+  breakdowns   AssetsBreakdown[]
+  calibrations AssetsCalibration[]
+
+  @@unique([branchId, assetTag])
+  @@index([branchId, status])
+  @@index([branchId, name])
+  @@map("assets_asset")
+}
+
+model AssetsPmSchedule {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  hospitalId    String    @map("hospital_id") @db.Uuid
+  branchId      String    @map("branch_id") @db.Uuid
+  assetId       String    @map("asset_id") @db.Uuid
+  title         String
+  frequencyDays Int       @map("frequency_days")
+  nextDueOn     DateTime  @map("next_due_on") @db.Date
+  lastDoneOn    DateTime? @map("last_done_on") @db.Date
+  // The checks to make on each visit, as a list of strings.
+  checklist     Json      @default("[]")
+  isActive      Boolean   @default(true) @map("is_active")
+  version       Int       @default(1)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy     String?   @map("created_by") @db.Uuid
+  updatedBy     String?   @map("updated_by") @db.Uuid
+
+  asset  AssetsAsset     @relation(fields: [assetId], references: [id])
+  visits AssetsPmVisit[]
+
+  @@index([branchId, isActive, nextDueOn])
+  @@index([assetId])
+  @@map("assets_pm_schedule")
+}
+
+model AssetsPmVisit {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  hospitalId String   @map("hospital_id") @db.Uuid
+  branchId   String   @map("branch_id") @db.Uuid
+  scheduleId String   @map("schedule_id") @db.Uuid
+  assetId    String   @map("asset_id") @db.Uuid
+  doneOn     DateTime @map("done_on") @db.Date
+  // Each checklist item with whether it passed: [{ item, ok }].
+  results    Json     @default("[]")
+  vendor     String?
+  // Paise.
+  costPaise  Int      @default(0) @map("cost_paise")
+  notes      String?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy  String?  @map("created_by") @db.Uuid
+  updatedBy  String?  @map("updated_by") @db.Uuid
+
+  schedule AssetsPmSchedule @relation(fields: [scheduleId], references: [id])
+  asset    AssetsAsset      @relation(fields: [assetId], references: [id])
+
+  @@index([scheduleId, doneOn])
+  @@index([assetId, doneOn])
+  @@map("assets_pm_visit")
+}
+
+model AssetsBreakdown {
+  id              String                @id @default(uuid(7)) @db.Uuid
+  hospitalId      String                @map("hospital_id") @db.Uuid
+  branchId        String                @map("branch_id") @db.Uuid
+  assetId         String                @map("asset_id") @db.Uuid
+  description     String
+  status          AssetsBreakdownStatus @default(OPEN)
+  reportedAt      DateTime              @map("reported_at") @db.Timestamptz(3)
+  reportedBy      String                @map("reported_by") @db.Uuid
+  // Engineer or vendor the ticket is with.
+  assignedTo      String?               @map("assigned_to")
+  assignedAt      DateTime?             @map("assigned_at") @db.Timestamptz(3)
+  resolvedAt      DateTime?             @map("resolved_at") @db.Timestamptz(3)
+  resolvedBy      String?               @map("resolved_by") @db.Uuid
+  resolution      String?
+  vendor          String?
+  // Paise.
+  costPaise       Int                   @default(0) @map("cost_paise")
+  // Minutes from report to resolution, set on resolve.
+  downtimeMinutes Int?                  @map("downtime_minutes")
+  version         Int                   @default(1)
+  createdAt       DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy       String?               @map("created_by") @db.Uuid
+  updatedBy       String?               @map("updated_by") @db.Uuid
+
+  asset AssetsAsset @relation(fields: [assetId], references: [id])
+
+  @@index([branchId, status, reportedAt])
+  @@index([assetId, reportedAt])
+  @@map("assets_breakdown")
+}
+
+model AssetsCalibration {
+  id                String                  @id @default(uuid(7)) @db.Uuid
+  hospitalId        String                  @map("hospital_id") @db.Uuid
+  branchId          String                  @map("branch_id") @db.Uuid
+  assetId           String                  @map("asset_id") @db.Uuid
+  calibratedOn      DateTime                @map("calibrated_on") @db.Date
+  dueOn             DateTime                @map("due_on") @db.Date
+  agency            String?
+  certificateNumber String?                 @map("certificate_number")
+  result            AssetsCalibrationResult
+  notes             String?
+  // The certificate in file storage (common/file-storage.ts); the key is never returned.
+  storageKey        String?                 @map("storage_key")
+  fileName          String?                 @map("file_name")
+  mimeType          String?                 @map("mime_type")
+  sizeBytes         Int?                    @map("size_bytes")
+  createdAt         DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy         String?                 @map("created_by") @db.Uuid
+  updatedBy         String?                 @map("updated_by") @db.Uuid
+
+  asset AssetsAsset @relation(fields: [assetId], references: [id])
+
+  @@index([assetId, calibratedOn])
+  @@index([branchId, dueOn])
+  @@map("assets_calibration")
+}

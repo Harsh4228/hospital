@@ -1,0 +1,261 @@
+// hr: shifts and the duty roster, attendance, leave, staff credentials (licences), salary
+// structures and monthly payroll. Owned by the hr module; only its repository queries these
+// tables. Staff, departments and users are plain UUID columns (staff module, settings, auth).
+// Money is paise; percentages are basis points (1200 = 12%).
+
+enum HrAttendanceSource {
+  // Marked by the staff member from their own login.
+  SELF
+  // Marked or corrected by HR.
+  HR
+
+  @@map("hr_attendance_source")
+}
+
+enum HrLeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+
+  @@map("hr_leave_status")
+}
+
+enum HrPayrollStatus {
+  DRAFT
+  // Locked: payslips can no longer change.
+  FINALISED
+
+  @@map("hr_payroll_status")
+}
+
+model HrShift {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  hospitalId  String   @map("hospital_id") @db.Uuid
+  branchId    String   @map("branch_id") @db.Uuid
+  name        String
+  // Minutes after midnight, hospital local time. An end at or before the start crosses midnight.
+  startMinute Int      @map("start_minute")
+  endMinute   Int      @map("end_minute")
+  isActive    Boolean  @default(true) @map("is_active")
+  version     Int      @default(1)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy   String?  @map("created_by") @db.Uuid
+  updatedBy   String?  @map("updated_by") @db.Uuid
+
+  entries HrRosterEntry[]
+
+  @@unique([branchId, name])
+  @@map("hr_shift")
+}
+
+model HrRosterEntry {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  hospitalId   String   @map("hospital_id") @db.Uuid
+  branchId     String   @map("branch_id") @db.Uuid
+  // settings_department (owned by settings): the roster this duty is on.
+  departmentId String   @map("department_id") @db.Uuid
+  // staff_member (owned by staff)
+  staffId      String   @map("staff_id") @db.Uuid
+  shiftId      String   @map("shift_id") @db.Uuid
+  // The day the shift starts.
+  dutyDate     DateTime @map("duty_date") @db.Date
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy    String?  @map("created_by") @db.Uuid
+  updatedBy    String?  @map("updated_by") @db.Uuid
+
+  shift HrShift @relation(fields: [shiftId], references: [id])
+
+  @@unique([staffId, shiftId, dutyDate])
+  @@index([branchId, departmentId, dutyDate])
+  @@index([staffId, dutyDate])
+  @@map("hr_roster_entry")
+}
+
+model HrAttendance {
+  id         String             @id @default(uuid(7)) @db.Uuid
+  hospitalId String             @map("hospital_id") @db.Uuid
+  branchId   String             @map("branch_id") @db.Uuid
+  staffId    String             @map("staff_id") @db.Uuid
+  // The local day of the check-in.
+  workDate   DateTime           @map("work_date") @db.Date
+  checkInAt  DateTime           @map("check_in_at") @db.Timestamptz(3)
+  checkOutAt DateTime?          @map("check_out_at") @db.Timestamptz(3)
+  source     HrAttendanceSource
+  note       String?
+  version    Int                @default(1)
+  createdAt  DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy  String?            @map("created_by") @db.Uuid
+  updatedBy  String?            @map("updated_by") @db.Uuid
+
+  @@unique([staffId, workDate])
+  @@index([branchId, workDate])
+  @@map("hr_attendance")
+}
+
+model HrLeaveType {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  hospitalId  String   @map("hospital_id") @db.Uuid
+  branchId    String   @map("branch_id") @db.Uuid
+  code        String
+  name        String
+  // Days allowed per calendar year. Not enforced for unpaid leave.
+  yearlyQuota Int      @map("yearly_quota")
+  // Unpaid leave reduces the month's salary.
+  isPaid      Boolean  @default(true) @map("is_paid")
+  isActive    Boolean  @default(true) @map("is_active")
+  version     Int      @default(1)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy   String?  @map("created_by") @db.Uuid
+  updatedBy   String?  @map("updated_by") @db.Uuid
+
+  applications HrLeaveApplication[]
+
+  @@unique([branchId, code])
+  @@map("hr_leave_type")
+}
+
+model HrLeaveApplication {
+  id           String        @id @default(uuid(7)) @db.Uuid
+  hospitalId   String        @map("hospital_id") @db.Uuid
+  branchId     String        @map("branch_id") @db.Uuid
+  staffId      String        @map("staff_id") @db.Uuid
+  leaveTypeId  String        @map("leave_type_id") @db.Uuid
+  fromDate     DateTime      @map("from_date") @db.Date
+  toDate       DateTime      @map("to_date") @db.Date
+  // Only for a one-day application.
+  halfDay      Boolean       @default(false) @map("half_day")
+  days         Decimal       @db.Decimal(5, 1)
+  reason       String?
+  status       HrLeaveStatus @default(PENDING)
+  // auth_user who applied (the staff member, or HR on their behalf).
+  appliedBy    String        @map("applied_by") @db.Uuid
+  decidedBy    String?       @map("decided_by") @db.Uuid
+  decidedAt    DateTime?     @map("decided_at") @db.Timestamptz(3)
+  decisionNote String?       @map("decision_note")
+  version      Int           @default(1)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy    String?       @map("created_by") @db.Uuid
+  updatedBy    String?       @map("updated_by") @db.Uuid
+
+  leaveType HrLeaveType @relation(fields: [leaveTypeId], references: [id])
+
+  @@index([branchId, status, fromDate])
+  @@index([staffId, fromDate])
+  @@map("hr_leave_application")
+}
+
+model HrCredential {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  hospitalId       String    @map("hospital_id") @db.Uuid
+  branchId         String    @map("branch_id") @db.Uuid
+  staffId          String    @map("staff_id") @db.Uuid
+  // "Medical council registration", "Nursing licence", "BLS certificate" ...
+  kind             String
+  number           String
+  authority        String
+  issuedOn         DateTime? @map("issued_on") @db.Date
+  expiresOn        DateTime? @map("expires_on") @db.Date
+  // file-storage key of the scanned document, never returned.
+  documentKey      String?   @map("document_key")
+  documentName     String?   @map("document_name")
+  documentMimeType String?   @map("document_mime_type")
+  documentSize     Int?      @map("document_size")
+  version          Int       @default(1)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy        String?   @map("created_by") @db.Uuid
+  updatedBy        String?   @map("updated_by") @db.Uuid
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  @@index([branchId, expiresOn])
+  @@index([staffId])
+  @@map("hr_credential")
+}
+
+model HrSalaryStructure {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  hospitalId String   @map("hospital_id") @db.Uuid
+  branchId   String   @map("branch_id") @db.Uuid
+  staffId    String   @unique @map("staff_id") @db.Uuid
+  // Monthly amounts, paise.
+  basicMinor Int      @map("basic_minor")
+  // [{ name, amountMinor }]: prorated with the basic.
+  allowances Json     @default("[]")
+  // [{ name, amountMinor }]: fixed monthly deductions (loan, canteen ...), not prorated.
+  deductions Json     @default("[]")
+  // Employee share, basis points: PF on the earned basic, ESI on the earned gross.
+  pfRateBp   Int      @default(0) @map("pf_rate_bp")
+  esiRateBp  Int      @default(0) @map("esi_rate_bp")
+  version    Int      @default(1)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy  String?  @map("created_by") @db.Uuid
+  updatedBy  String?  @map("updated_by") @db.Uuid
+
+  @@index([branchId])
+  @@map("hr_salary_structure")
+}
+
+model HrPayrollRun {
+  id          String          @id @default(uuid(7)) @db.Uuid
+  hospitalId  String          @map("hospital_id") @db.Uuid
+  branchId    String          @map("branch_id") @db.Uuid
+  // PAY-2026-000012, from settings nextId('hr_payroll_run').
+  runNumber   String          @map("run_number")
+  year        Int
+  month       Int
+  status      HrPayrollStatus @default(DRAFT)
+  grossMinor  Int             @default(0) @map("gross_minor")
+  netMinor    Int             @default(0) @map("net_minor")
+  finalisedAt DateTime?       @map("finalised_at") @db.Timestamptz(3)
+  finalisedBy String?         @map("finalised_by") @db.Uuid
+  version     Int             @default(1)
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy   String?         @map("created_by") @db.Uuid
+  updatedBy   String?         @map("updated_by") @db.Uuid
+
+  payslips HrPayslip[]
+
+  @@unique([branchId, runNumber])
+  @@unique([branchId, year, month])
+  @@map("hr_payroll_run")
+}
+
+model HrPayslip {
+  id                   String   @id @default(uuid(7)) @db.Uuid
+  hospitalId           String   @map("hospital_id") @db.Uuid
+  branchId             String   @map("branch_id") @db.Uuid
+  runId                String   @map("run_id") @db.Uuid
+  staffId              String   @map("staff_id") @db.Uuid
+  // Snapshot at the time of the run.
+  staffName            String   @map("staff_name")
+  daysInMonth          Int      @map("days_in_month")
+  // Rostered days with no attendance and no approved leave.
+  absentDays           Decimal  @map("absent_days") @db.Decimal(5, 1)
+  unpaidLeaveDays      Decimal  @map("unpaid_leave_days") @db.Decimal(5, 1)
+  payableDays          Decimal  @map("payable_days") @db.Decimal(5, 1)
+  // [{ name, amountMinor }] as earned this month.
+  earnings             Json
+  // [{ name, amountMinor }] including PF and ESI.
+  deductions           Json
+  grossMinor           Int      @map("gross_minor")
+  totalDeductionsMinor Int      @map("total_deductions_minor")
+  netMinor             Int      @map("net_minor")
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy            String?  @map("created_by") @db.Uuid
+  updatedBy            String?  @map("updated_by") @db.Uuid
+
+  run HrPayrollRun @relation(fields: [runId], references: [id])
+
+  @@unique([runId, staffId])
+  @@index([staffId])
+  @@map("hr_payslip")
+}

@@ -1,0 +1,151 @@
+// ambulance: the fleet (vehicles and crew) and trips (booking, dispatch, pickup, completion).
+// Owned by the ambulance module; only its repository queries these tables. Patients, staff and
+// settings services are plain UUID columns. Trips are never deleted: they are cancelled with a reason.
+
+enum AmbulanceVehicleType {
+  // Basic life support, advanced life support, patient transport only.
+  BLS
+  ALS
+  TRANSPORT
+
+  @@map("ambulance_vehicle_type")
+}
+
+enum AmbulanceVehicleStatus {
+  AVAILABLE
+  ON_TRIP
+  MAINTENANCE
+
+  @@map("ambulance_vehicle_status")
+}
+
+enum AmbulanceCrewRole {
+  DRIVER
+  PARAMEDIC
+  NURSE
+  OTHER
+
+  @@map("ambulance_crew_role")
+}
+
+enum AmbulanceTripType {
+  EMERGENCY_PICKUP
+  INTER_FACILITY
+  DISCHARGE_DROP
+
+  @@map("ambulance_trip_type")
+}
+
+enum AmbulanceTripStatus {
+  REQUESTED
+  DISPATCHED
+  PATIENT_PICKED
+  COMPLETED
+  CANCELLED
+
+  @@map("ambulance_trip_status")
+}
+
+model AmbulanceVehicle {
+  id                 String                 @id @default(uuid(7)) @db.Uuid
+  hospitalId         String                 @map("hospital_id") @db.Uuid
+  branchId           String                 @map("branch_id") @db.Uuid
+  // As on the RC, upper case without spaces: KA01AB1234.
+  registrationNo     String                 @map("registration_no")
+  vehicleType        AmbulanceVehicleType   @map("vehicle_type")
+  status             AmbulanceVehicleStatus @default(AVAILABLE)
+  fitnessExpiresOn   DateTime?              @map("fitness_expires_on") @db.Date
+  insuranceExpiresOn DateTime?              @map("insurance_expires_on") @db.Date
+  // Last odometer reading, set when a trip completes.
+  odometerKm         Int?                   @map("odometer_km")
+  note               String?
+  isActive           Boolean                @default(true) @map("is_active")
+  version            Int                    @default(1)
+  createdAt          DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy          String?                @map("created_by") @db.Uuid
+  updatedBy          String?                @map("updated_by") @db.Uuid
+
+  trips AmbulanceTrip[]
+
+  @@unique([branchId, registrationNo])
+  @@index([branchId, status])
+  @@map("ambulance_vehicle")
+}
+
+model AmbulanceCrew {
+  id         String            @id @default(uuid(7)) @db.Uuid
+  hospitalId String            @map("hospital_id") @db.Uuid
+  branchId   String            @map("branch_id") @db.Uuid
+  // A staff member (staff module), or null for an outside driver known by name and phone.
+  staffId    String?           @map("staff_id") @db.Uuid
+  fullName   String            @map("full_name")
+  // Indian phone digits (common/phone.ts).
+  phone      String
+  role       AmbulanceCrewRole @default(DRIVER)
+  isActive   Boolean           @default(true) @map("is_active")
+  version    Int               @default(1)
+  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy  String?           @map("created_by") @db.Uuid
+  updatedBy  String?           @map("updated_by") @db.Uuid
+
+  drivenTrips   AmbulanceTrip[] @relation("AmbulanceTripDriver")
+  attendedTrips AmbulanceTrip[] @relation("AmbulanceTripAttendant")
+
+  @@index([branchId, fullName])
+  @@index([staffId])
+  @@map("ambulance_crew")
+}
+
+model AmbulanceTrip {
+  id                String              @id @default(uuid(7)) @db.Uuid
+  hospitalId        String              @map("hospital_id") @db.Uuid
+  branchId          String              @map("branch_id") @db.Uuid
+  // AMB-2026-000123, from settings nextId('ambulance_trip').
+  tripNumber        String              @map("trip_number")
+  tripType          AmbulanceTripType   @map("trip_type")
+  status            AmbulanceTripStatus @default(REQUESTED)
+  callerName        String              @map("caller_name")
+  callerPhone       String              @map("caller_phone")
+  pickupAddress     String              @map("pickup_address")
+  // True when the drop is this hospital; otherwise dropAddress says where.
+  dropToHospital    Boolean             @default(true) @map("drop_to_hospital")
+  dropAddress       String?             @map("drop_address")
+  // A registered patient, or only a name for someone not registered yet.
+  patientId         String?             @map("patient_id") @db.Uuid
+  patientName       String?             @map("patient_name")
+  // The settings service (tariff) the charge came from, or null when entered by hand.
+  serviceId         String?             @map("service_id") @db.Uuid
+  chargeMinor       Int                 @default(0) @map("charge_minor")
+  vehicleId         String?             @map("vehicle_id") @db.Uuid
+  driverId          String?             @map("driver_id") @db.Uuid
+  attendantId       String?             @map("attendant_id") @db.Uuid
+  requestedAt       DateTime            @map("requested_at") @db.Timestamptz(3)
+  dispatchedAt      DateTime?           @map("dispatched_at") @db.Timestamptz(3)
+  pickedAt          DateTime?           @map("picked_at") @db.Timestamptz(3)
+  completedAt       DateTime?           @map("completed_at") @db.Timestamptz(3)
+  cancelledAt       DateTime?           @map("cancelled_at") @db.Timestamptz(3)
+  cancelReason      String?             @map("cancel_reason")
+  odometerStartKm   Int?                @map("odometer_start_km")
+  odometerEndKm     Int?                @map("odometer_end_km")
+  // Typed by the dispatcher from the crew's phone calls (no live GPS yet).
+  lastKnownLocation String?             @map("last_known_location")
+  locationUpdatedAt DateTime?           @map("location_updated_at") @db.Timestamptz(3)
+  note              String?
+  version           Int                 @default(1)
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy         String?             @map("created_by") @db.Uuid
+  updatedBy         String?             @map("updated_by") @db.Uuid
+
+  vehicle   AmbulanceVehicle? @relation(fields: [vehicleId], references: [id])
+  driver    AmbulanceCrew?    @relation("AmbulanceTripDriver", fields: [driverId], references: [id])
+  attendant AmbulanceCrew?    @relation("AmbulanceTripAttendant", fields: [attendantId], references: [id])
+
+  @@unique([branchId, tripNumber])
+  @@index([branchId, status, requestedAt])
+  @@index([patientId])
+  @@index([vehicleId])
+  @@map("ambulance_trip")
+}

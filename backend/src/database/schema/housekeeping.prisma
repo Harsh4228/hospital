@@ -1,0 +1,87 @@
+// housekeeping: cleaning requests for beds or free-text areas, and one checklist template per
+// cleaning type. Owned by the housekeeping module; only its repository queries these tables.
+// Beds and staff are plain UUID columns. Requests are never deleted: they are cancelled with a reason.
+
+enum HousekeepingCleaningType {
+  ROUTINE
+  // Terminal clean after a patient leaves the bed (discharge or transfer).
+  DISCHARGE
+  SPILL
+  ISOLATION
+
+  @@map("housekeeping_cleaning_type")
+}
+
+enum HousekeepingPriority {
+  ROUTINE
+  URGENT
+  EMERGENCY
+
+  @@map("housekeeping_priority")
+}
+
+enum HousekeepingStatus {
+  OPEN
+  ASSIGNED
+  IN_PROGRESS
+  DONE
+  VERIFIED
+  CANCELLED
+
+  @@map("housekeeping_status")
+}
+
+model HousekeepingRequest {
+  id              String                   @id @default(uuid(7)) @db.Uuid
+  hospitalId      String                   @map("hospital_id") @db.Uuid
+  branchId        String                   @map("branch_id") @db.Uuid
+  cleaningType    HousekeepingCleaningType @map("cleaning_type")
+  priority        HousekeepingPriority     @default(ROUTINE)
+  status          HousekeepingStatus       @default(OPEN)
+  // A bed (beds module), or null for a free-text area. Code and ward are copied at creation.
+  bedId           String?                  @map("bed_id") @db.Uuid
+  bedCode         String?                  @map("bed_code")
+  // The ward name for a bed, or the area typed in (e.g. "OPD corridor").
+  area            String
+  note            String?
+  // Set when the request was raised by a bed being released (IPD discharge or transfer).
+  admissionId     String?                  @map("admission_id") @db.Uuid
+  // [{ item, done }], copied from the template of the type at creation and ticked when done.
+  checklist       Json                     @default("[]")
+  assignedStaffId String?                  @map("assigned_staff_id") @db.Uuid
+  assignedAt      DateTime?                @map("assigned_at") @db.Timestamptz(3)
+  startedAt       DateTime?                @map("started_at") @db.Timestamptz(3)
+  doneAt          DateTime?                @map("done_at") @db.Timestamptz(3)
+  doneNote        String?                  @map("done_note")
+  verifiedAt      DateTime?                @map("verified_at") @db.Timestamptz(3)
+  verifiedBy      String?                  @map("verified_by") @db.Uuid
+  cancelledAt     DateTime?                @map("cancelled_at") @db.Timestamptz(3)
+  cancelReason    String?                  @map("cancel_reason")
+  version         Int                      @default(1)
+  createdAt       DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy       String?                  @map("created_by") @db.Uuid
+  updatedBy       String?                  @map("updated_by") @db.Uuid
+
+  @@index([branchId, status, createdAt])
+  @@index([branchId, bedId, status])
+  @@index([branchId, verifiedAt])
+  @@map("housekeeping_request")
+}
+
+model HousekeepingChecklistTemplate {
+  id           String                   @id @default(uuid(7)) @db.Uuid
+  hospitalId   String                   @map("hospital_id") @db.Uuid
+  branchId     String                   @map("branch_id") @db.Uuid
+  cleaningType HousekeepingCleaningType @map("cleaning_type")
+  // The items to tick, in order (string[]).
+  items        Json                     @default("[]")
+  version      Int                      @default(1)
+  createdAt    DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy    String?                  @map("created_by") @db.Uuid
+  updatedBy    String?                  @map("updated_by") @db.Uuid
+
+  @@unique([branchId, cleaningType])
+  @@map("housekeeping_checklist_template")
+}

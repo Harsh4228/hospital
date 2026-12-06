@@ -1,0 +1,111 @@
+// mortuary: cold chambers, bodies admitted (a registered patient or an unknown person), handover
+// to relatives, and the details for the medical certificate of cause of death (Form 4 / 4A).
+// Owned by the mortuary module; only its repository queries these tables. Patients and emergency
+// cases are plain UUID columns. Medico-legal: nothing here is ever deleted.
+
+enum MortuaryChamberStatus {
+  FREE
+  OCCUPIED
+  MAINTENANCE
+
+  @@map("mortuary_chamber_status")
+}
+
+enum MortuaryCaseSource {
+  IPD_DEATH
+  EMERGENCY
+  BROUGHT_DEAD
+
+  @@map("mortuary_case_source")
+}
+
+enum MortuaryCaseStatus {
+  IN_STORAGE
+  RELEASED
+
+  @@map("mortuary_case_status")
+}
+
+model MortuaryChamber {
+  id         String                @id @default(uuid(7)) @db.Uuid
+  hospitalId String                @map("hospital_id") @db.Uuid
+  branchId   String                @map("branch_id") @db.Uuid
+  code       String
+  // Each chamber holds one body.
+  capacity   Int                   @default(1)
+  status     MortuaryChamberStatus @default(FREE)
+  note       String?
+  version    Int                   @default(1)
+  createdAt  DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy  String?               @map("created_by") @db.Uuid
+  updatedBy  String?               @map("updated_by") @db.Uuid
+
+  cases MortuaryCase[]
+
+  @@unique([branchId, code])
+  @@map("mortuary_chamber")
+}
+
+model MortuaryCase {
+  id                     String             @id @default(uuid(7)) @db.Uuid
+  hospitalId             String             @map("hospital_id") @db.Uuid
+  branchId               String             @map("branch_id") @db.Uuid
+  // MRT-2026-000001, from settings nextId('mortuary_case').
+  caseNumber             String             @map("case_number")
+  // A registered patient, or null for an unknown / brought-dead person (then the description).
+  patientId              String?            @map("patient_id") @db.Uuid
+  unknownDescription     String?            @map("unknown_description")
+  timeOfDeath            DateTime           @map("time_of_death") @db.Timestamptz(3)
+  causeOfDeath           String?            @map("cause_of_death")
+  source                 MortuaryCaseSource
+  isMlc                  Boolean            @default(false) @map("is_mlc")
+  policeStation          String?            @map("police_station")
+  firNumber              String?            @map("fir_number")
+  // The emergency case whose medico-legal record this body belongs to.
+  emergencyCaseId        String?            @map("emergency_case_id") @db.Uuid
+  chamberId              String?            @map("chamber_id") @db.Uuid
+  admittedAt             DateTime           @default(now()) @map("admitted_at") @db.Timestamptz(3)
+  status                 MortuaryCaseStatus @default(IN_STORAGE)
+  postMortemRequested    Boolean            @default(false) @map("post_mortem_requested")
+  postMortemDone         Boolean            @default(false) @map("post_mortem_done")
+  // Handover.
+  releasedAt             DateTime?          @map("released_at") @db.Timestamptz(3)
+  releasedBy             String?            @map("released_by") @db.Uuid
+  receiverName           String?            @map("receiver_name")
+  receiverRelation       String?            @map("receiver_relation")
+  receiverIdType         String?            @map("receiver_id_type")
+  // Encrypted (common/field-encryption.ts); null for Aadhaar (decision 0008). Never returned.
+  receiverIdEncrypted    String?            @map("receiver_id_encrypted")
+  receiverIdLast4        String?            @map("receiver_id_last4")
+  receiverPhone          String?            @map("receiver_phone")
+  witnessName            String?            @map("witness_name")
+  policeNocReference     String?            @map("police_noc_reference")
+  releaseNote            String?            @map("release_note")
+  // Medical certificate of cause of death (Form 4 / 4A).
+  certImmediateCause     String?            @map("cert_immediate_cause")
+  certImmediateInterval  String?            @map("cert_immediate_interval")
+  certAntecedentCause    String?            @map("cert_antecedent_cause")
+  certAntecedentInterval String?            @map("cert_antecedent_interval")
+  certUnderlyingCause    String?            @map("cert_underlying_cause")
+  certUnderlyingInterval String?            @map("cert_underlying_interval")
+  certOtherConditions    String?            @map("cert_other_conditions")
+  certMannerOfDeath      String?            @map("cert_manner_of_death")
+  certDoctorName         String?            @map("cert_doctor_name")
+  certDoctorRegNo        String?            @map("cert_doctor_reg_no")
+  certifiedAt            DateTime?          @map("certified_at") @db.Timestamptz(3)
+  certifiedBy            String?            @map("certified_by") @db.Uuid
+  version                Int                @default(1)
+  createdAt              DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy              String?            @map("created_by") @db.Uuid
+  updatedBy              String?            @map("updated_by") @db.Uuid
+
+  chamber MortuaryChamber? @relation(fields: [chamberId], references: [id])
+
+  @@unique([branchId, caseNumber])
+  @@index([branchId, status, admittedAt])
+  @@index([patientId])
+  @@index([chamberId])
+  @@map("mortuary_case")
+}

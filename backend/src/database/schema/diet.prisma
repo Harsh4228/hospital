@@ -1,0 +1,116 @@
+// diet: the diet types master, diet orders for admitted patients (one active order per admission;
+// a new order supersedes the old one) and the kitchen's served marks per patient per meal. Owned
+// by the diet module; only its repository queries these tables. Admissions and patients are plain
+// UUID columns. Orders are never deleted: they are superseded or stopped with a reason.
+
+enum DietTexture {
+  NORMAL
+  SOFT
+  MINCED
+  PUREED
+  LIQUID
+
+  @@map("diet_texture")
+}
+
+enum DietMeal {
+  BREAKFAST
+  LUNCH
+  SNACKS
+  DINNER
+
+  @@map("diet_meal")
+}
+
+enum DietOrderStatus {
+  ACTIVE
+  SUPERSEDED
+  STOPPED
+
+  @@map("diet_order_status")
+}
+
+model DietType {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  hospitalId       String   @map("hospital_id") @db.Uuid
+  branchId         String   @map("branch_id") @db.Uuid
+  // Normal, Diabetic, Renal, Liquid, NBM, Soft ...
+  name             String
+  description      String?
+  // Daily charge in paise, when the diet is billed. Null means not charged.
+  dailyChargeMinor Int?     @map("daily_charge_minor")
+  // The settings service the charge is billed as, if one is linked.
+  serviceId        String?  @map("service_id") @db.Uuid
+  isActive         Boolean  @default(true) @map("is_active")
+  version          Int      @default(1)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy        String?  @map("created_by") @db.Uuid
+  updatedBy        String?  @map("updated_by") @db.Uuid
+
+  orders DietOrder[]
+
+  @@unique([branchId, name])
+  @@map("diet_type")
+}
+
+model DietOrder {
+  id           String          @id @default(uuid(7)) @db.Uuid
+  hospitalId   String          @map("hospital_id") @db.Uuid
+  branchId     String          @map("branch_id") @db.Uuid
+  admissionId  String          @map("admission_id") @db.Uuid
+  patientId    String          @map("patient_id") @db.Uuid
+  dietTypeId   String          @map("diet_type_id") @db.Uuid
+  texture      DietTexture     @default(NORMAL)
+  // Food restrictions beyond the patient's recorded allergies (no sugar, low salt, 1 L fluid ...).
+  restrictions String?
+  meals        DietMeal[]
+  startAt      DateTime        @map("start_at") @db.Timestamptz(3)
+  endAt        DateTime?       @map("end_at") @db.Timestamptz(3)
+  notes        String?
+  status       DietOrderStatus @default(ACTIVE)
+  orderedBy    String          @map("ordered_by") @db.Uuid
+  // Set when a newer order replaces this one, or it is stopped.
+  endedAt      DateTime?       @map("ended_at") @db.Timestamptz(3)
+  endedBy      String?         @map("ended_by") @db.Uuid
+  endReason    String?         @map("end_reason")
+  version      Int             @default(1)
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy    String?         @map("created_by") @db.Uuid
+  updatedBy    String?         @map("updated_by") @db.Uuid
+
+  dietType DietType      @relation(fields: [dietTypeId], references: [id])
+  servings DietServing[]
+
+  @@index([admissionId, createdAt])
+  @@index([branchId, status])
+  @@index([patientId])
+  @@map("diet_order")
+}
+
+// One meal served to one patient on one day.
+model DietServing {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  hospitalId  String   @map("hospital_id") @db.Uuid
+  branchId    String   @map("branch_id") @db.Uuid
+  orderId     String   @map("order_id") @db.Uuid
+  admissionId String   @map("admission_id") @db.Uuid
+  patientId   String   @map("patient_id") @db.Uuid
+  // The hospital-local day of the meal.
+  mealDate    DateTime @map("meal_date") @db.Date
+  meal        DietMeal
+  servedAt    DateTime @map("served_at") @db.Timestamptz(3)
+  servedBy    String   @map("served_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy   String?  @map("created_by") @db.Uuid
+  updatedBy   String?  @map("updated_by") @db.Uuid
+
+  order DietOrder @relation(fields: [orderId], references: [id])
+
+  @@unique([admissionId, mealDate, meal])
+  @@index([branchId, mealDate])
+  @@index([patientId])
+  @@map("diet_serving")
+}
