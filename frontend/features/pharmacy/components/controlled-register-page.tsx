@@ -6,7 +6,7 @@ import { useHospital } from "@/features/settings";
 import { Alert } from "@/shared/components/alert";
 import { buttonClass } from "@/shared/components/button";
 import { DataTable, type Column } from "@/shared/components/data-table";
-import { Field, Select } from "@/shared/components/field";
+import { Field } from "@/shared/components/field";
 import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { PrintLayout } from "@/shared/components/print-layout";
@@ -14,8 +14,11 @@ import { PageSkeleton } from "@/shared/components/skeleton";
 import { StatusPill } from "@/shared/components/status-pill";
 import { formatDate, formatDateTime } from "@/shared/lib/format";
 import { useSessionInfo } from "@/shared/lib/session-context";
-import { useMedicines, useRegister } from "../hooks/use-pharmacy";
+import { useRegister } from "../hooks/use-pharmacy";
 import { REGISTER_ENTRY_LABEL, type PharmacyRegisterEntry } from "../types";
+import { MedicinePicker } from "./pickers";
+
+const ALL_SCHEDULED = [{ value: "", label: "All scheduled medicines" }];
 
 export interface RegisterFilter {
   medicineId?: string;
@@ -24,7 +27,7 @@ export interface RegisterFilter {
 }
 
 const registerHref = (f: RegisterFilter, print = false) => {
-  const q = new URLSearchParams(Object.entries(f).filter(([, v]) => Boolean(v)) as [string, string][]).toString();
+  const q = new URLSearchParams(Object.entries(f).flatMap(([k, v]): [string, string][] => (typeof v === "string" && v ? [[k, v]] : []))).toString();
   return `/pharmacy/register${print ? "/print" : ""}${q ? `?${q}` : ""}`;
 };
 
@@ -42,8 +45,6 @@ export function ControlledRegisterPage() {
   const { hospital } = useSessionInfo();
   const [filter, setFilter] = useState<RegisterFilter>({});
   const [page, setPage] = useState(1);
-  const medicines = useMedicines({ pageSize: 100, isActive: true });
-  const scheduled = (medicines.data?.data ?? []).filter((m) => m.schedule);
   const rows = useRegister({ ...filter, page, pageSize: 100 });
   const change = (patch: RegisterFilter) => {
     setFilter((f) => ({ ...f, ...patch }));
@@ -98,14 +99,14 @@ export function ControlledRegisterPage() {
         toolbar={
           <div className="flex flex-wrap items-end gap-3">
             <Field label="Medicine" htmlFor="reg-medicine">
-              <Select id="reg-medicine" className="max-w-64" value={filter.medicineId ?? ""} onChange={(e) => change({ medicineId: e.target.value || undefined })}>
-                <option value="">All scheduled medicines</option>
-                {scheduled.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name} (Sch {m.schedule})
-                  </option>
-                ))}
-              </Select>
+              <MedicinePicker
+                id="reg-medicine"
+                className="max-w-64"
+                includeInactive
+                extraOptions={ALL_SCHEDULED}
+                value={filter.medicineId ?? ""}
+                onChange={(next) => change({ medicineId: next || undefined })}
+              />
             </Field>
             <Field label="From" htmlFor="reg-from">
               <DatePicker id="reg-from" value={filter.from ?? ""} onChange={(e) => change({ from: e.target.value || undefined })} />

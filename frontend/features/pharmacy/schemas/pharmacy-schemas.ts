@@ -6,12 +6,17 @@ import type { CreateSupplierReturnBody, CreditSupplierReturnBody, DrugSchedule, 
 // the body the API expects (numbers, paise, nulls for empty fields).
 
 const WHOLE = /^\d+$/;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const text = (max: number) => z.string().trim().max(max, `Keep it under ${max} characters`);
 const required = (max: number, message: string) => text(max).min(1, message);
 const orNull = (max: number) => text(max).transform((v) => v || null);
 
+// Money and stock are whole numbers in 32-bit columns; keep typed values well inside them.
+export const MAX_MINOR = 1_000_000_000; // ₹1,00,00,000 in paise
+export const MAX_QUANTITY = 1_000_000;
+
 // Rupees typed as "45" or "45.50", sent as paise. Empty is 0 where allowed.
-const rupees = (emptyIsZero: boolean) =>
+const rupees = (emptyIsZero: boolean, maxMinor = MAX_MINOR) =>
   z
     .string()
     .trim()
@@ -22,8 +27,16 @@ const rupees = (emptyIsZero: boolean) =>
         ctx.addIssue({ code: "custom", message: "Enter an amount like 45 or 45.50" });
         return z.NEVER;
       }
+      if (minor > maxMinor) {
+        ctx.addIssue({ code: "custom", message: `Enter at most ₹${(maxMinor / 100).toFixed(2)}` });
+        return z.NEVER;
+      }
       return minor;
     });
+
+// A quantity typed as a string: empty is allowed (left out) where `optional`; otherwise a whole
+// number from 1 to `max`.
+const isQuantity = (v: string, max: number) => WHOLE.test(v) && Number(v) >= 1 && Number(v) <= max;
 
 const wholeNumber = (min: number, max: number, message: string) =>
   z
@@ -62,8 +75,8 @@ export function medicineFormToBody({ price, ...rest }: MedicineValues): Medicine
 const purchaseLineSchema = z.object({
   medicineId: z.string().min(1, "Choose a medicine"),
   batchNumber: required(40, "Enter the batch number"),
-  expiryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter the expiry date"),
-  quantity: wholeNumber(1, 1_000_000, "Enter 1 or more"),
+  expiryDate: z.string().regex(DAY, "Enter the expiry date"),
+  quantity: wholeNumber(1, MAX_QUANTITY, `Enter 1 to ${MAX_QUANTITY}`),
   unitCost: rupees(false),
   mrp: rupees(true),
 });
@@ -71,7 +84,11 @@ const purchaseLineSchema = z.object({
 export const purchaseSchema = z.object({
   supplierId: z.string().min(1, "Choose the supplier"),
   supplierInvoiceNumber: orNull(50),
-  invoiceDate: z.string().transform((v) => v || null),
+  invoiceDate: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || DAY.test(v), "Enter a valid date")
+    .transform((v) => v || null),
   note: orNull(300),
   lines: z.array(purchaseLineSchema).min(1, "Add at least one medicine"),
 });
@@ -151,8 +168,8 @@ export const dispenseLineSchema = z
     if (!line.include) return;
     if (!line.medicineId) ctx.addIssue({ code: "custom", path: ["medicineId"], message: "Choose the medicine to give" });
     if (!line.batchId) ctx.addIssue({ code: "custom", path: ["batchId"], message: "Choose a batch" });
-    if (!WHOLE.test(line.quantity) || Number(line.quantity) < 1) {
-      ctx.addIssue({ code: "custom", path: ["quantity"], message: "Enter a whole number, 1 or more" });
+    if (!isQuantity(line.quantity, MAX_QUANTITY)) {
+      ctx.addIssue({ code: "custom", path: ["quantity"], message: `Enter a whole number, 1 to ${MAX_QUANTITY}` });
     }
     if (isSubstitution(line) && !line.substitutionReason) {
       ctx.addIssue({ code: "custom", path: ["substitutionReason"], message: "Give the reason for giving a different medicine" });
@@ -197,7 +214,10 @@ export function dispenseFormToBody(values: DispenseFormValues, visit: { visitId:
 export const saleLineSchema = z.object({
   medicineId: z.string().min(1, "Choose a medicine"),
   batchId: z.string().min(1, "Choose a batch"),
-  quantity: z.string().trim().refine((v) => WHOLE.test(v) && Number(v) >= 1, "Enter a whole number, 1 or more"),
+  quantity: z
+    .string()
+    .trim()
+    .refine((v) => isQuantity(v, MAX_QUANTITY), `Enter a whole number, 1 to ${MAX_QUANTITY}`),
 });
 
 export const saleFormSchema = z.object({
@@ -283,6 +303,7 @@ export const indentFormSchema = z.object({
   lines: z
     .array(indentLineSchema)
     .min(1, "Add at least one medicine")
+    .max(50, "Up to 50 medicines on one indent")
     .refine((lines) => new Set(lines.map((l) => l.medicineId)).size === lines.length, "Each medicine once; change its quantity instead"),
 });
 
@@ -362,7 +383,10 @@ export const supplierReturnSchema = z.object({
   supplierId: z.string().min(1, "Choose the supplier"),
   reason: required(300, "Give the reason, like Expired or Near expiry"),
   note: orNull(300),
-  lines: z.array(supplierReturnLineSchema).refine((lines) => lines.some((l) => Number(l.quantity) > 0), "Enter how many to return for at least one batch"),
+  lines: z
+    .array(supplierReturnLineSchema)
+    .refine((lines) => lines.some((l) => Number(l.quantity) > 0), "Enter how many to return for at least one batch")
+    .refine((lines) => lines.filter((l) => Number(l.quantity) > 0).length <= 100, "Up to 100 batches on one return"),
 });
 
 export type SupplierReturnFormInput = z.input<typeof supplierReturnSchema>;
@@ -377,13 +401,17 @@ export function supplierReturnToBody(values: SupplierReturnValues): CreateSuppli
   };
 }
 
-export const supplierCreditSchema = z.object({
-  credit: rupees(true),
-  creditNoteNumber: orNull(50),
-});
+// The credit cannot be more than the return's value at cost (the API refuses CREDIT_OVER_VALUE).
+export const supplierCreditSchema = (valueMinor: number) =>
+  z.object({
+    credit: rupees(true, valueMinor),
+    creditNoteNumber: orNull(50),
+  });
 
-export type SupplierCreditInput = z.input<typeof supplierCreditSchema>;
-export type SupplierCreditValues = z.output<typeof supplierCreditSchema>;
+type SupplierCreditSchema = ReturnType<typeof supplierCreditSchema>;
+
+export type SupplierCreditInput = z.input<SupplierCreditSchema>;
+export type SupplierCreditValues = z.output<SupplierCreditSchema>;
 
 export function supplierCreditToBody(values: SupplierCreditValues, version: number): CreditSupplierReturnBody {
   return { version, creditAmountMinor: values.credit, creditNoteNumber: values.creditNoteNumber };

@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
-import { useForm, useWatch, type FieldErrors, type UseFormRegister, type UseFormSetValue } from "react-hook-form";
+import { Controller, useForm, useWatch, type Control, type FieldErrors, type UseFormRegister, type UseFormSetValue } from "react-hook-form";
 import { PatientHeader } from "@/features/patients";
 import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
@@ -13,8 +13,8 @@ import { StatusPill } from "@/shared/components/status-pill";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { formatDate, formatMoney } from "@/shared/lib/format";
 import { toast } from "@/shared/lib/toast";
-import { allergyWarningsOf, saleErrorOf } from "../api/pharmacy-api";
-import { useCachedBatches, useDispense, useMedicineDetails, useMedicines, usePrescription, useSubstitutes } from "../hooks/use-pharmacy";
+import { allergyWarningsOf, formErrorOf } from "../api/pharmacy-api";
+import { useCachedBatches, useDispense, useMedicineDetails, usePrescription, useSubstitutes } from "../hooks/use-pharmacy";
 import {
   allergyMatches,
   dispenseFormSchema,
@@ -27,8 +27,11 @@ import {
   sumPrices,
   type DispenseFormValues,
 } from "../schemas/pharmacy-schemas";
-import type { AllergyWarning, PharmacyMedicineDetail, PharmacyMedicineSummary, PharmacyPrescriptionDetail, PharmacyPrescriptionItemDetail } from "../types";
+import type { AllergyWarning, PharmacyMedicineDetail, PharmacyPrescriptionDetail, PharmacyPrescriptionItemDetail } from "../types";
 import { AllergyOverride, mergeWarnings } from "./allergy-override";
+import { MedicinePicker } from "./pickers";
+
+const DISPENSE_FIELDS = ["note", "allergyOverrideReason", "prescriberName", "prescriberRegistrationNumber"] as const;
 
 interface DispenseFormDialogProps {
   visitId: string | null;
@@ -92,7 +95,6 @@ function defaultsFor(prescription: PharmacyPrescriptionDetail): DispenseFormValu
 function DispenseForm({ prescription, onDone }: { prescription: PharmacyPrescriptionDetail; onDone: () => void }) {
   const dispense = useDispense();
   const canReadPatients = usePermission("patients.read");
-  const medicines = useMedicines({ pageSize: 100, isActive: true });
   const [apiWarnings, setApiWarnings] = useState<AllergyWarning[] | null>(null);
   const [formError, setFormError] = useState<{ title: string; message: string } | null>(null);
   const cachedBatches = useCachedBatches();
@@ -148,13 +150,12 @@ function DispenseForm({ prescription, onDone }: { prescription: PharmacyPrescrip
           setApiWarnings(fromApi);
           return;
         }
-        setFormError(saleErrorOf(error));
+        setFormError(formErrorOf(error, setError, DISPENSE_FIELDS));
       },
     });
   });
 
-  const itemErrors = errors.items as (FieldErrors<DispenseFormValues>["items"] & { root?: { message?: string } }) | undefined;
-  const listError = itemErrors?.message ?? itemErrors?.root?.message;
+  const listError = errors.items?.message ?? errors.items?.root?.message;
 
   return (
     <form id="dispense-form" onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
@@ -182,7 +183,7 @@ function DispenseForm({ prescription, onDone }: { prescription: PharmacyPrescrip
             item={item}
             line={items[idx]}
             detail={details[items[idx]?.medicineId ?? ""]}
-            medicines={medicines.data?.data ?? []}
+            control={control}
             allergies={prescription.allergies}
             register={register}
             setValue={setValue}
@@ -269,7 +270,7 @@ function DispenseLine({
   item,
   line,
   detail,
-  medicines,
+  control,
   allergies,
   register,
   setValue,
@@ -279,7 +280,7 @@ function DispenseLine({
   item: PharmacyPrescriptionItemDetail;
   line: DispenseFormValues["items"][number] | undefined;
   detail: PharmacyMedicineDetail | undefined;
-  medicines: PharmacyMedicineSummary[];
+  control: Control<DispenseFormValues>;
   allergies: string[];
   register: UseFormRegister<DispenseFormValues>;
   setValue: UseFormSetValue<DispenseFormValues>;
@@ -288,16 +289,13 @@ function DispenseLine({
   const e = errors.items?.[idx];
   const included = line?.include ?? false;
   const prefix = `dispense-${idx}`;
-  const options =
-    item.medicineId && !medicines.some((m) => m.id === item.medicineId)
-      ? [{ id: item.medicineId, name: item.medicine, code: "" } as Pick<PharmacyMedicineSummary, "id" | "name" | "code">, ...medicines]
-      : medicines;
+  // The prescribed medicine is always on offer, even when the search has not found it.
+  const prescribed = item.medicineId ? [{ value: item.medicineId, label: item.medicine, caption: "Prescribed" }] : [];
   const batches = detail ? issuableBatches(detail.batches) : item.medicineId === line?.medicineId ? issuableBatches(item.availableBatches) : [];
   const batch = batches.find((b) => b.id === line?.batchId);
   const qty = Number(line?.quantity);
   const price = detail && Number.isInteger(qty) && qty > 0 ? linePrice(qty, detail.priceMinor, detail.taxPercent) : null;
   const matches = detail ? allergyMatches(allergies, detail) : [];
-  const medicineField = register(`items.${idx}.medicineId`);
 
   return (
     <li className="flex flex-col gap-3 rounded-md border border-border bg-surface p-3">
@@ -326,22 +324,23 @@ function DispenseLine({
       {included && (
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Medicine given" htmlFor={`${prefix}-medicine`} required error={e?.medicineId?.message}>
-            <Select
-              id={`${prefix}-medicine`}
-              invalid={!!e?.medicineId}
-              {...medicineField}
-              onChange={(event) => {
-                medicineField.onChange(event);
-                setValue(`items.${idx}.batchId`, "");
-              }}
-            >
-              <option value="">Choose a medicine</option>
-              {options.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </Select>
+            <Controller
+              control={control}
+              name={`items.${idx}.medicineId`}
+              render={({ field }) => (
+                <MedicinePicker
+                  id={`${prefix}-medicine`}
+                  invalid={!!e?.medicineId}
+                  extraOptions={prescribed}
+                  selectedLabel={detail?.name ?? (field.value === item.medicineId ? item.medicine : undefined)}
+                  {...field}
+                  onChange={(next) => {
+                    field.onChange(next);
+                    setValue(`items.${idx}.batchId`, "");
+                  }}
+                />
+              )}
+            />
           </Field>
 
           <Substitutes
@@ -355,7 +354,7 @@ function DispenseLine({
 
           <Field label="Batch" htmlFor={`${prefix}-batch`} required error={e?.batchId?.message} hint="First to expire is listed first">
             <Select id={`${prefix}-batch`} invalid={!!e?.batchId} className="font-mono" {...register(`items.${idx}.batchId`)} value={line?.batchId ?? ""}>
-              <option value="">{line?.medicineId && batches.length === 0 && detail ? "No batch in stock" : "Choose a batch"}</option>
+              <option value="">{!line?.medicineId ? "Choose a medicine first" : batches.length === 0 && detail ? "No batch in stock" : batches.length === 0 ? "Finding batches…" : "Choose a batch"}</option>
               {batches.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.batchNumber} · exp {formatDate(b.expiryDate, "UTC")} · {b.quantity} left

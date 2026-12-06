@@ -28,6 +28,7 @@ const noSubscribe = () => () => {};
 // refund is that share of the line's total. Expired stock is recorded but not put back on the
 // shelf. The cashier pays the refund through billing.
 export function SaleReturnPage({ saleId }: { saleId: string }) {
+  const { hospital } = useSessionInfo();
   const sale = useSale(saleId);
   const canReadPatients = usePermission("patients.read");
   if (sale.isError) {
@@ -43,7 +44,7 @@ export function SaleReturnPage({ saleId }: { saleId: string }) {
       {sale.data.patientId && canReadPatients && <PatientHeader patientId={sale.data.patientId} />}
       <PageHeader
         title={`Return medicines on ${sale.data.saleNumber}`}
-        description={`${sale.data.patientName ?? "Walk-in customer"} · ${formatDate(sale.data.createdAt)}`}
+        description={`${sale.data.patientName ?? "Walk-in customer"} · ${formatDate(sale.data.createdAt, hospital.timezone)}`}
         actions={
           <Link href={`/pharmacy/sales/${sale.data.id}`} className={buttonClass("secondary")}>
             Open the sale

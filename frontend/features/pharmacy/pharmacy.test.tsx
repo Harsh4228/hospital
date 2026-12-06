@@ -93,7 +93,8 @@ describe("DispenseFormDialog", () => {
     const dispense = vi.spyOn(pharmacyApi, "dispense").mockResolvedValue(mockSaleDetail);
     const dialog = await screen.findByRole("dialog");
     await user.click(await within(dialog).findByLabelText("Dispense Cetirizine 10mg"));
-    await user.selectOptions(within(dialog).getAllByLabelText(/Medicine given/)[0], "med-3");
+    await user.click(within(dialog).getAllByRole("combobox", { name: /Medicine given/ })[0]!);
+    await user.click(await within(dialog).findByRole("option", { name: /Amoxicillin 250mg/ }));
 
     expect(await within(dialog).findByText("Allergy warning")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Dispense medicines" }));
@@ -151,8 +152,8 @@ describe("NewSalePage", () => {
     const create = vi.spyOn(pharmacyApi, "createSale").mockResolvedValue(mockSaleDetail);
     renderWithApp(<NewSalePage />, { permissions: ["pharmacy.read", "pharmacy.dispense"] });
     const user = userEvent.setup();
-    await screen.findByRole("option", { name: /Paracetamol 500mg/ });
-    await user.selectOptions(screen.getByLabelText(/^Medicine/), "med-1");
+    await user.click(screen.getByRole("combobox", { name: /^Medicine/ }));
+    await user.click(await screen.findByRole("option", { name: /Paracetamol 500mg/ }));
     await screen.findByRole("option", { name: /B-2026-02/ });
     await user.selectOptions(screen.getByLabelText(/^Batch/), "batch-2");
     await user.clear(screen.getByLabelText(/^Quantity/));

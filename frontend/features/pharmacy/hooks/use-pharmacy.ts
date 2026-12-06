@@ -1,6 +1,6 @@
 "use client";
 
-import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, skipToken, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useIdempotencyKey } from "@/shared/hooks/use-idempotency-key";
 import { pharmacyApi } from "../api/pharmacy-api";
 import type {
@@ -35,7 +35,7 @@ export const pharmacyKeys = {
   medicine: (id: string) => ["pharmacy", "medicines", id] as const,
   batches: (query: BatchesQuery) => ["pharmacy", "batches", query] as const,
   purchases: (query: PurchasesQuery) => ["pharmacy", "purchases", query] as const,
-  suppliers: ["pharmacy", "suppliers"] as const,
+  suppliers: (search: string) => ["pharmacy", "suppliers", search] as const,
   prescriptions: (query: PrescriptionsQuery) => ["pharmacy", "prescriptions", query] as const,
   prescription: (visitId: string) => ["pharmacy", "prescription", visitId] as const,
   sales: (query: SalesQuery) => ["pharmacy", "sales", query] as const,
@@ -45,7 +45,7 @@ export const pharmacyKeys = {
   indentMedicines: (search: string) => ["pharmacy", "indent-medicines", search] as const,
   indentAdmission: (admissionId: string) => ["pharmacy", "indent-admission", admissionId] as const,
   register: (query: RegisterQuery) => ["pharmacy", "register", query] as const,
-  expiry: (days: number, page: number, search?: string) => ["pharmacy", "expiry", days, page, search] as const,
+  expiry: (days: number, page: number, search?: string, pageSize?: number) => ["pharmacy", "expiry", days, page, search, pageSize] as const,
   substitutes: (medicineId: string) => ["pharmacy", "substitutes", medicineId] as const,
   witnesses: (search: string) => ["pharmacy", "witnesses", search] as const,
   supplierReturns: (query: SupplierReturnsQuery) => ["pharmacy", "supplier-returns", query] as const,
@@ -68,7 +68,7 @@ export function useMedicines(query: MedicinesQuery) {
 }
 
 export function useMedicine(id: string | undefined) {
-  return useQuery({ queryKey: pharmacyKeys.medicine(id ?? ""), queryFn: () => pharmacyApi.getMedicine(id!), enabled: Boolean(id) });
+  return useQuery({ queryKey: pharmacyKeys.medicine(id ?? ""), queryFn: id ? () => pharmacyApi.getMedicine(id) : skipToken });
 }
 
 // Several medicines at once (the lines of a dispense or sale), keyed by id: each line's master
@@ -118,8 +118,8 @@ export function usePurchases(query: PurchasesQuery) {
   return useQuery({ queryKey: pharmacyKeys.purchases(query), queryFn: () => pharmacyApi.listPurchases(query), placeholderData: keepPreviousData });
 }
 
-export function useSuppliers() {
-  return useQuery({ queryKey: pharmacyKeys.suppliers, queryFn: pharmacyApi.listSuppliers });
+export function useSuppliers(search: string) {
+  return useQuery({ queryKey: pharmacyKeys.suppliers(search), queryFn: () => pharmacyApi.listSuppliers(search), placeholderData: keepPreviousData });
 }
 
 export function useCreatePurchase() {
@@ -151,7 +151,7 @@ export function usePrescriptions(query: PrescriptionsQuery) {
 }
 
 export function usePrescription(visitId: string | null) {
-  return useQuery({ queryKey: pharmacyKeys.prescription(visitId ?? ""), queryFn: () => pharmacyApi.getPrescription(visitId!), enabled: Boolean(visitId) });
+  return useQuery({ queryKey: pharmacyKeys.prescription(visitId ?? ""), queryFn: visitId ? () => pharmacyApi.getPrescription(visitId) : skipToken });
 }
 
 export function useDispense() {
@@ -258,12 +258,16 @@ export function useRegister(query: RegisterQuery, enabled = true) {
   return useQuery({ queryKey: pharmacyKeys.register(query), queryFn: () => pharmacyApi.listRegister(query), placeholderData: keepPreviousData, enabled });
 }
 
-export function useExpiryReport(days: 30 | 60 | 90, page: number, search?: string) {
-  return useQuery({ queryKey: pharmacyKeys.expiry(days, page, search), queryFn: () => pharmacyApi.expiryReport({ days, page, search }), placeholderData: keepPreviousData });
+export function useExpiryReport(days: 30 | 60 | 90, page: number, search?: string, pageSize?: number) {
+  return useQuery({
+    queryKey: pharmacyKeys.expiry(days, page, search, pageSize),
+    queryFn: () => pharmacyApi.expiryReport({ days, page, search, pageSize }),
+    placeholderData: keepPreviousData,
+  });
 }
 
 export function useSubstitutes(medicineId: string | null | undefined) {
-  return useQuery({ queryKey: pharmacyKeys.substitutes(medicineId ?? ""), queryFn: () => pharmacyApi.substitutes(medicineId!), enabled: Boolean(medicineId) });
+  return useQuery({ queryKey: pharmacyKeys.substitutes(medicineId ?? ""), queryFn: medicineId ? () => pharmacyApi.substitutes(medicineId) : skipToken });
 }
 
 export function useWitnesses(search: string) {

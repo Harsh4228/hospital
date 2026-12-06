@@ -20,6 +20,10 @@ import {
   returnFormToBody,
   saleFormSchema,
   saleFormToBody,
+  saleLineSchema,
+  supplierCreditSchema,
+  supplierCreditToBody,
+  supplierReturnSchema,
 } from "./pharmacy-schemas";
 
 function errors(result: { error?: { issues: { path: PropertyKey[]; message: string }[] } }) {
@@ -207,5 +211,40 @@ describe("indentDispenseSchema", () => {
 describe("cancelIndentSchema", () => {
   it("needs a reason", () => {
     expect(errors(cancelIndentSchema.safeParse({ reason: " " }))).toMatchObject({ reason: "Give the reason to withdraw it" });
+  });
+});
+
+describe("limits the API and its whole-number columns hold", () => {
+  const line = { medicineId: "med-1", batchNumber: "B1", expiryDate: "2027-08-31", quantity: "10", unitCost: "12", mrp: "" };
+  const purchase = { supplierId: "supp-1", supplierInvoiceNumber: "", invoiceDate: "", note: "", lines: [line] };
+
+  it("refuses an invoice date that is not a date, and money with more than 2 decimals or too large", () => {
+    expect(errors(purchaseSchema.safeParse({ ...purchase, invoiceDate: "12/10/2026", lines: [{ ...line, unitCost: "1.555", mrp: "99999999999" }] }))).toMatchObject({
+      invoiceDate: "Enter a valid date",
+      "lines.0.unitCost": "Enter an amount like 45 or 45.50",
+      "lines.0.mrp": "Enter at most ₹10000000.00",
+    });
+  });
+
+  it("refuses a fractional or huge sale quantity", () => {
+    expect(saleLineSchema.safeParse({ medicineId: "m", batchId: "b", quantity: "1.5" }).success).toBe(false);
+    expect(saleLineSchema.safeParse({ medicineId: "m", batchId: "b", quantity: "10000001" }).success).toBe(false);
+    expect(saleLineSchema.safeParse({ medicineId: "m", batchId: "b", quantity: "3" }).success).toBe(true);
+  });
+
+  it("caps an indent at 50 medicines", () => {
+    const lines = Array.from({ length: 51 }, (_v, i) => ({ medicineId: `med-${i}`, quantity: "1", note: "" }));
+    expect(errors(indentFormSchema.safeParse({ note: "", lines }))).toMatchObject({ lines: "Up to 50 medicines on one indent" });
+  });
+
+  it("caps a supplier return at 100 batches", () => {
+    const lines = Array.from({ length: 101 }, (_v, i) => ({ batchId: `b-${i}`, available: 5, quantity: "1" }));
+    expect(errors(supplierReturnSchema.safeParse({ supplierId: "s", reason: "Expired", note: "", lines }))).toMatchObject({ lines: "Up to 100 batches on one return" });
+  });
+
+  it("refuses a supplier credit over the return's value, and sends paise with the version", () => {
+    const schema = supplierCreditSchema(5000);
+    expect(errors(schema.safeParse({ credit: "50.01", creditNoteNumber: "" }))).toMatchObject({ credit: "Enter at most ₹50.00" });
+    expect(supplierCreditToBody(schema.parse({ credit: "50", creditNoteNumber: "CN-1" }), 4)).toEqual({ version: 4, creditAmountMinor: 5000, creditNoteNumber: "CN-1" });
   });
 });

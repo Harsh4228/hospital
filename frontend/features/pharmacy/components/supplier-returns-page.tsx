@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { Alert } from "@/shared/components/alert";
 import { Button, buttonClass } from "@/shared/components/button";
 import { Card } from "@/shared/components/card";
@@ -20,7 +20,7 @@ import { ApiError } from "@/shared/lib/api-client";
 import { formatDate, formatDateTime, formatMoney, minorToInput } from "@/shared/lib/format";
 import { useSessionInfo } from "@/shared/lib/session-context";
 import { toast } from "@/shared/lib/toast";
-import { saleErrorOf } from "../api/pharmacy-api";
+import { formErrorOf, saleErrorOf } from "../api/pharmacy-api";
 import {
   useCreateSupplierReturn,
   useCreditSupplierReturn,
@@ -28,9 +28,9 @@ import {
   useSendSupplierReturn,
   useSupplierReturn,
   useSupplierReturns,
-  useSuppliers,
 } from "../hooks/use-pharmacy";
 import {
+  MAX_MINOR,
   supplierCreditSchema,
   supplierCreditToBody,
   supplierReturnSchema,
@@ -41,13 +41,18 @@ import {
   type SupplierReturnValues,
 } from "../schemas/pharmacy-schemas";
 import { SUPPLIER_RETURN_STATUS, type PharmacySupplierReturnSummary, type SupplierReturnStatus } from "../types";
+import { SupplierPicker } from "./pickers";
+
+const isReturnStatus = (v: string): v is SupplierReturnStatus => Object.hasOwn(SUPPLIER_RETURN_STATUS, v);
+// The most batches the expiry report gives on one page (the API caps pageSize at 100).
+const RETURN_ROWS = 100;
 
 // Expired or near-expiry stock going back to suppliers: Draft, then Sent (stock taken), then Credited.
 export function SupplierReturnsPage() {
   const { hospital } = useSessionInfo();
   const canManage = usePermission("pharmacy.supplier_returns.manage");
   const list = useListState({ filters: { status: "" } });
-  const returns = useSupplierReturns({ ...list.query, status: (list.filters.status || undefined) as SupplierReturnStatus | undefined });
+  const returns = useSupplierReturns({ ...list.query, status: isReturnStatus(list.filters.status) ? list.filters.status : undefined });
 
   const columns: Column<PharmacySupplierReturnSummary>[] = [
     { key: "no", header: "Return no.", cell: (r) => <span className="font-mono font-medium">{r.returnNumber}</span> },
@@ -99,15 +104,16 @@ export function SupplierReturnsPage() {
 export function NewSupplierReturnPage() {
   const router = useRouter();
   const { hospital } = useSessionInfo();
-  const suppliers = useSuppliers();
-  const batches = useExpiryReport(90, 1);
+  const batches = useExpiryReport(90, 1, undefined, RETURN_ROWS);
   const create = useCreateSupplierReturn();
   const [formError, setFormError] = useState<{ title: string; message: string } | null>(null);
   const rows = batches.data?.data ?? [];
 
   const {
     register,
+    control,
     handleSubmit,
+    setError,
     formState: { errors },
   } = useForm<SupplierReturnFormInput, unknown, SupplierReturnValues>({
     resolver: zodResolver(supplierReturnSchema),
@@ -122,11 +128,12 @@ export function NewSupplierReturnPage() {
         toast(`${ret.returnNumber} drafted`);
         router.push(`/pharmacy/supplier-returns/${ret.id}`);
       },
-      onError: (error) => setFormError(saleErrorOf(error)),
+      onError: (error) => setFormError(formErrorOf(error, setError, ["supplierId", "reason", "note"])),
     });
   });
 
   if (batches.isPending) return <PageSkeleton />;
+  const total = batches.data?.meta.total ?? 0;
 
   return (
     <>
@@ -139,14 +146,7 @@ export function NewSupplierReturnPage() {
         )}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Supplier" htmlFor="sr-supplier" required error={errors.supplierId?.message}>
-            <Select id="sr-supplier" invalid={!!errors.supplierId} {...register("supplierId")}>
-              <option value="">Choose a supplier</option>
-              {suppliers.data?.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </Select>
+            <Controller control={control} name="supplierId" render={({ field }) => <SupplierPicker id="sr-supplier" invalid={!!errors.supplierId} {...field} />} />
           </Field>
           <Field label="Reason" htmlFor="sr-reason" required error={errors.reason?.message}>
             <Input id="sr-reason" invalid={!!errors.reason} {...register("reason")} />
@@ -156,7 +156,17 @@ export function NewSupplierReturnPage() {
           <legend className="text-section-title">Batches expiring within 90 days</legend>
           {errors.lines?.message && <p className="text-label font-medium text-critical">{errors.lines.message}</p>}
           {errors.lines?.root?.message && <p className="text-label font-medium text-critical">{errors.lines.root.message}</p>}
-          {rows.length === 0 && <p className="text-ink-muted">Nothing in stock is expired or expiring within 90 days.</p>}
+          {batches.isError && (
+            <Alert tone="critical" title="Batches could not load">
+              {batches.error.message}
+            </Alert>
+          )}
+          {!batches.isError && rows.length === 0 && <p className="text-ink-muted">Nothing in stock is expired or expiring within 90 days.</p>}
+          {total > rows.length && (
+            <p className="text-label text-ink-muted">
+              Showing the first {rows.length} of {total} batches, expired first. Save this return, then make another for the rest.
+            </p>
+          )}
           {rows.map((r, idx) => (
             <div key={r.id} className="grid items-end gap-3 rounded-md border border-border bg-ground p-3 sm:grid-cols-[2fr_1fr_1fr_1fr]">
               <div>
@@ -202,9 +212,11 @@ export function SupplierReturnDetailPage({ returnId }: { returnId: string }) {
   const {
     register,
     handleSubmit,
+    setError: setFieldError,
     formState: { errors },
   } = useForm<SupplierCreditInput, unknown, SupplierCreditValues>({
-    resolver: zodResolver(supplierCreditSchema),
+    // At most the return's value at cost, as the API checks.
+    resolver: (values, context, options) => zodResolver(supplierCreditSchema(ret.data?.totalMinor ?? MAX_MINOR))(values, context, options),
     values: { credit: ret.data ? minorToInput(ret.data.totalMinor) : "", creditNoteNumber: "" },
   });
 
@@ -220,7 +232,10 @@ export function SupplierReturnDetailPage({ returnId }: { returnId: string }) {
   const r = ret.data;
   const onCredit = handleSubmit((values) => {
     setError(null);
-    credit.mutate(supplierCreditToBody(values, r.version), { onSuccess: () => toast(`${r.returnNumber} credited`), onError: (e) => setError(saleErrorOf(e)) });
+    credit.mutate(supplierCreditToBody(values, r.version), {
+      onSuccess: () => toast(`${r.returnNumber} credited`),
+      onError: (e) => setError(formErrorOf(e, setFieldError, ["creditNoteNumber"])),
+    });
   });
 
   return (

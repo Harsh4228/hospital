@@ -1,4 +1,6 @@
+import type { FieldValues, UseFormSetError } from "react-hook-form";
 import { ApiError, apiRequest, type Page } from "@/shared/lib/api-client";
+import { applyApiErrors } from "@/shared/lib/forms";
 import type {
   AdjustmentBody,
   CancelIndentBody,
@@ -65,8 +67,9 @@ export const pharmacyApi = {
   createPurchase: (body: PurchaseBody, idempotencyKey?: string) =>
     apiRequest<{ data: PharmacyPurchaseDetail }>("/pharmacy/purchases", { method: "POST", body, idempotencyKey }).then(unwrap),
   // Pharmacy buys from the store's supplier list (inventory.read, which the Pharmacist role has).
-  listSuppliers: () =>
-    apiRequest<Page<SupplierOption>>("/inventory/suppliers", { query: { pageSize: 100, isActive: "true", sort: "name" } }).then(unwrap),
+  // Searched on the server: the store's list can be longer than one page.
+  listSuppliers: (search: string) =>
+    apiRequest<Page<SupplierOption>>("/inventory/suppliers", { query: { pageSize: 20, isActive: "true", sort: "name", search: search || undefined } }),
 
   createAdjustment: (body: AdjustmentBody, idempotencyKey?: string) =>
     apiRequest<{ data: PharmacyAdjustmentDetail }>("/pharmacy/adjustments", { method: "POST", body, idempotencyKey }).then(unwrap),
@@ -95,7 +98,7 @@ export const pharmacyApi = {
     apiRequest<{ data: PharmacyIndentDetail }>(`/pharmacy/indents/${id}/cancel`, { method: "POST", body }).then(unwrap),
   // For the ward: active medicines with stock on hand, and the admission with the patient's allergies.
   listIndentMedicines: (search: string) =>
-    apiRequest<Page<PharmacyIndentMedicine>>("/pharmacy/indent-medicines", { query: { pageSize: 100, search: search || undefined } }),
+    apiRequest<Page<PharmacyIndentMedicine>>("/pharmacy/indent-medicines", { query: { pageSize: 20, search: search || undefined } }),
   getIndentAdmission: (admissionId: string) =>
     apiRequest<{ data: PharmacyIndentAdmission }>(`/pharmacy/indent-admissions/${admissionId}`).then(unwrap),
 
@@ -119,8 +122,20 @@ export const pharmacyApi = {
 // other error.
 export function allergyWarningsOf(error: unknown): AllergyWarning[] | null {
   if (!(error instanceof ApiError) || error.code !== "ALLERGY_WARNING") return null;
-  const details = error.details as { allergyWarnings?: AllergyWarning[] } | null;
-  return Array.isArray(details?.allergyWarnings) ? details.allergyWarnings : [];
+  const found = isRecord(error.details) ? error.details.allergyWarnings : undefined;
+  return Array.isArray(found) ? found.filter(isAllergyWarning) : [];
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+
+function isAllergyWarning(v: unknown): v is AllergyWarning {
+  return (
+    isRecord(v) &&
+    typeof v.medicineId === "string" &&
+    typeof v.medicine === "string" &&
+    Array.isArray(v.allergens) &&
+    v.allergens.every((a) => typeof a === "string")
+  );
 }
 
 // A title in words for the stock and sale errors the API gives; its message says the rest.
@@ -152,4 +167,11 @@ const STOCK_ERROR_TITLES: Record<string, string> = {
 export function saleErrorOf(error: unknown): { title: string; message: string } {
   if (!(error instanceof ApiError)) return { title: "Not saved", message: "Something went wrong. Try again." };
   return { title: STOCK_ERROR_TITLES[error.code] ?? "Not saved", message: error.message };
+}
+
+// For a form: puts the API's field errors next to their inputs (applyApiErrors) and returns the
+// alert for the rest, titled in words; null when every error found its field.
+export function formErrorOf<T extends FieldValues>(error: unknown, setError: UseFormSetError<T>, fields: readonly string[]): { title: string; message: string } | null {
+  const message = applyApiErrors(error, setError, fields);
+  return message === null ? null : { title: saleErrorOf(error).title, message };
 }

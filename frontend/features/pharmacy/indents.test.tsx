@@ -45,8 +45,8 @@ describe("NewIndentPage", () => {
   it("shows the patient's allergies and sends the medicines for the admission", async () => {
     const { create, user } = setup();
     expect(await screen.findByText("Allergy: Penicillin")).toBeInTheDocument();
-    await screen.findByRole("option", { name: /Paracetamol 500mg/ });
-    await user.selectOptions(screen.getByRole("combobox", { name: /Medicine/ }), "med-1");
+    await user.click(await screen.findByRole("combobox", { name: /Medicine/ }));
+    await user.click(await screen.findByRole("option", { name: /Paracetamol 500mg/ }));
     await user.type(screen.getByLabelText(/^Quantity/), "10");
     await user.click(screen.getByRole("button", { name: "Send to pharmacy" }));
     await vi.waitFor(() =>
@@ -57,15 +57,15 @@ describe("NewIndentPage", () => {
 
   it("warns when a medicine matches the recorded allergy", async () => {
     const { user } = setup();
-    await screen.findByRole("option", { name: /Amoxicillin 250mg/ });
-    await user.selectOptions(screen.getByRole("combobox", { name: /Medicine/ }), "med-3");
+    await user.click(await screen.findByRole("combobox", { name: /Medicine/ }));
+    await user.click(await screen.findByRole("option", { name: /Amoxicillin 250mg/ }));
     expect(screen.getByText(/Amoxicillin 250mg matches the recorded allergy to Penicillin/)).toBeInTheDocument();
   });
 
   it("needs a quantity before sending", async () => {
     const { create, user } = setup();
-    await screen.findByRole("option", { name: /Paracetamol 500mg/ });
-    await user.selectOptions(screen.getByRole("combobox", { name: /Medicine/ }), "med-1");
+    await user.click(await screen.findByRole("combobox", { name: /Medicine/ }));
+    await user.click(await screen.findByRole("option", { name: /Paracetamol 500mg/ }));
     await user.click(screen.getByRole("button", { name: "Send to pharmacy" }));
     expect(await screen.findByText("Enter a whole number")).toBeInTheDocument();
     expect(create).not.toHaveBeenCalled();

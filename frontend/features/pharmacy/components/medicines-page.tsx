@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, type UseFormSetError } from "react-hook-form";
 import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
 import { DataTable, type Column } from "@/shared/components/data-table";
@@ -23,7 +23,7 @@ import { useCreateMedicine, useMedicine, useMedicines, useUpdateMedicine } from 
 import { medicineFormToBody, medicineSchema, type MedicineFormInput, type MedicineValues } from "../schemas/pharmacy-schemas";
 import type { PharmacyMedicineDetail, PharmacyMedicineSummary } from "../types";
 
-const FIELDS = ["code", "name", "genericName", "category", "form", "strength", "unit", "taxPercent", "reorderLevel", "schedule"] as const;
+const FIELDS = ["code", "name", "genericName", "category", "form", "strength", "unit", "priceMinor", "taxPercent", "reorderLevel", "schedule"] as const;
 
 function MedicineForm({ medicine, onClose }: { medicine: PharmacyMedicineDetail | null; onClose: () => void }) {
   const create = useCreateMedicine();
@@ -52,6 +52,10 @@ function MedicineForm({ medicine, onClose }: { medicine: PharmacyMedicineDetail 
     },
   });
 
+  // The API names the price priceMinor; the form calls it price.
+  const setApiError: UseFormSetError<MedicineFormInput & { priceMinor?: string }> = (name, error, options) =>
+    setError(name === "priceMinor" ? "price" : name, error, options);
+
   const onSubmit = handleSubmit((values) => {
     setFormError(null);
     const body = medicineFormToBody(values);
@@ -60,7 +64,7 @@ function MedicineForm({ medicine, onClose }: { medicine: PharmacyMedicineDetail 
         toast(medicine ? "Medicine saved" : "Medicine added");
         onClose();
       },
-      onError: (error: unknown) => setFormError(applyApiErrors(error, setError, FIELDS)),
+      onError: (error: unknown) => setFormError(applyApiErrors(error, setApiError, FIELDS)),
     };
     if (medicine) {
       // The code is fixed once added; everything else can change.
@@ -144,7 +148,8 @@ function MedicineDialog({ medicineId, open, onClose }: { medicineId: string | nu
           {detail.error.message}
         </Alert>
       ) : detail.data ? (
-        <MedicineForm key={detail.data.id} medicine={detail.data} onClose={onClose} />
+        // Keyed by version too: a fresher copy (someone else saved it) resets the form to it.
+        <MedicineForm key={`${detail.data.id}:${detail.data.version}`} medicine={detail.data} onClose={onClose} />
       ) : (
         <SkeletonList rows={4} label="Loading the medicine" />
       )}

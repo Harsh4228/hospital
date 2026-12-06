@@ -16,6 +16,11 @@ npm-debug.log*
 coverage/
 playwright-report/
 test-results/
+blob-report/
+.vitest/
+# Throwaway preview pages and audit builds, never committed
+frontend/app/**/zz-*/
+tsconfig.audit.json
 
 # Operating system
 .DS_Store

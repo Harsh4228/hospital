@@ -5,17 +5,18 @@ import { Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useFieldArray, useForm, useWatch } from "react-hook-form";
+import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { Alert } from "@/shared/components/alert";
 import { Button, buttonClass } from "@/shared/components/button";
-import { Field, Input, Select } from "@/shared/components/field";
+import { Field, Input } from "@/shared/components/field";
 import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { applyApiErrors } from "@/shared/lib/forms";
 import { formatMoney } from "@/shared/lib/format";
 import { useSessionInfo } from "@/shared/lib/session-context";
 import { toast } from "@/shared/lib/toast";
-import { useCreatePurchase, useMedicines, useSuppliers } from "../hooks/use-pharmacy";
+import { useCreatePurchase } from "../hooks/use-pharmacy";
+import { MedicinePicker, SupplierPicker } from "./pickers";
 import { purchaseFormToBody, purchaseSchema, purchaseTotalMinor, type PurchaseFormInput, type PurchaseValues } from "../schemas/pharmacy-schemas";
 
 const EMPTY_LINE = { medicineId: "", batchNumber: "", expiryDate: "", quantity: "", unitCost: "", mrp: "" };
@@ -25,8 +26,6 @@ const EMPTY_LINE = { medicineId: "", batchNumber: "", expiryDate: "", quantity: 
 export function ReceiveMedicinesPage() {
   const router = useRouter();
   const { hospital } = useSessionInfo();
-  const suppliers = useSuppliers();
-  const medicines = useMedicines({ pageSize: 100, isActive: true });
   const receive = useCreatePurchase();
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -51,27 +50,16 @@ export function ReceiveMedicinesPage() {
         toast(`${purchase.purchaseNumber} received into stock`);
         router.push("/pharmacy/purchases");
       },
-      onError: (error) => setFormError(applyApiErrors(error, setError, ["supplierId", "supplierInvoiceNumber", "invoiceDate", "note"])),
+      onError: (error) => {
+        const lineFields = values.lines.flatMap((_l, i) => ["medicineId", "batchNumber", "expiryDate", "quantity"].map((f) => `lines.${i}.${f}`));
+        setFormError(applyApiErrors(error, setError, ["supplierId", "supplierInvoiceNumber", "invoiceDate", "note", ...lineFields]));
+      },
     });
   });
-
-  const noSuppliers = suppliers.data?.length === 0;
-  const noMedicines = medicines.data?.data.length === 0;
 
   return (
     <>
       <PageHeader title="Receive medicines" description="A number (GRN) is given when you save" />
-      {(noSuppliers || noMedicines) && (
-        <Alert tone="info" title="Set up first">
-          {noSuppliers && "Add a supplier under Store, Suppliers. "}
-          {noMedicines && "Add the medicines you stock under Medicines."}
-        </Alert>
-      )}
-      {suppliers.isError && (
-        <Alert tone="warning" title="Suppliers could not load">
-          {suppliers.error.message}
-        </Alert>
-      )}
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-6 rounded-md border border-border bg-surface p-4 sm:p-6">
         {formError && (
           <Alert tone="critical" title="Not received">
@@ -80,14 +68,7 @@ export function ReceiveMedicinesPage() {
         )}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Supplier" htmlFor="grn-supplier" required error={errors.supplierId?.message} className="lg:col-span-2">
-            <Select id="grn-supplier" invalid={!!errors.supplierId} {...register("supplierId")}>
-              <option value="">Choose a supplier</option>
-              {suppliers.data?.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </Select>
+            <Controller control={control} name="supplierId" render={({ field }) => <SupplierPicker id="grn-supplier" invalid={!!errors.supplierId} {...field} />} />
           </Field>
           <Field label="Supplier invoice number" htmlFor="grn-invoice" error={errors.supplierInvoiceNumber?.message}>
             <Input id="grn-invoice" className="font-mono" invalid={!!errors.supplierInvoiceNumber} {...register("supplierInvoiceNumber")} />
@@ -106,14 +87,11 @@ export function ReceiveMedicinesPage() {
             return (
               <div key={field.id} className="grid items-start gap-3 rounded-md border border-border bg-ground p-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_0.8fr_1fr_1fr_auto]">
                 <Field label="Medicine" htmlFor={`l-${index}-medicine`} required error={e?.medicineId?.message}>
-                  <Select id={`l-${index}-medicine`} invalid={!!e?.medicineId} {...register(`lines.${index}.medicineId`)}>
-                    <option value="">Choose a medicine</option>
-                    {medicines.data?.data.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.name} ({m.unit})
-                      </option>
-                    ))}
-                  </Select>
+                  <Controller
+                    control={control}
+                    name={`lines.${index}.medicineId`}
+                    render={({ field: f }) => <MedicinePicker id={`l-${index}-medicine`} invalid={!!e?.medicineId} {...f} />}
+                  />
                 </Field>
                 <Field label="Batch" htmlFor={`l-${index}-batch`} required error={e?.batchNumber?.message}>
                   <Input id={`l-${index}-batch`} className="font-mono" invalid={!!e?.batchNumber} {...register(`lines.${index}.batchNumber`)} />

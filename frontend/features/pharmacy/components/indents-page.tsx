@@ -15,7 +15,8 @@ import { useSessionInfo } from "@/shared/lib/session-context";
 import { useIndents } from "../hooks/use-pharmacy";
 import { INDENT_STATUS, type PharmacyIndentStatus, type PharmacyIndentSummary } from "../types";
 
-const STATUSES = Object.keys(INDENT_STATUS) as PharmacyIndentStatus[];
+const STATUSES: readonly PharmacyIndentStatus[] = ["REQUESTED", "DISPENSED", "CANCELLED"];
+const isIndentStatus = (v: string): v is PharmacyIndentStatus => STATUSES.some((s) => s === v);
 
 // Medicines the wards have asked for. The pharmacy sees what is waiting first; the ward sees
 // what it asked for and whether it was given.
@@ -24,7 +25,7 @@ export function IndentsPage() {
   const canRaise = usePermission("pharmacy.indents.create");
   const canOpenIpd = usePermission("ipd.read");
   const list = useListState({ filters: { status: "REQUESTED" } });
-  const indents = useIndents({ ...list.query, status: (list.filters.status as PharmacyIndentStatus) || undefined });
+  const indents = useIndents({ ...list.query, status: isIndentStatus(list.filters.status) ? list.filters.status : undefined });
 
   const columns: Column<PharmacyIndentSummary>[] = [
     {

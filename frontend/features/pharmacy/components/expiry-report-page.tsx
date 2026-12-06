@@ -16,6 +16,8 @@ import { useExpiryReport } from "../hooks/use-pharmacy";
 import type { PharmacyExpiryRow } from "../types";
 
 type Days = 30 | 60 | 90;
+const DAYS: readonly Days[] = [30, 60, 90];
+const daysOf = (v: string): Days => DAYS.find((d) => String(d) === v) ?? 30;
 
 // Batches in stock expiring within 30, 60 or 90 days (expired ones too), valued at cost.
 export function ExpiryReportPage() {
@@ -90,7 +92,7 @@ export function ExpiryReportPage() {
               className="max-w-48"
               value={String(days)}
               onChange={(e) => {
-                setDays(Number(e.target.value) as Days);
+                setDays(daysOf(e.target.value));
                 setPage(1);
               }}
             >

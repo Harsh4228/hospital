@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useFieldArray, useForm, useWatch } from "react-hook-form";
+import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { PatientHeader, PatientPicker, usePatient, type PickedPatient } from "@/features/patients";
 import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
@@ -13,8 +13,8 @@ import { PageHeader } from "@/shared/components/page-header";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { formatDate, formatMoney } from "@/shared/lib/format";
 import { toast } from "@/shared/lib/toast";
-import { allergyWarningsOf, saleErrorOf } from "../api/pharmacy-api";
-import { useCreateSale, useMedicineDetails, useMedicines } from "../hooks/use-pharmacy";
+import { allergyWarningsOf, formErrorOf } from "../api/pharmacy-api";
+import { useCreateSale, useMedicineDetails } from "../hooks/use-pharmacy";
 import {
   allergyMatches,
   issuableBatches,
@@ -26,6 +26,9 @@ import {
 } from "../schemas/pharmacy-schemas";
 import type { AllergyWarning } from "../types";
 import { AllergyOverride, mergeWarnings } from "./allergy-override";
+import { MedicinePicker } from "./pickers";
+
+const SALE_FIELDS = ["note", "allergyOverrideReason", "prescriberName", "prescriberRegistrationNumber"] as const;
 
 const EMPTY_LINE = { medicineId: "", batchId: "", quantity: "1" };
 
@@ -64,7 +67,6 @@ function PatientSaleForm({ patientId }: { patientId: string }) {
 
 function SaleForm({ patientId, allergies }: { patientId: string; allergies: string[] }) {
   const router = useRouter();
-  const medicines = useMedicines({ pageSize: 100, isActive: true });
   const createSale = useCreateSale();
   const [apiWarnings, setApiWarnings] = useState<AllergyWarning[] | null>(null);
   const [formError, setFormError] = useState<{
@@ -133,7 +135,9 @@ function SaleForm({ patientId, allergies }: { patientId: string; allergies: stri
           setApiWarnings(fromApi);
           return;
         }
-        setFormError(saleErrorOf(error));
+        // Lines are sent as typed, so the API's items.N.field paths match the form's.
+        const lineFields = values.items.flatMap((_l, i) => [`items.${i}.medicineId`, `items.${i}.batchId`, `items.${i}.quantity`]);
+        setFormError(formErrorOf(error, setError, [...SALE_FIELDS, ...lineFields]));
       },
     });
   });
@@ -157,30 +161,29 @@ function SaleForm({ patientId, allergies }: { patientId: string; allergies: stri
           const matches = detail ? allergyMatches(allergies, detail) : [];
           const e = errors.items?.[idx];
           const prefix = `sale-${idx}`;
-          const medicineField = register(`items.${idx}.medicineId`);
           return (
             <li key={field.id} className="grid gap-3 rounded-md border border-border p-3 sm:grid-cols-[2fr_2fr_1fr_auto]">
               <Field label="Medicine" htmlFor={`${prefix}-medicine`} required error={e?.medicineId?.message}>
-                <Select
-                  id={`${prefix}-medicine`}
-                  invalid={!!e?.medicineId}
-                  {...medicineField}
-                  onChange={(event) => {
-                    medicineField.onChange(event);
-                    setValue(`items.${idx}.batchId`, "");
-                  }}
-                >
-                  <option value="">Choose a medicine</option>
-                  {(medicines.data?.data ?? []).map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name} · {m.quantityOnHand} in stock
-                    </option>
-                  ))}
-                </Select>
+                <Controller
+                  control={control}
+                  name={`items.${idx}.medicineId`}
+                  render={({ field: f }) => (
+                    <MedicinePicker
+                      id={`${prefix}-medicine`}
+                      invalid={!!e?.medicineId}
+                      selectedLabel={detail?.name}
+                      {...f}
+                      onChange={(next) => {
+                        f.onChange(next);
+                        setValue(`items.${idx}.batchId`, "");
+                      }}
+                    />
+                  )}
+                />
               </Field>
               <Field label="Batch" htmlFor={`${prefix}-batch`} required error={e?.batchId?.message}>
                 <Select id={`${prefix}-batch`} invalid={!!e?.batchId} className="font-mono" {...register(`items.${idx}.batchId`)}>
-                  <option value="">{detail && batches.length === 0 ? "No batch in stock" : "Choose a batch"}</option>
+                  <option value="">{!line?.medicineId ? "Choose a medicine first" : !detail ? "Finding batches…" : batches.length === 0 ? "No batch in stock" : "Choose a batch"}</option>
                   {batches.map((b) => (
                     <option key={b.id} value={b.id}>
                       {b.batchNumber} · exp {formatDate(b.expiryDate, "UTC")} · {b.quantity} left

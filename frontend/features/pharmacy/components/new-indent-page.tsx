@@ -5,22 +5,23 @@ import { Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useFieldArray, useForm, useWatch } from "react-hook-form";
+import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { Alert } from "@/shared/components/alert";
 import { Button, buttonClass } from "@/shared/components/button";
-import { Field, Input, Select } from "@/shared/components/field";
+import { Field, Input } from "@/shared/components/field";
 import { PageHeader } from "@/shared/components/page-header";
-import { SearchInput } from "@/shared/components/search-input";
 import { PageSkeleton } from "@/shared/components/skeleton";
-import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { useMinimumLoading } from "@/shared/hooks/use-minimum-loading";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { toast } from "@/shared/lib/toast";
-import { saleErrorOf } from "../api/pharmacy-api";
-import { useCreateIndent, useIndentAdmission, useIndentMedicines } from "../hooks/use-pharmacy";
+import { formErrorOf } from "../api/pharmacy-api";
+import { useCreateIndent, useIndentAdmission } from "../hooks/use-pharmacy";
 import { allergyMatches, indentFormSchema, indentFormToBody, type IndentFormInput, type IndentFormValues } from "../schemas/pharmacy-schemas";
-import type { PharmacyIndentAdmission, PharmacyIndentMedicine } from "../types";
+import type { PharmacyIndentAdmission } from "../types";
 import { IndentPatient } from "./indent-patient";
+import { IndentMedicinePicker } from "./pickers";
+
+type Picked = { id: string; name: string; genericName?: string | null; unit: string; quantityOnHand: number };
 
 const EMPTY_LINE = { medicineId: "", quantity: "", note: "" };
 
@@ -73,15 +74,14 @@ export function NewIndentPage({ admissionId }: { admissionId?: string }) {
 function IndentForm({ admission }: { admission: PharmacyIndentAdmission }) {
   const router = useRouter();
   const createIndent = useCreateIndent();
-  const [search, setSearch] = useState("");
-  const medicines = useIndentMedicines(useDebouncedValue(search.trim()));
-  // Medicines already chosen stay in their dropdown when the search narrows the list.
-  const [chosen, setChosen] = useState<Record<string, PharmacyIndentMedicine>>({});
+  // What each chosen medicine is, for the stock hint and the allergy check.
+  const [known, setKnown] = useState<Record<string, Picked>>({});
   const [formError, setFormError] = useState<{ title: string; message: string } | null>(null);
   const {
     register,
     control,
     handleSubmit,
+    setError,
     formState: { errors },
   } = useForm<IndentFormInput, unknown, IndentFormValues>({
     resolver: zodResolver(indentFormSchema),
@@ -90,9 +90,6 @@ function IndentForm({ admission }: { admission: PharmacyIndentAdmission }) {
   const { fields, append, remove } = useFieldArray({ control, name: "lines" });
   const lines = useWatch({ control, name: "lines" });
 
-  const found = medicines.data?.data ?? [];
-  const known = { ...chosen, ...Object.fromEntries(found.map((m) => [m.id, m])) };
-  const options = [...Object.values(chosen).filter((m) => !found.some((f) => f.id === m.id)), ...found];
   const allergyLines = lines.flatMap((l) => {
     const m = known[l.medicineId];
     const matched = m ? allergyMatches(admission.allergies, m) : [];
@@ -106,7 +103,10 @@ function IndentForm({ admission }: { admission: PharmacyIndentAdmission }) {
         toast(`${res.indentNumber}: sent to the pharmacy`);
         router.push(`/pharmacy/indents/${res.id}`);
       },
-      onError: (error) => setFormError(saleErrorOf(error)),
+      onError: (error) => {
+        const lineFields = values.lines.flatMap((_l, i) => [`lines.${i}.medicineId`, `lines.${i}.quantity`, `lines.${i}.note`]);
+        setFormError(formErrorOf(error, setError, ["note", "lines", ...lineFields]));
+      },
     });
   });
 
@@ -119,34 +119,26 @@ function IndentForm({ admission }: { admission: PharmacyIndentAdmission }) {
           {formError.message}
         </Alert>
       )}
-      <SearchInput label="Find a medicine" placeholder="Name, generic name or code" value={search} onChange={setSearch} />
 
       <ul aria-label="Medicines asked for" className="flex flex-col gap-3">
         {fields.map((field, idx) => {
           const e = errors.lines?.[idx];
-          const medicineField = register(`lines.${idx}.medicineId`);
           const medicine = known[lines[idx]?.medicineId ?? ""];
           return (
             <li key={field.id} className="grid gap-3 rounded-md border border-border p-3 sm:grid-cols-[2fr_1fr_2fr_auto] sm:items-start">
               <Field label="Medicine" htmlFor={`indent-${idx}-medicine`} required error={e?.medicineId?.message} hint={medicine ? `${medicine.quantityOnHand} ${medicine.unit} in stock` : undefined}>
-                <Select
-                  id={`indent-${idx}-medicine`}
-                  invalid={!!e?.medicineId}
-                  {...medicineField}
-                  onChange={(event) => {
-                    medicineField.onChange(event);
-                    const picked = known[event.target.value];
-                    if (picked) setChosen((c) => ({ ...c, [picked.id]: picked }));
-                  }}
-                >
-                  <option value="">Choose a medicine</option>
-                  {options.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                      {m.strength && ` ${m.strength}`} ({m.form})
-                    </option>
-                  ))}
-                </Select>
+                <Controller
+                  control={control}
+                  name={`lines.${idx}.medicineId`}
+                  render={({ field: f }) => (
+                    <IndentMedicinePicker
+                      id={`indent-${idx}-medicine`}
+                      invalid={!!e?.medicineId}
+                      {...f}
+                      onPick={(picked) => setKnown((k) => ({ ...k, [picked.id]: picked }))}
+                    />
+                  )}
+                />
               </Field>
               <Field label="Quantity" htmlFor={`indent-${idx}-qty`} required error={e?.quantity?.message} hint={medicine?.unit}>
                 <Input id={`indent-${idx}-qty`} inputMode="numeric" className="font-mono" invalid={!!e?.quantity} {...register(`lines.${idx}.quantity`)} />
