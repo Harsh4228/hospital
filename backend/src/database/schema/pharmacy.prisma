@@ -412,7 +412,7 @@ model PharmacyControlledRegister {
   medicine PharmacyMedicine @relation(fields: [medicineId], references: [id])
   batch    PharmacyBatch    @relation(fields: [batchId], references: [id])
 
-  @@index([branchId, medicineId, createdAt])
+  @@index([branchId, medicineId, createdAt], map: "pharmacy_controlled_register_branch_medicine_created_idx")
   @@index([batchId, createdAt])
   @@map("pharmacy_controlled_register")
 }
