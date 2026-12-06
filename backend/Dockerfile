@@ -23,7 +23,7 @@ CMD ["sh", "-c", "npm run db:deploy && npm run db:app-role && npm run db:seed"]
 
 FROM base AS runtime
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --ignore-scripts && node node_modules/@prisma/engines/scripts/postinstall.js && npm cache clean --force
+COPY --from=deps /app/node_modules ./node_modules
 COPY --from=deps /app/src/database/generated ./src/database/generated
 COPY prisma.config.ts ./
 COPY src ./src
