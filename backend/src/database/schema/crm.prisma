@@ -1,0 +1,224 @@
+// crm: enquiries (leads) and their follow-up tasks, campaigns, referral sources (referring doctors
+// and agents) and the complaints desk. Owned by the crm module; only its repository queries these
+// tables. Patients, departments and users are plain UUID columns. Nothing here is deleted: leads
+// are marked lost, campaigns and referral sources retired, complaints closed.
+
+enum CrmLeadSource {
+  WALK_IN
+  PHONE
+  WEBSITE
+  CAMP
+  REFERRAL
+  CAMPAIGN
+
+  @@map("crm_lead_source")
+}
+
+enum CrmLeadStatus {
+  NEW
+  CONTACTED
+  APPOINTMENT_BOOKED
+  CONVERTED
+  LOST
+
+  @@map("crm_lead_status")
+}
+
+enum CrmTaskStatus {
+  OPEN
+  DONE
+
+  @@map("crm_task_status")
+}
+
+enum CrmCampaignChannel {
+  SMS
+  WHATSAPP
+  EMAIL
+  CAMP
+  SOCIAL
+  PRINT
+  OTHER
+
+  @@map("crm_campaign_channel")
+}
+
+enum CrmReferralKind {
+  DOCTOR
+  AGENT
+  HOSPITAL
+  OTHER
+
+  @@map("crm_referral_kind")
+}
+
+enum CrmComplaintCategory {
+  CLINICAL_CARE
+  STAFF_BEHAVIOUR
+  BILLING
+  WAITING_TIME
+  FACILITIES
+  FOOD
+  OTHER
+
+  @@map("crm_complaint_category")
+}
+
+enum CrmComplaintSeverity {
+  LOW
+  MEDIUM
+  HIGH
+
+  @@map("crm_complaint_severity")
+}
+
+enum CrmComplaintStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+
+  @@map("crm_complaint_status")
+}
+
+model CrmCampaign {
+  id             String             @id @default(uuid(7)) @db.Uuid
+  hospitalId     String             @map("hospital_id") @db.Uuid
+  branchId       String             @map("branch_id") @db.Uuid
+  name           String
+  channel        CrmCampaignChannel
+  audience       String?
+  startsOn       DateTime           @map("starts_on") @db.Date
+  endsOn         DateTime?          @map("ends_on") @db.Date
+  isActive       Boolean            @default(true) @map("is_active")
+  // Messages queued to the outbox for this campaign, in all.
+  messagesQueued Int                @default(0) @map("messages_queued")
+  lastSentAt     DateTime?          @map("last_sent_at") @db.Timestamptz(3)
+  version        Int                @default(1)
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy      String?            @map("created_by") @db.Uuid
+  updatedBy      String?            @map("updated_by") @db.Uuid
+
+  leads CrmLead[]
+
+  @@index([branchId, startsOn])
+  @@map("crm_campaign")
+}
+
+model CrmReferralSource {
+  id           String          @id @default(uuid(7)) @db.Uuid
+  hospitalId   String          @map("hospital_id") @db.Uuid
+  branchId     String          @map("branch_id") @db.Uuid
+  name         String
+  kind         CrmReferralKind
+  phone        String?
+  organisation String?
+  isActive     Boolean         @default(true) @map("is_active")
+  version      Int             @default(1)
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy    String?         @map("created_by") @db.Uuid
+  updatedBy    String?         @map("updated_by") @db.Uuid
+
+  leads CrmLead[]
+
+  @@index([branchId, name])
+  @@map("crm_referral_source")
+}
+
+model CrmLead {
+  id               String        @id @default(uuid(7)) @db.Uuid
+  hospitalId       String        @map("hospital_id") @db.Uuid
+  branchId         String        @map("branch_id") @db.Uuid
+  fullName         String        @map("full_name")
+  // Indian phone digits (common/phone.ts). Compared by the last 10 digits.
+  phone            String
+  source           CrmLeadSource
+  interest         String?
+  departmentId     String?       @map("department_id") @db.Uuid
+  campaignId       String?       @map("campaign_id") @db.Uuid
+  referralSourceId String?       @map("referral_source_id") @db.Uuid
+  status           CrmLeadStatus @default(NEW)
+  lostReason       String?       @map("lost_reason")
+  ownerId          String?       @map("owner_id") @db.Uuid
+  nextFollowUpOn   DateTime?     @map("next_follow_up_on") @db.Date
+  // Set when converted and linked to the patient record.
+  patientId        String?       @map("patient_id") @db.Uuid
+  convertedAt      DateTime?     @map("converted_at") @db.Timestamptz(3)
+  closedAt         DateTime?     @map("closed_at") @db.Timestamptz(3)
+  note             String?
+  version          Int           @default(1)
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy        String?       @map("created_by") @db.Uuid
+  updatedBy        String?       @map("updated_by") @db.Uuid
+
+  campaign       CrmCampaign?       @relation(fields: [campaignId], references: [id])
+  referralSource CrmReferralSource? @relation(fields: [referralSourceId], references: [id])
+  tasks          CrmTask[]
+
+  @@index([branchId, status, createdAt])
+  @@index([branchId, phone])
+  @@index([branchId, ownerId])
+  @@index([campaignId])
+  @@index([referralSourceId, createdAt])
+  @@index([patientId])
+  @@map("crm_lead")
+}
+
+model CrmTask {
+  id          String        @id @default(uuid(7)) @db.Uuid
+  hospitalId  String        @map("hospital_id") @db.Uuid
+  branchId    String        @map("branch_id") @db.Uuid
+  leadId      String        @map("lead_id") @db.Uuid
+  ownerId     String        @map("owner_id") @db.Uuid
+  dueOn       DateTime      @map("due_on") @db.Date
+  note        String?
+  status      CrmTaskStatus @default(OPEN)
+  outcome     String?
+  completedAt DateTime?     @map("completed_at") @db.Timestamptz(3)
+  completedBy String?       @map("completed_by") @db.Uuid
+  version     Int           @default(1)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy   String?       @map("created_by") @db.Uuid
+  updatedBy   String?       @map("updated_by") @db.Uuid
+
+  lead CrmLead @relation(fields: [leadId], references: [id])
+
+  @@index([branchId, ownerId, status, dueOn])
+  @@index([branchId, status, dueOn])
+  @@index([leadId])
+  @@map("crm_task")
+}
+
+model CrmComplaint {
+  id               String               @id @default(uuid(7)) @db.Uuid
+  hospitalId       String               @map("hospital_id") @db.Uuid
+  branchId         String               @map("branch_id") @db.Uuid
+  patientId        String?              @map("patient_id") @db.Uuid
+  complainantName  String               @map("complainant_name")
+  complainantPhone String?              @map("complainant_phone")
+  category         CrmComplaintCategory
+  severity         CrmComplaintSeverity
+  description      String
+  assignedTo       String?              @map("assigned_to") @db.Uuid
+  status           CrmComplaintStatus   @default(OPEN)
+  resolution       String?
+  // Target to resolve by, from the severity at logging (or at the last severity change).
+  dueBy            DateTime             @map("due_by") @db.Timestamptz(3)
+  resolvedAt       DateTime?            @map("resolved_at") @db.Timestamptz(3)
+  resolvedBy       String?              @map("resolved_by") @db.Uuid
+  closedAt         DateTime?            @map("closed_at") @db.Timestamptz(3)
+  version          Int                  @default(1)
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy        String?              @map("created_by") @db.Uuid
+  updatedBy        String?              @map("updated_by") @db.Uuid
+
+  @@index([branchId, status, createdAt])
+  @@index([branchId, assignedTo, status])
+  @@index([patientId, createdAt])
+  @@map("crm_complaint")
+}

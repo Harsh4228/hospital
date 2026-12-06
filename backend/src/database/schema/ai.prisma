@@ -1,0 +1,45 @@
+// ai: one row per use of an AI helper (decision 0021). Owned by the ai module; only its repository
+// queries this table. It records who asked, for which patient, the token counts, the outcome and
+// how long it took. It never holds the prompt or the answer: both carry patient data. Rows are
+// never changed or deleted.
+
+enum AiFeature {
+  DISCHARGE_SUMMARY
+  CONSULT_NOTE
+  LAB_EXPLANATION
+
+  @@map("ai_feature")
+}
+
+enum AiRequestStatus {
+  SUCCEEDED
+  FAILED
+
+  @@map("ai_request_status")
+}
+
+model AiRequestLog {
+  id           String          @id @default(uuid(7)) @db.Uuid
+  hospitalId   String          @map("hospital_id") @db.Uuid
+  branchId     String          @map("branch_id") @db.Uuid
+  feature      AiFeature
+  userId       String          @map("user_id") @db.Uuid
+  patientId    String?         @map("patient_id") @db.Uuid
+  // The admission, lab order or OPD visit the draft was made from.
+  sourceId     String?         @map("source_id") @db.Uuid
+  model        String
+  status       AiRequestStatus
+  // The error code when it failed (AI_TIMEOUT, AI_PROVIDER_ERROR ...). Never a message body.
+  errorCode    String?         @map("error_code")
+  inputTokens  Int?            @map("input_tokens")
+  outputTokens Int?            @map("output_tokens")
+  latencyMs    Int             @map("latency_ms")
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy    String?         @map("created_by") @db.Uuid
+  updatedBy    String?         @map("updated_by") @db.Uuid
+
+  @@index([branchId, createdAt])
+  @@index([branchId, feature, createdAt])
+  @@map("ai_request_log")
+}

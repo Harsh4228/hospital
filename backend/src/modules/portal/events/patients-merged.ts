@@ -6,6 +6,8 @@ import type { Db } from '../../../database/client.ts';
 export const portalMergeRepository = {
   async repointPatient(fromId: string, toId: string, db: Db) {
     await db.portalLink.updateMany({ where: { patientId: fromId }, data: { patientId: toId } });
+    await db.portalFeedback.updateMany({ where: { patientId: fromId }, data: { patientId: toId } });
+    await db.portalFeedback.updateMany({ where: { accountPatientId: fromId }, data: { accountPatientId: toId } });
   },
 };
 

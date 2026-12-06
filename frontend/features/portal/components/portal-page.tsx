@@ -15,6 +15,7 @@ import { formatClock12, formatDate, formatDateTime12, formatDay, formatMoney } f
 import { useClosePortal, usePortalView, useVerify } from "../hooks/use-portal";
 import { verifySchema, type VerifyInput } from "../schemas/portal-schemas";
 import type { PortalView } from "../types";
+import { PortalExtras } from "./portal-extras";
 
 const MODE: Record<PortalView["payments"][number]["mode"], string> = { CASH: "Cash", CARD: "Card", UPI: "UPI", BANK_TRANSFER: "Bank transfer", ADVANCE: "From deposit" };
 const KIND: Record<PortalView["payments"][number]["kind"], string> = { PAYMENT: "Payment", DEPOSIT: "Advance deposit", REFUND: "Refund" };
@@ -79,6 +80,8 @@ function View({ view }: { view: PortalView }) {
         <StatCard label="Paid" value={money(view.account.paidMinor)} meta={view.account.lastPaymentAt ? `Last on ${formatDate(view.account.lastPaymentAt, timezone)}` : "No payments yet"} />
         <StatCard label="Advance held" value={money(view.account.depositBalanceMinor)} meta="Used for your next bills" />
       </section>
+
+      <PortalExtras timezone={timezone} ownName={view.patient.fullName} />
 
       <Card title="Appointments" description="From the last three months, latest first.">
         {view.appointments.length === 0 ? (

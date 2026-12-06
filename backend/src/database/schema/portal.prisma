@@ -24,3 +24,89 @@ model PortalLink {
   @@index([patientId, createdAt])
   @@map("portal_link")
 }
+
+// ---- Portal extras: family links and patient feedback ----
+
+enum PortalFamilyLinkStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  REVOKED
+
+  @@map("portal_family_link_status")
+}
+
+enum PortalFeedbackKind {
+  FEEDBACK
+  COMPLAINT
+
+  @@map("portal_feedback_kind")
+}
+
+enum PortalFeedbackCategory {
+  DOCTOR
+  NURSING
+  FRONT_DESK
+  BILLING
+  CLEANLINESS
+  FOOD
+  WAITING_TIME
+  OTHER
+
+  @@map("portal_feedback_category")
+}
+
+// A portal account (the patient a link was shared with) asks to see a family member's records.
+// Nothing is visible until the front desk approves. Never deleted: rejected or switched off instead.
+model PortalFamilyLink {
+  id               String                 @id @default(uuid(7)) @db.Uuid
+  hospitalId       String                 @map("hospital_id") @db.Uuid
+  branchId         String                 @map("branch_id") @db.Uuid
+  // patients_patient (owned by patients): who holds the portal link.
+  accountPatientId String                 @map("account_patient_id") @db.Uuid
+  // patients_patient: whose records become visible.
+  memberPatientId  String                 @map("member_patient_id") @db.Uuid
+  relation         String
+  status           PortalFamilyLinkStatus @default(REQUESTED)
+  requestedAt      DateTime               @default(now()) @map("requested_at") @db.Timestamptz(3)
+  decidedAt        DateTime?              @map("decided_at") @db.Timestamptz(3)
+  decidedBy        String?                @map("decided_by") @db.Uuid
+  decisionNote     String?                @map("decision_note")
+  version          Int                    @default(1)
+  createdAt        DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy        String?                @map("created_by") @db.Uuid
+  updatedBy        String?                @map("updated_by") @db.Uuid
+
+  @@unique([accountPatientId, memberPatientId])
+  @@index([branchId, status, requestedAt])
+  @@index([memberPatientId])
+  @@map("portal_family_link")
+}
+
+// A rating, category and comment a patient leaves from the portal. Read by crm through
+// portalService.listFeedback. Soft delete only.
+model PortalFeedback {
+  id               String                 @id @default(uuid(7)) @db.Uuid
+  hospitalId       String                 @map("hospital_id") @db.Uuid
+  branchId         String                 @map("branch_id") @db.Uuid
+  // Whose visit it is about.
+  patientId        String                 @map("patient_id") @db.Uuid
+  // Who sent it (the portal account; differs when sent for a family member).
+  accountPatientId String                 @map("account_patient_id") @db.Uuid
+  // appointments_appointment (owned by appointments), optional.
+  appointmentId    String?                @map("appointment_id") @db.Uuid
+  kind             PortalFeedbackKind
+  category         PortalFeedbackCategory
+  rating           Int
+  comment          String?
+  createdAt        DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy        String?                @map("created_by") @db.Uuid
+  updatedBy        String?                @map("updated_by") @db.Uuid
+  deletedAt        DateTime?              @map("deleted_at") @db.Timestamptz(3)
+
+  @@index([branchId, createdAt])
+  @@index([patientId, createdAt])
+  @@map("portal_feedback")
+}

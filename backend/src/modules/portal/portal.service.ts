@@ -39,7 +39,7 @@ function linkContext(request: RequestContext, link: PortalLink): AuthedContext {
   };
 }
 
-const patientActor = (link: PortalLink) => ({ id: null, name: 'Patient (shared link)', hospitalId: link.hospitalId, branchId: link.branchId });
+export const patientActor = (link: PortalLink) => ({ id: null, name: 'Patient (shared link)', hospitalId: link.hospitalId, branchId: link.branchId });
 
 function toLink(link: PortalLink, names: Map<string, string>) {
   return {
@@ -69,6 +69,16 @@ export function verifyPortalSession(token: string | undefined) {
   } catch {
     return null;
   }
+}
+
+// The open portal session: its link and a context that reads in the link's branch. Switching a
+// link off (or it expiring) ends open sessions at once.
+export async function portalSession(request: RequestContext, sessionToken: string | undefined) {
+  const linkId = verifyPortalSession(sessionToken);
+  if (!linkId) throw sessionEnded();
+  const link = await repo.findById(linkId);
+  if (!link || linkStatus(link) !== 'ACTIVE') throw sessionEnded();
+  return { link, ctx: linkContext(request, link) };
 }
 
 export const portalService = {
@@ -157,13 +167,7 @@ export const portalService = {
   },
 
   async view(request: RequestContext, sessionToken: string | undefined) {
-    const linkId = verifyPortalSession(sessionToken);
-    if (!linkId) throw sessionEnded();
-    const link = await repo.findById(linkId);
-    // Switching a link off (or it expiring) ends open sessions at once.
-    if (!link || linkStatus(link) !== 'ACTIVE') throw sessionEnded();
-
-    const ctx = linkContext(request, link);
+    const { link, ctx } = await portalSession(request, sessionToken);
     const [patient, hospital, money, appointments] = await Promise.all([
       patientsService.brief(ctx, link.patientId),
       settingsService.getHospitalSummary(link.hospitalId),
