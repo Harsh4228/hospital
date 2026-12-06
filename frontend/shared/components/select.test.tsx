@@ -126,3 +126,61 @@ describe("Select", () => {
     expect(trigger()).toHaveAttribute("data-label", "Cash");
   });
 });
+
+describe("Select with options that load later", () => {
+  type DoctorForm = { doctorId: string };
+  let doctorForm: UseFormReturn<DoctorForm> | undefined;
+  let load: ((names: string[]) => void) | undefined;
+
+  function DoctorPicker() {
+    const f = useForm<DoctorForm>({ defaultValues: { doctorId: "d2" } });
+    const [doctors, setDoctors] = useState<string[]>([]);
+    useEffect(() => {
+      doctorForm = f;
+      load = setDoctors;
+    }, [f]);
+    return (
+      <form>
+        <Field label="Doctor" htmlFor="doctor">
+          <Select id="doctor" {...f.register("doctorId")}>
+            <option value="">Choose a doctor</option>
+            {doctors.map((name, i) => (
+              <option key={name} value={`d${i + 1}`}>
+                {name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </form>
+    );
+  }
+
+  it("shows every option added after mount, and keeps a value set before they arrived", async () => {
+    const user = userEvent.setup();
+    renderWithApp(<DoctorPicker />);
+    const names = Array.from({ length: 40 }, (_, i) => `Dr ${String(i + 1).padStart(2, "0")}`);
+    act(() => load!(names));
+    // The default value d2 was set before its option existed: it still applies.
+    expect(trigger()).toHaveAttribute("data-label", "Dr 02");
+    expect(doctorForm!.getValues("doctorId")).toBe("d2");
+    await user.pointer({ keys: "[MouseLeft>]", target: trigger() });
+    await user.pointer({ keys: "[/MouseLeft]", target: trigger() });
+    expect(popover()!.querySelectorAll("[role=option]")).toHaveLength(41);
+    await user.click(row("Dr 40"));
+    expect(doctorForm!.getValues("doctorId")).toBe("d40");
+
+    // More options arriving while the list is open show up too.
+    await user.pointer({ keys: "[MouseLeft>]", target: trigger() });
+    await user.pointer({ keys: "[/MouseLeft]", target: trigger() });
+    act(() => load!([...names, "Dr 41"]));
+    expect(row("Dr 41")).toBeDefined();
+  });
+
+  it("applies a reset value whose option is still loading", () => {
+    renderWithApp(<DoctorPicker />);
+    act(() => doctorForm!.reset({ doctorId: "d3" }));
+    act(() => load!(["Dr A", "Dr B", "Dr C"]));
+    expect(trigger()).toHaveAttribute("data-label", "Dr C");
+    expect(screen.getByLabelText("Doctor")).toHaveValue("d3");
+  });
+});

@@ -92,6 +92,8 @@ export function Select({ invalid = false, className = "", children, ref, onKeyDo
   // The list floats (fixed) so a Dialog's scrolling body cannot clip it.
   const [floatStyle, setFloatStyle] = useState<CSSProperties>({});
   const [reduced, setReduced] = useState(true);
+  // An uncontrolled defaultValue whose option loads later (see the pending value below).
+  const initialDefault = useRef(props.value === undefined ? props.defaultValue : undefined);
   const typeahead = useRef({ text: "", timer: 0 as ReturnType<typeof setTimeout> | 0 });
 
   const sync = useCallback(() => {
@@ -101,49 +103,79 @@ export function Select({ invalid = false, className = "", children, ref, onKeyDo
     setSnap((prev) => (prev.sig === next.sig ? prev : next));
   }, []);
 
+  // A value written before its option exists (RHF register/reset/values while the doctor or ward
+  // list is still loading) is dropped by a native select. Remember it and apply it once the
+  // option arrives, so the field and the trigger show the right choice.
+  const pending = useRef<string | null>(null);
+
   const setRefs = useCallback(
     (el: HTMLSelectElement | null) => {
       selectRef.current = el;
+      // Wrap the setters before RHF's ref callback runs: it writes the default value right away.
+      // RHF setValue/reset later assign `.value` straight on the element too; the wrappers also
+      // refresh the trigger.
+      if (el && !Object.prototype.hasOwnProperty.call(el, "value")) {
+        const v = valueDesc();
+        const s = indexDesc();
+        const initial = initialDefault.current;
+        if (typeof initial === "string" && initial !== "") pending.current = initial;
+        Object.defineProperty(el, "value", {
+          configurable: true,
+          get() {
+            return v.get!.call(this);
+          },
+          set(x: string) {
+            v.set!.call(this, x);
+            pending.current = v.get!.call(this) === String(x) ? null : String(x);
+            sync();
+          },
+        });
+        Object.defineProperty(el, "selectedIndex", {
+          configurable: true,
+          get() {
+            return s.get!.call(this);
+          },
+          set(x: number) {
+            s.set!.call(this, x);
+            pending.current = null;
+            sync();
+          },
+        });
+      }
       if (typeof ref === "function") return ref(el);
       if (ref) ref.current = el;
     },
-    [ref],
+    [ref, sync],
   );
+
+  const applyPending = useCallback(() => {
+    const el = selectRef.current;
+    const want = pending.current;
+    if (el && want !== null && Array.from(el.options).some((o) => o.value === want)) {
+      valueDesc().set!.call(el, want);
+      pending.current = null;
+    }
+  }, []);
 
   // Re-read after every render: a controlled `value` or changed children arrive this way.
   useLayoutEffect(() => {
+    applyPending();
     sync();
   });
 
-  // Outside writes that skip React: RHF setValue/reset assign `.value` straight on the element.
-  // Wrap this element's value and selectedIndex setters so they also refresh the trigger, and
-  // watch the options for changes.
+  // Watch the options: a list that loads or changes after mount re-syncs, and a remembered
+  // value is applied once its option exists.
   useLayoutEffect(() => {
     const el = selectRef.current;
     if (!el) return;
-    const v = valueDesc();
-    const s = indexDesc();
-    Object.defineProperty(el, "value", {
-      configurable: true,
-      get() {
-        return v.get!.call(this);
-      },
-      set(x: string) {
-        v.set!.call(this, x);
-        sync();
-      },
+    const observer = new MutationObserver(() => {
+      applyPending();
+      sync();
     });
-    Object.defineProperty(el, "selectedIndex", {
-      configurable: true,
-      get() {
-        return s.get!.call(this);
-      },
-      set(x: number) {
-        s.set!.call(this, x);
-        sync();
-      },
-    });
-    const observer = new MutationObserver(sync);
+    const onUserChange = () => {
+      pending.current = null;
+    };
+    el.addEventListener("input", onUserChange);
     observer.observe(el, { childList: true, subtree: true, attributes: true, characterData: true });
     const form = el.form;
     const onReset = () => setTimeout(sync, 0);
@@ -155,10 +187,9 @@ export function Select({ invalid = false, className = "", children, ref, onKeyDo
       observer.disconnect();
       form?.removeEventListener("reset", onReset);
       el.removeEventListener("change", sync);
-      delete (el as unknown as Record<string, unknown>).value;
-      delete (el as unknown as Record<string, unknown>).selectedIndex;
+      el.removeEventListener("input", onUserChange);
     };
-  }, [sync]);
+  }, [sync, applyPending]);
 
   const close = useCallback(() => {
     setOpen(false);
