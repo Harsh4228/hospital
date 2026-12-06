@@ -25,6 +25,10 @@ import { Combobox } from "@/shared/components/combobox";
     options={doctors.map((d) => ({ value: d.id, label: d.fullName, caption: d.department }))} {...field} />
 )} />
 
+import { DatePicker, DateTimePicker, MonthPicker } from "@/shared/components/date-picker";
+<DatePicker id="adj-expiry" min={today} invalid={!!errors.expiryDate} {...register("expiryDate")} />  // never <Input type="date">
+<MonthPicker id="att-month" value={month} onChange={(e) => setMonth(e.target.value)} />  // native value: YYYY-MM-DD / YYYY-MM-DDTHH:mm / YYYY-MM
+
 import { Dialog } from "@/shared/components/dialog";
 <Dialog open={open} onClose={close} title="Add department" footer={<Button type="submit" form="dept-form">Add department</Button>}>
   <form id="dept-form" onSubmit={onSubmit}>...</form>
@@ -137,3 +141,9 @@ import { PrintLayout } from "@/shared/components/print-layout";
 3. Start the file with a comment: what it is, and a one-line usage example.
 4. Tailwind with the token classes. A `.module.scss` next to it only for complex animation (decision 0012).
 5. Add a row to this catalogue.
+
+**Loader rule:** never wrap `HealingLoader` in its own `bg-surface`/bordered box. Pages use `PageSkeleton`/`ContentSkeleton` (md loader floating, transparent, over faint skeleton shapes); cards, tabs and dialogs use `PanelLoader` (sm, transparent, stable min-height).
+
+### Select (dropdown)
+
+`Select` (`select.tsx`, re-exported from `field.tsx`): the design-system dropdown used by every short fixed list. Same props as before (`<select>` attributes + `invalid`, `ref`, `<option>`/`<optgroup>` children; `className` sizes the wrapper). A real native `<select>` stays in the page, visually hidden but focusable and labelled, so `register()`, `<label htmlFor>`, form submit and `user.selectOptions` work unchanged; the visible trigger and the popover list are `aria-hidden`, opened by mouse or by arrows/Enter/Space on the focused select. The list: check on the selected row, disabled rows greyed, group labels, scrolls, opens up or down, type-ahead, Home/End, Esc/Tab/outside click close. Picks go through the native setter plus bubbling `input`/`change`; outside writes (`setValue`, `reset`, controlled `value`) update the trigger. Tests: `select.test.tsx`.

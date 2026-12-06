@@ -1,12 +1,12 @@
 "use client";
 
 import { useIsFetching, useIsMutating } from "@tanstack/react-query";
-import { Menu, X } from "lucide-react";
+import { ChevronDown, Menu, X } from "lucide-react";
 import { animate, stagger } from "motion";
-import { LayoutGroup, motion } from "motion/react";
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { NAVIGATION } from "@/shared/config/navigation";
 import { EASE_OUT, prefersReducedMotion, SPRING } from "@/shared/lib/motion";
 import { useSessionInfo } from "@/shared/lib/session-context";
@@ -85,22 +85,103 @@ function activeHref(pathname: string) {
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 }
 
+// Which sidebar groups the user has closed, kept in localStorage and shared by the desktop
+// sidebar and the mobile menu. Read through useSyncExternalStore, never during render.
+const COLLAPSED_KEY = "hospital.sidebar.collapsed";
+const collapsedListeners = new Set<() => void>();
+let collapsedRaw: string | null = null;
+let collapsedCache: string[] = [];
+const NONE: string[] = [];
+
+function readCollapsed(): string[] {
+  let raw: string | null = null;
+  try {
+    raw = window.localStorage.getItem(COLLAPSED_KEY);
+  } catch {
+    raw = null;
+  }
+  if (raw !== collapsedRaw) {
+    collapsedRaw = raw;
+    try {
+      const parsed: unknown = raw ? JSON.parse(raw) : [];
+      collapsedCache = Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === "string") : [];
+    } catch {
+      collapsedCache = [];
+    }
+  }
+  return collapsedCache;
+}
+
+function writeCollapsed(labels: string[]) {
+  try {
+    window.localStorage.setItem(COLLAPSED_KEY, JSON.stringify(labels));
+  } catch {
+    // Storage blocked (private window): the choice lasts until reload only.
+    collapsedRaw = JSON.stringify(labels);
+    collapsedCache = labels;
+  }
+  collapsedListeners.forEach((listener) => listener());
+}
+
+function subscribeCollapsed(listener: () => void) {
+  collapsedListeners.add(listener);
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === COLLAPSED_KEY) listener();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    collapsedListeners.delete(listener);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function useCollapsedGroups() {
+  return useSyncExternalStore(subscribeCollapsed, readCollapsed, () => NONE);
+}
+
 function Sidebar({ id, onNavigate }: { id: string; onNavigate?: () => void }) {
   const pathname = usePathname();
   const { permissions } = useSessionInfo();
   const current = activeHref(pathname);
-  const groups = NAVIGATION.map((group) => ({
-    ...group,
-    items: group.items.filter((item) => !item.permission || permissions.has(item.permission)),
-  })).filter((group) => group.items.length > 0);
+  const collapsed = useCollapsedGroups();
+  const reduceMotion = useReducedMotion();
+  const baseId = useId();
+  const groups = useMemo(
+    () =>
+      NAVIGATION.map((group) => ({
+        ...group,
+        items: group.items.filter((item) => !item.permission || permissions.has(item.permission)),
+      })).filter((group) => group.items.length > 0),
+    [permissions],
+  );
+  const labelled = groups.flatMap((group) => (group.label ? [group.label] : []));
+  // The group holding the current page is always open, so the page is always in view.
+  const activeGroup = groups.find((group) => group.items.some((item) => item.href === current))?.label;
+  const isOpen = (label: string) => label === activeGroup || !collapsed.includes(label);
+  const allOpen = labelled.every(isOpen);
+
+  const toggle = (label: string) => {
+    writeCollapsed(collapsed.includes(label) ? collapsed.filter((l) => l !== label) : [...collapsed, label]);
+  };
+  const toggleAll = () => writeCollapsed(allOpen ? labelled : []);
 
   return (
     <LayoutGroup id={id}>
     <nav aria-label="Main" className="flex flex-col gap-1 px-2 py-3">
-      {groups.map((group, index) => (
-        <div key={group.label ?? "top"} className={`flex flex-col gap-0.5 ${index > 0 ? "mt-2 border-t border-border pt-3" : ""}`}>
-          {group.label && <h2 className="px-3 pb-1 text-eyebrow font-semibold tracking-[0.06em] text-ink-muted uppercase">{group.label}</h2>}
-          {group.items.map((item) => {
+      {labelled.length > 0 && (
+        <button
+          type="button"
+          onClick={toggleAll}
+          className="self-end rounded-sm px-2 py-0.5 text-eyebrow font-medium text-ink-muted hover:text-primary"
+        >
+          {allOpen ? "Collapse all" : "Expand all"}
+        </button>
+      )}
+      {groups.map((group, index) => {
+        const label = group.label;
+        const open = !label || isOpen(label);
+        const listId = `${baseId}-group-${index}`;
+        const links = group.items.map((item) => {
             const active = item.href === current;
             const Icon = item.icon;
             return (
@@ -125,9 +206,53 @@ function Sidebar({ id, onNavigate }: { id: string; onNavigate?: () => void }) {
                 <PendingDot />
               </Link>
             );
-          })}
-        </div>
-      ))}
+          });
+        return (
+          <div key={label ?? "top"} className={`flex flex-col gap-0.5 ${index > 0 ? "mt-2 border-t border-border pt-2" : ""}`}>
+            {label ? (
+              <>
+                <h2>
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    aria-controls={listId}
+                    onClick={() => toggle(label)}
+                    className="flex w-full items-center gap-2 rounded-sm px-3 py-1 text-left text-eyebrow font-semibold tracking-[0.06em] text-ink-muted uppercase hover:text-primary"
+                  >
+                    <span className="flex-1 truncate">{label}</span>
+                    <motion.span
+                      aria-hidden
+                      className="flex shrink-0"
+                      initial={false}
+                      animate={{ rotate: open ? 0 : -90 }}
+                      transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: EASE_OUT }}
+                    >
+                      <ChevronDown size={16} strokeWidth={1.75} />
+                    </motion.span>
+                  </button>
+                </h2>
+                <AnimatePresence initial={false}>
+                  {open && (
+                    <motion.div
+                      key="items"
+                      id={listId}
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: "auto", opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
+                      className="flex flex-col gap-0.5 overflow-hidden"
+                    >
+                      {links}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </>
+            ) : (
+              links
+            )}
+          </div>
+        );
+      })}
     </nav>
     </LayoutGroup>
   );
