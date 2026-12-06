@@ -33941,13 +33941,14 @@ export interface components {
                 /** Format: date */
                 date: string;
                 /** @enum {string} */
-                status: "PRESENT" | "ABSENT" | "LEAVE" | "OFF";
+                status: "PRESENT" | "HALF_DAY" | "ABSENT" | "LEAVE" | "OFF";
                 shifts: string[];
                 attendance: components["schemas"]["HrAttendance"] | null;
                 leaveType: string | null;
             }[];
             summary: {
                 present: number;
+                halfDay: number;
                 absent: number;
                 onLeave: number;
                 off: number;

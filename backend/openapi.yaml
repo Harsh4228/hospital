@@ -21051,15 +21051,19 @@ components:
             required: [ date, status, shifts, attendance, leaveType ]
             properties:
               date: { type: string, format: date }
-              status: { type: string, enum: [ PRESENT, ABSENT, LEAVE, OFF ] }
+              status:
+                type: string
+                enum: [ PRESENT, HALF_DAY, ABSENT, LEAVE, OFF ]
+                description: HALF_DAY = approved half-day leave, or checked out after under 4.5 hours of work.
               shifts: { type: array, items: { type: string } }
               attendance: { allOf: [ { $ref: '#/components/schemas/HrAttendance' } ], nullable: true }
               leaveType: { type: string, nullable: true }
         summary:
           type: object
-          required: [ present, absent, onLeave, off ]
+          required: [ present, halfDay, absent, onLeave, off ]
           properties:
             present: { type: integer }
+            halfDay: { type: integer }
             absent: { type: integer }
             onLeave: { type: integer }
             off: { type: integer }
