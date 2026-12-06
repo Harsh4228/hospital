@@ -1,0 +1,24 @@
+#!/bin/sh
+# Runs Prettier over the frontend and backend code before every push.
+# If it changes any file, the push stops so the formatting can be committed first.
+# Enable once per clone: git config core.hooksPath .githooks
+
+ROOT=$(git rev-parse --show-toplevel)
+PRETTIER="npx --yes prettier@3.10.2"
+FILES='**/*.{ts,tsx,js,mjs,cjs,css,scss}'
+
+before=$(git -C "$ROOT" diff | git hash-object --stdin)
+
+for app in frontend backend; do
+  echo "Prettier: formatting $app"
+  (cd "$ROOT/$app" && $PRETTIER --write --log-level warn "$FILES") || exit 1
+done
+
+after=$(git -C "$ROOT" diff | git hash-object --stdin)
+
+if [ "$before" != "$after" ]; then
+  echo ""
+  echo "Prettier changed some files. Review and commit them, then push again:"
+  git -C "$ROOT" diff --stat | tail -n 1
+  exit 1
+fi

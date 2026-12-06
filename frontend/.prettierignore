@@ -1,0 +1,5 @@
+node_modules/
+.next/
+coverage/
+shared/api/openapi.d.ts
+next-env.d.ts
