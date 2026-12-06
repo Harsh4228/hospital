@@ -1,6 +1,7 @@
 import { createRouter } from '../../common/router.ts';
 import { billingController as c } from './billing.controller.ts';
 import { tariffsController as t } from './tariffs.controller.ts';
+import { packagesController as p } from './packages.controller.ts';
 
 const r = createRouter();
 const read = { permission: 'billing.read' } as const;
@@ -41,5 +42,14 @@ r.patch('/billing/corporates/:id', corporates, t.updateCorporate);
 
 r.get('/billing/credit-notes', read, t.listCreditNotes);
 r.post('/billing/bills/:id/credit-notes', { permission: 'billing.credit_notes.create' }, t.issueCreditNote);
+
+// Packages: the master is its own permission; applying one is a bill edit.
+const packages = { permission: 'billing.packages.manage' } as const;
+r.get('/billing/packages', read, p.listPackages);
+r.post('/billing/packages', packages, p.createPackage);
+r.get('/billing/packages/:id', read, p.getPackage);
+r.patch('/billing/packages/:id', packages, p.updatePackage);
+r.post('/billing/bills/:id/package', makeBills, p.applyPackage);
+r.post('/billing/bills/:id/package/remove', makeBills, p.removePackage);
 
 export const billingRoutes = r.router;

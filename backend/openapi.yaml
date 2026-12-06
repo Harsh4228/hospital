@@ -14002,6 +14002,144 @@ paths:
                   data: { $ref: '#/components/schemas/BackupRun' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '422': { $ref: '#/components/responses/Error' }
+  /billing/packages:
+    get:
+      tags: [ Billing ]
+      summary: Packages (fixed-price surgeries and bundles)
+      description: 'Permission: billing.read.'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+        - { name: active, in: query, schema: { type: string, enum: [ 'true', 'false' ] } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    required: [ data ]
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/BillingPackage' } }
+    post:
+      tags: [ Billing ]
+      summary: Create a package
+      description: 'Permission: billing.packages.manage. 409 when the code is taken.'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BillingPackageInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/BillingPackage' }
+        '409': { $ref: '#/components/responses/Error' }
+  /billing/packages/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [ Billing ]
+      summary: One package with its included services
+      description: 'Permission: billing.read.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/BillingPackage' }
+        '404': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [ Billing ]
+      summary: Change or switch off a package
+      description: 'Permission: billing.packages.manage. Code cannot change. Bills it is already on keep their copy. services, when sent, replaces the list.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/BillingPackageChanges'
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/BillingPackage' }
+  /billing/bills/{id}/package:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Billing ]
+      summary: Apply a package to a draft bill
+      description: 'Permission: billing.bills.create. Adds one line at the package price. Included services on the bill, now and later, go in at zero up to the included quantity until the package validity ends. Errors: BILL_NOT_DRAFT, PACKAGE_ALREADY_APPLIED, PACKAGE_INACTIVE, STALE_RECORD.'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [ packageId ]
+                  properties:
+                    packageId: { type: string, format: uuid }
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/BillDetail' }
+  /billing/bills/{id}/package/remove:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Billing ]
+      summary: Remove the package from a draft bill
+      description: 'Permission: billing.bills.create. Drops the package line and bills the covered services at the master price again.'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Versioned' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/BillDetail' }
 
 components:
   securitySchemes:
@@ -15592,6 +15730,7 @@ components:
         taxRateBasisPoints: { type: integer, description: 1800 = 18% }
         taxMinor: { type: integer }
         totalMinor: { type: integer, description: (quantity x unit price - discount) + tax }
+        includedInPackage: { type: boolean, description: "Charged at zero because the bill's package covers it" }
 
     BillSummary:
       type: object
@@ -15643,6 +15782,14 @@ components:
             cancelReason: { type: string, nullable: true }
             items: { type: array, items: { $ref: '#/components/schemas/BillItem' } }
             payments: { type: array, items: { $ref: '#/components/schemas/Payment' } }
+            package:
+              type: object
+              nullable: true
+              properties:
+                id: { type: string, format: uuid }
+                name: { type: string }
+                validUntil: { type: string, format: date-time, nullable: true }
+                includes: { type: array, items: { type: object, properties: { serviceId: { type: string, format: uuid }, quantity: { type: integer } } } }
 
     PaymentInput:
       type: object
@@ -21410,3 +21557,55 @@ components:
             id: { type: string, format: uuid }
             name: { type: string, nullable: true }
         createdAt: { type: string, format: date-time }
+    BillingPackageService:
+      type: object
+      required: [ serviceId, code, name, quantity ]
+      properties:
+        serviceId: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        quantity: { type: integer, minimum: 1 }
+
+    BillingPackage:
+      type: object
+      required: [ id, code, name, priceMinor, taxName, taxRateBasisPoints, validityDays, exclusions, isActive, services, version ]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        priceMinor: { type: integer, description: Package price in paise, before tax }
+        taxName: { type: string, nullable: true }
+        taxRateBasisPoints: { type: integer, description: 1800 = 18% }
+        validityDays: { type: integer, description: Days after it is applied that included services stay covered }
+        exclusions: { type: string, nullable: true }
+        isActive: { type: boolean }
+        services: { type: array, items: { $ref: '#/components/schemas/BillingPackageService' } }
+        version: { type: integer }
+
+    BillingPackageChanges:
+      type: object
+      properties:
+        name: { type: string, minLength: 2, maxLength: 120 }
+        priceMinor: { type: integer, minimum: 0, maximum: 1000000000 }
+        taxName: { type: string, nullable: true, maxLength: 60 }
+        taxRateBasisPoints: { type: integer, minimum: 0, maximum: 10000 }
+        validityDays: { type: integer, minimum: 1, maximum: 365 }
+        exclusions: { type: string, nullable: true, maxLength: 1000 }
+        isActive: { type: boolean }
+        services:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [ serviceId, quantity ]
+            properties:
+              serviceId: { type: string, format: uuid }
+              quantity: { type: integer, minimum: 1, maximum: 1000 }
+
+    BillingPackageInput:
+      allOf:
+        - $ref: '#/components/schemas/BillingPackageChanges'
+        - type: object
+          required: [ code, name, priceMinor ]
+          properties:
+            code: { type: string, maxLength: 20 }

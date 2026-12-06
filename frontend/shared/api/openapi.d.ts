@@ -26975,6 +26975,269 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/billing/packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Packages (fixed-price surgeries and bundles)
+         * @description Permission: billing.read.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    active?: "true" | "false";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["BillingPackage"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Create a package
+         * @description Permission: billing.packages.manage. 409 when the code is taken.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BillingPackageInput"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["BillingPackage"];
+                        };
+                    };
+                };
+                409: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/packages/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One package with its included services
+         * @description Permission: billing.read.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["BillingPackage"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change or switch off a package
+         * @description Permission: billing.packages.manage. Code cannot change. Bills it is already on keep their copy. services, when sent, replaces the list.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BillingPackageChanges"] & components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["BillingPackage"];
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/billing/bills/{id}/package": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply a package to a draft bill
+         * @description Permission: billing.bills.create. Adds one line at the package price. Included services on the bill, now and later, go in at zero up to the included quantity until the package validity ends. Errors: BILL_NOT_DRAFT, PACKAGE_ALREADY_APPLIED, PACKAGE_INACTIVE, STALE_RECORD.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        packageId: string;
+                    } & components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["BillDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/bills/{id}/package/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove the package from a draft bill
+         * @description Permission: billing.bills.create. Drops the package line and bills the covered services at the master price again.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Versioned"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["BillDetail"];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -28436,6 +28699,8 @@ export interface components {
             taxMinor?: number;
             /** @description (quantity x unit price - discount) + tax */
             totalMinor?: number;
+            /** @description Charged at zero because the bill's package covers it */
+            includedInPackage?: boolean;
         };
         BillSummary: {
             /** Format: uuid */
@@ -28507,6 +28772,18 @@ export interface components {
             cancelReason?: string | null;
             items?: components["schemas"]["BillItem"][];
             payments?: components["schemas"]["Payment"][];
+            package?: {
+                /** Format: uuid */
+                id?: string;
+                name?: string;
+                /** Format: date-time */
+                validUntil?: string | null;
+                includes?: {
+                    /** Format: uuid */
+                    serviceId?: string;
+                    quantity?: number;
+                }[];
+            } | null;
         };
         PaymentInput: {
             /** Format: uuid */
@@ -34132,6 +34409,47 @@ export interface components {
             };
             /** Format: date-time */
             createdAt: string;
+        };
+        BillingPackageService: {
+            /** Format: uuid */
+            serviceId: string;
+            code: string;
+            name: string;
+            quantity: number;
+        };
+        BillingPackage: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            /** @description Package price in paise */
+            priceMinor: number;
+            taxName: string | null;
+            /** @description 1800 = 18% */
+            taxRateBasisPoints: number;
+            /** @description Days after it is applied that included services stay covered */
+            validityDays: number;
+            exclusions: string | null;
+            isActive: boolean;
+            services: components["schemas"]["BillingPackageService"][];
+            version: number;
+        };
+        BillingPackageChanges: {
+            name?: string;
+            priceMinor?: number;
+            taxName?: string | null;
+            taxRateBasisPoints?: number;
+            validityDays?: number;
+            exclusions?: string | null;
+            isActive?: boolean;
+            services?: {
+                /** Format: uuid */
+                serviceId: string;
+                quantity: number;
+            }[];
+        };
+        BillingPackageInput: components["schemas"]["BillingPackageChanges"] & {
+            code: string;
         };
     };
     responses: {

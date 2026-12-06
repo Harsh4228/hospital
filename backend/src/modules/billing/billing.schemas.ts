@@ -186,3 +186,34 @@ export type UpdateCorporateInput = z.infer<typeof updateCorporateBody>;
 export type ListCorporatesQuery = z.infer<typeof listCorporatesQuery>;
 export type CreditNoteInput = z.infer<typeof creditNoteBody>;
 export type ListCreditNotesQuery = z.infer<typeof listCreditNotesQuery>;
+
+// ---- Packages (fixed-price surgeries and bundles) ---------------------------------------------
+
+const packageServices = z
+  .array(z.object({ serviceId: id, quantity: z.number().int('Enter a whole number').positive('Enter a quantity above 0').max(1000) }))
+  .max(200);
+
+export const packageBody = z.object({
+  code,
+  name: z.string().trim().min(2, 'Enter a name').max(120),
+  priceMinor: money.min(0),
+  taxName: optionalText(60),
+  taxRateBasisPoints: z.number().int().min(0).max(10_000).default(0),
+  validityDays: z.number().int().min(1).max(365).default(30),
+  exclusions: optionalText(1000),
+  isActive: z.boolean().default(true),
+  services: packageServices.default([]),
+});
+
+export const updatePackageBody = packageBody.partial().omit({ code: true }).extend({ version });
+
+export const listPackagesQuery = paginationQuery.extend({ active: booleanQuery });
+
+export const applyPackageBody = z.object({ packageId: id, version });
+export const removePackageBody = z.object({ version });
+
+export type PackageInput = z.infer<typeof packageBody>;
+export type UpdatePackageInput = z.infer<typeof updatePackageBody>;
+export type ListPackagesQuery = z.infer<typeof listPackagesQuery>;
+export type ApplyPackageInput = z.infer<typeof applyPackageBody>;
+export type RemovePackageInput = z.infer<typeof removePackageBody>;

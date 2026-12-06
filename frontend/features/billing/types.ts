@@ -74,6 +74,8 @@ export interface BillItem {
   taxRateBasisPoints: number;
   taxMinor: number;
   totalMinor: number;
+  // Charged at zero because the bill's package covers it.
+  includedInPackage?: boolean;
 }
 
 export interface BillSummary {
@@ -125,6 +127,7 @@ export interface BillDetail extends BillSummary {
   cancelReason: string | null;
   items: BillItem[];
   payments: Payment[];
+  package?: { id: string; name: string; validUntil: string | null; includes: { serviceId: string; quantity: number }[] } | null;
 }
 
 export interface PatientAccount {

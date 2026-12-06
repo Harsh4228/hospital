@@ -68,6 +68,8 @@ export const PERMISSIONS = {
   'billing.tariffs.manage': { module: 'billing', description: 'Create and edit tariffs (rate lists) for cash, corporate and scheme patients' },
   'billing.corporates.manage': { module: 'billing', description: 'Add and edit corporate clients and their credit terms' },
   'billing.credit_notes.create': { module: 'billing', description: 'Issue credit notes against final bills' },
+  'billing.packages.manage': { module: 'billing', description: 'Create, edit and switch off fixed-price packages (surgeries and bundles)' },
+  'billing.payment_links.manage': { module: 'billing', description: 'Create online payment links for a bill balance, mark them paid and cancel them' },
 
   'lab.read': { module: 'lab', description: 'View lab tests, orders, results and reports' },
   'lab.tests.manage': { module: 'lab', description: 'Create and edit lab test definitions, parameters and normal ranges' },
@@ -375,6 +377,7 @@ export const DEFAULT_ROLES: ReadonlyArray<{
       'quality.incidents.report',
       'hr.leave.apply',
       'hr.attendance.self',
+      'billing.payment_links.manage',
     ],
   },
   {
@@ -393,7 +396,7 @@ export const DEFAULT_ROLES: ReadonlyArray<{
     key: 'billing',
     name: 'Billing',
     description: 'Bills, payments, deposits, refunds.',
-    permissions: ['settings.read', 'patients.read', 'staff.read', 'billing.read', 'billing.bills.create', 'billing.payments.record', 'billing.refunds.create', 'billing.credit_notes.create', 'portal.links.manage', 'opd.visits.list', 'opd.visits.bill', 'insurance.read', 'quality.incidents.report', 'hr.leave.apply', 'hr.attendance.self'],
+    permissions: ['settings.read', 'patients.read', 'staff.read', 'billing.read', 'billing.bills.create', 'billing.payments.record', 'billing.refunds.create', 'billing.credit_notes.create', 'portal.links.manage', 'opd.visits.list', 'opd.visits.bill', 'insurance.read', 'quality.incidents.report', 'hr.leave.apply', 'hr.attendance.self', 'billing.payment_links.manage', 'billing.packages.manage'],
   },
   {
     key: 'accountant',
@@ -573,6 +576,7 @@ export const DEFAULT_ROLES: ReadonlyArray<{
       'portal.feedback.read',
       'hr.leave.apply',
       'hr.attendance.self',
+      'billing.packages.manage',
     ],
   },
   {

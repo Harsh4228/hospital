@@ -12,6 +12,9 @@ import { patientsService } from '../patients/index.ts';
 import { settingsService } from '../settings/index.ts';
 import { billingRepository as repo, type DateRange } from './billing.repository.ts';
 import { resolveTariff, type ResolvedTariff } from './tariffs.service.ts';
+import { applyPackageCoverage, packageIncludesOf, remainingIncludes } from './package-coverage.ts';
+import type { Prisma } from '../../database/client.ts';
+import { packagesRepository } from './packages.repository.ts';
 import type {
   BillItemInput,
   CancelBillInput,
@@ -220,6 +223,72 @@ async function payerShareFor(ctx: AuthedContext, bill: Pick<BillingBill, 'tariff
   return tariff ? payerColumns(tariff, totalMinor).payerShareMinor : bill.payerShareMinor;
 }
 
+// Zero-charges the lines a bill's package covers (see package-coverage.ts); the part over the
+// included quantity is re-priced at the normal price.
+function coverLines(bill: Pick<BillingBill, 'packageId' | 'packageIncludes' | 'packageValidUntil'>, lines: PricedLine[]) {
+  if (!bill.packageId) return lines.map((l) => ({ ...l, includedInPackage: false }));
+  return applyPackageCoverage(lines, bill, new Date(), (l, quantity) =>
+    priceLine({ id: l.serviceId, code: l.code, name: l.name, category: l.category, hsnSac: l.hsnSac, priceMinor: l.unitPriceMinor, tax: l.taxName ? { name: l.taxName, rateBasisPoints: l.taxRateBasisPoints } : null }, quantity, 0),
+  );
+}
+
+export type SavedLine = PricedLine & { includedInPackage?: boolean };
+
+// A line already on a bill, as it is (price, tax and package flag kept).
+export const keptLine = (i: BillingBillItem): SavedLine => ({
+  serviceId: i.serviceId,
+  code: i.code,
+  name: i.name,
+  category: i.category,
+  hsnSac: i.hsnSac,
+  quantity: i.quantity,
+  unitPriceMinor: i.unitPriceMinor,
+  discountMinor: i.discountMinor,
+  taxName: i.taxName,
+  taxRateBasisPoints: i.taxRateBasisPoints,
+  taxMinor: i.taxMinor,
+  totalMinor: i.totalMinor,
+  includedInPackage: i.includedInPackage,
+});
+
+// For the package service, inside its transaction: replaces a draft's lines and totals (and the
+// payer share), with the bill's version checked. `data` holds extra bill columns to set.
+export async function saveDraftLines(ctx: AuthedContext, bill: BillingBill, lines: SavedLine[], data: Prisma.BillingBillUncheckedUpdateInput, version: number | undefined, tx: Db) {
+  await repo.replaceItems(bill.id, lines.map((l, position) => ({ ...scope(ctx), ...stamp(ctx), ...l, includedInPackage: l.includedInPackage ?? false, billId: bill.id, position })), tx);
+  const totals = billTotals(lines);
+  return repo.updateBill(bill.id, { ...data, ...totals, payerShareMinor: await payerShareFor(ctx, bill, totals.totalMinor, tx), updatedBy: ctx.user.id }, tx, version);
+}
+
+export { coverLines, priceItems, billOrThrow };
+
+export interface AddChargeInput {
+  patientId: string;
+  // The stay being charged: the line must go on the patient's running IPD bill (an error if
+  // there is none). Without it, the running IPD bill if there is one, else the open OPD draft,
+  // else a new OPD draft.
+  admissionId?: string | null;
+  // Named in the audit summary only.
+  visitId?: string | null;
+  serviceCode?: string;
+  serviceId?: string;
+  quantity: number;
+  note: string;
+  // The module adding it, e.g. DIET, AMBULANCE, BLOODBANK, INSURANCE.
+  source: string;
+}
+
+// Finds a service of the master by id or exact code (active only).
+async function chargeService(ctx: AuthedContext, input: Pick<AddChargeInput, 'serviceId' | 'serviceCode'>, db: Db) {
+  let serviceId = input.serviceId;
+  if (!serviceId && input.serviceCode) {
+    const code = input.serviceCode.trim().toUpperCase();
+    const page = await settingsService.listServices(ctx, { page: 1, pageSize: 20, search: code, isActive: true } as never);
+    serviceId = (page.data as { id: string; code: string }[]).find((s) => s.code.toUpperCase() === code)?.id;
+  }
+  if (!serviceId) throw businessRule('INVALID_SERVICE', `There is no active service with code ${input.serviceCode ?? ''} in the service master.`);
+  return serviceId;
+}
+
 // ---- Service -------------------------------------------------------------------------------------
 
 export const billingService = {
@@ -266,6 +335,9 @@ export const billingService = {
       cancelledAt: bill.cancelledAt,
       cancelledBy: who(bill.cancelledBy, names),
       cancelReason: bill.cancelReason,
+      package: bill.packageId
+        ? { id: bill.packageId, name: bill.packageName ?? '', validUntil: bill.packageValidUntil, includes: packageIncludesOf(bill.packageIncludes) }
+        : null,
       items: bill.items.map(toItem),
       payments: payments.map((p) => toPayment(p, patients, names)),
     };
@@ -393,7 +465,7 @@ export const billingService = {
       if (before.status !== 'DRAFT') throw businessRule('BILL_NOT_DRAFT', 'Only a draft bill can be changed. A final bill is corrected with a refund or by cancelling it.');
 
       const tariff = before.tariffId ? await resolveTariff(ctx, null, before.tariffId, null, tx, { keep: true }) : null;
-      const lines = input.items ? await priceItems(ctx, input.items, tx, before.items, tariff?.rates) : before.items;
+      const lines = input.items ? coverLines(before, await priceItems(ctx, input.items, tx, before.items, tariff?.rates)) : before.items;
       const discountReason = input.discountReason !== undefined ? input.discountReason : before.discountReason;
       assertDiscountReason(lines as PricedLine[], discountReason);
       if (input.items) {
@@ -509,7 +581,8 @@ export const billingService = {
 
   // ---- Payments, deposits and refunds ----
 
-  async recordPayment(ctx: AuthedContext, input: CreatePaymentInput) {
+  // With `outerTx` (payment links), the payment joins the caller's transaction.
+  async recordPayment(ctx: AuthedContext, input: CreatePaymentInput, outerTx?: Db) {
     if (input.kind === 'REFUND' && !ctx.user.permissions.has('billing.refunds.create')) throw forbidden('Only someone allowed to give refunds can do this.');
     if (input.kind === 'PAYMENT' && !input.billId) throw businessRule('INVALID_PAYMENT', 'Choose the bill this payment is for.');
     if (input.kind === 'DEPOSIT' && input.billId) throw businessRule('INVALID_PAYMENT', 'An advance deposit is not for one bill. Take it without a bill.');
@@ -517,7 +590,7 @@ export const billingService = {
     if (input.mode === 'ADVANCE' && input.kind === 'REFUND' && !input.billId) throw businessRule('INVALID_PAYMENT', 'A refund from the deposit is paid in cash, card, UPI or bank transfer.');
 
     const patient = await patientsService.brief(ctx, input.patientId);
-    const payment = await prisma.$transaction(async (tx) => {
+    const run = async (tx: Db) => {
       await repo.lockPatientAccount(patient.id, tx);
       const bill = input.billId ? await billOrThrow(ctx, input.billId, tx) : null;
       if (bill && bill.patientId !== patient.id) throw businessRule('INVALID_PAYMENT', 'This bill belongs to another patient.');
@@ -562,7 +635,8 @@ export const billingService = {
         tx,
       );
       return payment;
-    });
+    };
+    const payment = outerTx ? await run(outerTx) : await prisma.$transaction(run);
     const names = await usersService.names(ctx, [payment.createdBy]);
     return toPayment(payment, new Map([[patient.id, patient]]), names);
   },
@@ -698,8 +772,9 @@ export const billingService = {
     const before = await repo.updateBill(billId, { updatedBy: ctx.user.id }, tx);
     if (before.status !== 'DRAFT') return false;
     const taxOf = (l: { taxName: string | null; taxRateBasisPoints: number }) => (l.taxName ? { name: l.taxName, rateBasisPoints: l.taxRateBasisPoints } : null);
-    let lines: (Omit<PricedLine, 'serviceId'> & { serviceId: string | null })[] = before.items.map((i) => ({
+    let lines: (Omit<PricedLine, 'serviceId'> & { serviceId: string | null; includedInPackage?: boolean })[] = before.items.map((i) => ({
       serviceId: i.serviceId,
+      includedInPackage: i.includedInPackage,
       code: i.code,
       name: i.name,
       category: i.category,
@@ -775,6 +850,7 @@ export const billingService = {
         taxRateBasisPoints: l.taxRateBasisPoints,
         taxMinor: l.taxMinor,
         totalMinor: l.totalMinor,
+        includedInPackage: 'includedInPackage' in l ? Boolean(l.includedInPackage) : false,
       })),
       tx,
     );
@@ -821,6 +897,38 @@ export const billingService = {
       tx,
     );
     return amountMinor;
+  },
+
+  // ---- Shared: add one charge to a patient's open bill ----
+
+  // For diet, ambulance, blood bank, insurance ...: adds one service-master line to the patient's
+  // open bill: the running IPD bill, else the open OPD draft, else a new OPD draft. Priced on the
+  // bill's tariff; a service the bill's package covers goes in at zero. Runs in `tx` when given.
+  // Returns the bill id and the line as charged.
+  async addCharge(ctx: AuthedContext, input: AddChargeInput, tx?: Db) {
+    if (!Number.isInteger(input.quantity) || input.quantity <= 0) throw businessRule('INVALID_QUANTITY', 'Charge a whole quantity above 0.');
+    const run = async (db: Db) => {
+      const serviceId = await chargeService(ctx, input, db);
+      const running = await packagesRepository.findOpenDraft(ctx.user.branchId, input.patientId, 'IPD', db);
+      if (input.admissionId && !running) throw businessRule('NO_RUNNING_BILL', 'This inpatient stay has no open running bill to charge.');
+      const open = running ?? (await packagesRepository.findOpenDraft(ctx.user.branchId, input.patientId, 'OPD', db));
+      const billId = open?.id ?? (await draftFromServices(ctx, { patientId: input.patientId, note: input.note, fee: null, serviceIds: [], source: 'OPD' }, db));
+      // Claim the bill row first, so this and a finalise or another charge run one after the other.
+      const before = await repo.updateBill(billId, { updatedBy: ctx.user.id }, db);
+      if (before.status !== 'DRAFT') throw businessRule('BILL_NOT_DRAFT', 'The patient\'s bill was just finalised. Try again to start a new one.');
+      const tariff = before.tariffId ? await resolveTariff(ctx, null, before.tariffId, null, db, { keep: true }) : null;
+      const priced = await priceItems(ctx, [{ serviceId, quantity: input.quantity, discountMinor: 0 }], db, [], tariff?.rates);
+      const added = coverLines({ ...before, packageIncludes: remainingIncludes(before.packageIncludes, before.items) as never }, priced);
+      const after = await saveDraftLines(ctx, before, [...before.items.map(keptLine), ...added], {}, undefined, db);
+      const what = added.map((l) => `${l.quantity} x ${l.name}${l.includedInPackage ? ' (in package)' : ''}`).join(', ');
+      await auditService.record(
+        ctx,
+        { action: 'update', entity: 'bill', entityId: billId, patientId: before.patientId, summary: `${input.source} added ${what}${input.visitId ? ` for visit ${input.visitId}` : ''}: ${input.note}. The bill is now ${rupees(after.totalMinor)}` },
+        db,
+      );
+      return { billId, lines: added };
+    };
+    return tx ? run(tx) : prisma.$transaction(run);
   },
 
   // ---- Daily collection ----

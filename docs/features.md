@@ -206,8 +206,8 @@ A basic emergency flow belongs in v1; full OT and ICU tooling can come later.
 | Tariffs (rate lists) by patient category, chosen on the bill with a reason when different | v1 (built) | Billing, admin |
 | Corporate and government scheme billing: corporate clients with credit terms, payer share on the bill | v1 (built) | Billing |
 | Credit notes on a final bill, with a reason | v1 (built) | Billing |
-| Package billing (fixed-price surgeries) | Later | Billing |
-| Online payment links | Later | Patients |
+| Package billing (fixed-price surgeries) | v1 (backend built: package master, apply/remove on a draft bill, included services at zero up to the quantity within validity; screens not built yet) | Billing |
+| Online payment links | Later (table and PAYMENT_GATEWAY_ENABLED switch ready; service and screens not built) | Patients |
 | Export to accounting software (Tally, QuickBooks) | Later | Accounts |
 
 ## 11. Inventory and procurement, non-pharmacy (`inventory`)

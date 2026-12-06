@@ -62,6 +62,8 @@ const envSchema = z.object({
     .url()
     .optional()
     .or(z.literal('').transform(() => undefined)),
+  // Online payment links. Off: links are kept as not sent (placeholder URL) and staff mark them paid.
+  PAYMENT_GATEWAY_ENABLED: booleanString.default(false),
   // AI helpers (scribe, ICD suggestions, lab summaries, forecasts). Off unless a key is set.
   AI_FEATURES_ENABLED: booleanString.default(false),
   ANTHROPIC_API_KEY: z
