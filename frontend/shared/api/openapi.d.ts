@@ -26565,6 +26565,416 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sysadmin/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * System status
+         * @description Permission: sysadmin.read. Versions, uptime, database reachability and latency, the last applied migration, Redis, the boolean outside-service switches (never keys or URLs) and the last backup and restore test. backups.stale is true when there is no successful backup in the last 24 hours.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["SystemStatus"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sysadmin/announcements/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Announcements live now for me
+         * @description Any logged-in user. Live now (started, not ended) and for everyone or for one of the user's roles. Most severe first, at most 20.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["ActiveAnnouncement"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sysadmin/announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Announcements and maintenance notices
+         * @description Permission: sysadmin.announcements.manage. Search by title or message. Deleted ones are left out.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    kind?: "GENERAL" | "MAINTENANCE";
+                    state?: "ACTIVE" | "SCHEDULED" | "ENDED";
+                    /** @description Column to sort by, with a leading - for newest first. Without it the list is newest start first. */
+                    sort?: "startsAt" | "-startsAt" | "createdAt" | "-createdAt";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["Announcement"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Post an announcement or maintenance notice
+         * @description Permission: sysadmin.announcements.manage. endsAt must be after startsAt (400).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AnnouncementInput"];
+                };
+            };
+            responses: {
+                /** @description Posted */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Announcement"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sysadmin/announcements/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One announcement
+         * @description Permission: sysadmin.announcements.manage.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Announcement"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        /**
+         * Delete an announcement
+         * @description Permission: sysadmin.announcements.manage. Soft delete; the audit log keeps the record. 409 STALE_RECORD when the version is stale.
+         */
+        delete: {
+            parameters: {
+                query: {
+                    version: number;
+                };
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Edit an announcement
+         * @description Permission: sysadmin.announcements.manage. 409 STALE_RECORD when the version is stale.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AnnouncementInput"] & {
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Announcement"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
+    "/sysadmin/announcements/{id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End an announcement now
+         * @description Permission: sysadmin.announcements.manage. Sets endsAt to now (a scheduled one never shows). 422 ALREADY_ENDED; 409 STALE_RECORD.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        version: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Ended */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Announcement"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sysadmin/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Backup log
+         * @description Permission: sysadmin.read. Search by location or note.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: components["parameters"]["page"];
+                    pageSize?: components["parameters"]["pageSize"];
+                    search?: components["parameters"]["search"];
+                    type?: "FULL" | "INCREMENTAL" | "RESTORE_TEST";
+                    status?: "SUCCESS" | "FAILED";
+                    /** @description ranAt for oldest first, -ranAt for newest first (the default). */
+                    sort?: "ranAt" | "-ranAt";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageMeta"] & {
+                            data: components["schemas"]["BackupRun"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Record a backup run or restore test
+         * @description Permission: sysadmin.backups.manage. 422 INVALID_DATE when ranAt is in the future.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Send a random key (8 to 100 letters, digits, - or _) to make a retried request safe. The same key with the same request within 24 hours replays the first successful response (header Idempotent-Replayed: true) instead of creating again. 409 REQUEST_IN_PROGRESS while the first is still running; 422 IDEMPOTENCY_KEY_REUSED for a different request. Errors are not stored, so a corrected request can reuse the key. */
+                    "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BackupRunInput"];
+                };
+            };
+            responses: {
+                /** @description Recorded */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["BackupRun"];
+                        };
+                    };
+                };
+                400: components["responses"]["ValidationError"];
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -33589,6 +33999,139 @@ export interface components {
             signedByName: string;
             /** Format: date-time */
             signedAt: string;
+        };
+        SystemStatus: {
+            app: {
+                /** @example 1.0.0 */
+                version: string;
+                /** @example v24.11.0 */
+                node: string;
+                /** @enum {string} */
+                environment: "development" | "test" | "production";
+                uptimeSeconds: number;
+            };
+            /** Format: date-time */
+            serverTime: string;
+            /**
+             * @description The hospital's time zone
+             * @example Asia/Kolkata
+             */
+            timezone: string;
+            database: {
+                reachable: boolean;
+                latencyMs: number | null;
+            };
+            lastMigration: {
+                name: string;
+                /** Format: date-time */
+                appliedAt: string | null;
+            } | null;
+            redis: {
+                configured: boolean;
+                /** @description Null when not configured */
+                reachable: boolean | null;
+            };
+            switches: {
+                /** @example ABDM_ENABLED */
+                key: string;
+                enabled: boolean;
+            }[];
+            backups: {
+                lastSuccessful: components["schemas"]["BackupRun"] | null;
+                lastRestoreTest: components["schemas"]["BackupRun"] | null;
+                /** @description No successful backup within staleAfterHours */
+                stale: boolean;
+                /** @example 24 */
+                staleAfterHours: number;
+            };
+        };
+        AnnouncementInput: {
+            /**
+             * @default GENERAL
+             * @enum {string}
+             */
+            kind: "GENERAL" | "MAINTENANCE";
+            title: string;
+            message: string;
+            /** @enum {string} */
+            severity: "INFO" | "WARNING" | "CRITICAL";
+            /** Format: date-time */
+            startsAt: string;
+            /**
+             * Format: date-time
+             * @description Null shows it until ended
+             */
+            endsAt?: string | null;
+            /** @description Role keys who see it; empty for everyone */
+            audienceRoleKeys?: string[];
+        };
+        Announcement: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "GENERAL" | "MAINTENANCE";
+            title: string;
+            message: string;
+            /** @enum {string} */
+            severity: "INFO" | "WARNING" | "CRITICAL";
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string | null;
+            audienceRoleKeys: string[];
+            /** @enum {string} */
+            state: "SCHEDULED" | "ACTIVE" | "ENDED";
+            createdByName: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            version: number;
+        };
+        ActiveAnnouncement: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "GENERAL" | "MAINTENANCE";
+            title: string;
+            message: string;
+            /** @enum {string} */
+            severity: "INFO" | "WARNING" | "CRITICAL";
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string | null;
+        };
+        BackupRunInput: {
+            /** Format: date-time */
+            ranAt: string;
+            /** @enum {string} */
+            type: "FULL" | "INCREMENTAL" | "RESTORE_TEST";
+            /** @enum {string} */
+            status: "SUCCESS" | "FAILED";
+            sizeMb?: number | null;
+            location?: string | null;
+            note?: string | null;
+        };
+        BackupRun: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            ranAt: string;
+            /** @enum {string} */
+            type: "FULL" | "INCREMENTAL" | "RESTORE_TEST";
+            /** @enum {string} */
+            status: "SUCCESS" | "FAILED";
+            sizeMb: number | null;
+            location: string | null;
+            note: string | null;
+            recordedBy: {
+                /** Format: uuid */
+                id: string;
+                name: string | null;
+            };
+            /** Format: date-time */
+            createdAt: string;
         };
     };
     responses: {

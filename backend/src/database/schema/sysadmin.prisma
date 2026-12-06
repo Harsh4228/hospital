@@ -1,0 +1,81 @@
+// sysadmin: announcements shown as a banner to logged-in staff (including planned-maintenance
+// notices, kind MAINTENANCE), and the log of backup runs IT records. Owned by the sysadmin module;
+// only its repository queries these tables. Announcements are soft-deleted; backup runs are never
+// changed or deleted.
+
+enum SysadminAnnouncementKind {
+  GENERAL
+  // Planned downtime. Shown like any announcement, labelled as maintenance.
+  MAINTENANCE
+
+  @@map("sysadmin_announcement_kind")
+}
+
+enum SysadminAnnouncementSeverity {
+  INFO
+  WARNING
+  CRITICAL
+
+  @@map("sysadmin_announcement_severity")
+}
+
+enum SysadminBackupType {
+  FULL
+  INCREMENTAL
+  RESTORE_TEST
+
+  @@map("sysadmin_backup_type")
+}
+
+enum SysadminBackupStatus {
+  SUCCESS
+  FAILED
+
+  @@map("sysadmin_backup_status")
+}
+
+model SysadminAnnouncement {
+  id               String                       @id @default(uuid(7)) @db.Uuid
+  hospitalId       String                       @map("hospital_id") @db.Uuid
+  branchId         String                       @map("branch_id") @db.Uuid
+  kind             SysadminAnnouncementKind     @default(GENERAL)
+  title            String
+  message          String
+  severity         SysadminAnnouncementSeverity
+  startsAt         DateTime                     @map("starts_at") @db.Timestamptz(3)
+  // Null: shown until ended.
+  endsAt           DateTime?                    @map("ends_at") @db.Timestamptz(3)
+  // Role keys (auth_role.key) who see it. Empty: everyone.
+  audienceRoleKeys String[]                     @default([]) @map("audience_role_keys")
+  version          Int                          @default(1)
+  createdAt        DateTime                     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime                     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy        String?                      @map("created_by") @db.Uuid
+  updatedBy        String?                      @map("updated_by") @db.Uuid
+  deletedAt        DateTime?                    @map("deleted_at") @db.Timestamptz(3)
+
+  @@index([hospitalId, startsAt])
+  @@map("sysadmin_announcement")
+}
+
+model SysadminBackupRun {
+  id         String               @id @default(uuid(7)) @db.Uuid
+  hospitalId String               @map("hospital_id") @db.Uuid
+  branchId   String               @map("branch_id") @db.Uuid
+  ranAt      DateTime             @map("ran_at") @db.Timestamptz(3)
+  type       SysadminBackupType
+  status     SysadminBackupStatus
+  sizeMb     Int?                 @map("size_mb")
+  // Where the backup went (bucket, disk, tape label), or what the restore test checked.
+  location   String?
+  note       String?
+  recordedBy String               @map("recorded_by") @db.Uuid
+  createdAt  DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy  String?              @map("created_by") @db.Uuid
+  updatedBy  String?              @map("updated_by") @db.Uuid
+
+  @@index([hospitalId, ranAt])
+  @@index([hospitalId, type, status, ranAt])
+  @@map("sysadmin_backup_run")
+}

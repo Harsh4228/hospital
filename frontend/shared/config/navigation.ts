@@ -79,6 +79,8 @@ import {
   Fingerprint,
   IdCard,
   Star,
+  DatabaseBackup,
+  Server,
 } from "lucide-react";
 
 export interface NavItem {
@@ -282,6 +284,14 @@ export const NAVIGATION: NavGroup[] = [
       { href: "/settings/users", label: "Users", icon: Users, description: "Logins, roles and sessions", permission: "users.read" },
       { href: "/settings/roles", label: "Roles", icon: ShieldCheck, description: "What each role can see and do", permission: "roles.read" },
       { href: "/settings/audit-log", label: "Audit log", icon: ScrollText, description: "Who did what, and when", permission: "audit.read" },
+    ],
+  },
+  {
+    label: "System",
+    items: [
+      { href: "/sysadmin", label: "System status", icon: Server, description: "Versions, database, migrations, service switches and backups", permission: "sysadmin.read" },
+      { href: "/sysadmin/announcements", label: "Announcements", icon: Megaphone, description: "Banners and maintenance notices shown to staff", permission: "sysadmin.announcements.manage" },
+      { href: "/sysadmin/backups", label: "Backups", icon: DatabaseBackup, description: "Backup runs and restore tests recorded by IT", permission: "sysadmin.read" },
     ],
   },
   {

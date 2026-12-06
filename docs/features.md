@@ -254,7 +254,9 @@ Health data is sensitive, so access control is part of v1, not an add-on.
 | Permissions per role (who can view, create, edit, delete, approve) | v1 (built) | Admin |
 | Audit log: who viewed or changed which record, and when | v1 (built) | Admin |
 | Automatic logout on inactivity | v1 (built) | System |
-| Daily automated backups | v1 | IT |
+| Daily automated backups | v1 (partly built: backup log, last-backup and restore-test checks with a 24-hour warning on System status; the backups themselves run outside the app) | IT |
+| System status: versions, database, migrations, service switches (`sysadmin`) | v1 (built) | IT |
+| Announcements and planned-maintenance banners for staff, by role (`sysadmin`) | v1 (built) | Admin, IT |
 | Data encrypted in transit (HTTPS) and at rest | v1 | IT |
 | Two-factor login | Later | All staff |
 | Custom roles built by admin | Later | Admin |

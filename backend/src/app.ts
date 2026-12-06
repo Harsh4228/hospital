@@ -77,6 +77,7 @@ import { registerCrmFeedbackSource, registerCrmPatientsMerged } from './modules/
 import { portalService } from './modules/portal/index.ts';
 import { qualityRoutes } from './modules/quality/quality.routes.ts';
 import { hrRoutes } from './modules/hr/hr.routes.ts';
+import { sysadminRoutes } from './modules/sysadmin/sysadmin.routes.ts';
 import { registerQualityPatientsMerged } from './modules/quality/index.ts';
 
 const openApiPath = new URL('../openapi.yaml', import.meta.url);
@@ -152,6 +153,7 @@ export function createApp(): Express {
   v1.use(crmRoutes);
   v1.use(qualityRoutes);
   v1.use(hrRoutes);
+  v1.use(sysadminRoutes);
   app.use('/api/v1', v1);
 
   registerOpdVisitCompletedHandler();

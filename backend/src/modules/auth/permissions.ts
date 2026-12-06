@@ -200,6 +200,10 @@ export const PERMISSIONS = {
   'hr.leave.approve': { module: 'hr', description: 'Approve or reject leave (not your own), apply on behalf of staff, and set leave types' },
   'hr.payroll.read': { module: 'hr', description: 'View salary structures, payroll runs and payslips (sensitive)' },
   'hr.payroll.manage': { module: 'hr', description: 'Set salary structures, run, recompute and finalise monthly payroll' },
+
+  'sysadmin.read': { module: 'sysadmin', description: 'See system status (versions, database, migrations, service switches) and the backup log' },
+  'sysadmin.announcements.manage': { module: 'sysadmin', description: 'Post, edit, end and delete announcements and planned-maintenance notices shown to staff' },
+  'sysadmin.backups.manage': { module: 'sysadmin', description: 'Record backup runs and restore tests in the backup log' },
 } as const satisfies Record<string, { module: string; description: string }>;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -594,5 +598,11 @@ export const DEFAULT_ROLES: ReadonlyArray<{
     name: 'Quality manager',
     description: 'Incident review with RCA and CAPA, quality indicators, audits and checklists (NABH).',
     permissions: ['settings.read', 'patients.read', 'quality.read', 'quality.manage', 'quality.incidents.report', 'hr.leave.apply', 'hr.attendance.self'],
+  },
+  {
+    key: 'it_admin',
+    name: 'IT admin',
+    description: 'System status, announcements and maintenance notices, the backup log; sees users, settings and the audit log.',
+    permissions: ['settings.read', 'audit.read', 'users.read', 'sysadmin.read', 'sysadmin.announcements.manage', 'sysadmin.backups.manage', 'hr.leave.apply', 'hr.attendance.self'],
   },
 ];
