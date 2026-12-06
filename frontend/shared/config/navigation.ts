@@ -14,10 +14,16 @@ import {
   ClipboardCheck,
   ClipboardList,
   Copy,
+  Droplet,
   FilePlus2,
   FlaskConical,
+  Gavel,
   Hash,
+  HeartHandshake,
+  HeartPulse,
   Home,
+  Scissors,
+  Wrench,
   Layers,
   LayoutGrid,
   ListOrdered,
@@ -26,6 +32,7 @@ import {
   Pill,
   Receipt,
   ReceiptText,
+  ScanLine,
   ScrollText,
   ShieldCheck,
   ShoppingCart,
@@ -57,10 +64,11 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-// Sidebar groups, by what staff are doing: Home on its own at the top, then patients, the
-// people who work here and their access, and the hospital's setup. Each module adds its links
-// to the group it belongs to as it is built (OPD and billing will join "Patients" or a new
-// "Today" group). The home page's "Go to" list uses the same groups and descriptions.
+// Sidebar groups follow the patient's path: Home, front desk, patients (register -> book ->
+// queue -> OPD), emergency, inpatient care, then the services that support care (lab,
+// pharmacy), money (billing, store), reports, and last the admin groups (staff and access,
+// hospital setup). Within a group: daily work first, setup and master lists last.
+// The home page's "Go to" list uses the same groups and descriptions.
 export const NAVIGATION: NavGroup[] = [
   {
     items: [{ href: "/dashboard", label: "Home", icon: Home, description: "Today at a glance" }],
@@ -79,10 +87,30 @@ export const NAVIGATION: NavGroup[] = [
     items: [
       { href: "/patients", label: "Patients", icon: UsersRound, description: "Find a patient, see history, vitals and documents", permission: "patients.read" },
       { href: "/patients/new", label: "Register patient", icon: UserPlus, description: "Give a new patient an MRN and card", permission: "patients.create" },
-      { href: "/patients/duplicates", label: "Duplicate records", icon: Copy, description: "Records that may be the same person, and merging them", permission: "patients.merge" },
-      { href: "/appointments", label: "Today's queue", icon: ListOrdered, description: "Appointments and walk-ins in token order, check in and call in", permission: "appointments.read" },
       { href: "/appointments/new", label: "Book a visit", icon: CalendarPlus, description: "A time with a doctor, or a walk-in for today", permission: "appointments.book" },
+      { href: "/appointments", label: "Today's queue", icon: ListOrdered, description: "Appointments and walk-ins in token order, check in and call in", permission: "appointments.read" },
       { href: "/opd", label: "OPD visits", icon: ClipboardCheck, description: "Consultations, prescriptions, orders and bills", permission: "opd.visits.list" },
+      { href: "/patients/duplicates", label: "Duplicate records", icon: Copy, description: "Records that may be the same person, and merging them", permission: "patients.merge" },
+    ],
+  },
+  {
+    label: "Emergency",
+    items: [
+      { href: "/emergency", label: "Emergency board", icon: Siren, description: "Who is waiting, by triage level, and who is past target", permission: "emergency.read" },
+      { href: "/emergency/new", label: "ER registration", icon: UserPlus, description: "Register an emergency arrival in seconds, even unconscious", permission: "emergency.register" },
+      { href: "/emergency/mlc", label: "MLC register", icon: Gavel, description: "Medico-legal cases and police intimations", permission: "emergency.mlc.read" },
+    ],
+  },
+  {
+    label: "Inpatient care",
+    items: [
+      { href: "/ipd", label: "Inpatient worklist", icon: Building2, description: "Active admissions, ward rounds, MAR chart and discharge", permission: "ipd.read" },
+      { href: "/beds", label: "Bed board", icon: Bed, description: "Live bed occupancy, ward capacities and cleaning status", permission: "beds.read" },
+      { href: "/nursing/tasks", label: "Nurse tasks", icon: ClipboardList, description: "Doses and vitals due this shift, by ward", permission: "nursing.tasks.read" },
+      { href: "/icu", label: "ICU charts", icon: HeartPulse, description: "Hourly vitals, ventilator settings and urine output", permission: "icu.read" },
+      { href: "/ot", label: "Theatre schedule", icon: Scissors, description: "Surgery bookings, safety checklist and operation notes", permission: "ot.read" },
+      { href: "/ot/theatres", label: "OT setup", icon: Wrench, description: "Operation theatres that can be booked", permission: "ot.theatres.manage" },
+      { href: "/beds/setup", label: "Ward and bed setup", icon: Layers, description: "Configure wards, rooms, bed units and tariffs", permission: "beds.manage" },
     ],
   },
   {
@@ -91,6 +119,22 @@ export const NAVIGATION: NavGroup[] = [
       { href: "/lab", label: "Lab worklist", icon: FlaskConical, description: "Specimens, orders, results and verified reports", permission: "lab.read" },
       { href: "/lab/orders/new", label: "Walk-in order", icon: FilePlus2, description: "Order lab tests for walk-in patients", permission: "lab.orders.create" },
       { href: "/lab/tests", label: "Test master", icon: ListOrdered, description: "Catalog of tests, specimens and normal ranges", permission: "lab.tests.manage" },
+      { href: "/lab/packages", label: "Lab packages", icon: Boxes, description: "Panels such as a full body checkup, billed at one price", permission: "lab.read" },
+    ],
+  },
+  {
+    label: "Radiology",
+    items: [
+      { href: "/radiology", label: "Imaging worklist", icon: ScanLine, description: "X-ray, CT, MRI and ultrasound from order to released report", permission: "radiology.read" },
+      { href: "/radiology/orders/new", label: "Order imaging", icon: FilePlus2, description: "An imaging study for a walk-in or admitted patient", permission: "radiology.orders.create" },
+    ],
+  },
+  {
+    label: "Blood bank",
+    items: [
+      { href: "/bloodbank", label: "Blood stock", icon: Droplet, description: "Bags in stock by group and component, and what is near expiry", permission: "bloodbank.read" },
+      { href: "/bloodbank/requests", label: "Blood requests", icon: ClipboardList, description: "Blood asked for patients: cross-match and issue", permission: "bloodbank.read" },
+      { href: "/bloodbank/donors", label: "Donors", icon: HeartHandshake, description: "Register donors, check who may give, record donations", permission: "bloodbank.read" },
     ],
   },
   {
@@ -101,30 +145,9 @@ export const NAVIGATION: NavGroup[] = [
       { href: "/pharmacy/indents", label: "Ward indents", icon: ClipboardList, description: "Medicines the wards ask for admitted patients", permission: "pharmacy.indents.read" },
       { href: "/pharmacy/sales", label: "Counter sales", icon: ShoppingCart, description: "Medicine sales with their GST invoices", permission: "pharmacy.read" },
       { href: "/pharmacy/returns", label: "Medicine returns", icon: Undo2, description: "Medicines brought back against a sale, and the refund", permission: "pharmacy.returns.create" },
-      { href: "/pharmacy/medicines", label: "Medicines", icon: Boxes, description: "The medicine list, prices and GST", permission: "pharmacy.read" },
       { href: "/pharmacy/batches", label: "Medicine batches", icon: CalendarClock, description: "Stock by batch and expiry, first to expire first", permission: "pharmacy.read" },
       { href: "/pharmacy/purchases", label: "Purchases", icon: PackageCheck, description: "Medicines received from suppliers", permission: "pharmacy.read" },
-    ],
-  },
-  {
-    label: "Wards & Beds",
-    items: [
-      { href: "/beds", label: "Bed board", icon: Bed, description: "Live bed occupancy, ward capacities and cleaning status", permission: "beds.read" },
-      { href: "/beds/setup", label: "Ward & bed setup", icon: Layers, description: "Configure wards, rooms, bed units and tariffs", permission: "beds.manage" },
-    ],
-  },
-  {
-    label: "Inpatient Stay (IPD)",
-    items: [
-      { href: "/ipd", label: "Inpatient worklist", icon: Building2, description: "Active admissions, ward rounds, MAR chart and discharge", permission: "ipd.read" },
-    ],
-  },
-  {
-    label: "Emergency and nursing",
-    items: [
-      { href: "/emergency", label: "Emergency board", icon: Siren, description: "Who is waiting, by triage level, and who is past target", permission: "emergency.read" },
-      { href: "/emergency/new", label: "ER registration", icon: UserPlus, description: "Register an emergency arrival in seconds, even unconscious", permission: "emergency.register" },
-      { href: "/nursing/tasks", label: "Nurse tasks", icon: ClipboardList, description: "Doses and vitals due this shift, by ward", permission: "nursing.tasks.read" },
+      { href: "/pharmacy/medicines", label: "Medicines", icon: Boxes, description: "The medicine list, prices and GST", permission: "pharmacy.read" },
     ],
   },
   {
@@ -138,12 +161,6 @@ export const NAVIGATION: NavGroup[] = [
     ],
   },
   {
-    label: "Reports",
-    items: [
-      { href: "/reports", label: "Reports", icon: BarChart3, description: "Daily summary, revenue, beds, pharmacy and dues, with Excel export", permission: "reports.read" },
-    ],
-  },
-  {
     label: "Store",
     items: [
       { href: "/inventory", label: "Store overview", icon: LayoutGrid, description: "Stock value, what to order and what is expiring", permission: "inventory.read" },
@@ -153,6 +170,12 @@ export const NAVIGATION: NavGroup[] = [
       { href: "/inventory/purchases", label: "Goods received", icon: PackageCheck, description: "Deliveries taken into stock", permission: "inventory.read" },
       { href: "/inventory/suppliers", label: "Suppliers", icon: Truck, description: "Who the store buys from", permission: "inventory.read" },
       { href: "/inventory/locations", label: "Locations", icon: Warehouse, description: "Rooms, racks and shelves where stock is kept", permission: "inventory.read" },
+    ],
+  },
+  {
+    label: "Reports",
+    items: [
+      { href: "/reports", label: "Reports", icon: BarChart3, description: "Daily summary, revenue, beds, pharmacy and dues, with Excel export", permission: "reports.read" },
     ],
   },
   {

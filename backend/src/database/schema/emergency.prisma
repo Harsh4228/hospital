@@ -72,3 +72,81 @@ model EmergencyNote {
   @@index([branchId, caseId, createdAt])
   @@map("emergency_note")
 }
+
+// Medico-legal case: one per emergency case, once marked never removed (only "marked in error").
+enum EmergencyMlcType {
+  ROAD_ACCIDENT
+  ASSAULT
+  BURNS
+  POISONING
+  FALL
+  OTHER
+
+  @@map("emergency_mlc_type")
+}
+
+model EmergencyMlc {
+  id                String           @id @default(uuid(7)) @db.Uuid
+  hospitalId        String           @map("hospital_id") @db.Uuid
+  branchId          String           @map("branch_id") @db.Uuid
+  // MLC-2026-000012, from settings nextId('mlc').
+  mlcNumber         String           @map("mlc_number")
+  caseId            String           @unique @map("case_id") @db.Uuid
+  patientId         String           @map("patient_id") @db.Uuid
+  type              EmergencyMlcType
+  reason            String
+  injuryDescription String?          @map("injury_description")
+  broughtByName     String?          @map("brought_by_name")
+  broughtByRelation String?          @map("brought_by_relation")
+  broughtByPhone    String?          @map("brought_by_phone")
+  markedAt          DateTime         @default(now()) @map("marked_at") @db.Timestamptz(3)
+  markedBy          String           @map("marked_by") @db.Uuid
+  enteredInError    Boolean          @default(false) @map("entered_in_error")
+  errorReason       String?          @map("error_reason")
+  errorAt           DateTime?        @map("error_at") @db.Timestamptz(3)
+  errorBy           String?          @map("error_by") @db.Uuid
+  version           Int              @default(1)
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy         String?          @map("created_by") @db.Uuid
+  updatedBy         String?          @map("updated_by") @db.Uuid
+
+  intimations EmergencyPoliceIntimation[]
+
+  @@unique([branchId, mlcNumber])
+  @@index([branchId, markedAt])
+  @@index([patientId])
+  @@map("emergency_mlc")
+}
+
+enum EmergencyIntimationMode {
+  PHONE
+  IN_PERSON
+  WRITTEN
+
+  @@map("emergency_intimation_mode")
+}
+
+model EmergencyPoliceIntimation {
+  id            String                  @id @default(uuid(7)) @db.Uuid
+  hospitalId    String                  @map("hospital_id") @db.Uuid
+  branchId      String                  @map("branch_id") @db.Uuid
+  mlcId         String                  @map("mlc_id") @db.Uuid
+  policeStation String                  @map("police_station")
+  officerName   String?                 @map("officer_name")
+  officerBadge  String?                 @map("officer_badge")
+  intimatedAt   DateTime                @map("intimated_at") @db.Timestamptz(3)
+  mode          EmergencyIntimationMode
+  // FIR or diary number, often known only later.
+  referenceNumber String?               @map("reference_number")
+  version       Int                     @default(1)
+  createdAt     DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy     String?                 @map("created_by") @db.Uuid
+  updatedBy     String?                 @map("updated_by") @db.Uuid
+
+  mlc EmergencyMlc @relation(fields: [mlcId], references: [id])
+
+  @@index([mlcId])
+  @@map("emergency_police_intimation")
+}

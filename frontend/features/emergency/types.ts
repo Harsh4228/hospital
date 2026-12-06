@@ -41,6 +41,65 @@ export interface EmergencyCaseSummary {
   disposition: string | null;
   dischargedAt: string | null;
   admissionId: string | null;
+  // Marked medico-legal (and not marked in error).
+  isMlc: boolean;
+}
+
+export const MLC_TYPES = ["ROAD_ACCIDENT", "ASSAULT", "BURNS", "POISONING", "FALL", "OTHER"] as const;
+export type MlcType = (typeof MLC_TYPES)[number];
+export const MLC_TYPE_LABELS: Record<MlcType, string> = {
+  ROAD_ACCIDENT: "Road accident",
+  ASSAULT: "Assault",
+  BURNS: "Burns",
+  POISONING: "Poisoning",
+  FALL: "Fall from height",
+  OTHER: "Other",
+};
+
+export const INTIMATION_MODES = ["PHONE", "IN_PERSON", "WRITTEN"] as const;
+export type IntimationMode = (typeof INTIMATION_MODES)[number];
+export const INTIMATION_MODE_LABELS: Record<IntimationMode, string> = { PHONE: "By phone", IN_PERSON: "In person", WRITTEN: "In writing" };
+
+export interface PoliceIntimation {
+  id: string;
+  policeStation: string;
+  officerName: string | null;
+  officerBadge: string | null;
+  intimatedAt: string;
+  mode: IntimationMode;
+  referenceNumber: string | null;
+  version: number;
+}
+
+export interface Mlc {
+  id: string;
+  mlcNumber: string;
+  caseId: string;
+  caseNumber: string | null;
+  patient: { id?: string; mrn?: string; fullName?: string };
+  type: MlcType;
+  reason: string;
+  injuryDescription: string | null;
+  broughtByName: string | null;
+  broughtByRelation: string | null;
+  broughtByPhone: string | null;
+  markedAt: string;
+  markedByName: string | null;
+  enteredInError: boolean;
+  errorReason: string | null;
+  policeIntimated: boolean;
+  intimations: PoliceIntimation[];
+  version: number;
+}
+
+export interface MlcRegisterQuery {
+  page: number;
+  pageSize: number;
+  search?: string;
+  type?: MlcType;
+  from?: string;
+  to?: string;
+  sort?: string;
 }
 
 export interface EmergencyNote {

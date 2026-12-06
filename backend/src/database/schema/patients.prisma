@@ -52,68 +52,68 @@ enum PatientCategory {
 }
 
 model Patient {
-  id                       String       @id @default(uuid(7)) @db.Uuid
-  hospitalId               String       @map("hospital_id") @db.Uuid
-  branchId                 String       @map("branch_id") @db.Uuid
+  id                       String          @id @default(uuid(7)) @db.Uuid
+  hospitalId               String          @map("hospital_id") @db.Uuid
+  branchId                 String          @map("branch_id") @db.Uuid
   mrn                      String
-  firstName                String       @map("first_name")
-  middleName               String?      @map("middle_name")
-  lastName                 String?      @map("last_name")
+  firstName                String          @map("first_name")
+  middleName               String?         @map("middle_name")
+  lastName                 String?         @map("last_name")
   // First, middle and last name, kept for search and display.
-  fullName                 String       @map("full_name")
+  fullName                 String          @map("full_name")
   gender                   Gender
-  dateOfBirth              DateTime     @map("date_of_birth") @db.Date
+  dateOfBirth              DateTime        @map("date_of_birth") @db.Date
   // True when only the age was known; the date is then estimated from it.
-  dobIsEstimated           Boolean      @default(false) @map("dob_is_estimated")
+  dobIsEstimated           Boolean         @default(false) @map("dob_is_estimated")
   phone                    String
-  alternatePhone           String?      @map("alternate_phone")
+  alternatePhone           String?         @map("alternate_phone")
   email                    String?
-  addressLine1             String?      @map("address_line1")
-  addressLine2             String?      @map("address_line2")
+  addressLine1             String?         @map("address_line1")
+  addressLine2             String?         @map("address_line2")
   city                     String?
   state                    String?
-  postalCode               String?      @map("postal_code")
-  idProofType              IdProofType? @map("id_proof_type")
+  postalCode               String?         @map("postal_code")
+  idProofType              IdProofType?    @map("id_proof_type")
   // AES-256-GCM ciphertext of the ID number. Never returned by the API.
-  idProofNumberEncrypted   String?      @map("id_proof_number_encrypted")
-  idProofLast4             String?      @map("id_proof_last4")
+  idProofNumberEncrypted   String?         @map("id_proof_number_encrypted")
+  idProofLast4             String?         @map("id_proof_last4")
   // Keyed hash of type + number, to find duplicates without decrypting.
-  idProofHash              String?      @map("id_proof_hash")
-  emergencyContactName     String?      @map("emergency_contact_name")
-  emergencyContactRelation String?      @map("emergency_contact_relation")
-  emergencyContactPhone    String?      @map("emergency_contact_phone")
-  bloodGroup               BloodGroup?  @map("blood_group")
+  idProofHash              String?         @map("id_proof_hash")
+  emergencyContactName     String?         @map("emergency_contact_name")
+  emergencyContactRelation String?         @map("emergency_contact_relation")
+  emergencyContactPhone    String?         @map("emergency_contact_phone")
+  bloodGroup               BloodGroup?     @map("blood_group")
   // True only when someone checked and found no allergies. False with no allergy rows means
   // allergies have not been recorded yet.
-  noKnownAllergies         Boolean      @default(false) @map("no_known_allergies")
+  noKnownAllergies         Boolean         @default(false) @map("no_known_allergies")
   category                 PatientCategory @default(GENERAL)
   // Scheme beneficiary ID (PMJAY, CGHS, ECHS) or corporate employee ID.
-  categoryCardNumber       String?      @map("category_card_number")
+  categoryCardNumber       String?         @map("category_card_number")
   // Corporate patients: the employer, matched against corporate tariffs in billing.
-  corporateName            String?      @map("corporate_name")
+  corporateName            String?         @map("corporate_name")
   // ABDM: entered by hand until the ABDM gateway is connected (ABDM_ENABLED).
-  abhaNumber               String?      @map("abha_number")
-  abhaAddress              String?      @map("abha_address")
-  abhaVerifiedAt           DateTime?    @map("abha_verified_at") @db.Timestamptz(3)
+  abhaNumber               String?         @map("abha_number")
+  abhaAddress              String?         @map("abha_address")
+  abhaVerifiedAt           DateTime?       @map("abha_verified_at") @db.Timestamptz(3)
   // Photo in file storage (JPEG/PNG), shown on the banner, card and wristband.
-  photoKey                 String?      @map("photo_key")
+  photoKey                 String?         @map("photo_key")
   // Insurance card details; the card scans are documents of kind INSURANCE_CARD.
-  insurerName              String?      @map("insurer_name")
-  insurancePolicyNumber    String?      @map("insurance_policy_number")
-  insuranceValidUntil      DateTime?    @map("insurance_valid_until") @db.Date
+  insurerName              String?         @map("insurer_name")
+  insurancePolicyNumber    String?         @map("insurance_policy_number")
+  insuranceValidUntil      DateTime?       @map("insurance_valid_until") @db.Date
   // A duplicate merged into another record: kept, read-only, pointing at the record kept.
-  mergedIntoId             String?      @map("merged_into_id") @db.Uuid
-  mergedAt                 DateTime?    @map("merged_at") @db.Timestamptz(3)
-  mergeReason              String?      @map("merge_reason")
+  mergedIntoId             String?         @map("merged_into_id") @db.Uuid
+  mergedAt                 DateTime?       @map("merged_at") @db.Timestamptz(3)
+  mergeReason              String?         @map("merge_reason")
   // Deceased patients: set by IPD death summary, emergency or mortuary.
-  deceasedAt               DateTime?    @map("deceased_at") @db.Timestamptz(3)
-  createdAt                DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt                DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deceasedAt               DateTime?       @map("deceased_at") @db.Timestamptz(3)
+  createdAt                DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
   // Optimistic locking: every edit sends the version it loaded; see common/optimistic-lock.ts.
-  version                  Int          @default(1)
-  createdBy                String?      @map("created_by") @db.Uuid
-  updatedBy                String?      @map("updated_by") @db.Uuid
-  deletedAt                DateTime?    @map("deleted_at") @db.Timestamptz(3)
+  version                  Int             @default(1)
+  createdBy                String?         @map("created_by") @db.Uuid
+  updatedBy                String?         @map("updated_by") @db.Uuid
+  deletedAt                DateTime?       @map("deleted_at") @db.Timestamptz(3)
 
   allergies    PatientAllergy[]
   historyItems PatientHistoryItem[]

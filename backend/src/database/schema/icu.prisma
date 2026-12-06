@@ -1,0 +1,40 @@
+// icu: hourly ICU flowsheet for admitted patients in ICU beds. Which patients are in the ICU comes
+// from beds and IPD through their services. Entries are never deleted, only marked entered in error.
+
+model IcuFlowsheetEntry {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  hospitalId      String    @map("hospital_id") @db.Uuid
+  branchId        String    @map("branch_id") @db.Uuid
+  patientId       String    @map("patient_id") @db.Uuid
+  admissionId     String    @map("admission_id") @db.Uuid
+  // The hour the observation is for (as charted, not when it was typed).
+  recordedAt      DateTime  @map("recorded_at") @db.Timestamptz(3)
+  heartRate       Int?      @map("heart_rate")
+  systolic        Int?
+  diastolic       Int?
+  spo2            Int?
+  respRate        Int?      @map("resp_rate")
+  temperatureC    Decimal?  @map("temperature_c") @db.Decimal(4, 1)
+  gcs             Int?
+  urineMl         Int?      @map("urine_ml")
+  // Ventilator settings, when ventilated.
+  ventMode        String?   @map("vent_mode")
+  fio2            Int?
+  peep            Int?
+  tidalVolumeMl   Int?      @map("tidal_volume_ml")
+  ventRate        Int?      @map("vent_rate")
+  note            String?
+  enteredInError  Boolean   @default(false) @map("entered_in_error")
+  errorReason     String?   @map("error_reason")
+  errorAt         DateTime? @map("error_at") @db.Timestamptz(3)
+  errorBy         String?   @map("error_by") @db.Uuid
+  version         Int       @default(1)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy       String?   @map("created_by") @db.Uuid
+  updatedBy       String?   @map("updated_by") @db.Uuid
+
+  @@index([admissionId, recordedAt])
+  @@index([patientId])
+  @@map("icu_flowsheet_entry")
+}

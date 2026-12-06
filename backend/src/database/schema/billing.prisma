@@ -45,46 +45,46 @@ enum BillingPaymentMode {
 }
 
 model BillingBill {
-  id                 String            @id @default(uuid(7)) @db.Uuid
-  hospitalId         String            @map("hospital_id") @db.Uuid
-  branchId           String            @map("branch_id") @db.Uuid
+  id                   String            @id @default(uuid(7)) @db.Uuid
+  hospitalId           String            @map("hospital_id") @db.Uuid
+  branchId             String            @map("branch_id") @db.Uuid
   // Given when the bill is finalised, so cancelled drafts leave no gaps in invoice numbers.
-  billNumber         String?           @map("bill_number")
-  patientId          String            @map("patient_id") @db.Uuid
-  status             BillingBillStatus @default(DRAFT)
-  source             BillingBillSource @default(MANUAL)
-  note               String?
+  billNumber           String?           @map("bill_number")
+  patientId            String            @map("patient_id") @db.Uuid
+  status               BillingBillStatus @default(DRAFT)
+  source               BillingBillSource @default(MANUAL)
+  note                 String?
   // Paise. subtotal is before discount and tax; total = subtotal - discount + tax.
-  subtotalMinor      Int               @default(0) @map("subtotal_minor")
-  discountMinor      Int               @default(0) @map("discount_minor")
-  taxMinor           Int               @default(0) @map("tax_minor")
-  totalMinor         Int               @default(0) @map("total_minor")
+  subtotalMinor        Int               @default(0) @map("subtotal_minor")
+  discountMinor        Int               @default(0) @map("discount_minor")
+  taxMinor             Int               @default(0) @map("tax_minor")
+  totalMinor           Int               @default(0) @map("total_minor")
   // Payments less refunds; kept here so "paid" and "due" can be listed and checked atomically.
-  paidMinor          Int               @default(0) @map("paid_minor")
-  discountReason     String?           @map("discount_reason")
+  paidMinor            Int               @default(0) @map("paid_minor")
+  discountReason       String?           @map("discount_reason")
   // The rate list the bill was priced from (copied name: tariffs can be renamed later).
-  tariffId           String?           @map("tariff_id") @db.Uuid
-  tariffName         String?           @map("tariff_name")
+  tariffId             String?           @map("tariff_id") @db.Uuid
+  tariffName           String?           @map("tariff_name")
   // Why staff chose a tariff other than the one the patient's category gives.
-  tariffOverrideReason String?         @map("tariff_override_reason")
+  tariffOverrideReason String?           @map("tariff_override_reason")
   // Who else pays: a company, insurer or government scheme. Patient due = total - payerShare - credited - paid.
-  payerKind          BillingPayerKind  @default(SELF) @map("payer_kind")
-  payerName          String?           @map("payer_name")
-  corporateId        String?           @map("corporate_id") @db.Uuid
-  payerShareMinor    Int               @default(0) @map("payer_share_minor")
+  payerKind            BillingPayerKind  @default(SELF) @map("payer_kind")
+  payerName            String?           @map("payer_name")
+  corporateId          String?           @map("corporate_id") @db.Uuid
+  payerShareMinor      Int               @default(0) @map("payer_share_minor")
   // Credit notes issued against this final bill.
-  creditedMinor      Int               @default(0) @map("credited_minor")
-  discountApprovedBy String?           @map("discount_approved_by") @db.Uuid
-  finalisedAt        DateTime?         @map("finalised_at") @db.Timestamptz(3)
-  finalisedBy        String?           @map("finalised_by") @db.Uuid
-  cancelledAt        DateTime?         @map("cancelled_at") @db.Timestamptz(3)
-  cancelledBy        String?           @map("cancelled_by") @db.Uuid
-  cancelReason       String?           @map("cancel_reason")
-  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
-  version            Int               @default(1)
-  createdBy          String?           @map("created_by") @db.Uuid
-  updatedBy          String?           @map("updated_by") @db.Uuid
+  creditedMinor        Int               @default(0) @map("credited_minor")
+  discountApprovedBy   String?           @map("discount_approved_by") @db.Uuid
+  finalisedAt          DateTime?         @map("finalised_at") @db.Timestamptz(3)
+  finalisedBy          String?           @map("finalised_by") @db.Uuid
+  cancelledAt          DateTime?         @map("cancelled_at") @db.Timestamptz(3)
+  cancelledBy          String?           @map("cancelled_by") @db.Uuid
+  cancelReason         String?           @map("cancel_reason")
+  createdAt            DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version              Int               @default(1)
+  createdBy            String?           @map("created_by") @db.Uuid
+  updatedBy            String?           @map("updated_by") @db.Uuid
 
   items       BillingBillItem[]
   payments    BillingPayment[]
@@ -170,24 +170,24 @@ enum BillingPayerKind {
 // A rate list: what each service costs for one kind of patient (cash, a company, a scheme such
 // as PM-JAY or CGHS). A service with no rate here is billed at the service master price.
 model BillingTariff {
-  id                String           @id @default(uuid(7)) @db.Uuid
-  hospitalId        String           @map("hospital_id") @db.Uuid
-  branchId          String           @map("branch_id") @db.Uuid
-  code              String
-  name              String
-  payerKind         BillingPayerKind @default(SELF) @map("payer_kind")
+  id                    String           @id @default(uuid(7)) @db.Uuid
+  hospitalId            String           @map("hospital_id") @db.Uuid
+  branchId              String           @map("branch_id") @db.Uuid
+  code                  String
+  name                  String
+  payerKind             BillingPayerKind @default(SELF) @map("payer_kind")
   // Patient categories (patients module) this tariff applies to by default, e.g. {PMJAY}.
-  categories        String[]         @default([])
-  corporateId       String?          @map("corporate_id") @db.Uuid
+  categories            String[]         @default([])
+  corporateId           String?          @map("corporate_id") @db.Uuid
   // Share the payer covers, in basis points (10000 = all of it). The rest is the patient's.
-  payerShareBasisPoints Int          @default(0) @map("payer_share_basis_points")
-  isActive          Boolean          @default(true) @map("is_active")
-  note              String?
-  version           Int              @default(1)
-  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt         DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
-  createdBy         String?          @map("created_by") @db.Uuid
-  updatedBy         String?          @map("updated_by") @db.Uuid
+  payerShareBasisPoints Int              @default(0) @map("payer_share_basis_points")
+  isActive              Boolean          @default(true) @map("is_active")
+  note                  String?
+  version               Int              @default(1)
+  createdAt             DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy             String?          @map("created_by") @db.Uuid
+  updatedBy             String?          @map("updated_by") @db.Uuid
 
   rates BillingTariffRate[]
 

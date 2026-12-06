@@ -40,42 +40,42 @@ enum AppointmentMode {
 }
 
 model Appointment {
-  id           String            @id @default(uuid(7)) @db.Uuid
-  hospitalId   String            @map("hospital_id") @db.Uuid
-  branchId     String            @map("branch_id") @db.Uuid
-  patientId    String            @map("patient_id") @db.Uuid
+  id           String             @id @default(uuid(7)) @db.Uuid
+  hospitalId   String             @map("hospital_id") @db.Uuid
+  branchId     String             @map("branch_id") @db.Uuid
+  patientId    String             @map("patient_id") @db.Uuid
   // staff_member (owned by staff): the doctor.
-  doctorId     String            @map("doctor_id") @db.Uuid
+  doctorId     String             @map("doctor_id") @db.Uuid
   // The day of the visit, hospital local time.
-  date         DateTime          @db.Date
+  date         DateTime           @db.Date
   // Scheduled visits: the slot's start (UTC) and length. Walk-ins have neither.
-  startAt      DateTime?         @map("start_at") @db.Timestamptz(3)
-  slotMinutes  Int?              @map("slot_minutes")
+  startAt      DateTime?          @map("start_at") @db.Timestamptz(3)
+  slotMinutes  Int?               @map("slot_minutes")
   room         String?
   kind         AppointmentKind
   channel      AppointmentChannel @default(FRONT_DESK)
   mode         AppointmentMode    @default(IN_PERSON)
   // Teleconsultations: the https video link the patient and doctor join.
-  videoLink    String?           @map("video_link")
+  videoLink    String?            @map("video_link")
   // Last time a reminder was queued for this appointment.
-  remindedAt   DateTime?         @map("reminded_at") @db.Timestamptz(3)
+  remindedAt   DateTime?          @map("reminded_at") @db.Timestamptz(3)
   // NEW or FOLLOW_UP, as the staff module's consultation fees are set.
-  visitType    String            @map("visit_type")
+  visitType    String             @map("visit_type")
   // Queue number for the doctor that day; never reused, even after a cancel.
-  tokenNumber  Int               @map("token_number")
-  status       AppointmentStatus @default(BOOKED)
+  tokenNumber  Int                @map("token_number")
+  status       AppointmentStatus  @default(BOOKED)
   reason       String?
   note         String?
-  cancelReason String?           @map("cancel_reason")
-  checkedInAt  DateTime?         @map("checked_in_at") @db.Timestamptz(3)
-  startedAt    DateTime?         @map("started_at") @db.Timestamptz(3)
-  completedAt  DateTime?         @map("completed_at") @db.Timestamptz(3)
-  cancelledAt  DateTime?         @map("cancelled_at") @db.Timestamptz(3)
-  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
-  version      Int               @default(1)
-  createdBy    String?           @map("created_by") @db.Uuid
-  updatedBy    String?           @map("updated_by") @db.Uuid
+  cancelReason String?            @map("cancel_reason")
+  checkedInAt  DateTime?          @map("checked_in_at") @db.Timestamptz(3)
+  startedAt    DateTime?          @map("started_at") @db.Timestamptz(3)
+  completedAt  DateTime?          @map("completed_at") @db.Timestamptz(3)
+  cancelledAt  DateTime?          @map("cancelled_at") @db.Timestamptz(3)
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  version      Int                @default(1)
+  createdBy    String?            @map("created_by") @db.Uuid
+  updatedBy    String?            @map("updated_by") @db.Uuid
 
   @@unique([doctorId, date, tokenNumber])
   @@index([branchId, date, doctorId])

@@ -39,6 +39,7 @@ export function EmergencyBoardPage() {
         <div className="flex flex-col items-start gap-1">
           <span>{c.patientName}</span>
           {c.detailsIncomplete && <StatusPill tone="warning">Details to complete</StatusPill>}
+          {c.isMlc && <StatusPill tone="warning">Medico-legal</StatusPill>}
         </div>
       ),
     },

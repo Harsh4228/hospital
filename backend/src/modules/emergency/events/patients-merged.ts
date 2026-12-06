@@ -6,6 +6,7 @@ import type { Db } from '../../../database/client.ts';
 export const emergencyMergeRepository = {
   async repointPatient(fromId: string, toId: string, db: Db) {
     await db.emergencyCase.updateMany({ where: { patientId: fromId }, data: { patientId: toId } });
+    await db.emergencyMlc.updateMany({ where: { patientId: fromId }, data: { patientId: toId } });
   },
 };
 

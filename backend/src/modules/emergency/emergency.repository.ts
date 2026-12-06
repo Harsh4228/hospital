@@ -16,6 +16,12 @@ export const emergencyRepository = {
     return db.emergencyCase.findFirst({ where: { branchId, id }, include: withNotes });
   },
 
+  async caseNumbers(branchId: string, ids: string[]) {
+    if (ids.length === 0) return new Map<string, string>();
+    const rows = await prisma.emergencyCase.findMany({ where: { branchId, id: { in: ids } }, select: { id: true, caseNumber: true } });
+    return new Map(rows.map((r) => [r.id, r.caseNumber]));
+  },
+
   async findOpenForPatient(branchId: string, patientId: string) {
     return prisma.emergencyCase.findFirst({ where: { branchId, patientId, status: { in: ['WAITING', 'IN_TREATMENT'] } }, orderBy: { arrivalTime: 'desc' } });
   },

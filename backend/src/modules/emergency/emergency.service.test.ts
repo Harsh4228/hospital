@@ -44,6 +44,8 @@ vi.mock('./emergency.repository.ts', () => ({
   },
 }));
 
+vi.mock('./mlc.repository.ts', () => ({ mlcRepository: { caseIdsWithMlc: vi.fn(async () => new Set<string>()) } }));
+
 const { emergencyService } = await import('./emergency.service.ts');
 const { emergencyRepository: repo } = await import('./emergency.repository.ts');
 const { patientsService } = await import('../patients/index.ts');

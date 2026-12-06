@@ -43,6 +43,14 @@ import { registerOpdPatientsMerged } from './modules/opd/events/patients-merged.
 import { registerPharmacyPatientsMerged } from './modules/pharmacy/events/patients-merged.ts';
 import { registerPortalPatientsMerged } from './modules/portal/events/patients-merged.ts';
 import { registerFrontdeskPatientsMerged } from './modules/frontdesk/index.ts';
+import { icuRoutes } from './modules/icu/icu.routes.ts';
+import { registerIcuPatientsMerged } from './modules/icu/index.ts';
+import { otRoutes } from './modules/ot/ot.routes.ts';
+import { registerOtPatientsMerged } from './modules/ot/index.ts';
+import { radiologyRoutes } from './modules/radiology/radiology.routes.ts';
+import { registerRadiologyOpdVisitCompleted, registerRadiologyPatientsMerged } from './modules/radiology/index.ts';
+import { bloodbankRoutes } from './modules/bloodbank/bloodbank.routes.ts';
+import { registerBloodbankPatientsMerged } from './modules/bloodbank/index.ts';
 
 const openApiPath = new URL('../openapi.yaml', import.meta.url);
 
@@ -90,6 +98,7 @@ export function createApp(): Express {
   v1.use(portalRoutes);
   v1.use(opdRoutes);
   v1.use(labRoutes);
+  v1.use(radiologyRoutes);
   v1.use(pharmacyRoutes);
   v1.use(bedsRoutes);
   v1.use(ipdRoutes);
@@ -97,11 +106,15 @@ export function createApp(): Express {
   v1.use(reportsRoutes);
   v1.use(notificationsRoutes);
   v1.use(frontdeskRoutes);
+  v1.use(icuRoutes);
+  v1.use(otRoutes);
+  v1.use(bloodbankRoutes);
   app.use('/api/v1', v1);
 
   registerOpdVisitCompletedHandler();
   registerNotificationHandlers();
   registerBillCancelledHandler();
+  registerRadiologyOpdVisitCompleted();
   // Each module moves its own rows when two patient records are merged.
   registerAppointmentsPatientsMerged();
   registerBedsPatientsMerged();
@@ -114,6 +127,10 @@ export function createApp(): Express {
   registerPharmacyPatientsMerged();
   registerPortalPatientsMerged();
   registerFrontdeskPatientsMerged();
+  registerIcuPatientsMerged();
+  registerOtPatientsMerged();
+  registerRadiologyPatientsMerged();
+  registerBloodbankPatientsMerged();
 
   app.use(notFoundHandler);
   app.use(errorHandler);

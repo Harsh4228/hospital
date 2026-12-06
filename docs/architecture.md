@@ -41,6 +41,8 @@ Every hospital module has the same name on both sides:
 | reports | `frontend/features/reports` | `backend/src/modules/reports` | none: reads through other modules' services | 6 |
 | notifications | `frontend/features/notifications` | `backend/src/modules/notifications` | `notifications_notification`, `notifications_outbound_message` | 6 |
 | frontdesk | `frontend/features/frontdesk` | `backend/src/modules/frontdesk` | `frontdesk_visitor_pass` (reads beds, IPD, emergency and appointments through their services) | + |
+| icu | `frontend/features/icu` | `backend/src/modules/icu` | `icu_flowsheet_entry` (ICU patients are the occupants of `ICU`-type beds, read through beds and IPD services) | + |
+| ot | `frontend/features/ot` | `backend/src/modules/ot` | `ot_theatre`, `ot_surgery` (checklist as JSON, notes locked after completion), `ot_addendum` | + |
 | portal | `frontend/features/portal` | `backend/src/modules/portal` | `portal_link` | + |
 
 The full map is in [features.md](features.md#module-map).

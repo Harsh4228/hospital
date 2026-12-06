@@ -12,6 +12,7 @@ import { patientsService } from '../patients/index.ts';
 import { settingsService } from '../settings/index.ts';
 import { staffService } from '../staff/index.ts';
 import { emergencyRepository as repo, type EmergencyCaseRow } from './emergency.repository.ts';
+import { mlcRepository } from './mlc.repository.ts';
 import type {
   AdmitEmergencyCaseInput,
   CompleteEmergencyDetailsInput,
@@ -32,7 +33,7 @@ const scope = (ctx: AuthedContext) => ({ hospitalId: ctx.user.hospitalId, branch
 type CaseRow = Omit<EmergencyCaseRow, 'notes'>;
 type Brief = { mrn: string; fullName: string } | undefined;
 
-function toSummary(c: CaseRow, patient: Brief, names: Map<string, string>, now: Date) {
+function toSummary(c: CaseRow, patient: Brief, names: Map<string, string>, now: Date, mlcCases: Set<string> = new Set()) {
   return {
     id: c.id,
     caseNumber: c.caseNumber,
@@ -52,6 +53,7 @@ function toSummary(c: CaseRow, patient: Brief, names: Map<string, string>, now: 
     disposition: c.disposition,
     dischargedAt: c.dischargedAt?.toISOString() ?? null,
     admissionId: c.admissionId,
+    isMlc: mlcCases.has(c.id),
   };
 }
 
@@ -94,12 +96,13 @@ export const emergencyService = {
   async listCases(ctx: AuthedContext, query: ListEmergencyCasesQuery) {
     const matches = query.search ? await patientsService.search(ctx, { search: query.search, page: 1, pageSize: 50, sort: undefined }) : null;
     const { total, data } = await repo.listCases(ctx.user.branchId, query, matches ? matches.data.map((p) => p.id) : null);
-    const [patients, names] = await Promise.all([
+    const [patients, names, mlcCases] = await Promise.all([
       patientsService.briefs(ctx, data.map((c) => c.patientId)),
       usersService.names(ctx, data.map((c) => c.assignedDoctorId)),
+      mlcRepository.caseIdsWithMlc(ctx.user.branchId, data.map((c) => c.id)),
     ]);
     const now = new Date();
-    return toPage(data.map((c) => toSummary(c, patients.get(c.patientId), names, now)), total, query);
+    return toPage(data.map((c) => toSummary(c, patients.get(c.patientId), names, now, mlcCases)), total, query);
   },
 
   // Quick registration, in seconds: an existing patient, or a new one with whatever is known.
@@ -160,9 +163,10 @@ export const emergencyService = {
 
   async getCase(ctx: AuthedContext, id: string) {
     const c = await caseOrThrow(ctx, id);
-    const [patients, names] = await Promise.all([
+    const [patients, names, mlcCases] = await Promise.all([
       patientsService.briefs(ctx, [c.patientId]),
       usersService.names(ctx, [c.assignedDoctorId, c.triagedBy, ...c.notes.map((n) => n.errorMarkedBy)]),
+      mlcRepository.caseIdsWithMlc(ctx.user.branchId, [c.id]),
     ]);
     const patient = patients.get(c.patientId);
     await auditService.record(ctx, {
@@ -174,7 +178,7 @@ export const emergencyService = {
     });
     return {
       data: {
-        ...toSummary(c, patient, names, new Date()),
+        ...toSummary(c, patient, names, new Date(), mlcCases),
         triageNotes: c.triageNotes,
         triagedAt: c.triagedAt?.toISOString() ?? null,
         triagedByName: c.triagedBy ? (names.get(c.triagedBy) ?? null) : null,

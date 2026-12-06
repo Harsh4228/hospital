@@ -1,0 +1,99 @@
+// nursing: shift handover (SBAR) and the intake/output chart for admitted patients. Admissions,
+// beds and wards are read from IPD and beds through their services. Nurse tasks (doses and
+// vitals due) are derived by the emergency module and store nothing here.
+
+enum NursingShift {
+  // 08:00 to 14:00, hospital time.
+  MORNING
+  // 14:00 to 20:00.
+  EVENING
+  // 20:00 to 08:00 the next day; its date is the day it starts.
+  NIGHT
+
+  @@map("nursing_shift")
+}
+
+enum NursingIoKind {
+  INTAKE
+  OUTPUT
+
+  @@map("nursing_io_kind")
+}
+
+enum NursingIoRoute {
+  // Intake
+  ORAL
+  IV
+  TUBE
+  // Output
+  URINE
+  DRAIN
+  VOMIT
+  STOOL
+
+  @@map("nursing_io_route")
+}
+
+// One handover per admission per shift, from the nurse going off duty to the one coming on.
+// Editable by the nurse who wrote it until the receiver acknowledges it; then it is fixed.
+model NursingHandover {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  hospitalId     String       @map("hospital_id") @db.Uuid
+  branchId       String       @map("branch_id") @db.Uuid
+  patientId      String       @map("patient_id") @db.Uuid
+  admissionId    String       @map("admission_id") @db.Uuid
+  shift          NursingShift
+  // The local date (hospital time zone) the shift starts on.
+  shiftDate      DateTime     @map("shift_date") @db.Date
+  // Where the patient lay when it was written (from beds), kept as written.
+  wardName       String       @map("ward_name")
+  bedCode        String       @map("bed_code")
+  situation      String
+  background     String
+  assessment     String
+  recommendation String
+  // Login (auth user) ids.
+  handedById     String       @map("handed_by_id") @db.Uuid
+  receivedById   String       @map("received_by_id") @db.Uuid
+  // Null until the receiver acknowledges: "Waiting for acknowledgement".
+  acknowledgedAt DateTime?    @map("acknowledged_at") @db.Timestamptz(3)
+  version        Int          @default(1)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy      String?      @map("created_by") @db.Uuid
+  updatedBy      String?      @map("updated_by") @db.Uuid
+
+  @@unique([admissionId, shiftDate, shift])
+  @@index([branchId, receivedById, acknowledgedAt])
+  @@index([patientId])
+  @@map("nursing_handover")
+}
+
+// One intake or output measurement. Never deleted: a wrong entry is marked entered in error and
+// left out of the totals.
+model NursingIoEntry {
+  id             String         @id @default(uuid(7)) @db.Uuid
+  hospitalId     String         @map("hospital_id") @db.Uuid
+  branchId       String         @map("branch_id") @db.Uuid
+  patientId      String         @map("patient_id") @db.Uuid
+  admissionId    String         @map("admission_id") @db.Uuid
+  // When it was taken in or measured (as charted, not when it was typed).
+  recordedAt     DateTime       @map("recorded_at") @db.Timestamptz(3)
+  kind           NursingIoKind
+  route          NursingIoRoute
+  volumeMl       Int            @map("volume_ml")
+  note           String?
+  enteredInError Boolean        @default(false) @map("entered_in_error")
+  errorReason    String?        @map("error_reason")
+  errorAt        DateTime?      @map("error_at") @db.Timestamptz(3)
+  errorBy        String?        @map("error_by") @db.Uuid
+  version        Int            @default(1)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy      String?        @map("created_by") @db.Uuid
+  updatedBy      String?        @map("updated_by") @db.Uuid
+
+  @@index([admissionId, recordedAt])
+  @@index([patientId])
+  @@map("nursing_io_entry")
+}

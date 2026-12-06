@@ -41,6 +41,7 @@ export function emergencyCase(overrides: Partial<EmergencyCaseDetail> = {}): Eme
     disposition: null,
     dischargedAt: null,
     admissionId: null,
+    isMlc: false,
     triageNotes: null,
     triagedAt: "2026-11-12T04:02:00.000Z",
     triagedByName: "Nurse Priya",

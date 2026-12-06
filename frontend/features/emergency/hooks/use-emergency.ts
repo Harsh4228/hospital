@@ -5,7 +5,8 @@ import { CACHE, POLL } from "@/shared/lib/query-policy";
 import { useIdempotencyKey } from "@/shared/hooks/use-idempotency-key";
 import { emergencyApi } from "../api/emergency-api";
 import type { AdmitBody, CompleteDetailsBody, NewCaseBody, NoteBody, NoteErrorBody, StatusBody, TriageBody } from "../schemas/emergency-schemas";
-import type { CasesQuery, EmergencyCaseDetail, NurseTasksQuery } from "../types";
+import type { IntimationBody, MlcBody } from "../schemas/mlc-schemas";
+import type { CasesQuery, EmergencyCaseDetail, MlcRegisterQuery, NurseTasksQuery } from "../types";
 
 export const emergencyKeys = {
   all: ["emergency"] as const,
@@ -13,6 +14,9 @@ export const emergencyKeys = {
   caseList: (query: CasesQuery) => ["emergency", "cases", "list", query] as const,
   case: (id: string) => ["emergency", "cases", id] as const,
   nurseTasks: (query: NurseTasksQuery) => ["nursing", "tasks", query] as const,
+  mlcs: ["emergency", "mlc"] as const,
+  mlcList: (query: MlcRegisterQuery) => ["emergency", "mlc", "list", query] as const,
+  mlc: (caseId: string) => ["emergency", "mlc", "case", caseId] as const,
 };
 
 // The board is live: waits and overdue flags change by the minute.
@@ -103,4 +107,52 @@ export function useAddNote(caseId: string) {
 
 export function useMarkNoteInError(caseId: string) {
   return useNoteMutation(caseId, ({ noteId, ...body }: NoteErrorBody & { noteId: string }, key) => emergencyApi.markNoteInError(caseId, noteId, body, key));
+}
+
+// ---- Medico-legal cases -------------------------------------------------------------------
+
+export function useMlcRegister(query: MlcRegisterQuery) {
+  return useQuery({ queryKey: emergencyKeys.mlcList(query), queryFn: () => emergencyApi.mlcRegister(query), placeholderData: keepPreviousData });
+}
+
+export function useCaseMlc(caseId: string, enabled = true) {
+  return useQuery({ queryKey: emergencyKeys.mlc(caseId), queryFn: () => emergencyApi.getMlc(caseId), enabled });
+}
+
+// Any MLC change refreshes the case's MLC, the case (its chip), the board and the register.
+function useMlcMutation<V>(caseId: string, send: (vars: V, idempotencyKey: string) => Promise<unknown>) {
+  const queryClient = useQueryClient();
+  const idem = useIdempotencyKey();
+  return useMutation({
+    mutationFn: (vars: V) => send(vars, idem.keyFor(vars)),
+    onSuccess: () => {
+      idem.reset();
+      queryClient.invalidateQueries({ queryKey: emergencyKeys.mlc(caseId) });
+      queryClient.invalidateQueries({ queryKey: emergencyKeys.mlcs });
+      queryClient.invalidateQueries({ queryKey: emergencyKeys.cases });
+    },
+    meta: { invalidates: [emergencyKeys.mlc(caseId)] },
+  });
+}
+
+export function useMarkMlc(caseId: string) {
+  return useMlcMutation(caseId, (body: MlcBody, key) => emergencyApi.markMlc(caseId, body, key));
+}
+
+export function useUpdateMlc(caseId: string) {
+  return useMlcMutation(caseId, (body: Omit<MlcBody, "type" | "reason"> & { version: number }) => emergencyApi.updateMlc(caseId, body));
+}
+
+export function useMarkMlcError(caseId: string) {
+  return useMlcMutation(caseId, (body: { version: number; reason: string }) => emergencyApi.markMlcError(caseId, body));
+}
+
+export function useAddIntimation(caseId: string) {
+  return useMlcMutation(caseId, (body: IntimationBody, key) => emergencyApi.addIntimation(caseId, body, key));
+}
+
+export function useSetIntimationReference(caseId: string) {
+  return useMlcMutation(caseId, ({ intimationId, ...body }: { intimationId: string; version: number; referenceNumber: string }) =>
+    emergencyApi.setIntimationReference(caseId, intimationId, body),
+  );
 }

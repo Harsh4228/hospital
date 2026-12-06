@@ -1,0 +1,106 @@
+// ot: operation theatres, surgery bookings, the WHO surgical safety checklist and the operative
+// and anaesthesia records. Patients, admissions and staff are read through their services.
+
+enum OtSurgeryStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+
+  @@map("ot_surgery_status")
+}
+
+enum OtPriority {
+  ELECTIVE
+  EMERGENCY
+
+  @@map("ot_priority")
+}
+
+model OtTheatre {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  hospitalId String   @map("hospital_id") @db.Uuid
+  branchId   String   @map("branch_id") @db.Uuid
+  code       String
+  name       String
+  isActive   Boolean  @default(true) @map("is_active")
+  version    Int      @default(1)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy  String?  @map("created_by") @db.Uuid
+  updatedBy  String?  @map("updated_by") @db.Uuid
+
+  @@unique([branchId, code])
+  @@map("ot_theatre")
+}
+
+model OtSurgery {
+  id               String          @id @default(uuid(7)) @db.Uuid
+  hospitalId       String          @map("hospital_id") @db.Uuid
+  branchId         String          @map("branch_id") @db.Uuid
+  // SRG-2026-000123, from settings nextId('surgery').
+  surgeryNumber    String          @map("surgery_number")
+  patientId        String          @map("patient_id") @db.Uuid
+  admissionId      String?         @map("admission_id") @db.Uuid
+  theatreId        String          @map("theatre_id") @db.Uuid
+  // staff (owned by staff module)
+  surgeonId        String          @map("surgeon_id") @db.Uuid
+  anaesthetistId   String?         @map("anaesthetist_id") @db.Uuid
+  procedureName    String          @map("procedure_name")
+  anaesthesiaType  String?         @map("anaesthesia_type")
+  priority         OtPriority      @default(ELECTIVE)
+  plannedStart     DateTime        @map("planned_start") @db.Timestamptz(3)
+  plannedMinutes   Int             @map("planned_minutes")
+  status           OtSurgeryStatus @default(SCHEDULED)
+  startedAt        DateTime?       @map("started_at") @db.Timestamptz(3)
+  completedAt      DateTime?       @map("completed_at") @db.Timestamptz(3)
+  cancelledAt      DateTime?       @map("cancelled_at") @db.Timestamptz(3)
+  cancelReason     String?         @map("cancel_reason")
+  // WHO checklist: { "<itemKey>": { "done": true, "by": "<userId>", "byName": "...", "at": "..." } }
+  checklist        Json            @default("{}")
+  // Operative note
+  findings         String?
+  procedureDone    String?         @map("procedure_done")
+  implants         String?
+  bloodLossMl      Int?            @map("blood_loss_ml")
+  complications    String?
+  // Anaesthesia record
+  asaGrade         Int?            @map("asa_grade")
+  airway           String?
+  anaesthesiaDrugs String?         @map("anaesthesia_drugs")
+  anaesthesiaStart DateTime?       @map("anaesthesia_start") @db.Timestamptz(3)
+  anaesthesiaEnd   DateTime?       @map("anaesthesia_end") @db.Timestamptz(3)
+  notesBy          String?         @map("notes_by") @db.Uuid
+  version          Int             @default(1)
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy        String?         @map("created_by") @db.Uuid
+  updatedBy        String?         @map("updated_by") @db.Uuid
+
+  addenda OtAddendum[]
+
+  @@unique([branchId, surgeryNumber])
+  @@index([branchId, theatreId, plannedStart])
+  @@index([branchId, plannedStart])
+  @@index([patientId])
+  @@map("ot_surgery")
+}
+
+// Added to the operative note after the surgery was completed. Never edited or deleted.
+model OtAddendum {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  hospitalId String    @map("hospital_id") @db.Uuid
+  branchId   String    @map("branch_id") @db.Uuid
+  surgeryId  String    @map("surgery_id") @db.Uuid
+  note       String
+  authorId   String    @map("author_id") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy  String?   @map("created_by") @db.Uuid
+  updatedBy  String?   @map("updated_by") @db.Uuid
+
+  surgery OtSurgery @relation(fields: [surgeryId], references: [id])
+
+  @@index([surgeryId])
+  @@map("ot_addendum")
+}

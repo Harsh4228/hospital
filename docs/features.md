@@ -30,6 +30,8 @@ Same name on both sides: `frontend/features/<module>` and `backend/src/modules/<
 | Reports | `reports` | none (reads via other modules' services or read views) | 6 |
 | Notifications | `notifications` | notifications, outbound messages | 6 |
 | Front desk | `frontdesk` | visitor passes | + |
+| ICU | `icu` | hourly flowsheet entries | + |
+| Operation theatre | `ot` | theatres, surgery bookings, safety checklist, operation notes, addenda | + |
 
 ## Build order
 
@@ -144,11 +146,11 @@ A basic emergency flow belongs in v1; full OT and ICU tooling can come later.
 | Quick emergency registration (minimal details, fill the rest later) | v1 (built) | Emergency desk |
 | Triage level and emergency case notes | v1 (built) | Emergency doctors |
 | Nurse task list per shift (meds due, vitals due) | v1 (built) | Nurses |
-| Medico-legal case (MLC) flag and police intimation details | Later | Emergency doctors |
-| OT scheduling (theatre, surgeon, anaesthetist, date) | Later | OT coordinator |
-| Pre-op checklist, surgery notes, anaesthesia record | Later | Surgeons |
+| Medico-legal case (MLC) flag and police intimation details | v1 (built: MLC number, never removed only marked in error, police intimations with FIR number later, MLC register, printable intimation) | Emergency doctors |
+| OT scheduling (theatre, surgeon, anaesthetist, date) | v1 (built, `ot` module: day schedule per theatre, no overlapping bookings, admission linked automatically, cancel with reason) | OT coordinator |
+| Pre-op checklist, surgery notes, anaesthesia record | v1 (built: WHO sign in / time out / sign out ticked in order, notes required to complete, locked after completion with addenda) | Surgeons |
 | OT consumables and implants charged to bill | Later | OT staff |
-| ICU charting (hourly vitals, ventilator settings) | Later | ICU nurses |
+| ICU charting (hourly vitals, ventilator settings) | v1 (built, `icu` module: flowsheet by day, MAP computed, out-of-range readings flagged Low/High, entries marked entered in error) | ICU nurses |
 | Ambulance booking and tracking | Later | Front desk |
 | Blood bank (donors, stock, cross-match, issue) | Later | Blood bank |
 
@@ -179,11 +181,11 @@ A basic emergency flow belongs in v1; full OT and ICU tooling can come later.
 | Verify and approve results before release | v1 (built) | Pathologist |
 | Printable report with hospital header and signature | v1 (built) | Lab staff |
 | Results visible to the ordering doctor | v1 (built) | Doctors |
-| Test packages / panels (e.g. full body checkup) | Later | Lab admin |
+| Test packages / panels (e.g. full body checkup), one package price from the service master | v1 (built) | Lab admin |
 | Direct import from lab machines (analyzer interface) | Later | Lab staff |
-| Radiology orders and report writing (X-ray, CT, MRI, USG) | Later | Radiologists |
-| Image viewing via PACS / DICOM | Later | Radiologists |
-| Outsourced test tracking | Later | Lab staff |
+| Radiology orders and report writing (X-ray, CT, MRI, USG) | v1 (built, `radiology` module: worklist, draft report, verify by a second person, addenda; inpatient studies not yet charged to the running bill) | Radiologists |
+| Image viewing via PACS / DICOM | v1 (built as a viewer link: `PACS_VIEWER_URL` with the accession number; no image storage of our own) | Radiologists |
+| Outsourced test tracking: outside lab, sent, expected and received times, their reference; worklist filter for outsourced and overdue (report upload not yet) | v1 (built) | Lab staff |
 
 ## 10. Billing, payments, and insurance (`billing`)
 

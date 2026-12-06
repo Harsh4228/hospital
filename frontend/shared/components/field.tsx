@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import type { InputHTMLAttributes, ReactNode, Ref, SelectHTMLAttributes } from "react";
+import type { InputHTMLAttributes, ReactNode, Ref, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
 
 // Hospital Field: label above, input, then a hint or an error. Labels never sit inside inputs.
 interface FieldProps {
@@ -81,6 +81,24 @@ export function Select({ invalid = false, className = "", children, ...props }: 
       </select>
       <ChevronDown size={16} aria-hidden className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-ink-muted" />
     </div>
+  );
+}
+
+interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+  invalid?: boolean;
+  ref?: Ref<HTMLTextAreaElement>;
+}
+
+// Several lines of text: notes, findings, operative notes. Grows with the Field like Input.
+export function Textarea({ invalid = false, className = "", rows = 4, ...props }: TextareaProps) {
+  return (
+    <textarea
+      aria-invalid={invalid || undefined}
+      aria-describedby={invalid && props.id ? `${props.id}-error` : undefined}
+      rows={rows}
+      className={`${controlClass(invalid).replace("h-10 ", "")} py-2 ${className}`}
+      {...props}
+    />
   );
 }
 

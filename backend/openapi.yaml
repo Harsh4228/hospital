@@ -40,6 +40,10 @@ tags:
   - name: Emergency
   - name: Notifications
   - name: Front desk
+  - name: ICU
+  - name: Operation theatre
+  - name: Radiology
+  - name: Blood bank
 
 paths:
   /auth/login:
@@ -3551,6 +3555,10 @@ paths:
         - { name: source, in: query, schema: { $ref: '#/components/schemas/LabOrderSource' } }
         - { name: from, in: query, schema: { type: string, format: date } }
         - { name: to, in: query, schema: { type: string, format: date } }
+        - name: outsource
+          in: query
+          description: 'OUTSOURCED: orders with a test at an outside lab and not yet received. OVERDUE: of those, a test past its expected date.'
+          schema: { type: string, enum: [ OUTSOURCED, OVERDUE ] }
       responses:
         '200':
           description: OK
@@ -3565,7 +3573,7 @@ paths:
     post:
       tags: [ Lab ]
       summary: Place a walk-in lab order
-      description: 'Permission: lab.orders.create. Automatically opens a draft bill.'
+      description: 'Permission: lab.orders.create. Give testIds, packageIds or both. A package is billed as one line at its package price (its service); its tests become order items marked with the package. A test also in an ordered package is done and billed once, with the package. Walk-in orders open a draft bill. 422 PACKAGE_INACTIVE, TEST_INACTIVE.'
       parameters:
         - $ref: "#/components/parameters/idempotencyKey"
       requestBody:
@@ -3666,7 +3674,7 @@ paths:
     post:
       tags: [ Lab ]
       summary: Enter test results for a collected order
-      description: 'Permission: lab.results.enter. Calculates flags and copies ranges.'
+      description: 'Permission: lab.results.enter. Calculates flags and copies ranges. 422 OUTSOURCE_PENDING while a test is at an outside lab and its report is not recorded as received.'
       parameters:
         - $ref: "#/components/parameters/idempotencyKey"
       requestBody:
@@ -3750,6 +3758,151 @@ paths:
                 type: object
                 properties:
                   data: { $ref: '#/components/schemas/LabOrderDetail' }
+
+  /lab/orders/{id}/outsource:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Lab ]
+      summary: Send collected tests to an outside lab
+      description: 'Permission: lab.outsource.manage. Only collected tests without a result, not already sent (422 INVALID_OUTSOURCE, ALREADY_OUTSOURCED). sentAt defaults to now and cannot be in the future; expectedAt must be after sentAt (422 INVALID_DATE). Results for these tests are refused until the report is received. Audited.'
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/OutsourceLabItemsInput'
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: Marked as sent
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LabOrderDetail' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /lab/orders/{id}/outsource/receive:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Lab ]
+      summary: Record that an outside lab report was received
+      description: 'Permission: lab.outsource.manage. Only tests that were sent and not yet received (422 NOT_OUTSOURCED). receivedAt defaults to now, not in the future and not before sentAt (422 INVALID_DATE). Results are then entered as usual. Audited.'
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [ orderItemIds ]
+                  properties:
+                    orderItemIds: { type: array, minItems: 1, items: { type: string, format: uuid } }
+                    receivedAt: { type: string, format: date-time }
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: Recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LabOrderDetail' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /lab/packages:
+    get:
+      tags: [ Lab ]
+      summary: List lab test packages / panels
+      description: 'Permission: lab.read. Search matches the package service name or code.'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+        - { name: isActive, in: query, schema: { type: string, enum: [ 'true', 'false' ] } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/LabPackage' } }
+    post:
+      tags: [ Lab ]
+      summary: Define a lab package priced by one service
+      description: 'Permission: lab.packages.manage. serviceId is an active LAB_TEST service that holds the package code, name and one price (422 INVALID_SERVICE); it may not be a single test''s service or another package''s (409). At least two different active tests (422 PACKAGE_TOO_SMALL, TEST_INACTIVE). Audited.'
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LabPackageInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LabPackage' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /lab/packages/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [ Lab ]
+      summary: Lab package with its tests
+      description: 'Permission: lab.read'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LabPackage' }
+    patch:
+      tags: [ Lab ]
+      summary: Update a lab package
+      description: 'Permission: lab.packages.manage. The price is changed on its service in the service master; bills already made keep the price they were made with. Audited with the changed fields.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/LabPackageUpdateInput'
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/LabPackage' }
+        '409': { $ref: '#/components/responses/Error' }
 
   /pharmacy/overview:
     get:
@@ -5178,6 +5331,201 @@ paths:
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /emergency/mlc:
+    get:
+      tags: [ Emergency ]
+      summary: The MLC register
+      description: 'Permission: emergency.mlc.read. Medico-legal cases by date marked (hospital time zone), newest first. Search by MLC number, police station, reference number or patient. Audited.'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+        - { name: type, in: query, schema: { $ref: '#/components/schemas/MlcType' } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: includeErrors, in: query, schema: { type: string, enum: [ 'true', 'false' ] } }
+        - { name: sort, in: query, schema: { type: string, enum: [ markedAt, -markedAt, mlcNumber, -mlcNumber ] } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data, meta ]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Mlc' }
+                  meta: { $ref: '#/components/schemas/PageMeta' }
+
+  /emergency/cases/{id}/mlc:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [ Emergency ]
+      summary: Medico-legal details of a case
+      description: 'Permission: emergency.mlc.read. data is null when the case is not an MLC. Audited as a read of the patient record.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data:
+                    oneOf:
+                      - $ref: '#/components/schemas/Mlc'
+                      - type: 'null'
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [ Emergency ]
+      summary: Mark a case as medico-legal
+      description: 'Permission: emergency.mlc.manage. Gives an MLC number. Once marked it is never removed, only marked in error (422 ALREADY_MLC if marked before).'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MlcInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/Mlc' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [ Emergency ]
+      summary: Update injury details and who brought the patient
+      description: 'Permission: emergency.mlc.manage. Type and reason cannot change; mark in error instead (422 MLC_IN_ERROR once in error).'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  properties:
+                    injuryDescription: { type: [ string, 'null' ], maxLength: 2000 }
+                    broughtByName: { type: [ string, 'null' ], maxLength: 120 }
+                    broughtByRelation: { type: [ string, 'null' ], maxLength: 40 }
+                    broughtByPhone: { type: [ string, 'null' ] }
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/Mlc' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /emergency/cases/{id}/mlc/entered-in-error:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Emergency ]
+      summary: Mark a medico-legal record in error
+      description: 'Permission: emergency.mlc.manage. The record is kept, with the reason, and leaves the register.'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [ reason ]
+                  properties:
+                    reason: { type: string, minLength: 3, maxLength: 300 }
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/Mlc' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /emergency/cases/{id}/mlc/intimations:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Emergency ]
+      summary: Record that the police were told
+      description: 'Permission: emergency.mlc.manage. Not in the future (422 FUTURE_TIME).'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PoliceIntimationInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/PoliceIntimation' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /emergency/cases/{id}/mlc/intimations/{intimationId}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+      - { name: intimationId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      tags: [ Emergency ]
+      summary: Add the FIR or diary number later
+      description: 'Permission: emergency.mlc.manage. The only field changed after an intimation is recorded.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [ referenceNumber ]
+                  properties:
+                    referenceNumber: { type: string, minLength: 1, maxLength: 60 }
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/PoliceIntimation' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
   /nursing/tasks:
     get:
       tags: [ Emergency ]
@@ -5593,7 +5941,7 @@ paths:
       description: |
         Permission: frontdesk.visitors.manage or frontdesk.attendants.manage.
         422 NOT_ADMITTED, PATIENT_DECEASED, PASS_LIMIT (2 live visitor passes, 1 attendant per patient).
-        Visitor passes default to 4 hours, attendant passes to 24.
+        validHours omitted: 4 hours for a visitor, 24 for an attendant. A value sent is always kept.
       parameters:
         - $ref: '#/components/parameters/idempotencyKey'
       requestBody:
@@ -5770,6 +6118,1141 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /ot/theatres:
+    get:
+      tags: [ Operation theatre ]
+      summary: Operation theatres
+      description: 'Permission: ot.read. Active theatres, by code; includeInactive=true for all.'
+      parameters:
+        - { name: includeInactive, in: query, schema: { type: string, enum: [ 'true', 'false' ] } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/OtTheatre' } }
+    post:
+      tags: [ Operation theatre ]
+      summary: Add a theatre
+      description: 'Permission: ot.theatres.manage. Code is unique (409).'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OtTheatreInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/OtTheatre' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /ot/theatres/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    patch:
+      tags: [ Operation theatre ]
+      summary: Edit or deactivate a theatre
+      description: 'Permission: ot.theatres.manage.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/OtTheatreUpdate'
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/OtTheatre' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /ot/schedule:
+    get:
+      tags: [ Operation theatre ]
+      summary: One day of the theatre schedule
+      description: 'Permission: ot.read. All active theatres and the bookings starting that day (hospital time zone, default today), cancelled ones included. Audited.'
+      parameters:
+        - { name: date, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/OtSchedule' }
+
+  /ot/surgeries:
+    get:
+      tags: [ Operation theatre ]
+      summary: Surgeries, newest planned first
+      description: 'Permission: ot.read. Search by surgery number, procedure or patient. With patientId, audited as a read of that patient.'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/OtSurgeryStatus' } }
+        - { name: patientId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data, meta ]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/OtSurgery' } }
+                  meta: { $ref: '#/components/schemas/PageMeta' }
+    post:
+      tags: [ Operation theatre ]
+      summary: Book a surgery
+      description: 'Permission: ot.schedule. The theatre must be free for the whole planned time (422 THEATRE_BUSY, with details.surgeryNumber). Elective bookings not in the past (PAST_TIME). Surgeon and anaesthetist differ (SAME_PERSON). An admitted patient''s admission is linked when none is given.'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OtSurgeryInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/OtSurgery' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /ot/surgeries/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [ Operation theatre ]
+      summary: A surgery with checklist and notes
+      description: 'Permission: ot.read. Audited as a read of the patient record.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/OtSurgery' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /ot/surgeries/{id}/schedule:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    patch:
+      tags: [ Operation theatre ]
+      summary: Move a surgery to another time, theatre or team
+      description: 'Permission: ot.schedule. SCHEDULED only (422 INVALID_STATUS_CHANGE); 422 THEATRE_BUSY on overlap.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [ theatreId, plannedStart, plannedMinutes, surgeonId ]
+                  properties:
+                    theatreId: { type: string, format: uuid }
+                    plannedStart: { type: string, format: date-time }
+                    plannedMinutes: { type: integer, minimum: 10, maximum: 1440 }
+                    surgeonId: { type: string, format: uuid }
+                    anaesthetistId: { type: [ string, 'null' ], format: uuid }
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/OtSurgery' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /ot/surgeries/{id}/checklist:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Operation theatre ]
+      summary: Tick or untick a WHO safety checklist item
+      description: 'Permission: ot.record. Time out items need sign in complete; sign out items need the surgery in progress (422 CHECKLIST_ORDER). Not after completion or cancellation (SURGERY_CLOSED). Records who ticked it and when.'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [ item, done ]
+                  properties:
+                    item: { type: string, description: 'Item key from OtChecklistPhase.items[].key' }
+                    done: { type: boolean }
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/OtSurgery' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /ot/surgeries/{id}/status:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Operation theatre ]
+      summary: Start, complete or cancel a surgery
+      description: 'Permission: ot.record. Start needs sign in and time out complete; complete needs sign out and the procedure done written (422 CHECKLIST_INCOMPLETE, NOTES_MISSING). Cancel needs a reason, SCHEDULED only.'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [ status ]
+                  properties:
+                    status: { type: string, enum: [ IN_PROGRESS, COMPLETED, CANCELLED ] }
+                    reason: { type: string, minLength: 3, maxLength: 300, description: Required when cancelling }
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/OtSurgery' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /ot/surgeries/{id}/notes:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    put:
+      tags: [ Operation theatre ]
+      summary: Save the operative note and anaesthesia record
+      description: 'Permission: ot.record. Editable until the surgery is completed (422 NOTES_LOCKED); then add an addendum.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/OtNotes'
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/OtSurgery' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /ot/surgeries/{id}/addenda:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Operation theatre ]
+      summary: Add an addendum to a completed surgery's notes
+      description: 'Permission: ot.record. COMPLETED only (422 NOT_COMPLETED). Addenda are never edited or deleted.'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ note ]
+              properties:
+                note: { type: string, minLength: 3, maxLength: 4000 }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/OtSurgery' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /icu/patients:
+    get:
+      tags: [ ICU ]
+      summary: Patients in ICU beds now, with their last charted hour
+      description: 'Permission: icu.read. Audited.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/IcuPatientList' }
+
+  /icu/admissions/{admissionId}/flowsheet:
+    parameters:
+      - { name: admissionId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [ ICU ]
+      summary: One day of the hourly ICU flowsheet
+      description: 'Permission: icu.read. Day in the hospital time zone, default today. Audited as a read of the patient record. Entries entered in error are returned, flagged.'
+      parameters:
+        - { name: date, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/IcuFlowsheet' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [ ICU ]
+      summary: Chart observations for an hour
+      description: 'Permission: icu.chart. Open admissions only (422 NOT_ADMITTED). Not in the future (FUTURE_TIME) or over 48 hours ago (TOO_LATE). At least one reading.'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IcuEntryInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/IcuEntry' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /icu/admissions/{admissionId}/flowsheet/{entryId}/entered-in-error:
+    parameters:
+      - { name: admissionId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: entryId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [ ICU ]
+      summary: Mark a chart entry entered in error
+      description: 'Permission: icu.chart. The entry is kept and shown struck out (422 ALREADY_IN_ERROR if marked before).'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [ reason ]
+                  properties:
+                    reason: { type: string, minLength: 3, maxLength: 300 }
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/IcuEntry' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /radiology/orders:
+    get:
+      tags: [ Radiology ]
+      summary: Imaging orders (the radiology worklist), newest first
+      description: 'Permission: radiology.read. Search by accession number, study, or patient name/MRN. OPEN means ordered, scheduled, performed or reported (not yet released). Audited when filtered by patientId.'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+        - { name: status, in: query, schema: { type: string, enum: [ ORDERED, SCHEDULED, PERFORMED, REPORTED, VERIFIED, CANCELLED, OPEN ] } }
+        - { name: modality, in: query, schema: { $ref: '#/components/schemas/RadiologyModality' } }
+        - { name: source, in: query, schema: { type: string, enum: [ OPD, IPD, WALK_IN ] } }
+        - { name: patientId, in: query, schema: { type: string, format: uuid } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: sort, in: query, description: "Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order.", schema: { type: string, enum: [ createdAt, -createdAt, scheduledAt, -scheduledAt, accessionNumber, -accessionNumber, priority, -priority ] } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    required: [ data ]
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/RadiologyOrderSummary' } }
+    post:
+      tags: [ Radiology ]
+      summary: Order an imaging study for a walk-in or admitted patient
+      description: |
+        Permission: radiology.orders.create. Audited.
+        One order per study (one accession number). serviceId must be an active IMAGING service from the price master.
+        WALK_IN opens a draft bill for the study. IPD links the open admission (no bill here).
+        OPD orders are not made here: they come from the finished OPD visit, already on its bill.
+        modality is taken from the service code/name when omitted.
+        422 NOT_IMAGING, SERVICE_INACTIVE, NOT_ADMITTED, PATIENT_DECEASED, ID_FORMAT_MISSING.
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ patientId, serviceId ]
+              properties:
+                patientId: { type: string, format: uuid }
+                source: { type: string, enum: [ WALK_IN, IPD ], default: WALK_IN }
+                serviceId: { type: string, format: uuid }
+                modality: { $ref: '#/components/schemas/RadiologyModality' }
+                bodyPart: { type: string, nullable: true, maxLength: 80 }
+                priority: { $ref: '#/components/schemas/RadiologyPriority' }
+                clinicalNotes: { type: string, nullable: true, maxLength: 1000 }
+                orderingDoctorId: { type: string, format: uuid, nullable: true, description: 'staff id' }
+      responses:
+        '201':
+          description: Ordered
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/RadiologyOrder' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /radiology/orders/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [ Radiology ]
+      summary: One imaging order with its report and addenda
+      description: 'Permission: radiology.read. Audited. A draft report is shown only to radiology.reports.write / radiology.reports.verify; others get report: null until it is released.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/RadiologyOrder' }
+        '404': { $ref: '#/components/responses/Error' }
+  /radiology/orders/{id}/schedule:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Radiology ]
+      summary: Book or move the slot of a study not yet performed
+      description: 'Permission: radiology.orders.create or radiology.reports.write. 409 STALE_RECORD, 422 INVALID_STATUS_CHANGE.'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ version, scheduledAt ]
+              properties:
+                version: { type: integer }
+                scheduledAt: { type: string, format: date-time }
+                room: { type: string, nullable: true, maxLength: 60 }
+      responses:
+        '200': { $ref: '#/components/responses/RadiologyOrderResponse' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /radiology/orders/{id}/perform:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Radiology ]
+      summary: Mark the study performed (images taken)
+      description: 'Permission: radiology.orders.create or radiology.reports.write. From ORDERED or SCHEDULED. 409 STALE_RECORD, 422 INVALID_STATUS_CHANGE.'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ version ]
+              properties:
+                version: { type: integer }
+                note: { type: string, nullable: true, maxLength: 500 }
+      responses:
+        '200': { $ref: '#/components/responses/RadiologyOrderResponse' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /radiology/orders/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Radiology ]
+      summary: Cancel a study not yet performed, with the reason
+      description: 'Permission: radiology.orders.create. The order is kept. 409 STALE_RECORD, 422 INVALID_STATUS_CHANGE.'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ version, reason ]
+              properties:
+                version: { type: integer }
+                reason: { type: string, minLength: 3, maxLength: 300 }
+      responses:
+        '200': { $ref: '#/components/responses/RadiologyOrderResponse' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /radiology/orders/{id}/report:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Radiology ]
+      summary: Write or edit the draft report (findings and impression)
+      description: 'Permission: radiology.reports.write. From PERFORMED or REPORTED; the order becomes REPORTED. 409 STALE_RECORD, 422 REPORT_RELEASED (add an addendum instead), INVALID_STATUS_CHANGE.'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ version, findings, impression ]
+              properties:
+                version: { type: integer }
+                findings: { type: string, minLength: 1, maxLength: 20000 }
+                impression: { type: string, minLength: 1, maxLength: 5000 }
+      responses:
+        '200': { $ref: '#/components/responses/RadiologyOrderResponse' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /radiology/orders/{id}/verify:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Radiology ]
+      summary: Verify and release the report
+      description: 'Permission: radiology.reports.verify. Only a REPORTED order; the report becomes FINAL and never changes. 422 SAME_PERSON_VERIFY (the writer cannot verify), REPORT_MISSING, INVALID_STATUS_CHANGE. 409 STALE_RECORD.'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ version ]
+              properties:
+                version: { type: integer }
+      responses:
+        '200': { $ref: '#/components/responses/RadiologyOrderResponse' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /radiology/orders/{id}/addenda:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Radiology ]
+      summary: Add an addendum to a released report
+      description: 'Permission: radiology.reports.verify. Only a VERIFIED order; the released report itself is unchanged. 409 STALE_RECORD, 422 INVALID_STATUS_CHANGE.'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ version, text ]
+              properties:
+                version: { type: integer }
+                text: { type: string, minLength: 3, maxLength: 5000 }
+                reason: { type: string, nullable: true, maxLength: 300 }
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/RadiologyOrder' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bloodbank/stock:
+    get:
+      tags: [ Blood bank ]
+      summary: Units on hand by blood group and component
+      description: 'Permission: bloodbank.read. Available counts are in date; expired units still to be discarded are counted apart, as are units in quarantine (screening not back).'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/BloodStock' }
+  /bloodbank/donors:
+    get:
+      tags: [ Blood bank ]
+      summary: Blood donors
+      description: 'Permission: bloodbank.read. Search by name, donor number or phone digits. eligible=true lists only donors who may give whole blood today.'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+        - { name: bloodGroup, in: query, schema: { $ref: '#/components/schemas/BloodGroup' } }
+        - { name: eligible, in: query, schema: { type: string, enum: [ 'true', 'false' ] } }
+        - { name: sort, in: query, description: "Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order.", schema: { type: string, enum: [ fullName, -fullName, donorNumber, -donorNumber, lastDonationAt, -lastDonationAt, createdAt, -createdAt ] } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    required: [ data ]
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/BloodDonor' } }
+    post:
+      tags: [ Blood bank ]
+      summary: Register a blood donor
+      description: |
+        Permission: bloodbank.donors.manage.
+        422 DONOR_AGE (18 to 65 years), DUPLICATE_DONOR (same phone, last 10 digits), INVALID_DATE.
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BloodDonorInput' }
+      responses:
+        '201':
+          description: Registered
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/BloodDonor' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '422': { $ref: '#/components/responses/Error' }
+  /bloodbank/donors/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [ Blood bank ]
+      summary: One donor, with whether they may give blood today
+      description: 'Permission: bloodbank.read.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/BloodDonor' }
+        '404': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [ Blood bank ]
+      summary: Edit a donor, or record a deferral found at the chair
+      description: 'Permission: bloodbank.donors.manage. 409 when the version is stale.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/BloodDonorInput'
+                - type: object
+                  required: [ version ]
+                  properties:
+                    version: { type: integer }
+                    deferredUntil: { type: string, format: date, nullable: true }
+                    deferralReason: { type: string, nullable: true, maxLength: 300, description: Required with deferredUntil }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/BloodDonor' }
+        '409': { $ref: '#/components/responses/Error' }
+  /bloodbank/donations:
+    get:
+      tags: [ Blood bank ]
+      summary: Donations, newest first, with their bags
+      description: 'Permission: bloodbank.read. Search by donor name or number.'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+        - { name: screeningStatus, in: query, schema: { type: string, enum: [ PENDING, NON_REACTIVE, REACTIVE ] } }
+        - { name: donorId, in: query, schema: { type: string, format: uuid } }
+        - { name: sort, in: query, description: "Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order.", schema: { type: string, enum: [ donatedAt, -donatedAt ] } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    required: [ data ]
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/BloodDonation' } }
+    post:
+      tags: [ Blood bank ]
+      summary: Record a donation and make its bags (held in quarantine until screened)
+      description: |
+        Permission: bloodbank.donors.manage.
+        One bag per component, numbered from the blood_bag sequence, expiring after the component's
+        shelf life (whole blood 35 days, PRBC 42, FFP 365, platelets 5, cryo 365).
+        422 DONOR_DEFERRED (age, 90 days since a whole-blood donation / 14 for apheresis, a deferral,
+        haemoglobin under 12.5 g/dL, weight under 45 kg; details.nextEligibleOn), INVALID_COMPONENTS.
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ donorId, volumeMl, components ]
+              properties:
+                donorId: { type: string, format: uuid }
+                kind: { type: string, enum: [ WHOLE_BLOOD, APHERESIS ], default: WHOLE_BLOOD }
+                volumeMl: { type: integer, minimum: 100, maximum: 600 }
+                hemoglobinGdl: { type: number, nullable: true }
+                weightKg: { type: number, nullable: true }
+                components:
+                  type: array
+                  minItems: 1
+                  maxItems: 5
+                  items:
+                    type: object
+                    required: [ component, volumeMl ]
+                    properties:
+                      component: { $ref: '#/components/schemas/BloodComponent' }
+                      volumeMl: { type: integer, minimum: 10, maximum: 600 }
+                note: { type: string, nullable: true, maxLength: 300 }
+      responses:
+        '201':
+          description: Recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/BloodDonation' }
+        '422': { $ref: '#/components/responses/Error' }
+  /bloodbank/donations/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [ Blood bank ]
+      summary: One donation with its bags
+      description: 'Permission: bloodbank.read.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/BloodDonation' }
+  /bloodbank/donations/{id}/screening:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Blood bank ]
+      summary: Record the screening result (TTI) of a donation
+      description: |
+        Permission: bloodbank.stock.manage.
+        NON_REACTIVE releases the bags to stock. REACTIVE discards them and withdraws the donor.
+        422 ALREADY_SCREENED. 409 when the version is stale.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ version, status ]
+              properties:
+                version: { type: integer }
+                status: { type: string, enum: [ NON_REACTIVE, REACTIVE ] }
+                note: { type: string, nullable: true, maxLength: 300 }
+      responses:
+        '200':
+          description: Recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/BloodDonation' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /bloodbank/units:
+    get:
+      tags: [ Blood bank ]
+      summary: Blood units (bags), first expiry first
+      description: |
+        Permission: bloodbank.read. Search by bag number.
+        forRequest=<request id> lists only available, in-date units of the request's component whose
+        group suits its patient (the bags that may be cross-matched).
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+        - { name: status, in: query, schema: { type: string, enum: [ QUARANTINE, AVAILABLE, ISSUED, DISCARDED ] } }
+        - { name: bloodGroup, in: query, schema: { $ref: '#/components/schemas/BloodGroup' } }
+        - { name: component, in: query, schema: { $ref: '#/components/schemas/BloodComponent' } }
+        - { name: nearExpiry, in: query, schema: { type: string, enum: [ 'true', 'false' ] } }
+        - { name: forRequest, in: query, schema: { type: string, format: uuid } }
+        - { name: sort, in: query, description: "Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order.", schema: { type: string, enum: [ expiresAt, -expiresAt, bagNumber, -bagNumber, collectedAt, -collectedAt ] } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    required: [ data ]
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/BloodUnit' } }
+  /bloodbank/units/{id}/discard:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Blood bank ]
+      summary: Discard a unit (expired, damaged ...) with a reason
+      description: 'Permission: bloodbank.stock.manage. The unit is kept, marked discarded. 422 UNIT_ISSUED, UNIT_DISCARDED. 409 when the version is stale.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ version, reason ]
+              properties:
+                version: { type: integer }
+                reason: { type: string, minLength: 3, maxLength: 300 }
+      responses:
+        '200':
+          description: Discarded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/BloodUnit' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /bloodbank/requests:
+    get:
+      tags: [ Blood bank ]
+      summary: Blood requests, newest first
+      description: 'Permission: bloodbank.read. Search by request number or patient. With patientId, audited as a read of that patient.'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+        - { name: status, in: query, schema: { type: string, enum: [ OPEN, FULFILLED, CANCELLED ] } }
+        - { name: urgency, in: query, schema: { type: string, enum: [ ROUTINE, URGENT, EMERGENCY ] } }
+        - { name: patientId, in: query, schema: { type: string, format: uuid } }
+        - { name: sort, in: query, description: "Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order.", schema: { type: string, enum: [ createdAt, -createdAt, requestNumber, -requestNumber, urgency, -urgency ] } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    required: [ data ]
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/BloodRequest' } }
+    post:
+      tags: [ Blood bank ]
+      summary: Ask for blood for a patient
+      description: 'Permission: bloodbank.requests.create. 422 PATIENT_DECEASED.'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ patientId, bloodGroup, component, units ]
+              properties:
+                patientId: { type: string, format: uuid }
+                bloodGroup: { $ref: '#/components/schemas/BloodGroup' }
+                component: { $ref: '#/components/schemas/BloodComponent' }
+                units: { type: integer, minimum: 1, maximum: 20 }
+                urgency: { type: string, enum: [ ROUTINE, URGENT, EMERGENCY ], default: ROUTINE }
+                indication: { type: string, nullable: true, maxLength: 300 }
+                requiredBy: { type: string, format: date-time, nullable: true }
+      responses:
+        '201':
+          description: Requested
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/BloodRequest' }
+        '422': { $ref: '#/components/responses/Error' }
+  /bloodbank/requests/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [ Blood bank ]
+      summary: One request with its cross-matches, issued bags and reactions
+      description: 'Permission: bloodbank.read. Audited as a read of the patient.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/BloodRequest' }
+        '404': { $ref: '#/components/responses/Error' }
+  /bloodbank/requests/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Blood bank ]
+      summary: Cancel an open request
+      description: 'Permission: bloodbank.requests.create. 422 REQUEST_CLOSED. 409 when the version is stale.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ version, reason ]
+              properties:
+                version: { type: integer }
+                reason: { type: string, minLength: 3, maxLength: 300 }
+      responses:
+        '200':
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/BloodRequest' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /bloodbank/requests/{id}/crossmatches:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Blood bank ]
+      summary: Record a cross-match of a bag against the patient
+      description: |
+        Permission: bloodbank.crossmatch. Recorded with the user who did it.
+        422 REQUEST_CLOSED, UNIT_NOT_AVAILABLE, UNIT_EXPIRED, WRONG_COMPONENT, GROUP_INCOMPATIBLE.
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ unitId, result ]
+              properties:
+                unitId: { type: string, format: uuid }
+                result: { type: string, enum: [ COMPATIBLE, INCOMPATIBLE ] }
+                note: { type: string, nullable: true, maxLength: 300 }
+      responses:
+        '201':
+          description: Recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/BloodRequest' }
+        '422': { $ref: '#/components/responses/Error' }
+  /bloodbank/requests/{id}/issue:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Blood bank ]
+      summary: Issue a cross-matched compatible bag to the patient
+      description: |
+        Permission: bloodbank.issue. The bag becomes ISSUED; the request is FULFILLED with its last unit.
+        422 REQUEST_CLOSED, REQUEST_FULFILLED, UNIT_NOT_AVAILABLE, UNIT_EXPIRED, NOT_CROSSMATCHED,
+        CROSSMATCH_INCOMPATIBLE. 409 when the request version is stale.
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ version, unitId ]
+              properties:
+                version: { type: integer }
+                unitId: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Issued
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/BloodRequest' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /bloodbank/requests/{id}/reactions:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Blood bank ]
+      summary: Record a transfusion reaction to a bag issued on this request
+      description: 'Permission: bloodbank.issue or bloodbank.requests.create. 422 UNIT_NOT_ISSUED, INVALID_DATE.'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ unitId, reaction, severity, occurredAt ]
+              properties:
+                unitId: { type: string, format: uuid }
+                reaction: { type: string, minLength: 3, maxLength: 200 }
+                severity: { type: string, enum: [ MILD, MODERATE, SEVERE ] }
+                occurredAt: { type: string, format: date-time }
+                note: { type: string, nullable: true, maxLength: 500 }
+      responses:
+        '201':
+          description: Recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/BloodRequest' }
+        '422': { $ref: '#/components/responses/Error' }
+
 components:
   securitySchemes:
     cookieAuth: { type: apiKey, in: cookie, name: hs_access }
@@ -5800,6 +7283,15 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
+    RadiologyOrderResponse:
+      description: OK
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [ data ]
+            properties:
+              data: { $ref: '#/components/schemas/RadiologyOrder' }
 
   schemas:
     Error:
@@ -6577,7 +8069,7 @@ components:
             number: { type: [ string, 'null' ], example: 12-3456-7890-1234 }
             address: { type: [ string, 'null' ] }
             verifiedAt: { type: [ string, 'null' ], format: date-time }
-        hasPhoto: { type: boolean, description: The photo is at GET /patients/{id}/photo }
+        hasPhoto: { type: boolean, description: 'The photo is at GET /patients/{id}/photo' }
         insurance:
           type: [ object, 'null' ]
           properties:
@@ -7904,7 +9396,7 @@ components:
 
     LabOrderSummary:
       type: object
-      required: [ id, orderNumber, patientId, patientName, uhid, source, status, createdAt, itemCount ]
+      required: [ id, orderNumber, patientId, patientName, uhid, source, status, createdAt, itemCount, outsourcedCount, outsourceOverdue ]
       properties:
         id: { type: string, format: uuid }
         orderNumber: { type: string }
@@ -7922,6 +9414,8 @@ components:
         itemCount: { type: integer }
         hasAbnormal: { type: boolean, default: false }
         hasCritical: { type: boolean, default: false }
+        outsourcedCount: { type: integer, description: 'Tests on the order at an outside lab and not yet received' }
+        outsourceOverdue: { type: boolean, description: 'One of those is past its expected date' }
 
     LabResultDetail:
       type: object
@@ -7964,6 +9458,9 @@ components:
         sampleId: { type: string, format: uuid, nullable: true }
         sampleNumber: { type: string, nullable: true }
         status: { $ref: '#/components/schemas/LabOrderStatus' }
+        packageId: { type: string, format: uuid, nullable: true, description: 'Set when the test came from a package; the package is what was billed' }
+        packageName: { type: string, nullable: true }
+        outsource: { oneOf: [ { $ref: '#/components/schemas/LabOutsourceDetail' }, { type: 'null' } ] }
         results:
           type: array
           items: { $ref: '#/components/schemas/LabResultDetail' }
@@ -7993,7 +9490,8 @@ components:
 
     CreateLabOrderInput:
       type: object
-      required: [ patientId, testIds ]
+      required: [ patientId ]
+      description: 'Give at least one of testIds or packageIds.'
       properties:
         patientId: { type: string, format: uuid }
         source: { $ref: '#/components/schemas/LabOrderSource', default: WALK_IN }
@@ -8001,7 +9499,11 @@ components:
         orderingDoctorId: { type: string, format: uuid, nullable: true }
         testIds:
           type: array
-          minItems: 1
+          default: []
+          items: { type: string, format: uuid }
+        packageIds:
+          type: array
+          default: []
           items: { type: string, format: uuid }
 
     EnterResultItemInput:
@@ -8012,6 +9514,74 @@ components:
         parameterId: { type: string, format: uuid }
         value: { type: string, minLength: 1 }
         notes: { type: string, nullable: true, maxLength: 300 }
+
+    LabOutsourceDetail:
+      type: object
+      required: [ labName, sentAt, overdue ]
+      properties:
+        labName: { type: string }
+        sentAt: { type: string, format: date-time }
+        sentBy: { type: object, nullable: true, properties: { id: { type: string, format: uuid }, name: { type: string } } }
+        expectedAt: { type: string, format: date-time, nullable: true }
+        reference: { type: string, nullable: true, description: 'The outside lab''s own reference' }
+        receivedAt: { type: string, format: date-time, nullable: true }
+        receivedBy: { type: object, nullable: true, properties: { id: { type: string, format: uuid }, name: { type: string } } }
+        overdue: { type: boolean, description: 'Not received and past expectedAt' }
+
+    OutsourceLabItemsInput:
+      type: object
+      required: [ orderItemIds, labName ]
+      properties:
+        orderItemIds: { type: array, minItems: 1, items: { type: string, format: uuid } }
+        labName: { type: string, minLength: 1, maxLength: 200 }
+        sentAt: { type: string, format: date-time, description: 'Defaults to now' }
+        expectedAt: { type: string, format: date-time, nullable: true }
+        reference: { type: string, nullable: true, maxLength: 100 }
+
+    LabPackageTest:
+      type: object
+      required: [ testId, code, name, sampleType, priceMinor, isActive ]
+      properties:
+        testId: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        sampleType: { $ref: '#/components/schemas/LabSampleType' }
+        priceMinor: { type: integer, description: 'The test''s own price, in paise' }
+        isActive: { type: boolean }
+
+    LabPackage:
+      type: object
+      required: [ id, serviceId, code, name, priceMinor, testsTotalMinor, isActive, testCount, version, tests ]
+      properties:
+        id: { type: string, format: uuid }
+        serviceId: { type: string, format: uuid, description: 'The LAB_TEST service that holds the package code, name and price' }
+        code: { type: string }
+        name: { type: string }
+        priceMinor: { type: integer, description: 'The one package price, in paise (from the service)' }
+        testsTotalMinor: { type: integer, description: 'What the tests would cost one by one, in paise' }
+        description: { type: string, nullable: true }
+        isActive: { type: boolean }
+        testCount: { type: integer }
+        version: { type: integer }
+        tests:
+          type: array
+          items: { $ref: '#/components/schemas/LabPackageTest' }
+
+    LabPackageInput:
+      type: object
+      required: [ serviceId, testIds ]
+      properties:
+        serviceId: { type: string, format: uuid }
+        description: { type: string, nullable: true, maxLength: 500 }
+        isActive: { type: boolean, default: true }
+        testIds: { type: array, minItems: 2, maxItems: 100, items: { type: string, format: uuid } }
+
+    LabPackageUpdateInput:
+      type: object
+      properties:
+        description: { type: string, nullable: true, maxLength: 500 }
+        isActive: { type: boolean }
+        testIds: { type: array, minItems: 2, maxItems: 100, items: { type: string, format: uuid } }
 
     PharmacyOverview:
       type: object
@@ -8950,7 +10520,7 @@ components:
 
     EmergencyCaseSummary:
       type: object
-      required: [ id, caseNumber, version, patientId, patientName, mrn, detailsIncomplete, arrivalTime, triageLevel, triageName, targetMinutes, waitMinutes, overdue, overdueText, chiefComplaint, assignedDoctorId, assignedDoctorName, status, treatmentStartedAt, disposition, dischargedAt, admissionId ]
+      required: [ id, caseNumber, version, patientId, patientName, mrn, detailsIncomplete, arrivalTime, triageLevel, triageName, targetMinutes, waitMinutes, overdue, overdueText, chiefComplaint, assignedDoctorId, assignedDoctorName, status, treatmentStartedAt, disposition, dischargedAt, admissionId, isMlc ]
       properties:
         id: { type: string, format: uuid }
         caseNumber: { type: string }
@@ -8974,6 +10544,7 @@ components:
         disposition: { type: string, nullable: true }
         dischargedAt: { type: string, format: date-time, nullable: true }
         admissionId: { type: string, format: uuid, nullable: true }
+        isMlc: { type: boolean, description: 'Marked as a medico-legal case (and not marked in error).' }
 
     EmergencyCaseDetail:
       allOf:
@@ -9288,6 +10859,588 @@ components:
       properties:
         billCount: { type: integer }
         dueMinor: { type: integer }
+
+    MlcType:
+      type: string
+      enum: [ ROAD_ACCIDENT, ASSAULT, BURNS, POISONING, FALL, OTHER ]
+
+    MlcInput:
+      type: object
+      required: [ type, reason ]
+      properties:
+        type: { $ref: '#/components/schemas/MlcType' }
+        reason: { type: string, minLength: 3, maxLength: 300 }
+        injuryDescription: { type: [ string, 'null' ], maxLength: 2000 }
+        broughtByName: { type: [ string, 'null' ], maxLength: 120 }
+        broughtByRelation: { type: [ string, 'null' ], maxLength: 40 }
+        broughtByPhone: { type: [ string, 'null' ], description: Indian mobile or landline }
+
+    PoliceIntimationInput:
+      type: object
+      required: [ policeStation, intimatedAt, mode ]
+      properties:
+        policeStation: { type: string, minLength: 2, maxLength: 120 }
+        officerName: { type: [ string, 'null' ], maxLength: 120 }
+        officerBadge: { type: [ string, 'null' ], maxLength: 40 }
+        intimatedAt: { type: string, format: date-time }
+        mode: { type: string, enum: [ PHONE, IN_PERSON, WRITTEN ] }
+        referenceNumber: { type: [ string, 'null' ], maxLength: 60 }
+
+    PoliceIntimation:
+      type: object
+      required: [ id, policeStation, officerName, officerBadge, intimatedAt, mode, referenceNumber, version ]
+      properties:
+        id: { type: string, format: uuid }
+        policeStation: { type: string }
+        officerName: { type: [ string, 'null' ] }
+        officerBadge: { type: [ string, 'null' ] }
+        intimatedAt: { type: string, format: date-time }
+        mode: { type: string, enum: [ PHONE, IN_PERSON, WRITTEN ] }
+        referenceNumber: { type: [ string, 'null' ] }
+        version: { type: integer }
+
+    Mlc:
+      type: object
+      required: [ id, mlcNumber, caseId, caseNumber, patient, type, reason, injuryDescription, broughtByName, broughtByRelation, broughtByPhone, markedAt, markedByName, enteredInError, errorReason, policeIntimated, intimations, version ]
+      properties:
+        id: { type: string, format: uuid }
+        mlcNumber: { type: string }
+        caseId: { type: string, format: uuid }
+        caseNumber: { type: [ string, 'null' ] }
+        patient: { $ref: '#/components/schemas/PatientRef' }
+        type: { $ref: '#/components/schemas/MlcType' }
+        reason: { type: string }
+        injuryDescription: { type: [ string, 'null' ] }
+        broughtByName: { type: [ string, 'null' ] }
+        broughtByRelation: { type: [ string, 'null' ] }
+        broughtByPhone: { type: [ string, 'null' ] }
+        markedAt: { type: string, format: date-time }
+        markedByName: { type: [ string, 'null' ] }
+        enteredInError: { type: boolean }
+        errorReason: { type: [ string, 'null' ] }
+        policeIntimated: { type: boolean, description: At least one police intimation recorded }
+        intimations:
+          type: array
+          items: { $ref: '#/components/schemas/PoliceIntimation' }
+        version: { type: integer }
+
+    OtTheatre:
+      type: object
+      required: [ id, code, name, isActive, version ]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        isActive: { type: boolean }
+        version: { type: integer }
+
+    OtTheatreInput:
+      type: object
+      required: [ code, name ]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 20 }
+        name: { type: string, minLength: 2, maxLength: 80 }
+        isActive: { type: boolean, default: true }
+
+    OtTheatreUpdate:
+      type: object
+      properties:
+        code: { type: string, minLength: 1, maxLength: 20 }
+        name: { type: string, minLength: 2, maxLength: 80 }
+        isActive: { type: boolean }
+
+    OtSurgeryStatus:
+      type: string
+      enum: [ SCHEDULED, IN_PROGRESS, COMPLETED, CANCELLED ]
+
+    OtSurgeryInput:
+      type: object
+      required: [ patientId, theatreId, surgeonId, procedureName, plannedStart, plannedMinutes ]
+      properties:
+        patientId: { type: string, format: uuid }
+        admissionId: { type: [ string, 'null' ], format: uuid }
+        theatreId: { type: string, format: uuid }
+        surgeonId: { type: string, format: uuid, description: Staff id }
+        anaesthetistId: { type: [ string, 'null' ], format: uuid, description: Staff id }
+        procedureName: { type: string, minLength: 3, maxLength: 200 }
+        anaesthesiaType: { type: [ string, 'null' ], enum: [ GENERAL, SPINAL, EPIDURAL, REGIONAL_BLOCK, LOCAL, SEDATION, null ] }
+        priority: { type: string, enum: [ ELECTIVE, EMERGENCY ], default: ELECTIVE }
+        plannedStart: { type: string, format: date-time }
+        plannedMinutes: { type: integer, minimum: 10, maximum: 1440 }
+
+    OtNotes:
+      type: object
+      properties:
+        findings: { type: [ string, 'null' ], maxLength: 4000 }
+        procedureDone: { type: [ string, 'null' ], maxLength: 4000 }
+        implants: { type: [ string, 'null' ], maxLength: 1000 }
+        bloodLossMl: { type: [ integer, 'null' ], minimum: 0, maximum: 20000 }
+        complications: { type: [ string, 'null' ], maxLength: 2000 }
+        asaGrade: { type: [ integer, 'null' ], minimum: 1, maximum: 6 }
+        airway: { type: [ string, 'null' ], maxLength: 200 }
+        anaesthesiaDrugs: { type: [ string, 'null' ], maxLength: 2000 }
+        anaesthesiaStart: { type: [ string, 'null' ], format: date-time }
+        anaesthesiaEnd: { type: [ string, 'null' ], format: date-time }
+
+    OtChecklistPhase:
+      type: object
+      required: [ phase, label, complete, items ]
+      properties:
+        phase: { type: string, enum: [ SIGN_IN, TIME_OUT, SIGN_OUT ] }
+        label: { type: string }
+        complete: { type: boolean }
+        items:
+          type: array
+          items:
+            type: object
+            required: [ key, label, done, byName, at ]
+            properties:
+              key: { type: string }
+              label: { type: string }
+              done: { type: boolean }
+              byName: { type: [ string, 'null' ] }
+              at: { type: [ string, 'null' ], format: date-time }
+
+    OtSurgery:
+      type: object
+      required: [ id, surgeryNumber, patient, admissionId, theatre, surgeon, anaesthetist, procedureName, anaesthesiaType, priority, plannedStart, plannedEnd, plannedMinutes, status, startedAt, completedAt, cancelledAt, cancelReason, checklist, notes, addenda, version ]
+      properties:
+        id: { type: string, format: uuid }
+        surgeryNumber: { type: string }
+        patient: { $ref: '#/components/schemas/PatientRef' }
+        admissionId: { type: [ string, 'null' ], format: uuid }
+        theatre:
+          type: object
+          required: [ id, code, name ]
+          properties:
+            id: { type: string, format: uuid }
+            code: { type: string }
+            name: { type: string }
+        surgeon:
+          type: object
+          required: [ id, name ]
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+        anaesthetist:
+          oneOf:
+            - type: object
+              required: [ id, name ]
+              properties:
+                id: { type: string, format: uuid }
+                name: { type: string }
+            - type: 'null'
+        procedureName: { type: string }
+        anaesthesiaType: { type: [ string, 'null' ] }
+        priority: { type: string, enum: [ ELECTIVE, EMERGENCY ] }
+        plannedStart: { type: string, format: date-time }
+        plannedEnd: { type: string, format: date-time }
+        plannedMinutes: { type: integer }
+        status: { $ref: '#/components/schemas/OtSurgeryStatus' }
+        startedAt: { type: [ string, 'null' ], format: date-time }
+        completedAt: { type: [ string, 'null' ], format: date-time }
+        cancelledAt: { type: [ string, 'null' ], format: date-time }
+        cancelReason: { type: [ string, 'null' ] }
+        checklist:
+          type: array
+          items: { $ref: '#/components/schemas/OtChecklistPhase' }
+        notes:
+          allOf:
+            - $ref: '#/components/schemas/OtNotes'
+            - type: object
+              required: [ findings, procedureDone, implants, bloodLossMl, complications, asaGrade, airway, anaesthesiaDrugs, anaesthesiaStart, anaesthesiaEnd, writtenByName ]
+              properties:
+                writtenByName: { type: [ string, 'null' ] }
+        addenda:
+          type: array
+          items:
+            type: object
+            required: [ id, note, authorName, createdAt ]
+            properties:
+              id: { type: string, format: uuid }
+              note: { type: string }
+              authorName: { type: [ string, 'null' ] }
+              createdAt: { type: string, format: date-time }
+        version: { type: integer }
+
+    OtSchedule:
+      type: object
+      required: [ date, timezone, theatres, surgeries ]
+      properties:
+        date: { type: string, format: date }
+        timezone: { type: string }
+        theatres: { type: array, items: { $ref: '#/components/schemas/OtTheatre' } }
+        surgeries: { type: array, items: { $ref: '#/components/schemas/OtSurgery' } }
+
+    IcuEntryInput:
+      type: object
+      required: [ recordedAt ]
+      properties:
+        recordedAt: { type: string, format: date-time }
+        heartRate: { type: [ integer, 'null' ], minimum: 20, maximum: 250 }
+        systolic: { type: [ integer, 'null' ], minimum: 40, maximum: 260 }
+        diastolic: { type: [ integer, 'null' ], minimum: 20, maximum: 160 }
+        spo2: { type: [ integer, 'null' ], minimum: 50, maximum: 100 }
+        respRate: { type: [ integer, 'null' ], minimum: 4, maximum: 60 }
+        temperatureC: { type: [ number, 'null' ], minimum: 30, maximum: 43 }
+        gcs: { type: [ integer, 'null' ], minimum: 3, maximum: 15 }
+        urineMl: { type: [ integer, 'null' ], minimum: 0, maximum: 2000 }
+        ventMode: { type: [ string, 'null' ], enum: [ VC, PC, SIMV, PSV, CPAP, BIPAP, HFNC, null ] }
+        fio2: { type: [ integer, 'null' ], minimum: 21, maximum: 100 }
+        peep: { type: [ integer, 'null' ], minimum: 0, maximum: 25 }
+        tidalVolumeMl: { type: [ integer, 'null' ], minimum: 100, maximum: 1000 }
+        ventRate: { type: [ integer, 'null' ], minimum: 4, maximum: 40 }
+        note: { type: [ string, 'null' ], maxLength: 500 }
+
+    IcuFlags:
+      type: object
+      description: LOW or HIGH for each reading outside the normal adult range; absent when normal.
+      properties:
+        heartRate: { type: string, enum: [ LOW, HIGH ] }
+        systolic: { type: string, enum: [ LOW, HIGH ] }
+        diastolic: { type: string, enum: [ LOW, HIGH ] }
+        map: { type: string, enum: [ LOW, HIGH ] }
+        spo2: { type: string, enum: [ LOW, HIGH ] }
+        respRate: { type: string, enum: [ LOW, HIGH ] }
+        temperatureC: { type: string, enum: [ LOW, HIGH ] }
+        gcs: { type: string, enum: [ LOW, HIGH ] }
+
+    IcuEntry:
+      type: object
+      required: [ id, recordedAt, heartRate, systolic, diastolic, map, spo2, respRate, temperatureC, gcs, urineMl, ventMode, fio2, peep, tidalVolumeMl, ventRate, note, flags, enteredInError, errorReason, recordedBy, createdAt, version ]
+      properties:
+        id: { type: string, format: uuid }
+        recordedAt: { type: string, format: date-time }
+        heartRate: { type: [ integer, 'null' ] }
+        systolic: { type: [ integer, 'null' ] }
+        diastolic: { type: [ integer, 'null' ] }
+        map: { type: [ integer, 'null' ], description: Mean arterial pressure, computed }
+        spo2: { type: [ integer, 'null' ] }
+        respRate: { type: [ integer, 'null' ] }
+        temperatureC: { type: [ number, 'null' ] }
+        gcs: { type: [ integer, 'null' ] }
+        urineMl: { type: [ integer, 'null' ] }
+        ventMode: { type: [ string, 'null' ] }
+        fio2: { type: [ integer, 'null' ] }
+        peep: { type: [ integer, 'null' ] }
+        tidalVolumeMl: { type: [ integer, 'null' ] }
+        ventRate: { type: [ integer, 'null' ] }
+        note: { type: [ string, 'null' ] }
+        flags: { $ref: '#/components/schemas/IcuFlags' }
+        enteredInError: { type: boolean }
+        errorReason: { type: [ string, 'null' ] }
+        recordedBy: { type: [ string, 'null' ] }
+        createdAt: { type: string, format: date-time }
+        version: { type: integer }
+
+    IcuPatient:
+      type: object
+      required: [ admissionId, patient, wardName, bedCode, admittedAt, lastEntry ]
+      properties:
+        admissionId: { type: string, format: uuid }
+        patient: { $ref: '#/components/schemas/PatientRef' }
+        wardName: { type: string }
+        bedCode: { type: string }
+        admittedAt: { type: string, format: date-time }
+        lastEntry:
+          oneOf:
+            - $ref: '#/components/schemas/IcuEntry'
+            - type: 'null'
+
+    IcuPatientList:
+      type: object
+      required: [ totalBeds, patients ]
+      properties:
+        totalBeds: { type: integer }
+        patients:
+          type: array
+          items: { $ref: '#/components/schemas/IcuPatient' }
+
+    IcuFlowsheet:
+      type: object
+      required: [ date, timezone, admission, patient, entries, totals, ranges ]
+      properties:
+        date: { type: string, format: date }
+        timezone: { type: string }
+        admission:
+          type: object
+          required: [ id, admissionNumber, status, wardName, bedCode ]
+          properties:
+            id: { type: string, format: uuid }
+            admissionNumber: { type: string }
+            status: { type: string }
+            wardName: { type: string }
+            bedCode: { type: string }
+        patient: { $ref: '#/components/schemas/PatientRef' }
+        entries:
+          type: array
+          items: { $ref: '#/components/schemas/IcuEntry' }
+        totals:
+          type: object
+          required: [ urineMl, hoursCharted ]
+          properties:
+            urineMl: { type: integer, description: Urine output over the day, entries in error left out }
+            hoursCharted: { type: integer }
+        ranges:
+          type: object
+          description: Normal adult range per reading, as [low, high].
+          additionalProperties:
+            type: array
+            items: { type: number }
+
+    RadiologyModality:
+      type: string
+      enum: [ XRAY, CT, MRI, USG, OTHER ]
+
+    RadiologyPriority:
+      type: string
+      enum: [ ROUTINE, URGENT, STAT ]
+
+    RadiologyPersonRef:
+      type: object
+      required: [ id, name ]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+
+    RadiologyOrderSummary:
+      type: object
+      required: [ id, accessionNumber, patient, source, studyName, modality, bodyPart, priority, orderingDoctorName, status, scheduledAt, scheduledRoom, performedAt, viewerUrl, createdAt, version ]
+      properties:
+        id: { type: string, format: uuid }
+        accessionNumber: { type: string, example: RAD-2026-000123 }
+        patient: { $ref: '#/components/schemas/PatientRef' }
+        source: { type: string, enum: [ OPD, IPD, WALK_IN ] }
+        studyName: { type: string, example: X-ray chest PA view }
+        modality: { $ref: '#/components/schemas/RadiologyModality' }
+        bodyPart: { type: string, nullable: true }
+        priority: { $ref: '#/components/schemas/RadiologyPriority' }
+        orderingDoctorName: { type: string, nullable: true }
+        status: { type: string, enum: [ ORDERED, SCHEDULED, PERFORMED, REPORTED, VERIFIED, CANCELLED ], description: 'REPORTED = draft report written; VERIFIED = released' }
+        scheduledAt: { type: string, format: date-time, nullable: true }
+        scheduledRoom: { type: string, nullable: true }
+        performedAt: { type: string, format: date-time, nullable: true }
+        viewerUrl: { type: string, format: uri, nullable: true, description: 'PACS_VIEWER_URL with {accession} replaced (or ?accession= appended). Null when PACS_VIEWER_URL is not set or the study is not yet performed.' }
+        createdAt: { type: string, format: date-time }
+        version: { type: integer }
+
+    RadiologyReport:
+      type: object
+      required: [ status, findings, impression, reportedBy, reportedAt, verifiedBy, verifiedAt ]
+      properties:
+        status: { type: string, enum: [ DRAFT, FINAL ] }
+        findings: { type: string }
+        impression: { type: string }
+        reportedBy: { allOf: [ { $ref: '#/components/schemas/RadiologyPersonRef' } ], nullable: true }
+        reportedAt: { type: string, format: date-time }
+        verifiedBy: { allOf: [ { $ref: '#/components/schemas/RadiologyPersonRef' } ], nullable: true }
+        verifiedAt: { type: string, format: date-time, nullable: true }
+
+    RadiologyAddendum:
+      type: object
+      required: [ id, text, reason, addedBy, addedAt ]
+      properties:
+        id: { type: string, format: uuid }
+        text: { type: string }
+        reason: { type: string, nullable: true }
+        addedBy: { allOf: [ { $ref: '#/components/schemas/RadiologyPersonRef' } ], nullable: true }
+        addedAt: { type: string, format: date-time }
+
+    RadiologyOrder:
+      allOf:
+        - $ref: '#/components/schemas/RadiologyOrderSummary'
+        - type: object
+          required: [ opdVisitId, admissionId, serviceId, clinicalNotes, orderingDoctorId, performedBy, technicianNote, cancelledAt, cancelReason, billId, report, addenda ]
+          properties:
+            opdVisitId: { type: string, format: uuid, nullable: true }
+            admissionId: { type: string, format: uuid, nullable: true }
+            serviceId: { type: string, format: uuid }
+            clinicalNotes: { type: string, nullable: true }
+            orderingDoctorId: { type: string, format: uuid, nullable: true }
+            performedBy: { allOf: [ { $ref: '#/components/schemas/RadiologyPersonRef' } ], nullable: true }
+            technicianNote: { type: string, nullable: true }
+            cancelledAt: { type: string, format: date-time, nullable: true }
+            cancelReason: { type: string, nullable: true }
+            billId: { type: string, format: uuid, nullable: true, description: 'Draft bill of a walk-in order. Null for OPD (on the visit bill) and IPD.' }
+            report: { allOf: [ { $ref: '#/components/schemas/RadiologyReport' } ], nullable: true, description: 'Null before a report is written, and for a draft when the caller lacks radiology.reports.write/verify.' }
+            addenda: { type: array, items: { $ref: '#/components/schemas/RadiologyAddendum' } }
+
+    BloodComponent:
+      type: string
+      enum: [ WHOLE_BLOOD, PRBC, FFP, PLATELETS, CRYO ]
+
+    BloodDonorInput:
+      type: object
+      required: [ fullName, phone, bloodGroup, dateOfBirth ]
+      properties:
+        fullName: { type: string, minLength: 2, maxLength: 120 }
+        phone: { type: string, description: Indian mobile or landline with STD code }
+        gender: { type: string, enum: [ MALE, FEMALE, OTHER ], nullable: true }
+        bloodGroup: { $ref: '#/components/schemas/BloodGroup' }
+        dateOfBirth: { type: string, format: date }
+        lastDonationAt: { type: string, format: date, nullable: true }
+
+    BloodDonor:
+      type: object
+      required: [ id, donorNumber, fullName, phone, gender, bloodGroup, dateOfBirth, lastDonationAt, deferredUntil, deferralReason, isActive, eligibility, createdAt, version ]
+      properties:
+        id: { type: string, format: uuid }
+        donorNumber: { type: string, example: BD-000123 }
+        fullName: { type: string }
+        phone: { type: string }
+        gender: { type: string, nullable: true }
+        bloodGroup: { $ref: '#/components/schemas/BloodGroup' }
+        dateOfBirth: { type: string, format: date }
+        lastDonationAt: { type: string, format: date, nullable: true }
+        deferredUntil: { type: string, format: date, nullable: true }
+        deferralReason: { type: string, nullable: true }
+        isActive: { type: boolean, description: False once withdrawn (reactive screening) }
+        eligibility:
+          type: object
+          required: [ eligible, reason, nextEligibleOn ]
+          properties:
+            eligible: { type: boolean }
+            reason: { type: string, nullable: true }
+            nextEligibleOn: { type: string, format: date, nullable: true }
+        createdAt: { type: string, format: date-time }
+        version: { type: integer }
+
+    BloodUnit:
+      type: object
+      required: [ id, bagNumber, donationId, component, bloodGroup, volumeMl, collectedAt, expiresAt, status, expired, nearExpiry, issuedAt, issuedToPatientId, requestId, discardedAt, discardReason, version ]
+      properties:
+        id: { type: string, format: uuid }
+        bagNumber: { type: string, example: BAG-2026-000123 }
+        donationId: { type: string, format: uuid }
+        component: { $ref: '#/components/schemas/BloodComponent' }
+        bloodGroup: { $ref: '#/components/schemas/BloodGroup' }
+        volumeMl: { type: integer }
+        collectedAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        status: { type: string, enum: [ QUARANTINE, AVAILABLE, ISSUED, DISCARDED ] }
+        expired: { type: boolean, description: In stock or quarantine past its expiry (to be discarded) }
+        nearExpiry: { type: boolean, description: 'In date, but within the component''s warning window (7 days red cells, 1 day platelets, 30 days plasma)' }
+        issuedAt: { type: string, format: date-time, nullable: true }
+        issuedToPatientId: { type: string, format: uuid, nullable: true }
+        requestId: { type: string, format: uuid, nullable: true }
+        discardedAt: { type: string, format: date-time, nullable: true }
+        discardReason: { type: string, nullable: true }
+        version: { type: integer }
+
+    BloodDonation:
+      type: object
+      required: [ id, donor, kind, donatedAt, volumeMl, hemoglobinGdl, weightKg, screeningStatus, screenedAt, screeningNote, note, units, version ]
+      properties:
+        id: { type: string, format: uuid }
+        donor:
+          type: object
+          required: [ id, donorNumber, fullName, bloodGroup ]
+          properties:
+            id: { type: string, format: uuid }
+            donorNumber: { type: string }
+            fullName: { type: string }
+            bloodGroup: { $ref: '#/components/schemas/BloodGroup' }
+        kind: { type: string, enum: [ WHOLE_BLOOD, APHERESIS ] }
+        donatedAt: { type: string, format: date-time }
+        volumeMl: { type: integer }
+        hemoglobinGdl: { type: number, nullable: true }
+        weightKg: { type: number, nullable: true }
+        screeningStatus: { type: string, enum: [ PENDING, NON_REACTIVE, REACTIVE ] }
+        screenedAt: { type: string, format: date-time, nullable: true }
+        screeningNote: { type: string, nullable: true }
+        note: { type: string, nullable: true }
+        units: { type: array, items: { $ref: '#/components/schemas/BloodUnit' } }
+        version: { type: integer }
+
+    BloodStock:
+      type: object
+      required: [ cells, totals ]
+      properties:
+        cells:
+          type: array
+          items:
+            type: object
+            required: [ bloodGroup, component, available, nearExpiry, expired, quarantine ]
+            properties:
+              bloodGroup: { $ref: '#/components/schemas/BloodGroup' }
+              component: { $ref: '#/components/schemas/BloodComponent' }
+              available: { type: integer }
+              nearExpiry: { type: integer }
+              expired: { type: integer }
+              quarantine: { type: integer }
+        totals:
+          type: object
+          required: [ available, nearExpiry, expired, quarantine, openRequests ]
+          properties:
+            available: { type: integer }
+            nearExpiry: { type: integer }
+            expired: { type: integer }
+            quarantine: { type: integer }
+            openRequests: { type: integer }
+
+    BloodRequest:
+      type: object
+      required: [ id, requestNumber, patient, bloodGroup, component, unitsRequested, unitsIssued, urgency, status, indication, requiredBy, cancelledAt, cancelReason, createdAt, crossmatches, issuedUnits, reactions, version ]
+      properties:
+        id: { type: string, format: uuid }
+        requestNumber: { type: string, example: BR-2026-000123 }
+        patient: { $ref: '#/components/schemas/PatientRef' }
+        bloodGroup: { $ref: '#/components/schemas/BloodGroup' }
+        component: { $ref: '#/components/schemas/BloodComponent' }
+        unitsRequested: { type: integer }
+        unitsIssued: { type: integer }
+        urgency: { type: string, enum: [ ROUTINE, URGENT, EMERGENCY ] }
+        status: { type: string, enum: [ OPEN, FULFILLED, CANCELLED ] }
+        indication: { type: string, nullable: true }
+        requiredBy: { type: string, format: date-time, nullable: true }
+        cancelledAt: { type: string, format: date-time, nullable: true }
+        cancelReason: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        crossmatches:
+          type: array
+          items:
+            type: object
+            required: [ id, unitId, bagNumber, bloodGroup, result, testedBy, testedAt, note ]
+            properties:
+              id: { type: string, format: uuid }
+              unitId: { type: string, format: uuid }
+              bagNumber: { type: string }
+              bloodGroup: { $ref: '#/components/schemas/BloodGroup' }
+              result: { type: string, enum: [ COMPATIBLE, INCOMPATIBLE ] }
+              testedBy:
+                type: object
+                required: [ id, name ]
+                properties:
+                  id: { type: string, format: uuid }
+                  name: { type: string, nullable: true }
+              testedAt: { type: string, format: date-time }
+              note: { type: string, nullable: true }
+        issuedUnits:
+          type: array
+          items:
+            type: object
+            required: [ id, bagNumber, bloodGroup, component, issuedAt, issuedByName ]
+            properties:
+              id: { type: string, format: uuid }
+              bagNumber: { type: string }
+              bloodGroup: { $ref: '#/components/schemas/BloodGroup' }
+              component: { $ref: '#/components/schemas/BloodComponent' }
+              issuedAt: { type: string, format: date-time, nullable: true }
+              issuedByName: { type: string, nullable: true }
+        reactions:
+          type: array
+          items:
+            type: object
+            required: [ id, unitId, bagNumber, reaction, severity, occurredAt, note ]
+            properties:
+              id: { type: string, format: uuid }
+              unitId: { type: string, format: uuid }
+              bagNumber: { type: string }
+              reaction: { type: string }
+              severity: { type: string, enum: [ MILD, MODERATE, SEVERE ] }
+              occurredAt: { type: string, format: date-time }
+              note: { type: string, nullable: true }
+        version: { type: integer }
 
 
 

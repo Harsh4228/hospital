@@ -25,6 +25,7 @@ import { noteSchema, triageSchema, type NoteBody, type TriageFormInput } from ".
 import type { EmergencyCaseDetail, EmergencyNote } from "../types";
 import { AdmitDialog, CompleteDetailsDialog, LeaveDialog, NoteErrorDialog, StartTreatmentDialog } from "./case-dialogs";
 import { CaseStatus, CaseWait } from "./case-status";
+import { MlcCard } from "./mlc-card";
 
 const isOpen = (c: EmergencyCaseDetail) => c.status === "WAITING" || c.status === "IN_TREATMENT";
 
@@ -54,7 +55,7 @@ export function EmergencyCasePage({ caseId }: { caseId: string }) {
     <div className="flex flex-col gap-6">
       {canReadPatients && <PatientHeader patientId={c.patientId} />}
       <PageHeader
-        title={`Emergency case ${c.caseNumber}`}
+        title={c.isMlc ? `Emergency case ${c.caseNumber}, medico-legal` : `Emergency case ${c.caseNumber}`}
         description={`${c.patientName} · arrived ${formatDateTime(c.arrivalTime, hospital.timezone)}`}
         actions={
           canDispose &&
@@ -120,6 +121,8 @@ export function EmergencyCasePage({ caseId }: { caseId: string }) {
         </Card>
         <TriageCard c={c} />
       </div>
+
+      <MlcCard caseId={c.id} />
 
       <NotesCard c={c} />
 

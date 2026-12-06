@@ -84,6 +84,21 @@ export interface PatientsMergedEvent {
   hospitalId: string;
 }
 
+// A blood bag was issued to a patient on a blood request. Billing adds the charge for the
+// component to the patient's bill (inside the issue transaction).
+export interface BloodbankUnitIssuedEvent {
+  name: 'BloodbankUnitIssued';
+  requestId: string;
+  requestNumber: string;
+  unitId: string;
+  bagNumber: string;
+  component: 'WHOLE_BLOOD' | 'PRBC' | 'FFP' | 'PLATELETS' | 'CRYO';
+  bloodGroup: 'A_POS' | 'A_NEG' | 'B_POS' | 'B_NEG' | 'AB_POS' | 'AB_NEG' | 'O_POS' | 'O_NEG';
+  patientId: string;
+  branchId: string;
+  hospitalId: string;
+}
+
 export type DomainEvent =
   | PatientsMergedEvent
   | OpdVisitCompletedEvent
@@ -92,7 +107,8 @@ export type DomainEvent =
   | IpdPatientAdmittedEvent
   | PharmacyStockLowEvent
   | InventoryStockLowEvent
-  | BillingBillCancelledEvent;
+  | BillingBillCancelledEvent
+  | BloodbankUnitIssuedEvent;
 
 export type DomainEventName = DomainEvent['name'];
 
