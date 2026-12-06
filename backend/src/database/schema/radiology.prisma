@@ -1,0 +1,149 @@
+// radiology: imaging orders (RIS). An order is one study (one IMAGING service from the settings
+// price master) for one patient, optionally from an OPD visit or an admission. It moves
+// ORDERED -> SCHEDULED -> PERFORMED -> REPORTED (draft report) -> VERIFIED (released).
+// Released reports are never changed or deleted; a correction is an addendum.
+// Patient, visit, admission, service, staff and bill ids are plain UUIDs (other modules' tables).
+
+enum RadiologyModality {
+  XRAY
+  CT
+  MRI
+  USG
+  OTHER
+
+  @@map("radiology_modality")
+}
+
+enum RadiologyOrderStatus {
+  ORDERED
+  SCHEDULED
+  PERFORMED
+  // A draft report is written; not visible outside radiology yet.
+  REPORTED
+  // The report is verified and released.
+  VERIFIED
+  CANCELLED
+
+  @@map("radiology_order_status")
+}
+
+enum RadiologyOrderSource {
+  OPD
+  IPD
+  WALK_IN
+
+  @@map("radiology_order_source")
+}
+
+enum RadiologyPriority {
+  ROUTINE
+  URGENT
+  STAT
+
+  @@map("radiology_priority")
+}
+
+enum RadiologyReportStatus {
+  DRAFT
+  FINAL
+
+  @@map("radiology_report_status")
+}
+
+model RadiologyOrder {
+  id               String               @id @default(uuid(7)) @db.Uuid
+  hospitalId       String               @map("hospital_id") @db.Uuid
+  branchId         String               @map("branch_id") @db.Uuid
+  // RAD-2026-000123, from settings nextId('radiology_accession'). Also the PACS accession number.
+  accessionNumber  String               @map("accession_number")
+  patientId        String               @map("patient_id") @db.Uuid
+  source           RadiologyOrderSource @default(WALK_IN)
+  opdVisitId       String?              @map("opd_visit_id") @db.Uuid
+  admissionId      String?              @map("admission_id") @db.Uuid
+  // The IMAGING service from the price master; its name is copied so a rename keeps old orders.
+  serviceId        String               @map("service_id") @db.Uuid
+  studyName        String               @map("study_name")
+  modality         RadiologyModality
+  bodyPart         String?              @map("body_part")
+  priority         RadiologyPriority    @default(ROUTINE)
+  clinicalNotes    String?              @map("clinical_notes")
+  // staff id of the doctor who asked for the study.
+  orderingDoctorId String?              @map("ordering_doctor_id") @db.Uuid
+  status           RadiologyOrderStatus @default(ORDERED)
+  scheduledAt      DateTime?            @map("scheduled_at") @db.Timestamptz(3)
+  scheduledRoom    String?              @map("scheduled_room")
+  performedAt      DateTime?            @map("performed_at") @db.Timestamptz(3)
+  performedBy      String?              @map("performed_by") @db.Uuid
+  technicianNote   String?              @map("technician_note")
+  cancelledAt      DateTime?            @map("cancelled_at") @db.Timestamptz(3)
+  cancelledBy      String?              @map("cancelled_by") @db.Uuid
+  cancelReason     String?              @map("cancel_reason")
+  // Draft bill made for walk-in orders. OPD orders are charged on the visit's bill.
+  billId           String?              @map("bill_id") @db.Uuid
+  version          Int                  @default(1)
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy        String?              @map("created_by") @db.Uuid
+  updatedBy        String?              @map("updated_by") @db.Uuid
+  // Clinical records are never hard-deleted.
+  deletedAt        DateTime?            @map("deleted_at") @db.Timestamptz(3)
+
+  report  RadiologyReport?
+  addenda RadiologyAddendum[]
+
+  @@unique([branchId, accessionNumber])
+  @@index([branchId, status, createdAt])
+  @@index([branchId, scheduledAt])
+  @@index([patientId, createdAt])
+  @@index([opdVisitId, serviceId])
+  @@map("radiology_order")
+}
+
+// The report of an order: findings and impression. A draft is edited until a radiologist
+// verifies it; then it is FINAL and never changes.
+model RadiologyReport {
+  id          String                @id @default(uuid(7)) @db.Uuid
+  hospitalId  String                @map("hospital_id") @db.Uuid
+  branchId    String                @map("branch_id") @db.Uuid
+  orderId     String                @unique @map("order_id") @db.Uuid
+  findings    String
+  impression  String
+  status      RadiologyReportStatus @default(DRAFT)
+  reportedBy  String?               @map("reported_by") @db.Uuid
+  reportedAt  DateTime              @map("reported_at") @db.Timestamptz(3)
+  verifiedBy  String?               @map("verified_by") @db.Uuid
+  verifiedAt  DateTime?             @map("verified_at") @db.Timestamptz(3)
+  version     Int                   @default(1)
+  createdAt   DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy   String?               @map("created_by") @db.Uuid
+  updatedBy   String?               @map("updated_by") @db.Uuid
+  deletedAt   DateTime?             @map("deleted_at") @db.Timestamptz(3)
+
+  order RadiologyOrder @relation(fields: [orderId], references: [id])
+
+  @@index([branchId, status])
+  @@map("radiology_report")
+}
+
+// A correction or addition to a released report, signed by the radiologist who adds it.
+model RadiologyAddendum {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  hospitalId String    @map("hospital_id") @db.Uuid
+  branchId   String    @map("branch_id") @db.Uuid
+  orderId    String    @map("order_id") @db.Uuid
+  text       String
+  reason     String?
+  addedBy    String?   @map("added_by") @db.Uuid
+  addedAt    DateTime  @map("added_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy  String?   @map("created_by") @db.Uuid
+  updatedBy  String?   @map("updated_by") @db.Uuid
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  order RadiologyOrder @relation(fields: [orderId], references: [id])
+
+  @@index([orderId, addedAt])
+  @@map("radiology_addendum")
+}

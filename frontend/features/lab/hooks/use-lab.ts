@@ -9,9 +9,13 @@ import type {
   CorrectResultForm,
   CreateWalkInOrderForm,
   EnterResultsForm,
+  LabPackageForm,
   LabTestForm,
+  OutsourceForm,
+  ReceiveOutsourcedForm,
 } from "../schemas/lab-schemas";
-import type { LabOrdersQuery, LabTestsQuery } from "../types";
+import { toOutsourceBody, toReceiveBody } from "../schemas/lab-schemas";
+import type { LabOrderDetail, LabOrdersQuery, LabPackagesQuery, LabTestsQuery } from "../types";
 
 export const labKeys = {
   all: ["lab"] as const,
@@ -21,7 +25,75 @@ export const labKeys = {
   orders: ["lab", "orders"] as const,
   ordersList: (query: LabOrdersQuery) => ["lab", "orders", query] as const,
   orderDetail: (id: string) => ["lab", "orders", id] as const,
+  packages: ["lab", "packages"] as const,
+  packagesList: (query: LabPackagesQuery) => ["lab", "packages", query] as const,
+  packageDetail: (id: string) => ["lab", "packages", id] as const,
 };
+
+// Package hooks
+export function useLabPackages(query: LabPackagesQuery, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: labKeys.packagesList(query),
+    queryFn: () => labApi.listPackages(query),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+export function useCreateLabPackage() {
+  const queryClient = useQueryClient();
+  const idem = useIdempotencyKey();
+  return useMutation({
+    mutationFn: (body: LabPackageForm) => labApi.createPackage(body, idem.keyFor(body)),
+    onSuccess: (pkg) => {
+      idem.reset();
+      queryClient.invalidateQueries({ queryKey: labKeys.packages });
+      queryClient.setQueryData(labKeys.packageDetail(pkg.id), pkg);
+    },
+  });
+}
+
+export function useUpdateLabPackage() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: Partial<Omit<LabPackageForm, "serviceId">> & { version: number } }) =>
+      labApi.updatePackage(id, body),
+    onSuccess: (pkg) => {
+      queryClient.invalidateQueries({ queryKey: labKeys.packages });
+      queryClient.setQueryData(labKeys.packageDetail(pkg.id), pkg);
+    },
+  });
+}
+
+// Outsourced test hooks
+function useOrderMutation<V>(fn: (vars: V, key: string) => Promise<LabOrderDetail>, keyOf: (vars: V) => unknown) {
+  const queryClient = useQueryClient();
+  const idem = useIdempotencyKey();
+  return useMutation({
+    mutationFn: (vars: V) => fn(vars, idem.keyFor(keyOf(vars))),
+    onSuccess: (order) => {
+      idem.reset();
+      queryClient.invalidateQueries({ queryKey: labKeys.orders });
+      queryClient.setQueryData(labKeys.orderDetail(order.id), order);
+    },
+  });
+}
+
+export function useOutsourceTests() {
+  return useOrderMutation(
+    ({ id, body, version }: { id: string; body: OutsourceForm; version: number }, key) =>
+      labApi.outsource(id, { ...toOutsourceBody(body), version }, key),
+    (vars) => ({ ...vars, action: "outsource" }),
+  );
+}
+
+export function useReceiveOutsourced() {
+  return useOrderMutation(
+    ({ id, body, version }: { id: string; body: ReceiveOutsourcedForm; version: number }, key) =>
+      labApi.receiveOutsourced(id, { ...toReceiveBody(body), version }, key),
+    (vars) => ({ ...vars, action: "receive" }),
+  );
+}
 
 // Test Master hooks
 export function useLabTests(query: LabTestsQuery, { enabled = true } = {}) {

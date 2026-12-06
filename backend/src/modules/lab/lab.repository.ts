@@ -1,7 +1,14 @@
 import { bumpVersion, versionWhere } from '../../common/optimistic-lock.ts';
 import { orderByFor, skipTake } from '../../common/pagination.ts';
 import { prisma, type Db, type Prisma, type LabOrderStatus } from '../../database/client.ts';
-import type { ListLabOrdersQuery, ListLabTestsQuery } from './lab.schemas.ts';
+import type { ListLabOrdersQuery, ListLabPackagesQuery, ListLabTestsQuery } from './lab.schemas.ts';
+
+const packageInclude = {
+  tests: { orderBy: { position: 'asc' as const } },
+} as const;
+
+// An item with an outside lab that has not come back yet.
+const outsourcedPending = { outsourcedAt: { not: null }, outsourceReceivedAt: null } as const;
 
 const testInclude = {
   parameters: {
@@ -262,7 +269,7 @@ export const labRepository = {
     return db.labResult.create({ data });
   },
 
-  async listOrders(branchId: string, query: ListLabOrdersQuery, matchingPatientIds?: string[]) {
+  async listOrders(branchId: string, query: ListLabOrdersQuery, matchingPatientIds?: string[], now: Date = new Date()) {
     const dateFilter: Prisma.DateTimeFilter | undefined =
       query.from || query.to
         ? {
@@ -279,6 +286,8 @@ export const labRepository = {
       ...(query.source ? { source: query.source } : {}),
       ...(dateFilter ? { createdAt: dateFilter } : {}),
       ...(query.search ? { orderNumber: { contains: query.search, mode: 'insensitive' } } : {}),
+      ...(query.outsource === 'OUTSOURCED' ? { items: { some: outsourcedPending } } : {}),
+      ...(query.outsource === 'OVERDUE' ? { items: { some: { ...outsourcedPending, outsourceExpectedAt: { lt: now } } } } : {}),
     };
 
     const [rows, total] = await prisma.$transaction([
@@ -286,7 +295,7 @@ export const labRepository = {
         where,
         include: {
           items: {
-            select: { id: true, status: true },
+            select: { id: true, status: true, outsourcedAt: true, outsourceReceivedAt: true, outsourceExpectedAt: true },
           },
           results: {
             select: { id: true, flag: true, previousResultId: true },
@@ -298,6 +307,72 @@ export const labRepository = {
       prisma.labOrder.count({ where }),
     ]);
 
+    return { rows, total };
+  },
+
+  // ---- Outsourced tests ----------------------------------------------------
+
+  async setOutsource(
+    itemIds: string[],
+    data: Pick<
+      Prisma.LabOrderItemUncheckedUpdateManyInput,
+      'outsourceLabName' | 'outsourcedAt' | 'outsourcedBy' | 'outsourceExpectedAt' | 'outsourceReference' | 'outsourceReceivedAt' | 'outsourceReceivedBy' | 'updatedBy'
+    >,
+    db: Db,
+  ) {
+    return db.labOrderItem.updateMany({ where: { id: { in: itemIds } }, data });
+  },
+
+  // ---- Packages / panels ---------------------------------------------------
+
+  async findPackageById(branchId: string, id: string, db: Db = prisma) {
+    return db.labPackage.findFirst({ where: { id, branchId }, include: packageInclude });
+  },
+
+  async findPackagesByIds(branchId: string, ids: string[], db: Db = prisma) {
+    if (ids.length === 0) return [];
+    return db.labPackage.findMany({ where: { branchId, id: { in: ids } }, include: packageInclude });
+  },
+
+  async findPackageByServiceId(branchId: string, serviceId: string, db: Db = prisma) {
+    return db.labPackage.findFirst({ where: { branchId, serviceId }, select: { id: true } });
+  },
+
+  async findPackagesByServiceIds(branchId: string, serviceIds: string[], db: Db = prisma) {
+    if (serviceIds.length === 0) return [];
+    return db.labPackage.findMany({ where: { branchId, serviceId: { in: serviceIds } }, include: packageInclude });
+  },
+
+  async createPackage(data: Prisma.LabPackageUncheckedCreateInput, db: Db) {
+    return db.labPackage.create({ data, include: packageInclude });
+  },
+
+  async updatePackage(id: string, data: Prisma.LabPackageUncheckedUpdateInput, expectedVersion: number | undefined, db: Db) {
+    return db.labPackage.update({
+      where: { id, ...versionWhere(expectedVersion) },
+      data: { ...data, ...bumpVersion },
+      include: packageInclude,
+    });
+  },
+
+  // The package's tests in the given order. Order items copy the test, so nothing points at these rows.
+  async replacePackageTests(packageId: string, hospitalId: string, branchId: string, userId: string, testIds: string[], db: Db) {
+    await db.labPackageTest.deleteMany({ where: { packageId } });
+    await db.labPackageTest.createMany({
+      data: testIds.map((testId, position) => ({ hospitalId, branchId, packageId, testId, position, createdBy: userId, updatedBy: userId })),
+    });
+  },
+
+  async listPackages(branchId: string, query: ListLabPackagesQuery, matchingServiceIds?: string[]) {
+    const where: Prisma.LabPackageWhereInput = {
+      branchId,
+      ...(query.isActive !== undefined ? { isActive: query.isActive } : {}),
+      ...(matchingServiceIds ? { serviceId: { in: matchingServiceIds } } : {}),
+    };
+    const [rows, total] = await prisma.$transaction([
+      prisma.labPackage.findMany({ where, include: packageInclude, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], ...skipTake(query) }),
+      prisma.labPackage.count({ where }),
+    ]);
     return { rows, total };
   },
 };

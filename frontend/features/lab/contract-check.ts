@@ -2,7 +2,10 @@
 import type { ApiSchema, SameFields } from "@/shared/api/contract";
 import type {
   LabOrderDetail,
+  LabOrderItemDetail,
   LabOrderSummary,
+  LabOutsourceDetail,
+  LabPackage,
   LabTestDetail,
   LabTestSummary,
 } from "./types";
@@ -12,5 +15,7 @@ export const contract: [
   SameFields<LabTestDetail, ApiSchema<"LabTestDetail">>,
   SameFields<LabOrderSummary, ApiSchema<"LabOrderSummary">>,
   SameFields<LabOrderDetail, ApiSchema<"LabOrderDetail">>,
-] = [true, true, true, true];
-
+  SameFields<LabOrderItemDetail, ApiSchema<"LabOrderItemDetail">>,
+  SameFields<LabOutsourceDetail, ApiSchema<"LabOutsourceDetail">>,
+  SameFields<LabPackage, ApiSchema<"LabPackage">>,
+] = [true, true, true, true, true, true, true];

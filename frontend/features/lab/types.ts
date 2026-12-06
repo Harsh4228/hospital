@@ -131,8 +131,58 @@ export interface LabOrderItemDetail {
   sampleId?: string | null;
   sampleNumber?: string | null;
   status: LabOrderStatus;
+  /** Set when the test came from a package; the package is what was billed. */
+  packageId?: string | null;
+  packageName?: string | null;
+  /** Set once the test was sent to an outside lab. */
+  outsource?: LabOutsourceDetail | null;
   results: LabResultDetail[];
 }
+
+export interface LabOutsourceDetail {
+  labName: string;
+  sentAt: string;
+  sentBy?: { id: string; name: string } | null;
+  expectedAt?: string | null;
+  reference?: string | null;
+  receivedAt?: string | null;
+  receivedBy?: { id: string; name: string } | null;
+  overdue: boolean;
+}
+
+export interface LabPackageTestSummary {
+  testId: string;
+  code: string;
+  name: string;
+  sampleType: LabSampleType;
+  priceMinor: number;
+  isActive: boolean;
+}
+
+/** A test package / panel. Code, name and the one package price come from its service. */
+export interface LabPackage {
+  id: string;
+  serviceId: string;
+  code: string;
+  name: string;
+  priceMinor: number;
+  /** What the tests would cost one by one. */
+  testsTotalMinor: number;
+  description?: string | null;
+  isActive: boolean;
+  testCount: number;
+  version: number;
+  tests: LabPackageTestSummary[];
+}
+
+export interface LabPackagesQuery {
+  page: number;
+  pageSize: number;
+  search?: string;
+  isActive?: boolean;
+}
+
+export type LabOutsourceFilter = "OUTSOURCED" | "OVERDUE";
 
 export interface LabOrderSummary {
   id: string;
@@ -151,6 +201,9 @@ export interface LabOrderSummary {
   itemCount: number;
   hasAbnormal: boolean;
   hasCritical: boolean;
+  /** Tests on the order that are with an outside lab and not yet received. */
+  outsourcedCount: number;
+  outsourceOverdue: boolean;
 }
 
 export interface LabOrderDetail extends LabOrderSummary {
@@ -175,6 +228,7 @@ export interface LabOrdersQuery {
   source?: LabOrderSource;
   from?: string;
   to?: string;
+  outsource?: LabOutsourceFilter;
 }
 
 export interface LabTestsQuery {

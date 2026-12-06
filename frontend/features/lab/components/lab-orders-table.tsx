@@ -95,7 +95,12 @@ export function LabOrdersTable({
           {!o.hasAbnormal && !o.hasCritical && o.status === "VERIFIED" && (
             <span className="text-caption text-ink-muted">All normal</span>
           )}
-          {o.status !== "VERIFIED" && (
+          {o.outsourceOverdue ? (
+            <StatusPill tone="critical">Outside lab overdue</StatusPill>
+          ) : (
+            o.outsourcedCount > 0 && <StatusPill tone="warning">At outside lab</StatusPill>
+          )}
+          {o.status !== "VERIFIED" && !o.outsourcedCount && (
             <span className="text-ink-muted">—</span>
           )}
         </div>

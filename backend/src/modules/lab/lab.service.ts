@@ -4,7 +4,7 @@ import { assertVersion } from '../../common/optimistic-lock.ts';
 import { toPage } from '../../common/pagination.ts';
 import type { AuthedContext } from '../../common/request-context.ts';
 import { prisma, type Db } from '../../database/client.ts';
-import { auditService } from '../../audit/index.ts';
+import { auditService, diffChanges } from '../../audit/index.ts';
 import { billingService } from '../billing/index.ts';
 import { patientsService } from '../patients/index.ts';
 import { settingsService } from '../settings/index.ts';
@@ -17,10 +17,15 @@ import type {
   CollectSampleInput,
   CorrectResultInput,
   CreateLabOrderInput,
+  CreateLabPackageInput,
   CreateLabTestInput,
   EnterResultsInput,
   ListLabOrdersQuery,
+  ListLabPackagesQuery,
   ListLabTestsQuery,
+  OutsourceItemInput,
+  ReceiveOutsourcedInput,
+  UpdateLabPackageInput,
   UpdateLabTestInput,
 } from './lab.schemas.ts';
 
@@ -115,6 +120,9 @@ export const labService = {
   async createTest(ctx: AuthedContext, input: CreateLabTestInput) {
     const existing = await repo.findTestByServiceId(ctx.user.branchId, input.serviceId);
     if (existing) throw conflict('A lab test definition already exists for this service');
+    if (await repo.findPackageByServiceId(ctx.user.branchId, input.serviceId)) {
+      throw conflict('This service is already a lab package. Pick the service of a single test.');
+    }
 
     return prisma.$transaction(async (tx) => {
       const test = await repo.createTest(
@@ -328,6 +336,7 @@ export const labService = {
         itemCount: row.items.length,
         hasAbnormal: results.some((r) => r.flag && r.flag !== 'NORMAL'),
         hasCritical: results.some((r) => isCritical(r.flag)),
+        ...outsourceSummary(row.items),
       };
     });
 
@@ -355,6 +364,7 @@ export const labService = {
       usersService.names(ctx, [
         ...order.items.flatMap((i) => i.results.map((r) => r.enteredBy)),
         ...order.items.map((i) => i.sample?.collectedBy).filter((id): id is string => Boolean(id)),
+        ...order.items.flatMap((i) => [i.outsourcedBy, i.outsourceReceivedBy]).filter((id): id is string => Boolean(id)),
       ]),
     ]);
 
@@ -393,6 +403,7 @@ export const labService = {
       itemCount: order.items.length,
       hasAbnormal: visibleOrderResults.some((r) => r.flag && r.flag !== 'NORMAL'),
       hasCritical: visibleOrderResults.some((r) => isCritical(r.flag)),
+      ...outsourceSummary(order.items),
       version: order.version,
       patient: {
         gender: patient.gender,
@@ -414,6 +425,9 @@ export const labService = {
           sampleId: item.sampleId,
           sampleNumber: item.sample?.sampleNumber ?? null,
           status: item.status,
+          packageId: item.packageId,
+          packageName: item.packageName,
+          outsource: outsourceDetail(item, userNames),
           results: visibleResults.map((r) => ({
             id: r.id,
             orderItemId: r.orderItemId,
@@ -436,8 +450,22 @@ export const labService = {
     };
   },
 
+  // A package is billed as its own service (one line, one price); its tests become order items
+  // marked with the package. A test ordered on its own as well as in a package is done and billed
+  // once, as part of the package.
   async createOrder(ctx: AuthedContext, input: CreateLabOrderInput) {
-    const testIds = [...new Set(input.testIds)];
+    const packageIds = [...new Set(input.packageIds)];
+    const packages = await repo.findPackagesByIds(ctx.user.branchId, packageIds);
+    if (packages.length !== packageIds.length) throw notFound('One or more selected lab packages');
+    if (packages.some((p) => !p.isActive)) {
+      throw businessRule('PACKAGE_INACTIVE', 'One of the selected lab packages is no longer offered.');
+    }
+
+    const fromPackage = new Map<string, string>();
+    for (const pkg of packages) for (const t of pkg.tests) if (!fromPackage.has(t.testId)) fromPackage.set(t.testId, pkg.id);
+    const singleTestIds = [...new Set(input.testIds)].filter((id) => !fromPackage.has(id));
+    const testIds = [...fromPackage.keys(), ...singleTestIds];
+
     const tests = await repo.findTestsByIds(ctx.user.branchId, testIds);
     if (tests.length !== testIds.length) {
       throw notFound('One or more selected lab tests');
@@ -445,11 +473,14 @@ export const labService = {
     if (tests.some((t) => !t.isActive)) {
       throw businessRule('TEST_INACTIVE', 'One of the selected lab tests is no longer offered.');
     }
+    const testById = new Map(tests.map((t) => [t.id, t]));
 
-    const services = await settingsService.pricedServices(
-      ctx,
-      tests.map((t) => t.serviceId),
-    );
+    const services = await settingsService.pricedServices(ctx, [...tests.map((t) => t.serviceId), ...packages.map((p) => p.serviceId)]);
+    if (packages.some((p) => !services.get(p.serviceId)?.isActive)) {
+      throw businessRule('PACKAGE_INACTIVE', 'The price of one of the selected lab packages is no longer in the service master.');
+    }
+    const packageById = new Map(packages.map((p) => [p.id, p]));
+    const billedServiceIds = [...packages.map((p) => p.serviceId), ...singleTestIds.map((id) => testById.get(id)!.serviceId)];
 
     const orderId = await prisma.$transaction(async (tx) => {
       const orderNumber = await settingsService.nextId(ctx, 'lab_order', tx);
@@ -462,7 +493,7 @@ export const labService = {
             patientId: input.patientId,
             note: `Lab order ${orderNumber}`,
             fee: null,
-            serviceIds: tests.map((t) => t.serviceId),
+            serviceIds: billedServiceIds,
           },
           tx,
         );
@@ -480,22 +511,29 @@ export const labService = {
           status: 'ORDERED',
           billId,
         },
-        tests.map((t) => ({
-          hospitalId: ctx.user.hospitalId,
-          branchId: ctx.user.branchId,
-          testId: t.id,
-          serviceId: t.serviceId,
-          testName: services.get(t.serviceId)?.name ?? 'Lab test',
-          status: 'ORDERED',
-          createdBy: ctx.user.id,
-          updatedBy: ctx.user.id,
-        })),
+        testIds.map((testId) => {
+          const t = testById.get(testId)!;
+          const pkg = fromPackage.has(testId) ? packageById.get(fromPackage.get(testId)!)! : null;
+          return {
+            hospitalId: ctx.user.hospitalId,
+            branchId: ctx.user.branchId,
+            testId: t.id,
+            serviceId: t.serviceId,
+            testName: services.get(t.serviceId)?.name ?? 'Lab test',
+            packageId: pkg?.id ?? null,
+            packageName: pkg ? services.get(pkg.serviceId)?.name ?? 'Lab package' : null,
+            status: 'ORDERED' as const,
+            createdBy: ctx.user.id,
+            updatedBy: ctx.user.id,
+          };
+        }),
         tx,
       );
 
+      const packageNote = packages.length > 0 ? ` with package ${packages.map((p) => services.get(p.serviceId)?.name ?? 'Lab package').join(', ')}` : '';
       await auditService.record(
         ctx,
-        { action: 'create', entity: 'lab_order', entityId: order.id, patientId: input.patientId, summary: `Placed lab order ${orderNumber}` },
+        { action: 'create', entity: 'lab_order', entityId: order.id, patientId: input.patientId, summary: `Placed lab order ${orderNumber}${packageNote}` },
         tx,
       );
       return order.id;
@@ -569,6 +607,9 @@ export const labService = {
         const item = items.get(r.orderItemId);
         if (!item || !item.sampleId || (item.status !== 'COLLECTED' && item.status !== 'RESULT_ENTERED')) {
           throw businessRule('INVALID_RESULT', 'A result is for a test that is not waiting for results on this order.');
+        }
+        if (item.outsourcedAt && !item.outsourceReceivedAt) {
+          throw businessRule('OUTSOURCE_PENDING', `${item.testName} is with ${item.outsourceLabName ?? 'an outside lab'}. Record that the report was received before entering results.`);
         }
         const param = params.get(r.parameterId);
         if (!param || param.testId !== item.testId) {
@@ -748,6 +789,158 @@ export const labService = {
     });
     return labService.getOrder(ctx, id);
   },
+
+  // ---- Outsourced tests ----------------------------------------------------
+
+  // Marks collected tests as sent to an outside lab. Results wait until the report is received.
+  async outsourceItems(ctx: AuthedContext, id: string, input: OutsourceItemInput) {
+    await prisma.$transaction(async (tx) => {
+      const order = await orderForUpdate(ctx, id, input.version, tx);
+      if (order.status !== 'COLLECTED' && order.status !== 'RESULT_ENTERED') {
+        throw conflict('A test can be sent to an outside lab only after its sample is collected and before the order is verified.');
+      }
+      const sentAt = input.sentAt ? new Date(input.sentAt) : new Date();
+      const expectedAt = input.expectedAt ? new Date(input.expectedAt) : null;
+      if (sentAt.getTime() > Date.now() + CLOCK_SKEW_MS) throw businessRule('INVALID_DATE', 'The sent time cannot be in the future.');
+      if (expectedAt && expectedAt < sentAt) throw businessRule('INVALID_DATE', 'The expected date must be after the sent time.');
+
+      const items = pickItems(order.items, input.orderItemIds);
+      for (const item of items) {
+        if (item.status !== 'COLLECTED' || !item.sampleId) {
+          throw businessRule('INVALID_OUTSOURCE', `${item.testName} is not waiting for a result, so it cannot be sent out.`);
+        }
+        if (item.outsourcedAt) {
+          throw businessRule('ALREADY_OUTSOURCED', `${item.testName} was already sent to ${item.outsourceLabName ?? 'an outside lab'}.`);
+        }
+      }
+
+      await repo.setOutsource(
+        items.map((i) => i.id),
+        { outsourceLabName: input.labName, outsourcedAt: sentAt, outsourcedBy: ctx.user.id, outsourceExpectedAt: expectedAt, outsourceReference: input.reference, updatedBy: ctx.user.id },
+        tx,
+      );
+      await repo.updateOrder(id, { updatedBy: ctx.user.id }, input.version, tx);
+      await auditService.record(
+        ctx,
+        {
+          action: 'update',
+          entity: 'lab_order',
+          entityId: id,
+          patientId: order.patientId,
+          summary: `Sent ${items.map((i) => i.testName).join(', ')} on lab order ${order.orderNumber} to ${input.labName}`,
+          changes: { outsourceLabName: { from: null, to: input.labName }, outsourceReference: { from: null, to: input.reference } },
+        },
+        tx,
+      );
+    });
+    return labService.getOrder(ctx, id);
+  },
+
+  async receiveOutsourced(ctx: AuthedContext, id: string, input: ReceiveOutsourcedInput) {
+    await prisma.$transaction(async (tx) => {
+      const order = await orderForUpdate(ctx, id, input.version, tx);
+      if (order.status === 'CANCELLED' || order.status === 'VERIFIED') {
+        throw conflict('This order is closed.');
+      }
+      const receivedAt = input.receivedAt ? new Date(input.receivedAt) : new Date();
+      if (receivedAt.getTime() > Date.now() + CLOCK_SKEW_MS) throw businessRule('INVALID_DATE', 'The received time cannot be in the future.');
+
+      const items = pickItems(order.items, input.orderItemIds);
+      for (const item of items) {
+        if (!item.outsourcedAt || item.outsourceReceivedAt) {
+          throw businessRule('NOT_OUTSOURCED', `${item.testName} is not waiting for an outside lab report.`);
+        }
+        if (receivedAt < item.outsourcedAt) {
+          throw businessRule('INVALID_DATE', `The received time for ${item.testName} is before it was sent.`);
+        }
+      }
+
+      await repo.setOutsource(items.map((i) => i.id), { outsourceReceivedAt: receivedAt, outsourceReceivedBy: ctx.user.id, updatedBy: ctx.user.id }, tx);
+      await repo.updateOrder(id, { updatedBy: ctx.user.id }, input.version, tx);
+      await auditService.record(
+        ctx,
+        { action: 'update', entity: 'lab_order', entityId: id, patientId: order.patientId, summary: `Received outside lab report for ${items.map((i) => i.testName).join(', ')} on lab order ${order.orderNumber}` },
+        tx,
+      );
+    });
+    return labService.getOrder(ctx, id);
+  },
+
+  // ---- Packages / panels ---------------------------------------------------
+
+  async listPackages(ctx: AuthedContext, query: ListLabPackagesQuery) {
+    let matchingServiceIds: string[] | undefined;
+    if (query.search) {
+      const services = await prisma.serviceItem.findMany({
+        where: {
+          branchId: ctx.user.branchId,
+          OR: [
+            { name: { contains: query.search, mode: 'insensitive' } },
+            { code: { contains: query.search, mode: 'insensitive' } },
+          ],
+        },
+        select: { id: true },
+      });
+      matchingServiceIds = services.map((s) => s.id);
+    }
+    const { rows, total } = await repo.listPackages(ctx.user.branchId, query, matchingServiceIds);
+    const data = await packageViews(ctx, rows);
+    return toPage(data, total, query);
+  },
+
+  async getPackage(ctx: AuthedContext, id: string, db: Db = prisma) {
+    const pkg = await repo.findPackageById(ctx.user.branchId, id, db);
+    if (!pkg) throw notFound('Lab package');
+    const [view] = await packageViews(ctx, [pkg], db);
+    return view;
+  },
+
+  async createPackage(ctx: AuthedContext, input: CreateLabPackageInput) {
+    return prisma.$transaction(async (tx) => {
+      await assertPackageService(ctx, input.serviceId, tx);
+      if (await repo.findPackageByServiceId(ctx.user.branchId, input.serviceId, tx)) {
+        throw conflict('A lab package already uses this service.');
+      }
+      const testIds = await assertPackageTests(ctx, input.testIds, tx);
+
+      const pkg = await repo.createPackage(
+        { ...scope(ctx), ...stamp(ctx), serviceId: input.serviceId, description: input.description, isActive: input.isActive },
+        tx,
+      );
+      await repo.replacePackageTests(pkg.id, ctx.user.hospitalId, ctx.user.branchId, ctx.user.id, testIds, tx);
+      await auditService.record(
+        ctx,
+        { action: 'create', entity: 'lab_package', entityId: pkg.id, summary: `Created lab package for service ${input.serviceId} with ${testIds.length} tests` },
+        tx,
+      );
+      return labService.getPackage(ctx, pkg.id, tx);
+    });
+  },
+
+  async updatePackage(ctx: AuthedContext, id: string, input: UpdateLabPackageInput) {
+    return prisma.$transaction(async (tx) => {
+      const before = await repo.findPackageById(ctx.user.branchId, id, tx);
+      if (!before) throw notFound('Lab package');
+      assertVersion('lab package', before, input.version);
+      const testIds = input.testIds ? await assertPackageTests(ctx, input.testIds, tx) : undefined;
+
+      await repo.updatePackage(id, { description: input.description, isActive: input.isActive, updatedBy: ctx.user.id }, input.version, tx);
+      if (testIds) await repo.replacePackageTests(id, ctx.user.hospitalId, ctx.user.branchId, ctx.user.id, testIds, tx);
+
+      const after = {
+        description: input.description !== undefined ? input.description : before.description,
+        isActive: input.isActive ?? before.isActive,
+        testIds: (testIds ?? before.tests.map((t) => t.testId)).join(','),
+      };
+      const changes = diffChanges(
+        { description: before.description, isActive: before.isActive, testIds: before.tests.map((t) => t.testId).join(',') },
+        after,
+        ['description', 'isActive', 'testIds'],
+      );
+      await auditService.record(ctx, { action: 'update', entity: 'lab_package', entityId: id, summary: `Updated lab package ${id}`, changes }, tx);
+      return labService.getPackage(ctx, id, tx);
+    });
+  },
 };
 
 // ---- Helpers ----------------------------------------------------------------
@@ -812,4 +1005,112 @@ export function judge(param: ParameterRow | undefined, value: string, patient: F
     referenceRange: text === '—' ? null : text,
     flag: isNum ? judgeLabValue(n, config, patient, at) : null,
   };
+}
+
+// ---- Packages and outsourcing helpers ----------------------------------------
+
+const CLOCK_SKEW_MS = 5 * 60 * 1000;
+
+type OutsourceRow = {
+  outsourcedAt: Date | null;
+  outsourceReceivedAt: Date | null;
+  outsourceExpectedAt: Date | null;
+};
+
+const isPendingOutside = (i: OutsourceRow) => Boolean(i.outsourcedAt) && !i.outsourceReceivedAt;
+const isOverdue = (i: OutsourceRow, now: Date) => isPendingOutside(i) && Boolean(i.outsourceExpectedAt) && i.outsourceExpectedAt! < now;
+
+// Worklist columns: how many tests are with an outside lab now, and whether any is past its date.
+export function outsourceSummary(items: OutsourceRow[], now: Date = new Date()) {
+  return {
+    outsourcedCount: items.filter(isPendingOutside).length,
+    outsourceOverdue: items.some((i) => isOverdue(i, now)),
+  };
+}
+
+function outsourceDetail(
+  item: OutsourceRow & { outsourceLabName: string | null; outsourceReference: string | null; outsourcedBy: string | null; outsourceReceivedBy: string | null },
+  userNames: Map<string, string>,
+  now: Date = new Date(),
+) {
+  if (!item.outsourcedAt) return null;
+  const who = (id: string | null) => (id ? { id, name: userNames.get(id) ?? 'Staff' } : null);
+  return {
+    labName: item.outsourceLabName ?? '',
+    sentAt: item.outsourcedAt.toISOString(),
+    sentBy: who(item.outsourcedBy),
+    expectedAt: item.outsourceExpectedAt?.toISOString() ?? null,
+    reference: item.outsourceReference,
+    receivedAt: item.outsourceReceivedAt?.toISOString() ?? null,
+    receivedBy: who(item.outsourceReceivedBy),
+    overdue: isOverdue(item, now),
+  };
+}
+
+function pickItems<I extends { id: string; status: string }>(items: I[], ids: string[]) {
+  const byId = new Map(items.map((i) => [i.id, i]));
+  return [...new Set(ids)].map((itemId) => {
+    const item = byId.get(itemId);
+    if (!item || item.status === 'CANCELLED') throw businessRule('INVALID_ITEM', 'A selected test is not on this order.');
+    return item;
+  });
+}
+
+// The package's price is an active LAB_TEST service that is not already a single test.
+async function assertPackageService(ctx: AuthedContext, serviceId: string, tx: Db) {
+  const svc = (await settingsService.pricedServices(ctx, [serviceId], tx)).get(serviceId);
+  if (!svc || !svc.isActive || svc.category !== 'LAB_TEST') {
+    throw businessRule('INVALID_SERVICE', 'Pick an active lab service from the service master for the package price.');
+  }
+  if (await repo.findTestByServiceId(ctx.user.branchId, serviceId, tx)) {
+    throw conflict('This service is already a single lab test. Add a separate service for the package.');
+  }
+}
+
+async function assertPackageTests(ctx: AuthedContext, ids: string[], tx: Db) {
+  const testIds = [...new Set(ids)];
+  if (testIds.length < 2) throw businessRule('PACKAGE_TOO_SMALL', 'A package needs at least two different tests.');
+  const tests = await repo.findTestsByIds(ctx.user.branchId, testIds, tx);
+  if (tests.length !== testIds.length) throw notFound('One or more selected lab tests');
+  if (tests.some((t) => !t.isActive)) throw businessRule('TEST_INACTIVE', 'One of the selected lab tests is no longer offered.');
+  return testIds;
+}
+
+type PackageRow = NonNullable<Awaited<ReturnType<typeof repo.findPackageById>>>;
+
+async function packageViews(ctx: AuthedContext, rows: PackageRow[], db: Db = prisma) {
+  const testIds = [...new Set(rows.flatMap((r) => r.tests.map((t) => t.testId)))];
+  const tests = await repo.findTestsByIds(ctx.user.branchId, testIds, db);
+  const testById = new Map(tests.map((t) => [t.id, t]));
+  const services = await settingsService.pricedServices(ctx, [...rows.map((r) => r.serviceId), ...tests.map((t) => t.serviceId)], db);
+
+  return rows.map((row) => {
+    const svc = services.get(row.serviceId);
+    const items = row.tests.map((pt) => {
+      const t = testById.get(pt.testId);
+      const ts = t ? services.get(t.serviceId) : undefined;
+      return {
+        testId: pt.testId,
+        code: ts?.code ?? 'UNKNOWN',
+        name: ts?.name ?? 'Unknown test',
+        sampleType: t?.sampleType ?? 'OTHER',
+        priceMinor: ts?.priceMinor ?? 0,
+        isActive: Boolean(t?.isActive),
+      };
+    });
+    return {
+      id: row.id,
+      serviceId: row.serviceId,
+      code: svc?.code ?? 'UNKNOWN',
+      name: svc?.name ?? 'Unknown package',
+      priceMinor: svc?.priceMinor ?? 0,
+      // What the tests would cost one by one, to show the saving.
+      testsTotalMinor: items.reduce((sum, i) => sum + i.priceMinor, 0),
+      description: row.description,
+      isActive: row.isActive,
+      testCount: items.length,
+      version: row.version,
+      tests: items,
+    };
+  });
 }

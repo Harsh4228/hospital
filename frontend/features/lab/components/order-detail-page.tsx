@@ -30,6 +30,7 @@ import {
   type LabResultFlag,
   type LabSampleType,
 } from "../types";
+import { awaitingOutsideReport, OutsourceDialog, outsourceCandidates, ReceiveOutsourcedDialog } from "./outsource-dialogs";
 import { ResultsEntryForm } from "./results-entry-form";
 import { SampleBarcodeDialog } from "./sample-barcode-dialog";
 
@@ -40,6 +41,7 @@ const ACTION_ERROR_TITLES: Record<string, string> = {
   STALE_RECORD: "This order changed while you had it open",
   INVALID_RESULT: "Could not save the results",
   RESULT_SUPERSEDED: "That value was already corrected",
+  OUTSOURCE_PENDING: "Waiting for the outside lab report",
 };
 
 function ActionError({ error, fallbackTitle }: { error: Error | null; fallbackTitle: string }) {
@@ -61,8 +63,11 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
   const canCollect = usePermission("lab.samples.collect");
   const canEnter = usePermission("lab.results.enter");
   const canVerify = usePermission("lab.results.verify");
+  const canOutsource = usePermission("lab.outsource.manage");
 
   // Dialog states
+  const [outsourceOpen, setOutsourceOpen] = useState(false);
+  const [receiveOpen, setReceiveOpen] = useState(false);
   const [barcodeOpen, setBarcodeOpen] = useState(false);
   const [resultsEntryOpen, setResultsEntryOpen] = useState(false);
   const [verifyOpen, setVerifyOpen] = useState(false);
@@ -198,6 +203,18 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
               </Button>
             )}
 
+            {canOutsource && outsourceCandidates(order).length > 0 && (
+              <Button variant="secondary" onClick={() => setOutsourceOpen(true)}>
+                Send to outside lab
+              </Button>
+            )}
+
+            {canOutsource && awaitingOutsideReport(order).length > 0 && (
+              <Button variant="secondary" onClick={() => setReceiveOpen(true)}>
+                Record report received
+              </Button>
+            )}
+
             {order.status === "RESULT_ENTERED" && canVerify && (
               <Button variant="primary" onClick={() => setVerifyOpen(true)} disabled={verifyMutation.isPending}>
                 Verify results
@@ -268,13 +285,41 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
         {order.items.map((item) => (
           <div key={item.id} className="rounded-lg border border-border bg-surface overflow-hidden">
             <div className="flex items-center justify-between border-b border-border bg-surface-sunken px-4 py-3">
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <span className="font-semibold text-body text-ink">{item.testName}</span>
                 <StatusPill tone={LAB_ORDER_STATUS_INFO[item.status].tone}>
                   {LAB_ORDER_STATUS_INFO[item.status].label}
                 </StatusPill>
+                {item.packageName && <span className="text-caption text-ink-muted">Part of {item.packageName}</span>}
               </div>
             </div>
+
+            {item.outsource && (
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-border px-4 py-2 text-label text-ink-muted">
+                <StatusPill tone={item.outsource.receivedAt ? "success" : item.outsource.overdue ? "critical" : "warning"}>
+                  {item.outsource.receivedAt ? "Outside report received" : item.outsource.overdue ? "Outside lab overdue" : "At outside lab"}
+                </StatusPill>
+                <span>
+                  Sent to <span className="text-ink">{item.outsource.labName}</span>{" "}
+                  <span className="font-mono">{formatDateTime(item.outsource.sentAt, hospital.timezone)}</span>
+                </span>
+                {item.outsource.expectedAt && (
+                  <span>
+                    Expected by <span className="font-mono">{formatDateTime(item.outsource.expectedAt, hospital.timezone)}</span>
+                  </span>
+                )}
+                {item.outsource.reference && (
+                  <span>
+                    Reference <span className="font-mono text-ink">{item.outsource.reference}</span>
+                  </span>
+                )}
+                {item.outsource.receivedAt && (
+                  <span>
+                    Received <span className="font-mono">{formatDateTime(item.outsource.receivedAt, hospital.timezone)}</span>
+                  </span>
+                )}
+              </div>
+            )}
 
             {item.results.length === 0 ? (
               <div className="p-6 text-center text-label text-ink-muted italic">
@@ -352,6 +397,9 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
           </div>
         ))}
       </div>
+
+      {outsourceOpen && <OutsourceDialog order={order} open={outsourceOpen} onClose={() => setOutsourceOpen(false)} />}
+      {receiveOpen && <ReceiveOutsourcedDialog order={order} open={receiveOpen} onClose={() => setReceiveOpen(false)} />}
 
       {/* Sample Barcode Dialog */}
       <SampleBarcodeDialog

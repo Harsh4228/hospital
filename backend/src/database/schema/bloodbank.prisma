@@ -1,0 +1,263 @@
+// bloodbank: donors, donations, blood units (bags) by component with expiry, requests for a
+// patient, cross-matches and issue, and transfusion reactions. Owned by the bloodbank module; only
+// its repository queries these tables. Patients are plain UUID columns. Nothing here is deleted:
+// units are discarded with a reason, requests cancelled, cross-matches kept as recorded.
+
+enum BloodbankBloodGroup {
+  A_POS
+  A_NEG
+  B_POS
+  B_NEG
+  AB_POS
+  AB_NEG
+  O_POS
+  O_NEG
+
+  @@map("bloodbank_blood_group")
+}
+
+enum BloodbankComponent {
+  WHOLE_BLOOD
+  PRBC
+  FFP
+  PLATELETS
+  CRYO
+
+  @@map("bloodbank_component")
+}
+
+enum BloodbankDonationKind {
+  WHOLE_BLOOD
+  APHERESIS
+
+  @@map("bloodbank_donation_kind")
+}
+
+enum BloodbankScreeningStatus {
+  PENDING
+  NON_REACTIVE
+  REACTIVE
+
+  @@map("bloodbank_screening_status")
+}
+
+enum BloodbankUnitStatus {
+  // Collected, waiting for screening results. Not issuable.
+  QUARANTINE
+  AVAILABLE
+  ISSUED
+  DISCARDED
+
+  @@map("bloodbank_unit_status")
+}
+
+enum BloodbankRequestUrgency {
+  ROUTINE
+  URGENT
+  EMERGENCY
+
+  @@map("bloodbank_request_urgency")
+}
+
+enum BloodbankRequestStatus {
+  OPEN
+  FULFILLED
+  CANCELLED
+
+  @@map("bloodbank_request_status")
+}
+
+enum BloodbankCrossmatchResult {
+  COMPATIBLE
+  INCOMPATIBLE
+
+  @@map("bloodbank_crossmatch_result")
+}
+
+enum BloodbankReactionSeverity {
+  MILD
+  MODERATE
+  SEVERE
+
+  @@map("bloodbank_reaction_severity")
+}
+
+model BloodbankDonor {
+  id             String              @id @default(uuid(7)) @db.Uuid
+  hospitalId     String              @map("hospital_id") @db.Uuid
+  branchId       String              @map("branch_id") @db.Uuid
+  // BD-2026-000123, from settings nextId('blood_donor').
+  donorNumber    String              @map("donor_number")
+  fullName       String              @map("full_name")
+  // Indian phone digits (common/phone.ts). No ID numbers are stored for donors.
+  phone          String
+  gender         String?
+  bloodGroup     BloodbankBloodGroup @map("blood_group")
+  dateOfBirth    DateTime            @map("date_of_birth") @db.Date
+  lastDonationAt DateTime?           @map("last_donation_at") @db.Date
+  // Set when screening at the chair finds a reason not to bleed (low Hb, recent illness ...).
+  deferredUntil  DateTime?           @map("deferred_until") @db.Date
+  deferralReason String?             @map("deferral_reason")
+  isActive       Boolean             @default(true) @map("is_active")
+  version        Int                 @default(1)
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy      String?             @map("created_by") @db.Uuid
+  updatedBy      String?             @map("updated_by") @db.Uuid
+
+  donations BloodbankDonation[]
+
+  @@unique([branchId, donorNumber])
+  @@index([branchId, fullName])
+  @@index([branchId, phone])
+  @@map("bloodbank_donor")
+}
+
+model BloodbankDonation {
+  id              String                   @id @default(uuid(7)) @db.Uuid
+  hospitalId      String                   @map("hospital_id") @db.Uuid
+  branchId        String                   @map("branch_id") @db.Uuid
+  donorId         String                   @map("donor_id") @db.Uuid
+  kind            BloodbankDonationKind    @default(WHOLE_BLOOD)
+  donatedAt       DateTime                 @map("donated_at") @db.Timestamptz(3)
+  volumeMl        Int                      @map("volume_ml")
+  // Pre-donation checks at the chair.
+  hemoglobinGdl   Decimal?                 @map("hemoglobin_gdl") @db.Decimal(4, 1)
+  weightKg        Decimal?                 @map("weight_kg") @db.Decimal(5, 1)
+  screeningStatus BloodbankScreeningStatus @default(PENDING) @map("screening_status")
+  screenedAt      DateTime?                @map("screened_at") @db.Timestamptz(3)
+  screenedBy      String?                  @map("screened_by") @db.Uuid
+  screeningNote   String?                  @map("screening_note")
+  note            String?
+  version         Int                      @default(1)
+  createdAt       DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy       String?                  @map("created_by") @db.Uuid
+  updatedBy       String?                  @map("updated_by") @db.Uuid
+
+  donor BloodbankDonor  @relation(fields: [donorId], references: [id])
+  units BloodbankUnit[]
+
+  @@index([branchId, screeningStatus, donatedAt])
+  @@index([donorId, donatedAt])
+  @@map("bloodbank_donation")
+}
+
+model BloodbankUnit {
+  id                String              @id @default(uuid(7)) @db.Uuid
+  hospitalId        String              @map("hospital_id") @db.Uuid
+  branchId          String              @map("branch_id") @db.Uuid
+  donationId        String              @map("donation_id") @db.Uuid
+  // BAG-2026-000123, from settings nextId('blood_bag').
+  bagNumber         String              @map("bag_number")
+  component         BloodbankComponent
+  bloodGroup        BloodbankBloodGroup @map("blood_group")
+  volumeMl          Int                 @map("volume_ml")
+  collectedAt       DateTime            @map("collected_at") @db.Timestamptz(3)
+  expiresAt         DateTime            @map("expires_at") @db.Timestamptz(3)
+  status            BloodbankUnitStatus @default(QUARANTINE)
+  issuedAt          DateTime?           @map("issued_at") @db.Timestamptz(3)
+  issuedBy          String?             @map("issued_by") @db.Uuid
+  issuedToPatientId String?             @map("issued_to_patient_id") @db.Uuid
+  requestId         String?             @map("request_id") @db.Uuid
+  discardedAt       DateTime?           @map("discarded_at") @db.Timestamptz(3)
+  discardReason     String?             @map("discard_reason")
+  version           Int                 @default(1)
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy         String?             @map("created_by") @db.Uuid
+  updatedBy         String?             @map("updated_by") @db.Uuid
+
+  donation     BloodbankDonation     @relation(fields: [donationId], references: [id])
+  request      BloodbankRequest?     @relation(fields: [requestId], references: [id])
+  crossmatches BloodbankCrossmatch[]
+  reactions    BloodbankReaction[]
+
+  @@unique([branchId, bagNumber])
+  @@index([branchId, status, bloodGroup, component, expiresAt], map: "bloodbank_unit_stock_idx")
+  @@index([issuedToPatientId])
+  @@map("bloodbank_unit")
+}
+
+model BloodbankRequest {
+  id             String                  @id @default(uuid(7)) @db.Uuid
+  hospitalId     String                  @map("hospital_id") @db.Uuid
+  branchId       String                  @map("branch_id") @db.Uuid
+  // BR-2026-000123, from settings nextId('blood_request').
+  requestNumber  String                  @map("request_number")
+  patientId      String                  @map("patient_id") @db.Uuid
+  // The patient's group as grouped by the blood bank for this request.
+  bloodGroup     BloodbankBloodGroup     @map("blood_group")
+  component      BloodbankComponent
+  unitsRequested Int                     @map("units_requested")
+  unitsIssued    Int                     @default(0) @map("units_issued")
+  urgency        BloodbankRequestUrgency @default(ROUTINE)
+  status         BloodbankRequestStatus  @default(OPEN)
+  indication     String?
+  requiredBy     DateTime?               @map("required_by") @db.Timestamptz(3)
+  cancelledAt    DateTime?               @map("cancelled_at") @db.Timestamptz(3)
+  cancelReason   String?                 @map("cancel_reason")
+  version        Int                     @default(1)
+  createdAt      DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy      String?                 @map("created_by") @db.Uuid
+  updatedBy      String?                 @map("updated_by") @db.Uuid
+
+  crossmatches BloodbankCrossmatch[]
+  units        BloodbankUnit[]
+  reactions    BloodbankReaction[]
+
+  @@unique([branchId, requestNumber])
+  @@index([branchId, status, createdAt])
+  @@index([patientId, createdAt])
+  @@map("bloodbank_request")
+}
+
+model BloodbankCrossmatch {
+  id         String                    @id @default(uuid(7)) @db.Uuid
+  hospitalId String                    @map("hospital_id") @db.Uuid
+  branchId   String                    @map("branch_id") @db.Uuid
+  requestId  String                    @map("request_id") @db.Uuid
+  unitId     String                    @map("unit_id") @db.Uuid
+  patientId  String                    @map("patient_id") @db.Uuid
+  result     BloodbankCrossmatchResult
+  testedBy   String                    @map("tested_by") @db.Uuid
+  testedAt   DateTime                  @map("tested_at") @db.Timestamptz(3)
+  note       String?
+  createdAt  DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy  String?                   @map("created_by") @db.Uuid
+  updatedBy  String?                   @map("updated_by") @db.Uuid
+
+  request BloodbankRequest @relation(fields: [requestId], references: [id])
+  unit    BloodbankUnit    @relation(fields: [unitId], references: [id])
+
+  @@index([requestId, createdAt])
+  @@index([unitId])
+  @@map("bloodbank_crossmatch")
+}
+
+model BloodbankReaction {
+  id         String                    @id @default(uuid(7)) @db.Uuid
+  hospitalId String                    @map("hospital_id") @db.Uuid
+  branchId   String                    @map("branch_id") @db.Uuid
+  requestId  String                    @map("request_id") @db.Uuid
+  unitId     String                    @map("unit_id") @db.Uuid
+  patientId  String                    @map("patient_id") @db.Uuid
+  // e.g. "Febrile non-haemolytic", "Urticaria", "Acute haemolytic".
+  reaction   String
+  severity   BloodbankReactionSeverity
+  occurredAt DateTime                  @map("occurred_at") @db.Timestamptz(3)
+  note       String?
+  createdAt  DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy  String?                   @map("created_by") @db.Uuid
+  updatedBy  String?                   @map("updated_by") @db.Uuid
+
+  request BloodbankRequest @relation(fields: [requestId], references: [id])
+  unit    BloodbankUnit    @relation(fields: [unitId], references: [id])
+
+  @@index([requestId])
+  @@index([patientId, occurredAt])
+  @@map("bloodbank_reaction")
+}

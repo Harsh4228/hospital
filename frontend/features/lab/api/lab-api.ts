@@ -5,12 +5,17 @@ import type {
   CorrectResultForm,
   CreateWalkInOrderForm,
   EnterResultsForm,
+  LabPackageForm,
   LabTestForm,
+  toOutsourceBody,
+  toReceiveBody,
 } from "../schemas/lab-schemas";
 import type {
   LabOrderDetail,
   LabOrdersQuery,
   LabOrderSummary,
+  LabPackage,
+  LabPackagesQuery,
   LabTestDetail,
   LabTestsQuery,
   LabTestSummary,
@@ -89,6 +94,41 @@ export const labApi = {
       method: "POST",
       body,
       idempotencyKey,
+    }).then(unwrap),
+
+  // Outsourced tests
+  outsource: (id: string, body: ReturnType<typeof toOutsourceBody> & { version: number }, idempotencyKey?: string) =>
+    apiRequest<{ data: LabOrderDetail }>(`/lab/orders/${id}/outsource`, {
+      method: "POST",
+      body,
+      idempotencyKey,
+    }).then(unwrap),
+
+  receiveOutsourced: (id: string, body: ReturnType<typeof toReceiveBody> & { version: number }, idempotencyKey?: string) =>
+    apiRequest<{ data: LabOrderDetail }>(`/lab/orders/${id}/outsource/receive`, {
+      method: "POST",
+      body,
+      idempotencyKey,
+    }).then(unwrap),
+
+  // Packages / panels
+  listPackages: (query: LabPackagesQuery) =>
+    apiRequest<Page<LabPackage>>("/lab/packages", { query: { ...query } }),
+
+  getPackage: (id: string) =>
+    apiRequest<{ data: LabPackage }>(`/lab/packages/${id}`).then(unwrap),
+
+  createPackage: (body: LabPackageForm, idempotencyKey?: string) =>
+    apiRequest<{ data: LabPackage }>("/lab/packages", {
+      method: "POST",
+      body,
+      idempotencyKey,
+    }).then(unwrap),
+
+  updatePackage: (id: string, body: Partial<Omit<LabPackageForm, "serviceId">> & { version: number }) =>
+    apiRequest<{ data: LabPackage }>(`/lab/packages/${id}`, {
+      method: "PATCH",
+      body,
     }).then(unwrap),
 };
 

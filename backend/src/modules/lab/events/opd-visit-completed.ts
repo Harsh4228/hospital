@@ -6,7 +6,7 @@ import { labRepository as repo } from '../lab.repository.ts';
 import { auditService } from '../../../audit/index.ts';
 
 // A finished OPD visit becomes one lab order holding every ordered service that is a LAB_TEST
-// with an active lab_test definition. Imaging stays on the visit (radiology is Later). The visit's
+// with an active lab_test definition, and the tests of every active lab package among them. Imaging services are picked up by the radiology module's own handler. The visit's
 // bill already charges the tests, so no bill is made here. Runs inside the visit's transaction.
 export async function createOrderFromVisit(ctx: AuthedContext, event: OpdVisitCompletedEvent, tx: Db) {
   if (event.serviceIds.length === 0) return null;
@@ -19,8 +19,16 @@ export async function createOrderFromVisit(ctx: AuthedContext, event: OpdVisitCo
   const labServiceIds = event.serviceIds.filter((id) => services.get(id)?.category === 'LAB_TEST');
   if (labServiceIds.length === 0) return null;
 
-  const tests = (await repo.findTestsByServiceIds(event.branchId, labServiceIds, tx)).filter((t) => t.isActive);
+  // A package is one service on the bill; here it becomes its tests, each marked with the package.
+  const packages = (await repo.findPackagesByServiceIds(event.branchId, labServiceIds, tx)).filter((p) => p.isActive);
+  const fromPackage = new Map<string, (typeof packages)[number]>();
+  for (const pkg of packages) for (const t of pkg.tests) if (!fromPackage.has(t.testId)) fromPackage.set(t.testId, pkg);
+  const single = (await repo.findTestsByServiceIds(event.branchId, labServiceIds, tx)).filter((t) => t.isActive && !fromPackage.has(t.id));
+  const packaged = fromPackage.size > 0 ? (await repo.findTestsByIds(event.branchId, [...fromPackage.keys()], tx)).filter((t) => t.isActive) : [];
+  const tests = [...packaged, ...single];
   if (tests.length === 0) return null;
+  const names = packages.length > 0 ? await settingsService.pricedServices(ctx, [...packaged.map((t) => t.serviceId), ...packages.map((p) => p.serviceId)], tx) : services;
+  const nameOf = (serviceId: string) => services.get(serviceId)?.name ?? names.get(serviceId)?.name;
 
   const orderNumber = await settingsService.nextId(ctx, 'lab_order', tx);
   const stamp = { createdBy: ctx.user.id, updatedBy: ctx.user.id };
@@ -41,8 +49,10 @@ export async function createOrderFromVisit(ctx: AuthedContext, event: OpdVisitCo
       branchId: event.branchId,
       testId: t.id,
       serviceId: t.serviceId,
-      testName: services.get(t.serviceId)?.name ?? 'Lab test',
-      status: 'ORDERED',
+      testName: nameOf(t.serviceId) ?? 'Lab test',
+      packageId: fromPackage.get(t.id)?.id ?? null,
+      packageName: fromPackage.has(t.id) ? nameOf(fromPackage.get(t.id)!.serviceId) ?? 'Lab package' : null,
+      status: 'ORDERED' as const,
       ...stamp,
     })),
     tx,

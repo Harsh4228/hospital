@@ -9,5 +9,6 @@ export * from "./components/sample-barcode-dialog";
 export * from "./components/results-entry-form";
 export * from "./components/lab-report-print-page";
 export * from "./components/tests-master-page";
+export * from "./components/packages-master-page";
 export * from "./components/patient-lab-tab";
 export { LabTimelineSource } from "./components/lab-timeline-source";

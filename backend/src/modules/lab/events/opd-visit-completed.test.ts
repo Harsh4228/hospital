@@ -20,6 +20,8 @@ vi.mock('../lab.repository.ts', () => ({
   labRepository: {
     findOrderBySource: vi.fn(async () => null),
     findTestsByServiceIds: vi.fn(),
+    findPackagesByServiceIds: vi.fn(async () => []),
+    findTestsByIds: vi.fn(async () => []),
     createOrder: vi.fn(async () => ({ id: 'lab-order-1' })),
   },
 }));
@@ -83,5 +85,29 @@ describe('OpdVisitCompleted -> lab order', () => {
 
     await createOrderFromVisit(ctx, event({ serviceIds: [] }), tx as never);
     expect(repo.createOrder).not.toHaveBeenCalled();
+  });
+
+  it('expands an ordered package into its tests, marked with the package, without doubling a test', async () => {
+    vi.mocked(settingsService.pricedServices).mockResolvedValue(
+      new Map([
+        ['svc-cbc', { id: 'svc-cbc', name: 'Complete Blood Count', category: 'LAB_TEST' }],
+        ['svc-lft', { id: 'svc-lft', name: 'Liver Function Test', category: 'LAB_TEST' }],
+        ['svc-fbc', { id: 'svc-fbc', name: 'Full Body Checkup', category: 'LAB_TEST' }],
+      ]) as never,
+    );
+    vi.mocked(repo.findPackagesByServiceIds).mockResolvedValueOnce([
+      { id: 'pkg-1', serviceId: 'svc-fbc', isActive: true, tests: [{ testId: 'test-cbc' }, { testId: 'test-lft' }] },
+    ] as never);
+    vi.mocked(repo.findTestsByServiceIds).mockResolvedValueOnce([labTest('test-cbc', 'svc-cbc')] as never);
+    vi.mocked(repo.findTestsByIds).mockResolvedValueOnce([labTest('test-cbc', 'svc-cbc'), labTest('test-lft', 'svc-lft')] as never);
+
+    await createOrderFromVisit(ctx, event({ serviceIds: ['svc-fbc', 'svc-cbc'] }), tx as never);
+
+    const items = vi.mocked(repo.createOrder).mock.calls[0]![1];
+    expect(items).toHaveLength(2);
+    expect(items.map((i) => [i.testId, i.packageId, i.packageName])).toEqual([
+      ['test-cbc', 'pkg-1', 'Full Body Checkup'],
+      ['test-lft', 'pkg-1', 'Full Body Checkup'],
+    ]);
   });
 });

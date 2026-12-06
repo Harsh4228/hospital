@@ -8,7 +8,8 @@ import { Alert } from "@/shared/components/alert";
 import { Button, buttonClass } from "@/shared/components/button";
 import { PageHeader } from "@/shared/components/page-header";
 import { formatMoney } from "@/shared/lib/format";
-import { useCreateLabOrder, useLabTests } from "../hooks/use-lab";
+import { useCreateLabOrder, useLabPackages, useLabTests } from "../hooks/use-lab";
+import type { LabPackage } from "../types";
 
 export function WalkInOrderPage() {
   const router = useRouter();
@@ -35,11 +36,19 @@ export function WalkInOrderPage() {
     search: testSearch.trim() || undefined,
   });
 
+  const packagesQuery = useLabPackages({ page: 1, pageSize: 100, isActive: true });
+  const [selectedPackages, setSelectedPackages] = useState<LabPackage[]>([]);
+
   const createOrderMutation = useCreateLabOrder();
 
   const activeTests = testsQuery.data?.data ?? [];
-  const selectedTests = activeTests.filter((t) => selectedTestIds.includes(t.id));
-  const totalAmount = selectedTests.reduce((sum, t) => sum + t.basePrice, 0);
+  const activePackages = packagesQuery.data?.data ?? [];
+  // A test inside a chosen package is done and billed with the package, so it is not charged again.
+  const inPackage = new Set(selectedPackages.flatMap((p) => p.tests.map((t) => t.testId)));
+  const selectedTests = activeTests.filter((t) => selectedTestIds.includes(t.id) && !inPackage.has(t.id));
+  const totalMinor =
+    selectedPackages.reduce((sum, p) => sum + p.priceMinor, 0) + selectedTests.reduce((sum, t) => sum + Math.round(t.basePrice * 100), 0);
+  const nothingChosen = selectedTestIds.length === 0 && selectedPackages.length === 0;
 
   const toggleTest = (testId: string) => {
     setSelectedTestIds((prev) =>
@@ -47,14 +56,19 @@ export function WalkInOrderPage() {
     );
   };
 
+  const togglePackage = (pkg: LabPackage) => {
+    setSelectedPackages((prev) => (prev.some((p) => p.id === pkg.id) ? prev.filter((p) => p.id !== pkg.id) : [...prev, pkg]));
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedPatient || selectedTestIds.length === 0) return;
+    if (!selectedPatient || nothingChosen) return;
 
     createOrderMutation.mutate(
       {
         patientId: selectedPatient.id,
-        testIds: selectedTestIds,
+        testIds: selectedTestIds.filter((id) => !inPackage.has(id)),
+        packageIds: selectedPackages.map((p) => p.id),
       },
       {
         onSuccess: (order) => {
@@ -128,10 +142,46 @@ export function WalkInOrderPage() {
           )}
         </div>
 
+        {/* Packages: several tests at one package price */}
+        {activePackages.length > 0 && (
+          <div className="rounded-lg border border-border bg-surface p-5 space-y-4">
+            <h3 className="text-section-title font-semibold text-ink">2. Packages (optional)</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {activePackages.map((pkg) => {
+                const isSelected = selectedPackages.some((p) => p.id === pkg.id);
+                return (
+                  <label
+                    key={pkg.id}
+                    htmlFor={`pkg-${pkg.id}`}
+                    className={`flex items-start justify-between gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+                      isSelected ? "border-primary bg-primary-soft/10" : "border-border bg-surface hover:bg-surface-sunken"
+                    }`}
+                  >
+                    <span className="flex items-start gap-2">
+                      <input
+                        id={`pkg-${pkg.id}`}
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => togglePackage(pkg)}
+                        className="mt-1 rounded border-border accent-primary"
+                      />
+                      <span className="space-y-0.5">
+                        <span className="block font-medium text-body text-ink">{pkg.name}</span>
+                        <span className="block text-caption text-ink-muted">{pkg.tests.map((t) => t.name).join(", ")}</span>
+                      </span>
+                    </span>
+                    <span className="font-mono font-medium text-label text-ink">{formatMoney(pkg.priceMinor)}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Step 2: Test Selection */}
         <div className="rounded-lg border border-border bg-surface p-5 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <h3 className="text-section-title font-semibold text-ink">2. Select Lab Tests</h3>
+            <h3 className="text-section-title font-semibold text-ink">{activePackages.length > 0 ? "3. Single tests" : "2. Select Lab Tests"}</h3>
             <div className="w-full sm:w-64">
               <input
                 type="search"
@@ -145,7 +195,15 @@ export function WalkInOrderPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-80 overflow-y-auto p-1">
             {activeTests.map((test) => {
-              const isSelected = selectedTestIds.includes(test.id);
+              const isSelected = selectedTestIds.includes(test.id) || inPackage.has(test.id);
+              if (inPackage.has(test.id)) {
+                return (
+                  <div key={test.id} className="flex items-start justify-between p-3 rounded-lg border border-border bg-surface-sunken">
+                    <div className="font-medium text-body text-ink">{test.name}</div>
+                    <span className="text-caption text-ink-muted">In the package</span>
+                  </div>
+                );
+              }
               return (
                 <div
                   key={test.id}
@@ -181,17 +239,24 @@ export function WalkInOrderPage() {
 
         {/* Step 3: Order Summary & Draft Bill Note */}
         <div className="rounded-lg border border-border bg-surface p-5 space-y-4">
-          <h3 className="text-section-title font-semibold text-ink">3. Order Summary & Billing</h3>
+          <h3 className="text-section-title font-semibold text-ink">Order summary and billing</h3>
+
+          {selectedPackages.length > 0 && (
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <span className="text-label text-ink-muted">Packages</span>
+              <span className="font-medium text-ink">{selectedPackages.length}</span>
+            </div>
+          )}
 
           <div className="flex items-center justify-between border-b border-border pb-3">
-            <span className="text-label text-ink-muted">Tests</span>
+            <span className="text-label text-ink-muted">Single tests</span>
             <span className="font-medium text-ink">{selectedTests.length}</span>
           </div>
 
           <div className="flex items-center justify-between border-b border-border pb-3 text-body">
             <span className="font-semibold text-ink">Total</span>
-            <span className="font-mono font-bold text-section-title text-ink">
-              {formatMoney(totalAmount * 100)}
+            <span className="font-mono font-bold text-section-title text-ink" data-testid="walk-in-total">
+              {formatMoney(totalMinor)}
             </span>
           </div>
 
@@ -210,7 +275,7 @@ export function WalkInOrderPage() {
               variant="primary"
               size="md"
               type="submit"
-              disabled={!selectedPatient || selectedTestIds.length === 0 || createOrderMutation.isPending}
+              disabled={!selectedPatient || nothingChosen || createOrderMutation.isPending}
             >
               {createOrderMutation.isPending ? "Placing order…" : "Place order and open the bill"}
             </Button>

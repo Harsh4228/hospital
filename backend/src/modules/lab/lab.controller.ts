@@ -5,11 +5,16 @@ import {
   collectSampleBody,
   correctResultBody,
   createLabOrderBody,
+  createLabPackageBody,
   createLabTestBody,
   enterResultsBody,
   idParams,
   listLabOrdersQuery,
+  listLabPackagesQuery,
   listLabTestsQuery,
+  outsourceItemBody,
+  receiveOutsourcedBody,
+  updateLabPackageBody,
   updateLabTestBody,
   versionBody,
 } from './lab.schemas.ts';
@@ -62,6 +67,30 @@ export const labController = {
 
   correctResult: validate({ params: idParams, body: correctResultBody }, async (req, res) => {
     res.json({ data: await labService.correctResult(authed(req.ctx), req.valid.params.id, req.valid.body) });
+  }),
+
+  outsourceItems: validate({ params: idParams, body: outsourceItemBody }, async (req, res) => {
+    res.json({ data: await labService.outsourceItems(authed(req.ctx), req.valid.params.id, req.valid.body) });
+  }),
+
+  receiveOutsourced: validate({ params: idParams, body: receiveOutsourcedBody }, async (req, res) => {
+    res.json({ data: await labService.receiveOutsourced(authed(req.ctx), req.valid.params.id, req.valid.body) });
+  }),
+
+  listPackages: validate({ query: listLabPackagesQuery }, async (req, res) => {
+    res.json(await labService.listPackages(authed(req.ctx), req.valid.query));
+  }),
+
+  getPackage: validate({ params: idParams }, async (req, res) => {
+    res.json({ data: await labService.getPackage(authed(req.ctx), req.valid.params.id) });
+  }),
+
+  createPackage: validate({ body: createLabPackageBody }, async (req, res) => {
+    res.status(201).json({ data: await labService.createPackage(authed(req.ctx), req.valid.body) });
+  }),
+
+  updatePackage: validate({ params: idParams, body: updateLabPackageBody }, async (req, res) => {
+    res.json({ data: await labService.updatePackage(authed(req.ctx), req.valid.params.id, req.valid.body) });
   }),
 };
 

@@ -80,6 +80,9 @@ export const listLabOrdersQuery = paginationQuery.extend({
   source: labOrderSourceSchema.optional(),
   from: day.optional(),
   to: day.optional(),
+  // OUTSOURCED: an item is with an outside lab and not yet received; OVERDUE: of those, past its
+  // expected date.
+  outsource: z.enum(['OUTSOURCED', 'OVERDUE']).optional(),
 });
 
 export const createLabOrderBody = z.object({
@@ -87,8 +90,9 @@ export const createLabOrderBody = z.object({
   source: labOrderSourceSchema.default('WALK_IN'),
   sourceId: id.nullish().default(null),
   orderingDoctorId: id.nullish().default(null),
-  testIds: z.array(id).min(1, 'Select at least one lab test'),
-});
+  testIds: z.array(id).default([]),
+  packageIds: z.array(id).default([]),
+}).refine((v) => v.testIds.length + v.packageIds.length > 0, { message: 'Select at least one lab test or package', path: ['testIds'] });
 
 export const cancelLabOrderBody = z.object({
   reason: z.string().trim().min(1, 'Give the reason').max(300),
@@ -130,3 +134,47 @@ export type CancelLabOrderInput = z.infer<typeof cancelLabOrderBody>;
 export type CollectSampleInput = z.infer<typeof collectSampleBody>;
 export type EnterResultsInput = z.infer<typeof enterResultsBody>;
 export type CorrectResultInput = z.infer<typeof correctResultBody>;
+
+// ---- Packages / panels -----------------------------------------------------
+
+export const listLabPackagesQuery = paginationQuery.extend({
+  isActive: booleanQuery,
+});
+
+// The package's code, name and price are its service (category LAB_TEST) in the service master.
+export const createLabPackageBody = z.object({
+  serviceId: id,
+  description: z.string().trim().max(500).nullish().transform((v) => v || null),
+  isActive: z.boolean().default(true),
+  testIds: z.array(id).min(2, 'A package needs at least two tests').max(100),
+});
+
+export const updateLabPackageBody = z.object({
+  description: z.string().trim().max(500).nullish().transform((v) => (v === undefined ? undefined : v || null)),
+  isActive: z.boolean().optional(),
+  testIds: z.array(id).min(2, 'A package needs at least two tests').max(100).optional(),
+  version,
+});
+
+// ---- Outsourced tests ------------------------------------------------------
+
+export const outsourceItemBody = z.object({
+  orderItemIds: z.array(id).min(1, 'Select at least one test'),
+  labName: z.string().trim().min(1, 'Enter the outside lab').max(200),
+  sentAt: z.iso.datetime({ offset: true }).optional(),
+  expectedAt: z.iso.datetime({ offset: true }).nullish().default(null),
+  reference: z.string().trim().max(100).nullish().transform((v) => v || null),
+  version,
+});
+
+export const receiveOutsourcedBody = z.object({
+  orderItemIds: z.array(id).min(1, 'Select at least one test'),
+  receivedAt: z.iso.datetime({ offset: true }).optional(),
+  version,
+});
+
+export type ListLabPackagesQuery = z.infer<typeof listLabPackagesQuery>;
+export type CreateLabPackageInput = z.infer<typeof createLabPackageBody>;
+export type UpdateLabPackageInput = z.infer<typeof updateLabPackageBody>;
+export type OutsourceItemInput = z.infer<typeof outsourceItemBody>;
+export type ReceiveOutsourcedInput = z.infer<typeof receiveOutsourcedBody>;

@@ -6,26 +6,31 @@ import { buttonClass } from "@/shared/components/button";
 import { PageHeader } from "@/shared/components/page-header";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { useLabOrders } from "../hooks/use-lab";
+import { Select } from "@/shared/components/field";
 import {
   LAB_ORDER_STATUSES,
   type LabOrderStatus,
+  type LabOutsourceFilter,
 } from "../types";
 import { LabOrdersTable } from "./lab-orders-table";
 
 export function LabWorklistPage() {
   const canCreate = usePermission("lab.orders.create");
   const canManageTests = usePermission("lab.tests.manage");
+  const canManagePackages = usePermission("lab.packages.manage");
 
   const [page, setPage] = useState(1);
   const [pageSize] = useState(25);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<LabOrderStatus | "ALL">("ALL");
+  const [outsource, setOutsource] = useState<LabOutsourceFilter | "">("");
 
   const ordersQuery = useLabOrders({
     page,
     pageSize,
     search: search.trim() || undefined,
     status: status === "ALL" ? undefined : status,
+    outsource: outsource || undefined,
   });
 
   return (
@@ -38,6 +43,11 @@ export function LabWorklistPage() {
             {canManageTests && (
               <Link href="/lab/tests" className={buttonClass("secondary", "md")}>
                 Test master
+              </Link>
+            )}
+            {canManagePackages && (
+              <Link href="/lab/packages" className={buttonClass("secondary", "md")}>
+                Packages
               </Link>
             )}
             {canCreate && (
@@ -96,6 +106,22 @@ export function LabWorklistPage() {
               {st === "RESULT_ENTERED" ? "Results entered" : st === "COLLECTED" ? "Collected" : st.charAt(0) + st.slice(1).toLowerCase()}
             </button>
           ))}
+          <label htmlFor="outsource-filter" className="sr-only">
+            Outside lab
+          </label>
+          <Select
+            id="outsource-filter"
+            className="w-auto"
+            value={outsource}
+            onChange={(e) => {
+              setOutsource(e.target.value as LabOutsourceFilter | "");
+              setPage(1);
+            }}
+          >
+            <option value="">Any lab</option>
+            <option value="OUTSOURCED">At outside lab</option>
+            <option value="OVERDUE">Outside lab overdue</option>
+          </Select>
         </div>
       </div>
 

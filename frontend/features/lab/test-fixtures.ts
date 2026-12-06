@@ -1,6 +1,7 @@
 import type {
   LabOrderDetail,
   LabOrderSummary,
+  LabPackage,
   LabTestDetail,
   LabTestSummary,
 } from "./types";
@@ -65,6 +66,25 @@ export const FIXTURE_LAB_ORDER_SUMMARY: LabOrderSummary = {
   itemCount: 1,
   hasAbnormal: false,
   hasCritical: false,
+  outsourcedCount: 0,
+  outsourceOverdue: false,
+};
+
+export const FIXTURE_LAB_PACKAGE: LabPackage = {
+  id: "00000000-0000-4000-8000-0000000000p1",
+  serviceId: "00000000-0000-4000-8000-0000000000s9",
+  code: "FBC",
+  name: "Full Body Checkup",
+  priceMinor: 90000,
+  testsTotalMinor: 105000,
+  description: null,
+  isActive: true,
+  testCount: 2,
+  version: 1,
+  tests: [
+    { testId: "00000000-0000-4000-8000-0000000000t1", code: "CBC", name: "Complete Blood Count", sampleType: "BLOOD", priceMinor: 45000, isActive: true },
+    { testId: "00000000-0000-4000-8000-0000000000t2", code: "LFT", name: "Liver Function Test", sampleType: "SERUM", priceMinor: 60000, isActive: true },
+  ],
 };
 
 export const FIXTURE_LAB_ORDER_COLLECTED: LabOrderDetail = {

@@ -1,9 +1,45 @@
 import { z } from "zod";
 import { LAB_SAMPLE_TYPES } from "../types";
 
-export const createWalkInOrderSchema = z.object({
-  patientId: z.string().uuid("Select a patient"),
-  testIds: z.array(z.string().uuid()).min(1, "Select at least one test"),
+export const createWalkInOrderSchema = z
+  .object({
+    patientId: z.string().uuid("Select a patient"),
+    testIds: z.array(z.string().uuid()).default([]),
+    packageIds: z.array(z.string().uuid()).default([]),
+  })
+  .refine((v) => v.testIds.length + v.packageIds.length > 0, { message: "Select at least one test or package", path: ["testIds"] });
+
+// The package price is its service in the service master (category LAB_TEST).
+export const labPackageSchema = z.object({
+  serviceId: z.string().uuid("Select the service that holds the package price"),
+  description: z.string().trim().max(500).optional().nullable(),
+  isActive: z.boolean().default(true),
+  testIds: z.array(z.string().uuid()).min(2, "Pick at least two tests"),
+});
+
+const optionalDateTime = z
+  .string()
+  .trim()
+  .optional()
+  .nullable()
+  .refine((v) => !v || !Number.isNaN(Date.parse(v)), "Enter a date and time");
+
+export const outsourceSchema = z
+  .object({
+    orderItemIds: z.array(z.string().uuid()).min(1, "Pick at least one test"),
+    labName: z.string().trim().min(1, "Enter the outside lab").max(200),
+    sentAt: optionalDateTime,
+    expectedAt: optionalDateTime,
+    reference: z.string().trim().max(100).optional().nullable(),
+  })
+  .refine((v) => !v.sentAt || !v.expectedAt || Date.parse(v.expectedAt) >= Date.parse(v.sentAt), {
+    message: "The expected date must be after the sent time",
+    path: ["expectedAt"],
+  });
+
+export const receiveOutsourcedSchema = z.object({
+  orderItemIds: z.array(z.string().uuid()).min(1, "Pick at least one test"),
+  receivedAt: optionalDateTime,
 });
 
 export const cancelOrderSchema = z.object({
@@ -67,4 +103,25 @@ export type CollectSampleForm = z.infer<typeof collectSampleSchema>;
 export type EnterResultsForm = z.infer<typeof enterResultsSchema>;
 export type CorrectResultForm = z.infer<typeof correctResultSchema>;
 export type LabTestForm = z.infer<typeof labTestInputSchema>;
+export type LabPackageForm = z.infer<typeof labPackageSchema>;
+export type OutsourceForm = z.infer<typeof outsourceSchema>;
+export type ReceiveOutsourcedForm = z.infer<typeof receiveOutsourcedSchema>;
+
+/** Body for POST /lab/orders/{id}/outsource: datetime-local values sent as ISO with offset. */
+export function toOutsourceBody(form: OutsourceForm) {
+  return {
+    orderItemIds: form.orderItemIds,
+    labName: form.labName.trim(),
+    ...(form.sentAt ? { sentAt: new Date(form.sentAt).toISOString() } : {}),
+    expectedAt: form.expectedAt ? new Date(form.expectedAt).toISOString() : null,
+    reference: form.reference?.trim() || null,
+  };
+}
+
+export function toReceiveBody(form: ReceiveOutsourcedForm) {
+  return {
+    orderItemIds: form.orderItemIds,
+    ...(form.receivedAt ? { receivedAt: new Date(form.receivedAt).toISOString() } : {}),
+  };
+}
 
