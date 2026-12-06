@@ -14,6 +14,7 @@ FROM base AS deps
 COPY package.json package-lock.json ./
 RUN npm ci --include=dev --ignore-scripts && node node_modules/@prisma/engines/scripts/postinstall.js
 COPY prisma.config.ts ./
+COPY src/database/pg-config.ts ./src/database/pg-config.ts
 COPY src/database/schema ./src/database/schema
 RUN npx prisma generate
 
