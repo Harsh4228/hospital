@@ -46,7 +46,7 @@ describe("monthWeeks and shiftMonth", () => {
 describe("AttendanceCalendar", () => {
   it("shows each day's status in the grid, with times and leave type", () => {
     renderWithApp(<AttendanceCalendar month="2026-12" onMonthChange={() => {}} today="2026-12-06" timeZone="Asia/Kolkata" data={data} loading={false} />);
-    const grid = screen.getByRole("table", { name: "Attendance for December 2026" });
+    const grid = screen.getByRole("table", { name: /Attendance for December 2026/ });
     expect(within(grid).getByText("Present")).toBeInTheDocument();
     expect(within(grid).getByText("Half day")).toBeInTheDocument();
     expect(within(grid).getByText("Absent")).toBeInTheDocument();
@@ -63,5 +63,17 @@ describe("AttendanceCalendar", () => {
     expect(onMonthChange).toHaveBeenCalledWith("2027-01");
     await user.click(screen.getByRole("button", { name: "Previous month" }));
     expect(onMonthChange).toHaveBeenCalledWith("2026-11");
+  });
+});
+
+describe("AttendanceCalendar day details", () => {
+  it("opens a day's check-in, check-out and hours when clicked", async () => {
+    const user = userEvent.setup();
+    renderWithApp(<AttendanceCalendar month="2026-12" onMonthChange={() => {}} today="2026-12-06" timeZone="Asia/Kolkata" data={data} loading={false} />);
+    await user.click(screen.getByRole("button", { name: /1 Dec 2026, Present/ }));
+    const details = screen.getByRole("region", { name: "Details for 1 Dec 2026" });
+    expect(details).toHaveTextContent("Checked in09:00");
+    expect(details).toHaveTextContent("Checked out17:00");
+    expect(details).toHaveTextContent("Worked8 h 00 min");
   });
 });

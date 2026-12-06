@@ -2,7 +2,8 @@
 
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { motion } from "motion/react";
-import { useEffect, useRef, useState, type InputHTMLAttributes, type KeyboardEvent, type Ref } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type InputHTMLAttributes, type KeyboardEvent, type Ref } from "react";
+import { followAnchor, placeBelowOrAbove } from "@/shared/lib/floating";
 import { EASE_OUT, prefersReducedMotion } from "@/shared/lib/motion";
 import { controlClass } from "./field";
 
@@ -63,6 +64,8 @@ function Picker({ kind, invalid = false, className = "", ref, disabled, readOnly
   const [focus, setFocus] = useState<Date>(() => new Date(2000, 0, 1));
   const [time, setTime] = useState("");
   const [view, setView] = useState<View>("days");
+  // The popover floats (fixed) so a Dialog's scrolling body cannot clip it.
+  const [floatStyle, setFloatStyle] = useState<CSSProperties>({});
   const [reduced, setReduced] = useState(false);
 
   const minS = typeof min === "string" ? min : min != null ? String(min) : "";
@@ -87,6 +90,15 @@ function Picker({ kind, invalid = false, className = "", ref, disabled, readOnly
     setTime(kind === "datetime-local" ? (value.slice(11, 16) || `${pad(now.getHours())}:${pad(now.getMinutes())}`) : "");
     setOpen(true);
   };
+
+  useEffect(() => {
+    if (!open) return;
+    const place = () => {
+      if (wrapRef.current) setFloatStyle(placeBelowOrAbove(wrapRef.current, { wanted: 380, matchWidth: false }).style);
+    };
+    place();
+    return followAnchor(place);
+  }, [open]);
 
   // Close on a click outside.
   useEffect(() => {
@@ -184,7 +196,9 @@ function Picker({ kind, invalid = false, className = "", ref, disabled, readOnly
   const year = focus.getFullYear();
   const monthIdx = focus.getMonth();
   const selectedDay = selected.slice(0, 10);
-  const cell = "grid h-9 place-items-center rounded-sm text-label font-mono disabled:cursor-not-allowed disabled:text-ink-muted disabled:opacity-50";
+  const cell = "relative grid h-9 place-items-center rounded-sm text-label font-mono focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:text-ink-muted disabled:opacity-50";
+  // Today (or this month, this year): a small teal bar under the label, so it stays visible when selected.
+  const nowMark = (isNow: boolean, isSel: boolean) => (isNow ? <span aria-hidden className={`absolute bottom-1 h-0.5 w-3 rounded-pill ${isSel ? "bg-on-primary" : "bg-primary"}`} /> : null);
 
   const startYear = Math.floor(year / YEAR_BLOCK) * YEAR_BLOCK;
   let grid;
@@ -206,9 +220,10 @@ function Picker({ kind, invalid = false, className = "", ref, disabled, readOnly
               aria-label={`${y}`}
               disabled={y < minY || y > maxY}
               onClick={() => pickYear(y)}
-              className={`${cell} ${isSel ? "bg-primary text-on-primary" : "text-ink hover:bg-primary-soft"} ${isNow && !isSel ? "ring-1 ring-primary" : ""}`}
+              className={`${cell} ${isSel ? "bg-primary text-on-primary" : "text-ink hover:bg-primary-soft"}`}
             >
               {y}
+              {nowMark(isNow, isSel)}
             </button>
           );
         })}
@@ -230,9 +245,10 @@ function Picker({ kind, invalid = false, className = "", ref, disabled, readOnly
               aria-label={`${name} ${year}`}
               disabled={monthDisabled(iso)}
               onClick={() => pickMonth(i)}
-              className={`${cell} font-sans ${isSel ? "bg-primary text-on-primary" : "text-ink hover:bg-primary-soft"} ${isNow && !isSel ? "ring-1 ring-primary" : ""}`}
+              className={`${cell} font-sans ${isSel ? "bg-primary text-on-primary" : "text-ink hover:bg-primary-soft"}`}
             >
               {name.slice(0, 3)}
+              {nowMark(isNow, isSel)}
             </button>
           );
         })}
@@ -247,7 +263,7 @@ function Picker({ kind, invalid = false, className = "", ref, disabled, readOnly
       <div ref={gridRef} role="grid" aria-label={`${MONTHS[monthIdx]} ${year}`} onKeyDown={onGridKey}>
         <div className="mb-1 grid grid-cols-7 gap-0.5" aria-hidden>
           {WEEKDAYS.map((d) => (
-            <span key={d} className="grid h-7 place-items-center text-caption text-ink-muted">
+            <span key={d} className={`grid h-7 place-items-center text-caption ${d === "Sa" || d === "Su" ? "text-ink-muted/70" : "font-medium text-ink-muted"}`}>
               {d}
             </span>
           ))}
@@ -261,6 +277,7 @@ function Picker({ kind, invalid = false, className = "", ref, disabled, readOnly
             const iso = isoDay(d);
             const isSel = iso === selectedDay;
             const isNow = iso === today;
+            const weekend = d.getDay() === 0 || d.getDay() === 6;
             return (
               <button
                 key={iso}
@@ -274,9 +291,10 @@ function Picker({ kind, invalid = false, className = "", ref, disabled, readOnly
                   setFocus(d);
                   pickDay(iso);
                 }}
-                className={`${cell} ${isSel ? "bg-primary text-on-primary" : "text-ink hover:bg-primary-soft"} ${isNow && !isSel ? "ring-1 ring-primary" : ""}`}
+                className={`${cell} ${isSel ? "bg-primary font-semibold text-on-primary" : weekend ? "text-ink-muted hover:bg-primary-soft" : "text-ink hover:bg-primary-soft"}`}
               >
                 {i + 1}
+                {nowMark(isNow, isSel)}
               </button>
             );
           })}
@@ -331,7 +349,8 @@ function Picker({ kind, invalid = false, className = "", ref, disabled, readOnly
               close(true);
             }
           }}
-          className="absolute top-full left-0 z-30 mt-1 w-72 rounded-md border border-border bg-surface p-3 text-ink shadow-overlay"
+          style={floatStyle}
+          className="absolute top-full left-0 z-50 mt-1 w-72 overflow-y-auto rounded-md border border-border bg-surface p-3 text-ink shadow-overlay"
         >
           <div className="mb-2 flex items-center justify-between">
             <button type="button" aria-label={view === "years" ? "Previous years" : view === "months" ? "Previous year" : "Previous month"} onClick={() => shift(-1)} className={navBtn}>
