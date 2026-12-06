@@ -1,5 +1,8 @@
 import 'dotenv/config';
 import { defineConfig } from 'prisma/config';
+import { buildMigrationUrl } from './src/database/pg-config.ts';
+
+const rawUrl = process.env['MIGRATION_DATABASE_URL'] || process.env['DATABASE_URL'];
 
 export default defineConfig({
   schema: 'src/database/schema',
@@ -10,6 +13,6 @@ export default defineConfig({
   // Migrations run as the database owner; the API itself runs as a restricted login
   // (see src/database/app-role.ts). Without MIGRATION_DATABASE_URL both use DATABASE_URL.
   datasource: {
-    url: process.env['MIGRATION_DATABASE_URL'] || process.env['DATABASE_URL'],
+    url: buildMigrationUrl(rawUrl, process.env['DATABASE_SSL_CA']),
   },
 });

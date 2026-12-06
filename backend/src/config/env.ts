@@ -12,6 +12,13 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(4100),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   DATABASE_URL: z.string().url(),
+  // Optional CA certificate (file path or inline PEM) for managed PostgreSQL TLS verification (e.g. Aiven ca.pem).
+  DATABASE_SSL_CA: z
+    .string()
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
+  // Automatically apply pending Prisma migrations when the API server boots (server.ts).
+  AUTO_MIGRATE: booleanString.default(true),
   // Origin of the web app, for CORS. The web app normally calls the API through its own /api proxy.
   CORS_ORIGIN: z.string().default('http://localhost:3100'),
   JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),

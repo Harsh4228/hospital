@@ -7,6 +7,7 @@
 //   npm run db:wipe -- --yes
 import 'dotenv/config';
 import pg from 'pg';
+import { buildPgConfig } from './pg-config.ts';
 
 const ownerUrl = process.env['MIGRATION_DATABASE_URL'];
 
@@ -17,7 +18,7 @@ if (!process.argv.includes('--yes')) {
 }
 if (!ownerUrl) throw new Error('Set MIGRATION_DATABASE_URL to the database owner.');
 
-const client = new pg.Client({ connectionString: ownerUrl });
+const client = new pg.Client(buildPgConfig(ownerUrl, { sslCa: process.env['DATABASE_SSL_CA'] }));
 await client.connect();
 try {
   const { rows } = await client.query<{ tablename: string }>(

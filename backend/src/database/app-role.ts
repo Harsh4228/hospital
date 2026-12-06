@@ -10,6 +10,7 @@
 // automatically (default privileges), as long as migrations run as the same owner.
 import 'dotenv/config';
 import pg from 'pg';
+import { buildPgConfig } from './pg-config.ts';
 
 const ownerUrl = process.env['MIGRATION_DATABASE_URL'] || process.env['DATABASE_URL'];
 const role = process.env['APP_DB_ROLE'] ?? 'hospital_app';
@@ -19,21 +20,34 @@ if (!ownerUrl) throw new Error('Set MIGRATION_DATABASE_URL (or DATABASE_URL) to 
 if (!/^[a-z_][a-z0-9_]{0,62}$/.test(role)) throw new Error('APP_DB_ROLE must be a plain lower-case name.');
 if (!password || password.length < 16) throw new Error('Set APP_DB_PASSWORD to at least 16 characters.');
 
-const client = new pg.Client({ connectionString: ownerUrl });
+const client = new pg.Client(buildPgConfig(ownerUrl, { sslCa: process.env['DATABASE_SSL_CA'] }));
 await client.connect();
 try {
-  const { rows } = await client.query<{ db: string; owner: string }>('SELECT current_database() AS db, current_user AS owner');
-  const { db, owner } = rows[0]!;
+  const { rows } = await client.query<{ db: string; owner: string; is_super: boolean }>(
+    'SELECT current_database() AS db, current_user AS owner, rolsuper AS is_super FROM pg_roles WHERE rolname = current_user',
+  );
+  const { db, owner, is_super: isSuperuser } = rows[0]!;
   const exists = (await client.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [role])).rowCount === 1;
   const pass = client.escapeLiteral(password);
   const id = client.escapeIdentifier.bind(client);
 
   await client.query('BEGIN');
   await client.query(exists ? `ALTER ROLE ${id(role)} WITH LOGIN PASSWORD ${pass}` : `CREATE ROLE ${id(role)} WITH LOGIN PASSWORD ${pass}`);
-  await client.query(`ALTER ROLE ${id(role)} NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS`);
+  // Managed databases (e.g. Aiven) give the owner CREATEROLE without SUPERUSER, so only alter
+  // NOSUPERUSER/NOBYPASSRLS when the caller is a superuser; newly created roles already default to them.
+  await client.query(
+    isSuperuser
+      ? `ALTER ROLE ${id(role)} NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS`
+      : `ALTER ROLE ${id(role)} NOCREATEDB NOCREATEROLE`,
+  );
   await client.query(`GRANT CONNECT ON DATABASE ${id(db)} TO ${id(role)}`);
-  // No one but the owner creates objects in the schema.
-  await client.query('REVOKE CREATE ON SCHEMA public FROM PUBLIC');
+  // No one but the owner creates objects in the schema (PG 15+ already revokes this on public).
+  await client.query(`
+    DO $$ BEGIN
+      REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END $$;
+  `);
   await client.query(`GRANT USAGE ON SCHEMA public TO ${id(role)}`);
   await client.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${id(role)}`);
   await client.query(`GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ${id(role)}`);
