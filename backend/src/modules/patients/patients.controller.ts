@@ -17,9 +17,32 @@ import {
   vitalsParams,
 } from './patients.schemas.ts';
 import { patientConsentsService } from './patient-consents.service.ts';
+import { patientPhotoService } from './patient-photo.service.ts';
 import { patientsService } from './patients.service.ts';
+import { duplicatesQuery, mergePatientsBody } from './patients.schemas.ts';
 
 export const patientsController = {
+  duplicates: validate({ query: duplicatesQuery }, async (req, res) => {
+    res.json(await patientsService.duplicates(authed(req.ctx), req.valid.query));
+  }),
+
+  merge: validate({ body: mergePatientsBody }, async (req, res) => {
+    res.json({ data: await patientsService.merge(authed(req.ctx), req.valid.body) });
+  }),
+
+  // multipart/form-data with the photo in "file".
+  uploadPhoto: validate({ params: patientParams }, async (req, res) => {
+    await patientPhotoService.upload(authed(req.ctx), req.valid.params.id, req.file);
+    res.status(204).end();
+  }),
+
+  openPhoto: validate({ params: patientParams }, async (req, res) => {
+    const photo = await patientPhotoService.open(authed(req.ctx), req.valid.params.id);
+    res.setHeader('Content-Type', photo.mimeType);
+    res.setHeader('Cache-Control', 'private, no-store');
+    photo.stream.pipe(res);
+  }),
+
   search: validate({ query: searchPatientsQuery }, async (req, res) => {
     res.json(await patientsService.search(authed(req.ctx), req.valid.query));
   }),

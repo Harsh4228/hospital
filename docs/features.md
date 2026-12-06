@@ -28,7 +28,8 @@ Same name on both sides: `frontend/features/<module>` and `backend/src/modules/<
 | Emergency and nursing | `emergency` | emergency cases, triage, nurse tasks | 5 |
 | Inventory | `inventory` | items, stock, indents, suppliers | 6 |
 | Reports | `reports` | none (reads via other modules' services or read views) | 6 |
-| Notifications | `notifications` | notifications, templates | 6 |
+| Notifications | `notifications` | notifications, outbound messages | 6 |
+| Front desk | `frontdesk` | visitor passes | + |
 
 ## Build order
 
@@ -57,7 +58,7 @@ Every other module hangs off the patient record, so this is built first.
 | Upload documents (old reports, scans, consent forms) | v1 (built) | Front desk, doctors |
 | Consent forms: signed on screen or a scanned form, with witness, language and withdrawal | v1 (built) | Front desk, doctors, nurses |
 | Family / guardian linking | Later | Front desk |
-| Merge duplicate records | Later | Admin |
+| Merge duplicate records (decision 0020) | v1 (built) | Admin |
 | National health ID link (e.g. ABHA in India) | Later | Front desk |
 
 ## 2. Appointments and scheduling (`appointments`)
@@ -70,10 +71,10 @@ Every other module hangs off the patient record, so this is built first.
 | Reschedule and cancel | v1 (built) | Front desk |
 | Daily appointment list per doctor | v1 (built) | Doctors |
 | Check-in and live queue status (waiting, in consultation, done) | v1 (built) | Front desk, doctors |
-| SMS / WhatsApp confirmation and reminders | Later | System |
+| SMS / WhatsApp confirmation and reminders (outbox; sent once a provider is set, decision 0021) | v1 (built) | System |
 | Online self-booking by patients | Later | Patients |
-| Queue display screen in the waiting area | Later | Front desk |
-| Teleconsultation (video visits) | Later | Doctors, patients |
+| Queue display screen in the waiting area (first name and last initial only) | v1 (built) | Front desk |
+| Teleconsultation (video visits): video-call appointments with a link (pasted, or a Jitsi room) | v1 (built) | Doctors, patients |
 | Follow-up scheduling suggested by doctor | Later | Doctors |
 
 ## 3. Doctors and staff (`staff`)
@@ -190,13 +191,15 @@ A basic emergency flow belongs in v1; full OT and ICU tooling can come later.
 |---|---|---|
 | Service / charge master (consultation, procedures, room, tests) | v1 (built) | Admin |
 | Bills from the service master, draft then final with a bill number; IPD running bill | v1 (built) | Billing |
-| Payment modes: cash, card, UPI, bank transfer | v1 (built) | Billing |
+| Payment modes: cash, card, UPI, bank transfer, cheque | v1 (built) | Billing |
 | Advance deposits and refunds | v1 (built) | Billing |
 | Discounts with approval and reason | v1 (built) | Billing, admin |
 | Receipts and invoices with tax (e.g. GST) | v1 (built, with print and GST summary; HSN/SAC codes not yet) | Billing |
 | Daily cash collection / shift closing report | v1 (built) | Billing, accounts |
 | Insurance / TPA: policy details, pre-authorization, claim tracking | Later | Insurance desk |
-| Corporate and government scheme billing | Later | Billing |
+| Tariffs (rate lists) by patient category, chosen on the bill with a reason when different | v1 (built) | Billing, admin |
+| Corporate and government scheme billing: corporate clients with credit terms, payer share on the bill | v1 (built) | Billing |
+| Credit notes on a final bill, with a reason | v1 (built) | Billing |
 | Package billing (fixed-price surgeries) | Later | Billing |
 | Online payment links | Later | Patients |
 | Export to accounting software (Tally, QuickBooks) | Later | Accounts |
@@ -256,11 +259,19 @@ Health data is sensitive, so access control is part of v1, not an add-on.
 | Feature | Priority | Main users |
 |---|---|---|
 | In-app alerts for staff (new lab result, critical value, low stock, new admission) | v1 (built) | Staff |
-| SMS / WhatsApp / email: appointment reminders, bill receipts, report ready | Later | Patients |
+| SMS / WhatsApp / email: appointment messages through an outbox with resend (decision 0021); bill and report messages | v1 (appointments built) | Patients |
 | Shared link for the patient: their bills, receipts, what is due and appointments, read-only (decision 0016) | v1 (built) | Patients, front desk |
 | Patient portal or mobile app: book visits, view reports, prescriptions, bills, pay online | Later | Patients |
 | Feedback and complaint collection | Later | Patients, admin |
 | Doctor mobile app (today's list, results, rounds) | Later | Doctors |
+
+## 14a. Front desk (`frontdesk`)
+
+| Feature | Priority | Main users |
+|---|---|---|
+| Enquiry desk: where a patient is now (ward and bed, Emergency, today's OPD token), no clinical detail | v1 (built) | Front desk |
+| Free beds by ward and doctors in today | v1 (built) | Front desk |
+| Visitor and attendant passes with a QR, check in and out, at most two live per patient | v1 (built) | Front desk, security |
 
 ## 15. Admin, settings, integrations, and compliance (`settings`)
 

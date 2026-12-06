@@ -17,6 +17,14 @@ import { Field, Input, Select, Checkbox } from "@/shared/components/field";
   <Input id="dept-name" invalid={!!errors.name} {...register("name")} />
 </Field>
 
+<Select id="pay-mode" invalid={!!errors.mode} {...register("mode")}>...</Select>  // short fixed lists; className sizes it
+
+import { Combobox } from "@/shared/components/combobox";
+<Controller control={control} name="doctorId" render={({ field }) => (   // long lists: type to filter
+  <Combobox id="appt-doctor" invalid={!!errors.doctorId} loading={doctors.isPending}
+    options={doctors.map((d) => ({ value: d.id, label: d.fullName, caption: d.department }))} {...field} />
+)} />
+
 import { Dialog } from "@/shared/components/dialog";
 <Dialog open={open} onClose={close} title="Add department" footer={<Button type="submit" form="dept-form">Add department</Button>}>
   <form id="dept-form" onSubmit={onSubmit}>...</form>
@@ -84,7 +92,8 @@ import { PrintLayout } from "@/shared/components/print-layout";
 | Component | File | What it is |
 | --- | --- | --- |
 | `Button`, `buttonClass` | `button.tsx` | Primary, secondary, ghost, danger; `buttonClass` styles a `Link` as a button. |
-| `Field`, `Input`, `Select`, `Checkbox` | `field.tsx` | A label, the control, then a hint or an error. |
+| `Field`, `Input`, `Select`, `Checkbox` | `field.tsx` | A label, the control, then a hint or an error. `Select` is the native dropdown with a chevron, for short fixed lists (status, gender, payment mode); used with `{...register()}`, its `className` sizes it. |
+| `Combobox` | `combobox.tsx` | A searchable pick-list for long lists (doctors, services, tariffs, companies, departments, logins), on the WAI-ARIA combobox pattern: type to filter, arrow keys, Enter, Escape. Each option has a label, an optional caption line and can be disabled; `loading` shows placeholder rows, `emptyMessage` says what to do when nothing matches. With React Hook Form through `Controller` (`{...field}`). For server search pass `onSearchChange` and the found `options` (shown as given), and `selectedLabel` for a current value not among them. |
 | `SignaturePad` | `signature-pad.tsx` | Signing with a finger, stylus or mouse; gives a PNG (black on white in both themes) or null when cleared. |
 | `SearchInput` | `search-input.tsx` | The search box above lists. |
 | `Dialog` | `dialog.tsx` | A modal on the native `<dialog>`, with title, body and footer buttons. |

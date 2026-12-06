@@ -11,6 +11,7 @@ import { usersService } from '../auth/index.ts';
 import { patientsService } from '../patients/index.ts';
 import { settingsService } from '../settings/index.ts';
 import { billingRepository as repo, type DateRange } from './billing.repository.ts';
+import { resolveTariff, type ResolvedTariff } from './tariffs.service.ts';
 import type {
   BillItemInput,
   CancelBillInput,
@@ -75,7 +76,8 @@ export function billTotals(lines: Pick<PricedLine, 'quantity' | 'unitPriceMinor'
 }
 
 // Prices every line from the service master as it is now. Only active services can be billed.
-async function priceItems(ctx: AuthedContext, items: BillItemInput[], db: Db, existing: BillingBillItem[] = []) {
+// With a tariff, a service it lists is billed at the tariff's price; the rest at the master price.
+async function priceItems(ctx: AuthedContext, items: BillItemInput[], db: Db, existing: BillingBillItem[] = [], rates: Map<string, number> = new Map()) {
   const services = await settingsService.pricedServices(ctx, items.flatMap((i) => (i.serviceId ? [i.serviceId] : [])), db);
   const kept = (lineId: string) => {
     const line = existing.find((l) => l.id === lineId && l.serviceId === null);
@@ -84,8 +86,22 @@ async function priceItems(ctx: AuthedContext, items: BillItemInput[], db: Db, ex
   return items.map((item) => {
     const service = item.lineId ? kept(item.lineId) : services.get(item.serviceId!);
     if (!service || !service.isActive) throw businessRule('INVALID_SERVICE', 'One of the services is not in the service master or is no longer in use. Remove it and add it again.');
-    return priceLine(service, item.quantity, item.discountMinor);
+    const rate = item.serviceId ? rates.get(item.serviceId) : undefined;
+    return priceLine(rate === undefined ? service : { ...service, priceMinor: rate }, item.quantity, item.discountMinor);
   });
+}
+
+// The bill's payer columns: who else pays, and how much of this total.
+function payerColumns(tariff: ResolvedTariff | null, totalMinor: number) {
+  if (!tariff) return { tariffId: null, tariffName: null, payerKind: 'SELF' as const, payerName: null, corporateId: null, payerShareMinor: 0 };
+  return {
+    tariffId: tariff.id,
+    tariffName: tariff.name,
+    payerKind: tariff.payerKind,
+    payerName: tariff.payerName,
+    corporateId: tariff.corporateId,
+    payerShareMinor: Math.round((totalMinor * tariff.payerShareBasisPoints) / 10_000),
+  };
 }
 
 function assertDiscountReason(lines: PricedLine[], reason: string | null | undefined) {
@@ -101,7 +117,12 @@ type Patients = Map<string, { id: string; mrn: string; fullName: string }>;
 const who = (id: string | null, names: Names) => (id ? { id, name: names.get(id) ?? null } : null);
 const patientRef = (id: string, patients: Patients) => patients.get(id) ?? { id, mrn: '', fullName: 'Unknown patient' };
 
-const dueOf = (bill: Pick<BillingBill, 'status' | 'totalMinor' | 'paidMinor'>) => (bill.status === 'FINAL' ? bill.totalMinor - bill.paidMinor : 0);
+// Still owed on a final bill, by anyone: the total less credit notes and money received.
+const dueOf = (bill: Pick<BillingBill, 'status' | 'totalMinor' | 'paidMinor'> & { creditedMinor?: number }) =>
+  bill.status === 'FINAL' ? bill.totalMinor - (bill.creditedMinor ?? 0) - bill.paidMinor : 0;
+// What the patient still owes: the payer's share is collected from the payer (company, insurer, scheme).
+const patientDueOf = (bill: BillingBill) =>
+  bill.status === 'FINAL' ? Math.max(0, bill.totalMinor - bill.payerShareMinor - bill.creditedMinor - bill.paidMinor) : 0;
 
 function toSummary(bill: BillingBill & { _count: { items: number } }, patients: Patients) {
   return {
@@ -116,6 +137,10 @@ function toSummary(bill: BillingBill & { _count: { items: number } }, patients: 
     totalMinor: bill.totalMinor,
     paidMinor: bill.paidMinor,
     dueMinor: dueOf(bill),
+    patientDueMinor: patientDueOf(bill),
+    creditedMinor: bill.creditedMinor,
+    payer: { kind: bill.payerKind, name: bill.payerName, corporateId: bill.corporateId, shareMinor: bill.payerShareMinor },
+    tariff: bill.tariffId ? { id: bill.tariffId, name: bill.tariffName ?? '' } : null,
     itemCount: bill._count.items,
     createdAt: bill.createdAt,
     finalisedAt: bill.finalisedAt,
@@ -163,12 +188,15 @@ async function draftFromServices(
   tx: Db,
 ) {
   const patient = await patientsService.brief(ctx, input.patientId, tx);
+  // OPD and IPD bills use the tariff of the patient's category.
+  const tariff = await resolveTariff(ctx, patient, null, null, tx);
   const lines = [
     ...(input.fee ? [priceLine({ id: null, code: 'CONSULT', name: input.fee.name, category: 'CONSULTATION', priceMinor: input.fee.priceMinor, tax: null }, 1, 0)] : []),
-    ...(await priceItems(ctx, input.serviceIds.map((serviceId) => ({ serviceId, quantity: 1, discountMinor: 0 })), tx)),
+    ...(await priceItems(ctx, input.serviceIds.map((serviceId) => ({ serviceId, quantity: 1, discountMinor: 0 })), tx, [], tariff?.rates)),
   ];
+  const totals = billTotals(lines);
   const bill = await repo.createBill(
-    { ...scope(ctx), ...stamp(ctx), source: input.source, patientId: patient.id, note: input.note, ...billTotals(lines), items: { create: lines.map((l, position) => ({ ...scope(ctx), ...stamp(ctx), ...l, position })) } },
+    { ...scope(ctx), ...stamp(ctx), source: input.source, patientId: patient.id, note: input.note, ...totals, ...payerColumns(tariff, totals.totalMinor), items: { create: lines.map((l, position) => ({ ...scope(ctx), ...stamp(ctx), ...l, position })) } },
     tx,
   );
   await auditService.record(ctx, { action: 'create', entity: 'bill', entityId: bill.id, patientId: patient.id, summary: `Made a draft bill of ${rupees(bill.totalMinor)} for ${patient.fullName} (${patient.mrn}) from ${input.note}` }, tx);
@@ -183,6 +211,13 @@ function assertNotRunningBill(bill: Pick<BillingBill, 'source'>) {
 
 async function readPatient(ctx: AuthedContext, patientId: string, summary: string) {
   await auditService.record(ctx, { action: 'read', entity: 'billing', entityId: patientId, patientId, summary });
+}
+
+// A bill's payer share after its total changes (running bills grow during the stay).
+async function payerShareFor(ctx: AuthedContext, bill: Pick<BillingBill, 'tariffId' | 'payerShareMinor'>, totalMinor: number, tx: Db) {
+  if (!bill.tariffId) return 0;
+  const tariff = await resolveTariff(ctx, null, bill.tariffId, null, tx, { keep: true });
+  return tariff ? payerColumns(tariff, totalMinor).payerShareMinor : bill.payerShareMinor;
 }
 
 // ---- Service -------------------------------------------------------------------------------------
@@ -224,6 +259,7 @@ export const billingService = {
       ...toSummary(bill, patients),
       note: bill.note,
       discountReason: bill.discountReason,
+      tariffOverrideReason: bill.tariffOverrideReason,
       discountApprovedBy: who(bill.discountApprovedBy, names),
       createdBy: who(bill.createdBy, names),
       finalisedBy: who(bill.finalisedBy, names),
@@ -238,8 +274,10 @@ export const billingService = {
   async createBill(ctx: AuthedContext, input: CreateBillInput) {
     const patient = await patientsService.brief(ctx, input.patientId);
     return prisma.$transaction(async (tx) => {
-      const lines = await priceItems(ctx, input.items, tx);
+      const tariff = await resolveTariff(ctx, patient, input.tariffId, input.tariffOverrideReason, tx);
+      const lines = await priceItems(ctx, input.items, tx, [], tariff?.rates);
       assertDiscountReason(lines, input.discountReason);
+      const totals = billTotals(lines);
       const bill = await repo.createBill(
         {
           ...scope(ctx),
@@ -247,14 +285,16 @@ export const billingService = {
           patientId: patient.id,
           note: input.note,
           discountReason: lines.some((l) => l.discountMinor > 0) ? input.discountReason : null,
-          ...billTotals(lines),
+          tariffOverrideReason: tariff?.overridden ? input.tariffOverrideReason : null,
+          ...totals,
+          ...payerColumns(tariff, totals.totalMinor),
           items: { create: lines.map((l, position) => ({ ...scope(ctx), ...stamp(ctx), ...l, position })) },
         },
         tx,
       );
       await auditService.record(
         ctx,
-        { action: 'create', entity: 'bill', entityId: bill.id, patientId: patient.id, summary: `Started a bill of ${rupees(bill.totalMinor)} for ${patient.fullName} (${patient.mrn})` },
+        { action: 'create', entity: 'bill', entityId: bill.id, patientId: patient.id, summary: `Started a bill of ${rupees(bill.totalMinor)} for ${patient.fullName} (${patient.mrn})${tariff ? ` on tariff ${tariff.name}${tariff.overridden ? ` (chosen by hand: ${input.tariffOverrideReason})` : ''}` : ''}` },
         tx,
       );
       return this.billDetail(ctx, bill, tx);
@@ -352,7 +392,8 @@ export const billingService = {
       assertVersion('bill', before, input.version);
       if (before.status !== 'DRAFT') throw businessRule('BILL_NOT_DRAFT', 'Only a draft bill can be changed. A final bill is corrected with a refund or by cancelling it.');
 
-      const lines = input.items ? await priceItems(ctx, input.items, tx, before.items) : before.items;
+      const tariff = before.tariffId ? await resolveTariff(ctx, null, before.tariffId, null, tx, { keep: true }) : null;
+      const lines = input.items ? await priceItems(ctx, input.items, tx, before.items, tariff?.rates) : before.items;
       const discountReason = input.discountReason !== undefined ? input.discountReason : before.discountReason;
       assertDiscountReason(lines as PricedLine[], discountReason);
       if (input.items) {
@@ -364,6 +405,7 @@ export const billingService = {
           note: input.note,
           discountReason: lines.some((l) => l.discountMinor > 0) ? discountReason : null,
           ...billTotals(lines),
+          ...(tariff ? { payerShareMinor: payerColumns(tariff, billTotals(lines).totalMinor).payerShareMinor } : {}),
           updatedBy: ctx.user.id,
         },
         tx,
@@ -687,7 +729,7 @@ export const billingService = {
     for (const a of change.add ?? []) lines.push(priceLine({ id: null, code: a.code, name: a.name, category: 'PHARMACY', priceMinor: a.unitPriceMinor, tax: a.tax }, a.quantity, 0));
     const totals = billTotals(lines);
     await repo.replaceItems(billId, lines.map((l, position) => ({ ...scope(ctx), ...stamp(ctx), ...l, billId, position })), tx);
-    const after = await repo.updateBill(billId, { ...totals, updatedBy: ctx.user.id }, tx);
+    const after = await repo.updateBill(billId, { ...totals, payerShareMinor: await payerShareFor(ctx, before, totals.totalMinor, tx), updatedBy: ctx.user.id }, tx);
     await auditService.record(
       ctx,
       { action: 'update', entity: 'bill', entityId: billId, patientId: before.patientId, summary: `${change.summary}: the running bill is now ${rupees(after.totalMinor)}` },
@@ -739,7 +781,7 @@ export const billingService = {
     const billNumber = await settingsService.nextId(ctx, 'bill', tx);
     const after = await repo.updateBill(
       billId,
-      { ...totals, status: 'FINAL', billNumber, finalisedAt: new Date(), finalisedBy: ctx.user.id, discountApprovedBy: discounted ? ctx.user.id : null, updatedBy: ctx.user.id },
+      { ...totals, payerShareMinor: await payerShareFor(ctx, before, totals.totalMinor, tx), status: 'FINAL', billNumber, finalisedAt: new Date(), finalisedBy: ctx.user.id, discountApprovedBy: discounted ? ctx.user.id : null, updatedBy: ctx.user.id },
       tx,
       before.version,
     );
@@ -825,7 +867,7 @@ export const billingService = {
         finalisedAt: r.finalisedAt,
         totalMinor: r.totalMinor,
         paidMinor: r.paidMinor,
-        dueMinor: r.totalMinor - r.paidMinor,
+        dueMinor: r.totalMinor - r.creditedMinor - r.paidMinor,
       })),
       total,
       dueMinor,

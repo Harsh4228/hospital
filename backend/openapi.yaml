@@ -39,6 +39,7 @@ tags:
   - name: IPD
   - name: Emergency
   - name: Notifications
+  - name: Front desk
 
 paths:
   /auth/login:
@@ -1024,6 +1025,7 @@ paths:
         - $ref: '#/components/parameters/pageSize'
         - $ref: '#/components/parameters/search'
         - { name: sort, in: query, description: "Column to sort by: the name for A to Z (oldest first), with a leading - for Z to A (newest first). Without it the list keeps its usual order.", schema: { type: string, enum: [ fullName, -fullName, mrn, -mrn, createdAt, -createdAt ] } }
+        - { name: category, in: query, schema: { $ref: '#/components/schemas/PatientCategory' } }
       responses:
         '200':
           description: OK
@@ -1086,13 +1088,99 @@ paths:
       parameters:
         - $ref: "#/components/parameters/idempotencyKey"
 
+  /patients/duplicates:
+    get:
+      tags: [ Patients ]
+      summary: Pairs of records that look like the same person
+      description: 'Permission: patients.merge. Same ID proof, ABHA number, phone (and first name), or name and similar age.'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/DuplicatePair' } }
+
+  /patients/merge:
+    post:
+      tags: [ Patients ]
+      summary: Merge a duplicate record into the record that is kept
+      description: |
+        Permission: patients.merge. Nothing is deleted: the merged record points at the kept one, leaves search, and its
+        allergies, history, vitals, documents, consents, visits, bills, orders, stays and appointments move to the kept record.
+        Opening the merged record answers 404 PATIENT_MERGED with `details.mergedIntoId`.
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ keepPatientId, mergePatientId, reason, confirmMrn, keepVersion, mergeVersion ]
+              properties:
+                keepPatientId: { type: string, format: uuid }
+                mergePatientId: { type: string, format: uuid }
+                reason: { type: string, minLength: 5, maxLength: 300 }
+                confirmMrn: { type: string, description: The MRN of the record merged away, typed as a check }
+                keepVersion: { type: integer }
+                mergeVersion: { type: integer }
+      responses:
+        '200':
+          description: The kept record after the merge
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Patient' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /patients/{id}/photo:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [ Patients ]
+      summary: The patient's photo
+      description: 'Permission: patients.read. Audited.'
+      responses:
+        '200':
+          description: JPEG or PNG
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+        '422': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [ Patients ]
+      summary: Add or replace the patient's photo
+      description: 'Permission: patients.update. JPEG or PNG, at most 2 MB, checked by content.'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '204': { description: Saved }
+        '422': { $ref: '#/components/responses/Error' }
+
   /patients/{id}:
     parameters:
       - $ref: '#/components/parameters/id'
     get:
       tags: [ Patients ]
       summary: The full patient record
-      description: 'Permission: patients.read. Every call is written to the audit log.'
+      description: 'Permission: patients.read. Every call is written to the audit log. A record merged into another answers 404 PATIENT_MERGED with `details.mergedIntoId`.'
       responses:
         '200':
           description: OK
@@ -2540,6 +2628,311 @@ paths:
                 properties:
                   data: { $ref: '#/components/schemas/Collections' }
 
+  /billing/tariffs:
+    get:
+      tags: [ Billing ]
+      summary: Tariffs (rate lists)
+      description: 'Permission: billing.read.'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+        - { name: active, in: query, schema: { type: string, enum: [ 'true', 'false' ] } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    required: [ data ]
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/Tariff' } }
+    post:
+      tags: [ Billing ]
+      summary: Create a tariff
+      description: 'Permission: billing.tariffs.manage. 409 when the code is taken.'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TariffInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/Tariff' }
+        '409': { $ref: '#/components/responses/Error' }
+  /billing/tariff-for-patient:
+    get:
+      tags: [ Billing ]
+      summary: The tariff a patient would be billed on, from their category
+      description: 'Permission: billing.read. tariff is null when no tariff covers the category (master prices).'
+      parameters:
+        - { name: patientId, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data:
+                    type: object
+                    required: [ category, tariff ]
+                    properties:
+                      category: { $ref: '#/components/schemas/PatientCategory' }
+                      tariff:
+                        type: object
+                        nullable: true
+                        properties:
+                          id: { type: string, format: uuid }
+                          name: { type: string }
+                          payerKind: { $ref: '#/components/schemas/PayerKind' }
+                          payerName: { type: string, nullable: true }
+                          payerShareBasisPoints: { type: integer }
+                          rates: { type: array, items: { $ref: '#/components/schemas/TariffRate' } }
+  /billing/tariffs/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [ Billing ]
+      summary: One tariff with its rates
+      description: 'Permission: billing.read. A service with no rate is billed at its master price.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data:
+                    allOf:
+                      - $ref: '#/components/schemas/Tariff'
+                      - type: object
+                        required: [ rates ]
+                        properties:
+                          rates: { type: array, items: { $ref: '#/components/schemas/TariffRate' } }
+        '404': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [ Billing ]
+      summary: Change a tariff
+      description: 'Permission: billing.tariffs.manage. Code and payer kind cannot change.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  properties:
+                    name: { type: string }
+                    categories: { type: array, items: { $ref: '#/components/schemas/PatientCategory' } }
+                    payerShareBasisPoints: { type: integer, minimum: 0, maximum: 10000 }
+                    isActive: { type: boolean }
+                    note: { type: string, nullable: true }
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/Tariff' }
+  /billing/tariffs/{id}/rates:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    put:
+      tags: [ Billing ]
+      summary: Replace a tariff's rate list
+      description: 'Permission: billing.tariffs.manage. Affects new bills only; bills keep the prices they were made with.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [ rates ]
+                  properties:
+                    rates: { type: array, maxItems: 2000, items: { $ref: '#/components/schemas/TariffRate' } }
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data:
+                    allOf:
+                      - $ref: '#/components/schemas/Tariff'
+                      - type: object
+                        properties:
+                          rates: { type: array, items: { $ref: '#/components/schemas/TariffRate' } }
+        '422': { $ref: '#/components/responses/Error' }
+  /billing/corporates:
+    get:
+      tags: [ Billing ]
+      summary: Corporate clients
+      description: 'Permission: billing.read.'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+        - { name: active, in: query, schema: { type: string, enum: [ 'true', 'false' ] } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    required: [ data ]
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/Corporate' } }
+    post:
+      tags: [ Billing ]
+      summary: Add a corporate client
+      description: 'Permission: billing.corporates.manage. 409 when the code is taken.'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CorporateInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/Corporate' }
+  /billing/corporates/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [ Billing ]
+      summary: One corporate client, with what it owes
+      description: 'Permission: billing.read.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data:
+                    allOf:
+                      - $ref: '#/components/schemas/Corporate'
+                      - type: object
+                        properties:
+                          outstandingMinor: { type: integer, description: Payer share of its final bills }
+        '404': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [ Billing ]
+      summary: Change a corporate client
+      description: 'Permission: billing.corporates.manage.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/CorporateInput'
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/Corporate' }
+  /billing/credit-notes:
+    get:
+      tags: [ Billing ]
+      summary: Credit notes, newest first
+      description: 'Permission: billing.read. Filtering by patientId is audited.'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+        - { name: billId, in: query, schema: { type: string, format: uuid } }
+        - { name: patientId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    required: [ data ]
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/CreditNote' } }
+  /billing/bills/{id}/credit-notes:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Billing ]
+      summary: Take money off a final bill with a credit note
+      description: 'Permission: billing.credit_notes.create. Not more than the patient still owes (422 CREDIT_OVER_DUE); refund money already paid instead. 422 BILL_NOT_FINAL.'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [ amountMinor, reason ]
+                  properties:
+                    amountMinor: { type: integer, minimum: 1 }
+                    reason: { type: string, minLength: 5, maxLength: 300 }
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '201':
+          description: Issued
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/CreditNote' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /appointments/doctors:
     get:
       tags: [ Appointments ]
@@ -2701,6 +3094,7 @@ paths:
                     doctorId: { type: string, format: uuid, description: Another doctor; the same one if left out }
                     date: { type: string, format: date }
                     time: { type: string, pattern: '^\d{2}:\d{2}$' }
+                    notifyPatient: { type: boolean, default: true }
                 - $ref: '#/components/schemas/Versioned'
       responses:
         '200':
@@ -2711,6 +3105,101 @@ paths:
                 type: object
                 properties:
                   data: { $ref: '#/components/schemas/Appointment' }
+
+  /appointments/{id}/remind:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Appointments ]
+      summary: Send the patient a reminder
+      description: 'Permission: appointments.book. BOOKED only (422 INVALID_STATUS_CHANGE); 422 NO_PHONE. Queued in the message outbox.'
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      responses:
+        '200':
+          description: Queued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Appointment' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /appointments/{id}/video-link:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    put:
+      tags: [ Appointments ]
+      summary: Set or replace a teleconsultation's video link
+      description: 'Permission: appointments.book or appointments.consult. null makes a new one when VIDEO_PROVIDER is set. 422 NOT_TELECONSULT.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [ videoLink ]
+                  properties:
+                    videoLink: { type: string, format: uri, nullable: true, maxLength: 500 }
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Appointment' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /appointments/call-next:
+    post:
+      tags: [ Appointments ]
+      summary: Call the next waiting patient in
+      description: 'Permission: appointments.consult. The lowest checked-in token for the doctor today goes IN_CONSULTATION. 422 DOCTOR_BUSY while someone is inside, QUEUE_EMPTY.'
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ doctorId ]
+              properties:
+                doctorId: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Called in
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Appointment' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /appointments/queue-board:
+    get:
+      tags: [ Appointments ]
+      summary: The waiting-room screen
+      description: 'Permission: appointments.queue.display or appointments.read. Per doctor on duty today: the token inside and the next three waiting, first name and last initial only. Not cached; refresh every 10 seconds.'
+      parameters:
+        - { name: doctorId, in: query, schema: { type: string, format: uuid } }
+        - { name: departmentId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/QueueBoard' }
 
   /portal/links:
     get:
@@ -5000,6 +5489,287 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /frontdesk/summary:
+    get:
+      tags: [ Front desk ]
+      summary: Free beds and visitors inside, for the enquiry desk header
+      description: 'Permission: frontdesk.enquiry.read.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data:
+                    type: object
+                    required: [ freeBeds, totalBeds, visitorsInside ]
+                    properties:
+                      freeBeds: { type: integer }
+                      totalBeds: { type: integer }
+                      visitorsInside: { type: integer }
+  /frontdesk/beds:
+    get:
+      tags: [ Front desk ]
+      summary: Bed availability by ward (counts only, no patients)
+      description: 'Permission: frontdesk.enquiry.read.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/BedAvailability' }
+  /frontdesk/doctors:
+    get:
+      tags: [ Front desk ]
+      summary: Doctors working today
+      description: 'Permission: frontdesk.enquiry.read.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data:
+                    type: object
+                    required: [ date, doctors ]
+                    properties:
+                      date: { type: string, format: date }
+                      doctors: { type: array, items: { $ref: '#/components/schemas/DoctorDay' } }
+  /frontdesk/patient-location:
+    get:
+      tags: [ Front desk ]
+      summary: Where a patient is now (ward and bed, Emergency, or today's OPD token)
+      description: 'Permission: frontdesk.enquiry.read. Audited as a read of the patient''s record. No clinical detail.'
+      parameters:
+        - { name: patientId, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/PatientLocation' }
+        '404': { $ref: '#/components/responses/Error' }
+  /frontdesk/passes:
+    get:
+      tags: [ Front desk ]
+      summary: Visitor and attendant passes, newest first
+      description: 'Permission: frontdesk.visitors.manage or frontdesk.attendants.manage. Search by pass number, visitor or patient. ACTIVE means issued or checked in.'
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/search'
+        - { name: status, in: query, schema: { type: string, enum: [ ISSUED, CHECKED_IN, CHECKED_OUT, CANCELLED, EXPIRED, ACTIVE ] } }
+        - { name: kind, in: query, schema: { type: string, enum: [ VISITOR, ATTENDANT ] } }
+        - { name: patientId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    required: [ data ]
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/VisitorPass' } }
+    post:
+      tags: [ Front desk ]
+      summary: Issue a pass for a visitor or the attendant of an admitted patient
+      description: |
+        Permission: frontdesk.visitors.manage or frontdesk.attendants.manage.
+        422 NOT_ADMITTED, PATIENT_DECEASED, PASS_LIMIT (2 live visitor passes, 1 attendant per patient).
+        Visitor passes default to 4 hours, attendant passes to 24.
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ patientId, visitorName ]
+              properties:
+                patientId: { type: string, format: uuid }
+                kind: { type: string, enum: [ VISITOR, ATTENDANT ], default: VISITOR }
+                visitorName: { type: string, minLength: 2, maxLength: 120 }
+                relation: { type: string, nullable: true, maxLength: 40 }
+                visitorPhone: { type: string, nullable: true }
+                validHours: { type: integer, minimum: 1, maximum: 72, default: 4 }
+                note: { type: string, nullable: true, maxLength: 300 }
+      responses:
+        '201':
+          description: Issued
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/VisitorPass' }
+        '422': { $ref: '#/components/responses/Error' }
+  /frontdesk/passes/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      tags: [ Front desk ]
+      summary: One pass (for printing)
+      description: 'Permission: frontdesk.visitors.manage or frontdesk.attendants.manage. Audited.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/VisitorPass' }
+        '404': { $ref: '#/components/responses/Error' }
+  /frontdesk/passes/{id}/check-in:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Front desk ]
+      summary: The visitor arrives at the ward gate
+      description: 'Permission: frontdesk.visitors.manage or frontdesk.attendants.manage. 422 PASS_EXPIRED, INVALID_STATUS_CHANGE.'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Versioned' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/VisitorPass' }
+        '422': { $ref: '#/components/responses/Error' }
+  /frontdesk/passes/{id}/check-out:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Front desk ]
+      summary: The visitor leaves
+      description: 'Permission: frontdesk.visitors.manage or frontdesk.attendants.manage. 422 INVALID_STATUS_CHANGE.'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Versioned' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/VisitorPass' }
+        '422': { $ref: '#/components/responses/Error' }
+  /frontdesk/passes/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Front desk ]
+      summary: Cancel a pass that was not used
+      description: 'Permission: frontdesk.visitors.manage or frontdesk.attendants.manage. ISSUED only (422 INVALID_STATUS_CHANGE).'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [ reason ]
+                  properties:
+                    reason: { type: string, minLength: 3, maxLength: 300 }
+                - $ref: '#/components/schemas/Versioned'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/VisitorPass' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /notifications/outbound:
+    get:
+      tags: [ Notifications ]
+      summary: Messages to patients (SMS, WhatsApp, email), newest first
+      description: |
+        Permission: notifications.outbound.read. Recipients come back masked. Audited; with patientId it is a read of that patient's record.
+        While MESSAGING_PROVIDER is none, every message is stored as NOT_SENT_DISABLED and messagingEnabled is false.
+      parameters:
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/pageSize'
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/OutboundStatus' } }
+        - { name: patientId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageMeta'
+                  - type: object
+                    required: [ data, messagingEnabled ]
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/OutboundMessage' } }
+                      messagingEnabled: { type: boolean }
+        '400': { $ref: '#/components/responses/ValidationError' }
+  /notifications/outbound/{id}/resend:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    post:
+      tags: [ Notifications ]
+      summary: Send a message again
+      description: 'Permission: notifications.outbound.read. 422 MESSAGING_OFF while no provider is set; 422 ALREADY_SENT.'
+      parameters:
+        - $ref: '#/components/parameters/idempotencyKey'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ data ]
+                properties:
+                  data: { $ref: '#/components/schemas/OutboundMessage' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
 components:
   securitySchemes:
     cookieAuth: { type: apiKey, in: cookie, name: hs_access }
@@ -5075,6 +5845,118 @@ components:
       properties:
         unread: { type: integer }
         critical: { type: integer, description: 'LAB_CRITICAL alerts not yet acknowledged' }
+
+    BedAvailability:
+      type: object
+      required: [ wards, totals ]
+      properties:
+        wards:
+          type: array
+          items:
+            type: object
+            required: [ wardId, wardName, free, occupied, reserved, cleaning, total ]
+            properties:
+              wardId: { type: string, format: uuid }
+              wardName: { type: string }
+              free: { type: integer }
+              occupied: { type: integer }
+              reserved: { type: integer }
+              cleaning: { type: integer }
+              total: { type: integer }
+        totals:
+          type: object
+          required: [ free, total ]
+          properties:
+            free: { type: integer }
+            total: { type: integer }
+
+    PatientLocation:
+      type: object
+      required: [ patient, deceased, admission, emergency, appointments ]
+      properties:
+        patient:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            mrn: { type: string }
+            fullName: { type: string }
+            gender: { type: string }
+        deceased: { type: boolean }
+        admission:
+          type: object
+          nullable: true
+          properties:
+            admissionId: { type: string, format: uuid }
+            admissionNumber: { type: string }
+            wardName: { type: string }
+            roomName: { type: string, nullable: true }
+            bedCode: { type: string }
+            doctorName: { type: string, nullable: true }
+            admittedAt: { type: string, format: date-time }
+        emergency:
+          type: object
+          nullable: true
+          properties:
+            caseId: { type: string, format: uuid }
+            caseNumber: { type: string }
+            status: { type: string, enum: [ WAITING, IN_TREATMENT ] }
+            arrivalTime: { type: string, format: date-time }
+        appointments:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              doctorName: { type: string, nullable: true }
+              time: { type: string, nullable: true }
+              room: { type: string, nullable: true }
+              tokenNumber: { type: integer }
+              status: { $ref: '#/components/schemas/AppointmentStatus' }
+
+    VisitorPass:
+      type: object
+      required: [ id, passNumber, kind, patient, admissionId, visitorName, relation, visitorPhone, status, validFrom, validUntil, checkedInAt, checkedOutAt, cancelledAt, cancelReason, note, createdAt, version ]
+      properties:
+        id: { type: string, format: uuid }
+        passNumber: { type: string, example: VP-2026-000123 }
+        kind: { type: string, enum: [ VISITOR, ATTENDANT ] }
+        patient: { $ref: '#/components/schemas/PatientRef' }
+        admissionId: { type: string, format: uuid, nullable: true }
+        visitorName: { type: string }
+        relation: { type: string, nullable: true }
+        visitorPhone: { type: string, nullable: true }
+        status: { type: string, enum: [ ISSUED, CHECKED_IN, CHECKED_OUT, CANCELLED, EXPIRED ] }
+        validFrom: { type: string, format: date-time }
+        validUntil: { type: string, format: date-time }
+        checkedInAt: { type: string, format: date-time, nullable: true }
+        checkedOutAt: { type: string, format: date-time, nullable: true }
+        cancelledAt: { type: string, format: date-time, nullable: true }
+        cancelReason: { type: string, nullable: true }
+        note: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        version: { type: integer }
+
+    OutboundStatus:
+      type: string
+      description: 'QUEUED, SENT, FAILED, or NOT_SENT_DISABLED (messaging is switched off; kept so it can be sent later)'
+      enum: [ QUEUED, SENT, FAILED, NOT_SENT_DISABLED ]
+
+    OutboundMessage:
+      type: object
+      required: [ id, channel, recipient, template, body, status, error, patientId, entityType, entityId, sentAt, createdAt ]
+      properties:
+        id: { type: string, format: uuid }
+        channel: { type: string, enum: [ SMS, WHATSAPP, EMAIL ] }
+        recipient: { type: string, description: 'Masked, e.g. 98•••••210' }
+        template: { type: string, example: APPOINTMENT_BOOKED }
+        body: { type: string }
+        status: { $ref: '#/components/schemas/OutboundStatus' }
+        error: { type: string, nullable: true }
+        patientId: { type: string, format: uuid, nullable: true }
+        entityType: { type: string, nullable: true }
+        entityId: { type: string, format: uuid, nullable: true }
+        sentAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
 
     NewPassword:
       type: string
@@ -5429,7 +6311,11 @@ components:
       description: "UNKNOWN: not known yet, e.g. an unconscious patient brought to emergency"
     BloodGroup: { type: string, enum: [ A_POS, A_NEG, B_POS, B_NEG, AB_POS, AB_NEG, O_POS, O_NEG ] }
     IdProofType: { type: string, enum: [ AADHAAR, PAN, VOTER_ID, PASSPORT, DRIVING_LICENCE, ABHA, OTHER ] }
-    DocumentKind: { type: string, enum: [ PREVIOUS_REPORT, SCAN, CONSENT_FORM, ID_PROOF, OTHER ] }
+    DocumentKind: { type: string, enum: [ PREVIOUS_REPORT, SCAN, CONSENT_FORM, ID_PROOF, INSURANCE_CARD, OTHER ] }
+    PatientCategory:
+      type: string
+      enum: [ GENERAL, VIP, STAFF, CORPORATE, PMJAY, CGHS, ECHS, OTHER_SCHEME ]
+      description: Who pays. Scheme categories need `categoryCardNumber`; CORPORATE needs `corporateName`.
     AllergySeverity: { type: string, enum: [ MILD, MODERATE, SEVERE ] }
 
     PatientSummary:
@@ -5443,7 +6329,15 @@ components:
         dobIsEstimated: { type: boolean }
         phone: { $ref: '#/components/schemas/Phone' }
         city: { type: [ string, 'null' ] }
+        category: { $ref: '#/components/schemas/PatientCategory' }
         createdAt: { type: string, format: date-time }
+
+    DuplicatePair:
+      type: object
+      properties:
+        a: { $ref: '#/components/schemas/PatientSummary' }
+        b: { $ref: '#/components/schemas/PatientSummary' }
+        reasons: { type: array, items: { type: string, example: Same phone number } }
 
     PatientDetailsInput:
       type: object
@@ -5527,6 +6421,14 @@ components:
                 - "null"
             phone:
               $ref: "#/components/schemas/Phone"
+        category: { $ref: '#/components/schemas/PatientCategory' }
+        categoryCardNumber: { type: [ string, 'null' ], maxLength: 40, description: Scheme beneficiary ID or employee ID }
+        corporateName: { type: [ string, 'null' ], maxLength: 120 }
+        abhaNumber: { type: [ string, 'null' ], description: '14 digits; dashes and spaces are ignored', example: 12-3456-7890-1234 }
+        abhaAddress: { type: [ string, 'null' ], example: anita.sharma@abdm }
+        insurerName: { type: [ string, 'null' ], maxLength: 120 }
+        insurancePolicyNumber: { type: [ string, 'null' ], maxLength: 60 }
+        insuranceValidUntil: { type: [ string, 'null' ], format: date }
 
     HistoryEntry:
       type: object
@@ -5665,6 +6567,24 @@ components:
               type:
                 - string
                 - "null"
+        category: { $ref: '#/components/schemas/PatientCategory' }
+        categoryCardNumber: { type: [ string, 'null' ] }
+        corporateName: { type: [ string, 'null' ] }
+        abha:
+          type: [ object, 'null' ]
+          description: Typed in by hand until the ABDM gateway is connected (ABDM_ENABLED).
+          properties:
+            number: { type: [ string, 'null' ], example: 12-3456-7890-1234 }
+            address: { type: [ string, 'null' ] }
+            verifiedAt: { type: [ string, 'null' ], format: date-time }
+        hasPhoto: { type: boolean, description: The photo is at GET /patients/{id}/photo }
+        insurance:
+          type: [ object, 'null' ]
+          properties:
+            insurerName: { type: string }
+            policyNumber: { type: [ string, 'null' ] }
+            validUntil: { type: [ string, 'null' ], format: date }
+        deceasedAt: { type: [ string, 'null' ], format: date-time }
         bloodGroup:
           oneOf:
             - $ref: "#/components/schemas/BloodGroup"
@@ -6295,7 +7215,92 @@ components:
     PaymentMode:
       type: string
       description: ADVANCE moves money between a bill and the patient's deposit; no money changes hands.
-      enum: [ CASH, CARD, UPI, BANK_TRANSFER, ADVANCE ]
+      enum: [ CASH, CARD, UPI, BANK_TRANSFER, CHEQUE, ADVANCE ]
+
+    PayerKind:
+      type: string
+      description: Who pays besides the patient. SELF means the patient pays everything.
+      enum: [ SELF, CORPORATE, INSURANCE, SCHEME ]
+
+    Tariff:
+      type: object
+      required: [ id, code, name, payerKind, categories, corporate, payerShareBasisPoints, isActive, note, rateCount, version ]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        payerKind: { $ref: '#/components/schemas/PayerKind' }
+        categories: { type: array, items: { $ref: '#/components/schemas/PatientCategory' }, description: Patient categories billed on this tariff by default }
+        corporate: { type: object, nullable: true, properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } } }
+        payerShareBasisPoints: { type: integer, description: '10000 = the payer covers the whole bill' }
+        isActive: { type: boolean }
+        note: { type: string, nullable: true }
+        rateCount: { type: integer }
+        version: { type: integer }
+
+    TariffRate:
+      type: object
+      required: [ serviceId, priceMinor ]
+      properties:
+        serviceId: { type: string, format: uuid }
+        priceMinor: { type: integer, minimum: 0 }
+
+    TariffInput:
+      type: object
+      required: [ code, name ]
+      properties:
+        code: { type: string, maxLength: 20 }
+        name: { type: string, minLength: 2, maxLength: 120 }
+        payerKind: { $ref: '#/components/schemas/PayerKind' }
+        categories: { type: array, items: { $ref: '#/components/schemas/PatientCategory' } }
+        corporateId: { type: string, format: uuid, nullable: true, description: Required for CORPORATE }
+        payerShareBasisPoints: { type: integer, minimum: 0, maximum: 10000, default: 0 }
+        isActive: { type: boolean, default: true }
+        note: { type: string, nullable: true, maxLength: 300 }
+
+    Corporate:
+      type: object
+      required: [ id, code, name, contactName, phone, email, gstin, address, creditDays, creditLimitMinor, isActive, version ]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        contactName: { type: string, nullable: true }
+        phone: { type: string, nullable: true }
+        email: { type: string, nullable: true }
+        gstin: { type: string, nullable: true }
+        address: { type: string, nullable: true }
+        creditDays: { type: integer }
+        creditLimitMinor: { type: integer, nullable: true }
+        isActive: { type: boolean }
+        version: { type: integer }
+
+    CorporateInput:
+      type: object
+      required: [ code, name ]
+      properties:
+        code: { type: string, maxLength: 20 }
+        name: { type: string, minLength: 2, maxLength: 160 }
+        contactName: { type: string, nullable: true }
+        phone: { type: string, nullable: true }
+        email: { type: string, nullable: true }
+        gstin: { type: string, nullable: true, description: 15-character GSTIN }
+        address: { type: string, nullable: true }
+        creditDays: { type: integer, minimum: 0, maximum: 365, default: 30 }
+        creditLimitMinor: { type: integer, nullable: true }
+        isActive: { type: boolean, default: true }
+
+    CreditNote:
+      type: object
+      required: [ id, creditNoteNumber, bill, patientId, amountMinor, reason, issuedAt ]
+      properties:
+        id: { type: string, format: uuid }
+        creditNoteNumber: { type: string, example: CN-26-27-00007 }
+        bill: { type: object, properties: { id: { type: string, format: uuid }, billNumber: { type: string, nullable: true } } }
+        patientId: { type: string, format: uuid }
+        amountMinor: { type: integer }
+        reason: { type: string }
+        issuedAt: { type: string, format: date-time }
 
     PatientRef:
       type: object
@@ -6321,6 +7326,8 @@ components:
         patientId: { type: string, format: uuid }
         note: { type: string, nullable: true, maxLength: 500 }
         discountReason: { type: string, nullable: true, maxLength: 300, description: Required when any line has a discount }
+        tariffId: { type: string, format: uuid, nullable: true, description: "Left out: the tariff of the patient's category (none: master prices)" }
+        tariffOverrideReason: { type: string, nullable: true, maxLength: 300, description: "Required when tariffId is not the one the patient's category gives (422 TARIFF_REASON_REQUIRED)" }
         items: { type: array, minItems: 1, maxItems: 100, items: { $ref: '#/components/schemas/BillItemInput' } }
 
     BillItem:
@@ -6353,7 +7360,22 @@ components:
         taxMinor: { type: integer }
         totalMinor: { type: integer }
         paidMinor: { type: integer, description: Payments less refunds }
-        dueMinor: { type: integer, description: 'Balance due on a final bill; 0 for drafts and cancelled bills' }
+        dueMinor: { type: integer, description: 'Balance due on a final bill (total less credit notes and payments), from anyone; 0 for drafts and cancelled bills' }
+        patientDueMinor: { type: integer, description: 'What the patient still owes: dueMinor less the payer share' }
+        creditedMinor: { type: integer, description: Credit notes issued on this bill }
+        payer:
+          type: object
+          properties:
+            kind: { $ref: '#/components/schemas/PayerKind' }
+            name: { type: string, nullable: true }
+            corporateId: { type: string, format: uuid, nullable: true }
+            shareMinor: { type: integer, description: Part of the total the payer covers }
+        tariff:
+          type: object
+          nullable: true
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
         itemCount: { type: integer }
         createdAt: { type: string, format: date-time }
         finalisedAt: { type: string, format: date-time, nullable: true }
@@ -6366,6 +7388,7 @@ components:
           properties:
             note: { type: string, nullable: true }
             discountReason: { type: string, nullable: true }
+            tariffOverrideReason: { type: string, nullable: true }
             discountApprovedBy: { type: object, nullable: true, properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } } }
             createdBy: { type: object, nullable: true, properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } } }
             finalisedBy: { type: object, nullable: true, properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } } }
@@ -6502,6 +7525,57 @@ components:
         visitType: { $ref: '#/components/schemas/VisitType' }
         reason: { type: string, nullable: true, maxLength: 300, description: Why the patient is coming, in their words }
         note: { type: string, nullable: true, maxLength: 500 }
+        channel: { $ref: '#/components/schemas/AppointmentChannel' }
+        mode: { $ref: '#/components/schemas/AppointmentMode' }
+        videoLink: { type: string, format: uri, nullable: true, maxLength: 500, description: 'https only. For TELECONSULT; made automatically when VIDEO_PROVIDER is set and none is given' }
+        notifyPatient: { type: boolean, default: true, description: Queue an SMS confirmation (scheduled visits only) }
+
+    AppointmentChannel:
+      type: string
+      description: How the booking came in. Walk-ins are always WALK_IN.
+      enum: [ FRONT_DESK, WALK_IN, PHONE, ONLINE, WHATSAPP ]
+
+    AppointmentMode:
+      type: string
+      enum: [ IN_PERSON, TELECONSULT ]
+
+    QueueBoard:
+      type: object
+      required: [ hospitalName, date, updatedAt, doctors ]
+      properties:
+        hospitalName: { type: string }
+        date: { type: string, format: date }
+        updatedAt: { type: string, format: date-time }
+        doctors:
+          type: array
+          items:
+            type: object
+            required: [ doctor, room, now, next, waiting ]
+            properties:
+              doctor:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  name: { type: string }
+                  specialty: { type: string, nullable: true }
+                  department: { type: string, nullable: true }
+              room: { type: string, nullable: true }
+              now:
+                type: object
+                nullable: true
+                properties:
+                  tokenNumber: { type: integer }
+                  name: { type: string, description: 'First name and last initial only' }
+                  since: { type: string, format: date-time, nullable: true }
+              next:
+                type: array
+                maxItems: 3
+                items:
+                  type: object
+                  properties:
+                    tokenNumber: { type: integer }
+                    name: { type: string }
+              waiting: { type: integer }
 
     Appointment:
       type: object
@@ -6518,6 +7592,10 @@ components:
         visitType: { $ref: '#/components/schemas/VisitType' }
         tokenNumber: { type: integer, description: Queue number for the doctor that day }
         status: { $ref: '#/components/schemas/AppointmentStatus' }
+        channel: { $ref: '#/components/schemas/AppointmentChannel' }
+        mode: { $ref: '#/components/schemas/AppointmentMode' }
+        videoLink: { type: string, nullable: true }
+        remindedAt: { type: string, format: date-time, nullable: true }
         reason: { type: string, nullable: true }
         note: { type: string, nullable: true }
         cancelReason: { type: string, nullable: true }

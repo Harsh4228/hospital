@@ -17,8 +17,12 @@ export const ALLERGY_KINDS = ["DRUG", "FOOD", "OTHER"] as const;
 export type AllergyKind = (typeof ALLERGY_KINDS)[number];
 export type AllergySeverity = (typeof ALLERGY_SEVERITIES)[number];
 
-export const DOCUMENT_KINDS = ["PREVIOUS_REPORT", "SCAN", "CONSENT_FORM", "ID_PROOF", "OTHER"] as const;
+export const DOCUMENT_KINDS = ["PREVIOUS_REPORT", "SCAN", "CONSENT_FORM", "ID_PROOF", "INSURANCE_CARD", "OTHER"] as const;
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
+
+export const PATIENT_CATEGORIES = ["GENERAL", "VIP", "STAFF", "CORPORATE", "PMJAY", "CGHS", "ECHS", "OTHER_SCHEME"] as const;
+export type PatientCategory = (typeof PATIENT_CATEGORIES)[number];
+export const SCHEME_CATEGORIES: readonly PatientCategory[] = ["PMJAY", "CGHS", "ECHS", "OTHER_SCHEME"];
 
 export interface PatientSummary {
   id: string;
@@ -29,7 +33,14 @@ export interface PatientSummary {
   dobIsEstimated: boolean;
   phone: string;
   city: string | null;
+  category: PatientCategory;
   createdAt: string;
+}
+
+export interface DuplicatePair {
+  a: PatientSummary;
+  b: PatientSummary;
+  reasons: string[];
 }
 
 export interface DuplicateCandidate extends PatientSummary {
@@ -104,6 +115,14 @@ export interface Patient {
   postalCode: string | null;
   idProof: { type: IdProofType; last4: string } | null;
   emergencyContact: { name: string; relation: string | null; phone: string | null } | null;
+  category: PatientCategory;
+  categoryCardNumber: string | null;
+  corporateName: string | null;
+  // Typed in by hand until the ABDM gateway is connected.
+  abha: { number: string | null; address: string | null; verifiedAt: string | null } | null;
+  hasPhoto: boolean;
+  insurance: { insurerName: string; policyNumber: string | null; validUntil: string | null } | null;
+  deceasedAt: string | null;
   bloodGroup: BloodGroup | null;
   noKnownAllergies: boolean;
   allergies: Allergy[];

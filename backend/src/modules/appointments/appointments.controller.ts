@@ -1,6 +1,17 @@
 import { authed } from '../../common/request-context.ts';
 import { validate } from '../../common/validate.ts';
-import { changeStatusBody, createAppointmentBody, doctorsQuery, idParams, listAppointmentsQuery, rescheduleBody, slotsQuery } from './appointments.schemas.ts';
+import {
+  callNextBody,
+  changeStatusBody,
+  createAppointmentBody,
+  doctorsQuery,
+  idParams,
+  listAppointmentsQuery,
+  queueBoardQuery,
+  rescheduleBody,
+  slotsQuery,
+  videoLinkBody,
+} from './appointments.schemas.ts';
 import { appointmentsService } from './appointments.service.ts';
 
 export const appointmentsController = {
@@ -30,5 +41,22 @@ export const appointmentsController = {
 
   reschedule: validate({ params: idParams, body: rescheduleBody }, async (req, res) => {
     res.json({ data: await appointmentsService.reschedule(authed(req.ctx), req.valid.params.id, req.valid.body) });
+  }),
+
+  callNext: validate({ body: callNextBody }, async (req, res) => {
+    res.json({ data: await appointmentsService.callNext(authed(req.ctx), req.valid.body.doctorId) });
+  }),
+
+  queueBoard: validate({ query: queueBoardQuery }, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json({ data: await appointmentsService.queueBoard(authed(req.ctx), req.valid.query) });
+  }),
+
+  remind: validate({ params: idParams }, async (req, res) => {
+    res.json({ data: await appointmentsService.remind(authed(req.ctx), req.valid.params.id) });
+  }),
+
+  setVideoLink: validate({ params: idParams, body: videoLinkBody }, async (req, res) => {
+    res.json({ data: await appointmentsService.setVideoLink(authed(req.ctx), req.valid.params.id, req.valid.body) });
   }),
 };

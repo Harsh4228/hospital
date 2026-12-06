@@ -8,7 +8,7 @@ import { DetailList, DetailRow } from "@/shared/components/detail-list";
 import { StatusPill } from "@/shared/components/status-pill";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { formatDay, formatPhone } from "@/shared/lib/format";
-import { ALLERGY_KIND_LABELS, BLOOD_GROUP_LABELS, GENDER_LABELS, ID_PROOF_LABELS, SEVERITY_LABELS } from "../labels";
+import { ALLERGY_KIND_LABELS, BLOOD_GROUP_LABELS, CATEGORY_LABELS, GENDER_LABELS, ID_PROOF_LABELS, SEVERITY_LABELS } from "../labels";
 import type { Patient } from "../types";
 import { EditPatientDialog } from "./edit-patient-dialog";
 import { MedicalHistoryDialog } from "./medical-history-dialog";
@@ -62,6 +62,41 @@ export function OverviewTab({ patient }: { patient: Patient }) {
             )}
           </DetailRow>
         </DetailList>
+      </Card>
+
+      <Card title="Category and insurance" description="Decides the price list and who pays">
+        <DetailList>
+          <DetailRow label="Category">
+            {CATEGORY_LABELS[patient.category]}
+            {patient.corporateName && <span className="text-ink-muted"> · {patient.corporateName}</span>}
+          </DetailRow>
+          <DetailRow label="Card number">{patient.categoryCardNumber && <span className="font-mono">{patient.categoryCardNumber}</span>}</DetailRow>
+          <DetailRow label="Insurance">
+            {patient.insurance && (
+              <>
+                {patient.insurance.insurerName}
+                {patient.insurance.policyNumber && <span className="font-mono"> · {patient.insurance.policyNumber}</span>}
+                {patient.insurance.validUntil && (
+                  <span className={patient.insurance.validUntil < new Date().toISOString().slice(0, 10) ? "text-critical" : "text-ink-muted"}>
+                    {" "}
+                    · valid until {formatDay(patient.insurance.validUntil)}
+                    {patient.insurance.validUntil < new Date().toISOString().slice(0, 10) && " (expired)"}
+                  </span>
+                )}
+              </>
+            )}
+          </DetailRow>
+          <DetailRow label="ABHA">
+            {patient.abha && (
+              <span className="flex flex-col">
+                {patient.abha.number && <span className="font-mono">{patient.abha.number}</span>}
+                {patient.abha.address && <span className="font-mono text-ink-muted">{patient.abha.address}</span>}
+                <span className="text-label text-ink-muted">{patient.abha.verifiedAt ? "Verified with ABDM" : "Entered by hand, not verified"}</span>
+              </span>
+            )}
+          </DetailRow>
+        </DetailList>
+        <p className="mt-2 text-label text-ink-muted">Upload the insurance card front and back under Documents, as “Insurance card”.</p>
       </Card>
 
       <Card

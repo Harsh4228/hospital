@@ -22,6 +22,7 @@ export const billingRepository = {
       status: query.unpaid ? 'FINAL' : query.status,
       createdAt: between(created),
       ...(query.unpaid ? { paidMinor: { lt: prisma.billingBill.fields.totalMinor } } : {}),
+      ...(query.payerKind ? { payerKind: query.payerKind } : {}),
       ...(query.search ? { billNumber: { contains: query.search, mode: 'insensitive' } } : {}),
     };
     const [rows, total] = await prisma.$transaction([
@@ -69,7 +70,7 @@ export const billingRepository = {
     const count = await db.$executeRaw`
       UPDATE billing_bill SET paid_minor = paid_minor + ${amountMinor}, version = version + 1, updated_at = now()
       WHERE id = ${billId}::uuid AND status = 'FINAL'
-        AND paid_minor + ${amountMinor} >= 0 AND paid_minor + ${amountMinor} <= total_minor`;
+        AND paid_minor + ${amountMinor} >= 0 AND paid_minor + ${amountMinor} <= total_minor - credited_minor`;
     return count === 1;
   },
 
@@ -213,22 +214,22 @@ export const billingRepository = {
     q: { skip: number; take: number; search?: string; sort?: { field: 'dueMinor' | 'finalisedAt' | 'billNumber'; direction: 'asc' | 'desc' } },
     finalised: DateRange,
   ) {
-    const conditions = [Prisma.sql`branch_id = ${branchId}::uuid`, Prisma.sql`status = 'FINAL'`, Prisma.sql`paid_minor < total_minor`];
+    const conditions = [Prisma.sql`branch_id = ${branchId}::uuid`, Prisma.sql`status = 'FINAL'`, Prisma.sql`paid_minor + credited_minor < total_minor`];
     if (q.search) conditions.push(Prisma.sql`bill_number ILIKE ${`%${q.search.replace(/[\\%_]/g, (c) => `\\${c}`)}%`}`);
     if (finalised.start) conditions.push(Prisma.sql`finalised_at >= ${finalised.start}`);
     if (finalised.end) conditions.push(Prisma.sql`finalised_at < ${finalised.end}`);
     const where = Prisma.join(conditions, ' AND ');
-    const column = { dueMinor: Prisma.sql`(total_minor - paid_minor)`, finalisedAt: Prisma.sql`finalised_at`, billNumber: Prisma.sql`bill_number` }[q.sort?.field ?? 'dueMinor'];
+    const column = { dueMinor: Prisma.sql`(total_minor - credited_minor - paid_minor)`, finalisedAt: Prisma.sql`finalised_at`, billNumber: Prisma.sql`bill_number` }[q.sort?.field ?? 'dueMinor'];
     const direction = Prisma.raw((q.sort?.direction ?? 'desc') === 'desc' ? 'DESC' : 'ASC');
     const [rows, totals] = await Promise.all([
-      prisma.$queryRaw<{ id: string; billNumber: string; patientId: string; finalisedAt: Date; totalMinor: number; paidMinor: number }[]>`
+      prisma.$queryRaw<{ id: string; billNumber: string; patientId: string; finalisedAt: Date; totalMinor: number; paidMinor: number; creditedMinor: number }[]>`
         SELECT id, bill_number AS "billNumber", patient_id AS "patientId", finalised_at AS "finalisedAt",
-               total_minor AS "totalMinor", paid_minor AS "paidMinor"
+               total_minor AS "totalMinor", paid_minor AS "paidMinor", credited_minor AS "creditedMinor"
         FROM billing_bill WHERE ${where}
         ORDER BY ${column} ${direction}, id ASC
         LIMIT ${q.take} OFFSET ${q.skip}`,
       prisma.$queryRaw<{ count: bigint; due: bigint | null }[]>`
-        SELECT COUNT(*)::bigint AS count, SUM(total_minor - paid_minor)::bigint AS due FROM billing_bill WHERE ${where}`,
+        SELECT COUNT(*)::bigint AS count, SUM(total_minor - credited_minor - paid_minor)::bigint AS due FROM billing_bill WHERE ${where}`,
     ]);
     return { rows, total: Number(totals[0]?.count ?? 0), dueMinor: Number(totals[0]?.due ?? 0) };
   },

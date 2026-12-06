@@ -8,7 +8,8 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { PatientPicker, type PickedPatient } from "@/features/patients";
 import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
-import { Field, Input, Select } from "@/shared/components/field";
+import { Combobox } from "@/shared/components/combobox";
+import { Checkbox, Field, Input, Select } from "@/shared/components/field";
 import { PageHeader } from "@/shared/components/page-header";
 import { Skeleton } from "@/shared/components/skeleton";
 import { formatDay, todayIn } from "@/shared/lib/format";
@@ -17,7 +18,7 @@ import { useSessionInfo } from "@/shared/lib/session-context";
 import { toast } from "@/shared/lib/toast";
 import { useBookAppointment, useDoctorDays } from "../hooks/use-appointments";
 import { bookingSchema, bookingToBody, type BookingFormInput, type BookingFormValues } from "../schemas/appointment-schemas";
-import { VISIT_TYPE_LABELS, type DoctorDay } from "../types";
+import { APPOINTMENT_CHANNELS, CHANNEL_LABELS, VISIT_TYPE_LABELS, type DoctorDay } from "../types";
 import { SlotPicker } from "./slot-picker";
 
 const noSubscribe = () => () => {};
@@ -42,9 +43,21 @@ function BookingForm({ patientId, today }: { patientId: string; today: string })
     formState: { errors },
   } = useForm<BookingFormInput, unknown, BookingFormValues>({
     resolver: zodResolver(bookingSchema),
-    defaultValues: { kind: "SCHEDULED", date: today, doctorId: "", time: "", visitType: "NEW", reason: "", note: "" },
+    defaultValues: {
+      kind: "SCHEDULED",
+      date: today,
+      doctorId: "",
+      time: "",
+      visitType: "NEW",
+      reason: "",
+      note: "",
+      channel: "FRONT_DESK",
+      mode: "IN_PERSON",
+      videoLink: "",
+      notifyPatient: true,
+    },
   });
-  const [kind, date, doctorId] = useWatch({ control, name: ["kind", "date", "doctorId"] });
+  const [kind, date, doctorId, mode] = useWatch({ control, name: ["kind", "date", "doctorId", "mode"] });
   const doctors = useDoctorDays(date);
   const walkIn = kind === "WALK_IN";
 
@@ -55,7 +68,7 @@ function BookingForm({ patientId, today }: { patientId: string; today: string })
         toast(a.kind === "WALK_IN" ? `Token ${a.tokenNumber} with ${a.doctor.name}` : `Booked ${formatDay(a.date)} at ${a.time}, token ${a.tokenNumber}`);
         router.push(`/appointments?date=${a.date}`);
       },
-      onError: (error) => setFormError(applyApiErrors(error, setError, ["doctorId", "date", "time", "visitType", "reason", "note"])),
+      onError: (error) => setFormError(applyApiErrors(error, setError, ["doctorId", "date", "time", "visitType", "reason", "mode", "videoLink"])),
     });
   });
 
@@ -103,19 +116,30 @@ function BookingForm({ patientId, today }: { patientId: string; today: string })
           />
         </Field>
         <Field label="Doctor" htmlFor="appt-doctor" required error={errors.doctorId?.message}>
-          {doctors.isPending ? (
-            <Skeleton className="h-10 w-full" />
-          ) : (
-            <Select id="appt-doctor" invalid={!!errors.doctorId} {...register("doctorId", { onChange: () => setValue("time", "") })}>
-              <option value="">{doctors.data?.length === 0 ? "No doctors set up" : "Choose a doctor"}</option>
-              {doctors.data?.map((d) => (
-                <option key={d.id} value={d.id} disabled={d.onLeave || d.sessions.length === 0}>
-                  {d.fullName}
-                  {d.department?.name ? ` (${d.department.name})` : ""} — {doctorLine(d)}
-                </option>
-              ))}
-            </Select>
-          )}
+          <Controller
+            control={control}
+            name="doctorId"
+            render={({ field }) => (
+              <Combobox
+                id="appt-doctor"
+                invalid={!!errors.doctorId}
+                loading={doctors.isPending}
+                placeholder="Type a doctor's name or department"
+                emptyMessage={doctors.data?.length === 0 ? "No doctors set up. Add their schedules under Staff first." : "No doctor matches."}
+                options={(doctors.data ?? []).map((d) => ({
+                  value: d.id,
+                  label: d.fullName,
+                  caption: [d.department?.name ?? d.specialty, doctorLine(d)].filter(Boolean).join(" · "),
+                  disabled: d.onLeave || d.sessions.length === 0,
+                }))}
+                {...field}
+                onChange={(v) => {
+                  field.onChange(v);
+                  setValue("time", "");
+                }}
+              />
+            )}
+          />
         </Field>
       </div>
       {!walkIn && doctorId && date && (
@@ -137,6 +161,43 @@ function BookingForm({ patientId, today }: { patientId: string; today: string })
           <Input id="appt-reason" invalid={!!errors.reason} {...register("reason")} />
         </Field>
       </div>
+      {!walkIn && (
+        <div className="grid gap-4 sm:grid-cols-[12rem_12rem_1fr]">
+          <Field label="Booked by" htmlFor="appt-channel" hint="How the patient asked for it">
+            <Select id="appt-channel" {...register("channel")}>
+              {APPOINTMENT_CHANNELS.filter((c) => c !== "WALK_IN").map((c) => (
+                <option key={c} value={c}>
+                  {CHANNEL_LABELS[c]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Seen" htmlFor="appt-mode" error={errors.mode?.message}>
+            <Select id="appt-mode" {...register("mode")}>
+              <option value="IN_PERSON">In person</option>
+              <option value="TELECONSULT">By video call</option>
+            </Select>
+          </Field>
+          {mode === "TELECONSULT" && (
+            <Field
+              label="Video link (optional)"
+              htmlFor="appt-video"
+              hint="Paste a Meet, Zoom or Jitsi link. Left empty, one is made if video calls are set up."
+              error={errors.videoLink?.message}
+            >
+              <Input id="appt-video" type="url" inputMode="url" placeholder="https://" invalid={!!errors.videoLink} {...register("videoLink")} />
+            </Field>
+          )}
+        </div>
+      )}
+      {!walkIn && (
+        <Checkbox
+          id="appt-notify"
+          label="Send the patient an SMS confirmation"
+          description="Saved in the message outbox; sent once SMS is connected."
+          {...register("notifyPatient")}
+        />
+      )}
       <div>
         <Button type="submit" disabled={book.isPending}>
           {book.isPending ? "Saving…" : walkIn ? "Add to queue" : "Book appointment"}

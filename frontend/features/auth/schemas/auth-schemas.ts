@@ -7,6 +7,14 @@ const newPassword = z
   .max(128, "Use at most 128 characters")
   .refine((value) => /[A-Za-z]/.test(value) && /\d/.test(value), "Use at least one letter and one number");
 
+// Same rule as the API (backend/src/common/phone.ts): a mobile, or a landline with its STD code.
+const isPhone = (v: string) => {
+  let d = v.replace(/[\s\-().]/g, "");
+  if (d.startsWith("+91")) d = d.slice(3);
+  else if (d.startsWith("0091")) d = d.slice(4);
+  return /^[6-9]\d{9}$/.test(d) || /^0[1-9]\d{9}$/.test(d);
+};
+
 export const loginSchema = z.object({
   email: z.email("Enter your work email address"),
   password: z.string().min(1, "Enter your password"),
@@ -27,6 +35,7 @@ export const createUserSchema = z.object({
     .string()
     .trim()
     .max(20)
+    .refine((v) => !v || isPhone(v), "Enter a 10-digit mobile number, or a landline with its STD code")
     .transform((value) => value || null),
   roleIds: z.array(z.string()).min(1, "Choose at least one role"),
   // Empty: the API generates one and shows it once.

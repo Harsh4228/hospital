@@ -75,6 +75,9 @@ export interface BillBody {
   items: { serviceId?: string; lineId?: string; quantity: number; discountMinor: number }[];
   discountReason: string | null;
   note: string | null;
+  // New bills only: null bills on the patient's category tariff; another needs a reason.
+  tariffId?: string | null;
+  tariffOverrideReason?: string | null;
 }
 
 export function billFormToBody(values: BillFormValues): BillBody {
@@ -133,3 +136,12 @@ export function paymentFormToBody({ amount, ...values }: PaymentFormValues, targ
 }
 
 export const cancelSchema = z.object({ reason: z.string().trim().min(1, "Give the reason").max(300) });
+
+// A credit note lowers what is due on a final bill, with a reason; it never edits the bill.
+export const creditNoteSchema = z.object({
+  amount: rupees(false).refine((minor) => minor > 0, "Enter an amount above 0"),
+  reason: z.string().trim().min(5, "Say why the bill is reduced").max(300),
+});
+
+export type CreditNoteFormInput = z.input<typeof creditNoteSchema>;
+export type CreditNoteFormValues = z.output<typeof creditNoteSchema>;

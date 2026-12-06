@@ -30,7 +30,7 @@ Every hospital module has the same name on both sides:
 | patients | `frontend/features/patients` | `backend/src/modules/patients` | `patients_patient`, `patients_allergy`, `patients_history_item`, `patients_vitals`, `patients_document`, `patients_consent` | 2 |
 | staff | `frontend/features/staff` | `backend/src/modules/staff` | `staff_member`, `staff_consultation_fee`, `staff_schedule`, `staff_leave` | 2 |
 | appointments | `frontend/features/appointments` | `backend/src/modules/appointments` | `appointments_appointment` | 3 |
-| billing | `frontend/features/billing` | `backend/src/modules/billing` | `billing_bill`, `billing_bill_item`, `billing_payment` | 3 |
+| billing | `frontend/features/billing` | `backend/src/modules/billing` | `billing_bill`, `billing_bill_item`, `billing_payment`, `billing_tariff`, `billing_tariff_rate`, `billing_corporate`, `billing_credit_note` | 3 |
 | opd | `frontend/features/opd` | `backend/src/modules/opd` | `opd_visit`, `opd_prescription_item`, `opd_order` | 3 |
 | lab | `frontend/features/lab` | `backend/src/modules/lab` | `lab_test`, `lab_test_parameter`, `lab_test_range`, `lab_order`, `lab_order_item`, `lab_sample`, `lab_result` | 4 |
 | pharmacy | `frontend/features/pharmacy` | `backend/src/modules/pharmacy` | `pharmacy_medicine`, `pharmacy_batch`, `pharmacy_purchase(_line)`, `pharmacy_sale(_line)`, `pharmacy_return(_line)`, `pharmacy_movement`, `pharmacy_adjustment` | 4 |
@@ -39,7 +39,8 @@ Every hospital module has the same name on both sides:
 | emergency | `frontend/features/emergency` | `backend/src/modules/emergency` | `emergency_case`, `emergency_note` (nurse tasks are derived from IPD) | 5 |
 | inventory | `frontend/features/inventory` | `backend/src/modules/inventory` | `inventory_*` | 6 |
 | reports | `frontend/features/reports` | `backend/src/modules/reports` | none: reads through other modules' services | 6 |
-| notifications | `frontend/features/notifications` | `backend/src/modules/notifications` | `notifications_notification` | 6 |
+| notifications | `frontend/features/notifications` | `backend/src/modules/notifications` | `notifications_notification`, `notifications_outbound_message` | 6 |
+| frontdesk | `frontend/features/frontdesk` | `backend/src/modules/frontdesk` | `frontdesk_visitor_pass` (reads beds, IPD, emergency and appointments through their services) | + |
 | portal | `frontend/features/portal` | `backend/src/modules/portal` | `portal_link` | + |
 
 The full map is in [features.md](features.md#module-map).
@@ -53,6 +54,9 @@ The full map is in [features.md](features.md#module-map).
   - `LabResultVerified`, `LabCriticalResult` → notifications for the ordering doctor (their staff record's login) and the verifiers.
   - `IpdPatientAdmitted` → a notification for the admitting doctor.
   - `PharmacyStockLow`, `InventoryStockLow` → a low-stock notification for pharmacy or store staff.
+  - `PatientsMerged` → every module holding a patient id moves its rows to the kept record (decision 0020). A new module that stores `patient_id` registers a handler in `app.ts`.
+- Messages to patients (SMS, WhatsApp) go through `outboundService.queue` in notifications: saved in the outbox in the caller's transaction, sent after commit by the driver `MESSAGING_PROVIDER` picks, or kept as "not sent" while it is `none` (decision 0021).
+- A bill keeps the tariff it was priced on and the payer's share (company, insurer, scheme). What is due from the patient is total − payer share − credit notes − paid. Credit notes lower the due amount of a final bill; they never edit it.
 - Inpatient discharge runs in one transaction on the admission version: signed summary, final bill with room charges by day, deposit applied, then clearance. An unpaid balance is refused (`UNPAID_BALANCE`) unless someone with `ipd.discharge.clear` records a reason.
 
 ## A request through the API

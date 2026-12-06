@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { ALLERGY_KINDS, ALLERGY_SEVERITIES, BLOOD_GROUPS, GENDERS, ID_PROOF_TYPES, type IdProofType, type Patient } from "../types";
+import { ALLERGY_KINDS, ALLERGY_SEVERITIES, BLOOD_GROUPS, GENDERS, ID_PROOF_TYPES, PATIENT_CATEGORIES, SCHEME_CATEGORIES, type IdProofType, type Patient, type PatientCategory } from "../types";
+
+// ABHA: 14 digits (12-3456-7890-1234) and an address like name@abdm. Same rules as the API.
+export const normalizeAbha = (value: string) => value.replace(/[\s-]/g, "");
+export const abhaNumberValid = (value: string) => !value.trim() || /^\d{14}$/.test(normalizeAbha(value));
+export const abhaAddressValid = (value: string) => !value.trim() || /^[a-z0-9][a-z0-9._]{2,31}@(abdm|sbx)$/.test(value.trim().toLowerCase());
 
 // The same rules the API applies (backend/src/common/phone.ts, modules/patients/id-proof.ts),
 // repeated here so mistakes show while typing. The API still checks everything.
@@ -81,8 +86,19 @@ export const patientDetailsSchema = z
     emergencyName: z.string().trim().max(120),
     emergencyRelation: z.string().trim().max(40),
     emergencyPhone: z.string(),
+    category: z.enum(PATIENT_CATEGORIES),
+    categoryCardNumber: z.string().trim().max(40),
+    corporateName: z.string().trim().max(120),
+    abhaNumber: z.string().refine(abhaNumberValid, "ABHA number is 14 digits"),
+    abhaAddress: z.string().refine(abhaAddressValid, "ABHA address looks like name@abdm"),
+    insurerName: z.string().trim().max(120),
+    insurancePolicyNumber: z.string().trim().max(60),
+    insuranceValidUntil: z.string(),
   })
   .superRefine((v, ctx) => {
+    if (SCHEME_CATEGORIES.includes(v.category) && !v.categoryCardNumber) ctx.addIssue({ code: "custom", path: ["categoryCardNumber"], message: "Enter the scheme card number" });
+    if (v.category === "CORPORATE" && !v.corporateName) ctx.addIssue({ code: "custom", path: ["corporateName"], message: "Enter the company name" });
+    if ((v.insurancePolicyNumber || v.insuranceValidUntil) && !v.insurerName) ctx.addIssue({ code: "custom", path: ["insurerName"], message: "Enter the insurance company" });
     if (v.birthMode === "dob") {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(v.dateOfBirth)) ctx.addIssue({ code: "custom", path: ["dateOfBirth"], message: "Enter the date of birth" });
       else if (new Date(`${v.dateOfBirth}T00:00:00`) > new Date()) ctx.addIssue({ code: "custom", path: ["dateOfBirth"], message: "Date of birth cannot be in the future" });
@@ -125,6 +141,14 @@ export interface PatientDetailsValues {
   postalCode: string | null;
   idProof?: { type: IdProofType; number: string } | null;
   emergencyContact: { name: string; relation: string | null; phone: string } | null;
+  category: PatientCategory;
+  categoryCardNumber: string | null;
+  corporateName: string | null;
+  abhaNumber: string | null;
+  abhaAddress: string | null;
+  insurerName: string | null;
+  insurancePolicyNumber: string | null;
+  insuranceValidUntil: string | null;
 }
 
 export const emptyPatientDetails: PatientDetailsForm = {
@@ -148,6 +172,14 @@ export const emptyPatientDetails: PatientDetailsForm = {
   emergencyName: "",
   emergencyRelation: "",
   emergencyPhone: "",
+  category: "GENERAL",
+  categoryCardNumber: "",
+  corporateName: "",
+  abhaNumber: "",
+  abhaAddress: "",
+  insurerName: "",
+  insurancePolicyNumber: "",
+  insuranceValidUntil: "",
 };
 
 // The stored ID number is never sent to the browser, so editing starts with the number empty:
@@ -174,6 +206,14 @@ export function patientToForm(p: Patient): PatientDetailsForm {
     emergencyName: p.emergencyContact?.name ?? "",
     emergencyRelation: p.emergencyContact?.relation ?? "",
     emergencyPhone: p.emergencyContact?.phone ?? "",
+    category: p.category,
+    categoryCardNumber: p.categoryCardNumber ?? "",
+    corporateName: p.corporateName ?? "",
+    abhaNumber: p.abha?.number ?? "",
+    abhaAddress: p.abha?.address ?? "",
+    insurerName: p.insurance?.insurerName ?? "",
+    insurancePolicyNumber: p.insurance?.policyNumber ?? "",
+    insuranceValidUntil: p.insurance?.validUntil ?? "",
   };
 }
 
@@ -195,6 +235,14 @@ export function formToPatientBody(v: PatientDetailsForm, existing?: Patient): Pa
     state: orNull(v.state),
     postalCode: orNull(v.postalCode),
     emergencyContact: v.emergencyName ? { name: v.emergencyName, relation: orNull(v.emergencyRelation), phone: v.emergencyPhone } : null,
+    category: v.category,
+    categoryCardNumber: v.category === "GENERAL" || v.category === "VIP" ? null : orNull(v.categoryCardNumber),
+    corporateName: v.category === "CORPORATE" ? orNull(v.corporateName) : null,
+    abhaNumber: v.abhaNumber.trim() ? normalizeAbha(v.abhaNumber) : null,
+    abhaAddress: v.abhaAddress.trim() ? v.abhaAddress.trim().toLowerCase() : null,
+    insurerName: orNull(v.insurerName),
+    insurancePolicyNumber: orNull(v.insurancePolicyNumber),
+    insuranceValidUntil: v.insuranceValidUntil || null,
   };
   if (v.idProofType && v.idProofNumber) body.idProof = { type: v.idProofType, number: v.idProofNumber };
   else if (!v.idProofType) body.idProof = null;

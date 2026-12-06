@@ -17,8 +17,10 @@ function FullScreenMessage({ children }: { children: ReactNode }) {
 }
 
 // Wraps every staff screen: loads who is logged in, sends them to log in or change a
-// temporary password when needed, and starts the inactivity timer.
-export function SessionGate({ children }: { children: ReactNode }) {
+// temporary password when needed, and starts the inactivity timer. A kiosk screen (the
+// waiting-room TV) has nobody at it, so it skips the inactivity logout; its login should hold
+// only appointments.queue.display.
+export function SessionGate({ children, kiosk = false }: { children: ReactNode; kiosk?: boolean }) {
   const router = useRouter();
   const me = useMe();
   const logout = useLogout();
@@ -76,7 +78,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
 
   return (
     <SessionContext value={session}>
-      <IdleLogout idleMinutes={me.data!.hospital.sessionIdleMinutes} />
+      {!kiosk && <IdleLogout idleMinutes={me.data!.hospital.sessionIdleMinutes} />}
       {children}
     </SessionContext>
   );

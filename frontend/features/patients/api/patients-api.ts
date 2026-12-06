@@ -1,12 +1,30 @@
 import { apiRequest, apiUrl, type Page } from "@/shared/lib/api-client";
-import type { Consent, DocumentKind, Patient, PatientDocument, PatientSummary, TimelineEvent, Vitals } from "../types";
+import type { Consent, DocumentKind, DuplicatePair, Patient, PatientCategory, PatientDocument, PatientSummary, TimelineEvent, Vitals } from "../types";
+
+export interface MergeBody {
+  keepPatientId: string;
+  mergePatientId: string;
+  reason: string;
+  confirmMrn: string;
+  keepVersion: number;
+  mergeVersion: number;
+}
 import type { ConsentBody } from "../schemas/consent-schemas";
 import type { MedicalHistoryValues, PatientDetailsValues, VitalsValues } from "../schemas/patient-schemas";
 
 const unwrap = <T,>(res: { data: T }) => res.data;
 
 export const patientsApi = {
-  search: (query: { page: number; pageSize: number; search?: string; sort?: string }) => apiRequest<Page<PatientSummary>>("/patients", { query }),
+  search: (query: { page: number; pageSize: number; search?: string; sort?: string; category?: PatientCategory }) => apiRequest<Page<PatientSummary>>("/patients", { query }),
+  duplicates: (query: { page: number; pageSize: number }) => apiRequest<Page<DuplicatePair>>("/patients/duplicates", { query }),
+  merge: (body: MergeBody, idempotencyKey?: string) => apiRequest<{ data: Patient }>("/patients/merge", { method: "POST", body, idempotencyKey }).then(unwrap),
+  uploadPhoto: (id: string, file: Blob) => {
+    const form = new FormData();
+    form.set("file", file, "photo.jpg");
+    return apiRequest<void>(`/patients/${id}/photo`, { method: "PUT", body: form });
+  },
+  // An <img> src; the browser sends the session cookie.
+  photoUrl: (id: string, version: number) => `${apiUrl(`/patients/${id}/photo`)}?v=${version}`,
   register: (body: PatientDetailsValues & { confirmNotDuplicate?: boolean }, idempotencyKey?: string) =>
     apiRequest<{ data: Patient }>("/patients", { method: "POST", body, idempotencyKey }).then(unwrap),
   get: (id: string) => apiRequest<{ data: Patient }>(`/patients/${id}`).then(unwrap),

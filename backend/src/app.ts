@@ -19,6 +19,7 @@ import { inventoryRoutes } from './modules/inventory/inventory.routes.ts';
 import { billingRoutes } from './modules/billing/billing.routes.ts';
 import { appointmentsRoutes } from './modules/appointments/appointments.routes.ts';
 import { portalRoutes } from './modules/portal/portal.routes.ts';
+import { frontdeskRoutes } from './modules/frontdesk/frontdesk.routes.ts';
 import { opdRoutes } from './modules/opd/opd.routes.ts';
 import { registerBillCancelledHandler } from './modules/opd/index.ts';
 import { labRoutes, registerOpdVisitCompletedHandler } from './modules/lab/index.ts';
@@ -31,6 +32,17 @@ import { notificationsRoutes } from './modules/notifications/notifications.route
 import { registerNotificationHandlers } from './modules/notifications/index.ts';
 import { staffRoutes } from './modules/staff/staff.routes.ts';
 import { settingsRoutes } from './modules/settings/settings.routes.ts';
+import { registerAppointmentsPatientsMerged } from './modules/appointments/events/patients-merged.ts';
+import { registerBedsPatientsMerged } from './modules/beds/events/patients-merged.ts';
+import { registerBillingPatientsMerged } from './modules/billing/events/patients-merged.ts';
+import { registerEmergencyPatientsMerged } from './modules/emergency/events/patients-merged.ts';
+import { registerIpdPatientsMerged } from './modules/ipd/events/patients-merged.ts';
+import { registerLabPatientsMerged } from './modules/lab/events/patients-merged.ts';
+import { registerNotificationsPatientsMerged } from './modules/notifications/events/patients-merged.ts';
+import { registerOpdPatientsMerged } from './modules/opd/events/patients-merged.ts';
+import { registerPharmacyPatientsMerged } from './modules/pharmacy/events/patients-merged.ts';
+import { registerPortalPatientsMerged } from './modules/portal/events/patients-merged.ts';
+import { registerFrontdeskPatientsMerged } from './modules/frontdesk/index.ts';
 
 const openApiPath = new URL('../openapi.yaml', import.meta.url);
 
@@ -84,11 +96,24 @@ export function createApp(): Express {
   v1.use(emergencyRoutes);
   v1.use(reportsRoutes);
   v1.use(notificationsRoutes);
+  v1.use(frontdeskRoutes);
   app.use('/api/v1', v1);
 
   registerOpdVisitCompletedHandler();
   registerNotificationHandlers();
   registerBillCancelledHandler();
+  // Each module moves its own rows when two patient records are merged.
+  registerAppointmentsPatientsMerged();
+  registerBedsPatientsMerged();
+  registerBillingPatientsMerged();
+  registerEmergencyPatientsMerged();
+  registerIpdPatientsMerged();
+  registerLabPatientsMerged();
+  registerNotificationsPatientsMerged();
+  registerOpdPatientsMerged();
+  registerPharmacyPatientsMerged();
+  registerPortalPatientsMerged();
+  registerFrontdeskPatientsMerged();
 
   app.use(notFoundHandler);
   app.use(errorHandler);

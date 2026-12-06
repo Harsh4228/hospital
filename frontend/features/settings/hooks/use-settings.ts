@@ -1,6 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CACHE, POLL } from "@/shared/lib/query-policy";
 import { useIdempotencyKey } from "@/shared/hooks/use-idempotency-key";
 import { settingsApi, type DepartmentBody, type IdFormatBody, type ServiceBody, type TaxBody } from "../api/settings-api";
 import type { DepartmentsQuery, Hospital, ServicesQuery } from "../types";
@@ -18,11 +19,11 @@ export const settingsKeys = {
 
 // For the public website: no login needed. Changes rarely, so it is kept for five minutes.
 export function usePublicHospital() {
-  return useQuery({ queryKey: settingsKeys.publicHospital, queryFn: settingsApi.getPublicHospital, staleTime: 5 * 60_000 });
+  return useQuery({ queryKey: settingsKeys.publicHospital, queryFn: settingsApi.getPublicHospital, ...CACHE.master });
 }
 
 export function useHospital() {
-  return useQuery({ queryKey: settingsKeys.hospital, queryFn: settingsApi.getHospital });
+  return useQuery({ queryKey: settingsKeys.hospital, queryFn: settingsApi.getHospital, ...CACHE.master });
 }
 
 export function useUpdateHospital() {
@@ -60,7 +61,7 @@ export function useRemoveLogo() {
 }
 
 export function useDepartments(query: DepartmentsQuery) {
-  return useQuery({ queryKey: settingsKeys.departmentList(query), queryFn: () => settingsApi.listDepartments(query), placeholderData: keepPreviousData });
+  return useQuery({ queryKey: settingsKeys.departmentList(query), queryFn: () => settingsApi.listDepartments(query), placeholderData: keepPreviousData, ...CACHE.master });
 }
 
 // For pickers: every active department, sorted by name.
@@ -84,7 +85,7 @@ export function useSaveDepartment() {
 }
 
 export function useTaxes() {
-  return useQuery({ queryKey: settingsKeys.taxes, queryFn: settingsApi.listTaxes });
+  return useQuery({ queryKey: settingsKeys.taxes, queryFn: settingsApi.listTaxes, ...CACHE.master });
 }
 
 export function useSaveTax() {
@@ -102,7 +103,7 @@ export function useSaveTax() {
 }
 
 export function useServices(query: ServicesQuery) {
-  return useQuery({ queryKey: settingsKeys.serviceList(query), queryFn: () => settingsApi.listServices(query), placeholderData: keepPreviousData });
+  return useQuery({ queryKey: settingsKeys.serviceList(query), queryFn: () => settingsApi.listServices(query), placeholderData: keepPreviousData, ...CACHE.master });
 }
 
 export function useSaveService() {
@@ -119,7 +120,7 @@ export function useSaveService() {
 }
 
 export function useIdFormats() {
-  return useQuery({ queryKey: settingsKeys.idFormats, queryFn: settingsApi.listIdFormats });
+  return useQuery({ queryKey: settingsKeys.idFormats, queryFn: settingsApi.listIdFormats, ...CACHE.master });
 }
 
 export function useUpdateIdFormat() {

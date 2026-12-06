@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Video } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -10,9 +11,9 @@ import { Button, buttonClass } from "@/shared/components/button";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input } from "@/shared/components/field";
 import { usePermission } from "@/shared/hooks/use-permission";
-import { formatDay } from "@/shared/lib/format";
+import { formatDateTime, formatDay } from "@/shared/lib/format";
 import { toast } from "@/shared/lib/toast";
-import { useChangeStatus, useReschedule } from "../hooks/use-appointments";
+import { useChangeStatus, useReschedule, useSendReminder } from "../hooks/use-appointments";
 import { cancelSchema } from "../schemas/appointment-schemas";
 import type { Appointment, StatusTarget } from "../types";
 import { SlotPicker } from "./slot-picker";
@@ -144,6 +145,7 @@ export function AppointmentActions({ appointment }: { appointment: Appointment }
   const canConsult = usePermission("appointments.consult");
   const canOpdConsult = usePermission("opd.consult");
   const change = useChangeStatus();
+  const remind = useSendReminder();
   const [cancelling, setCancelling] = useState(false);
   const [moving, setMoving] = useState(false);
   const a = appointment;
@@ -155,10 +157,24 @@ export function AppointmentActions({ appointment }: { appointment: Appointment }
 
   return (
     <div className="flex flex-wrap justify-end gap-1">
+      {a.mode === "TELECONSULT" && a.videoLink && (a.status === "BOOKED" || a.status === "CHECKED_IN" || a.status === "IN_CONSULTATION") && (
+        <a href={a.videoLink} target="_blank" rel="noopener noreferrer" className={buttonClass("secondary", "sm")}>
+          <Video size={16} aria-hidden /> Join video
+        </a>
+      )}
       {a.status === "BOOKED" && canBook && (
         <>
           <Button size="sm" variant="secondary" disabled={change.isPending} onClick={() => step("CHECKED_IN")}>
             Check in
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={remind.isPending}
+            title={a.remindedAt ? `Last reminded ${formatDateTime(a.remindedAt)}` : undefined}
+            onClick={() => remind.mutate(a.id, { onSuccess: () => toast(`Reminder queued for token ${a.tokenNumber}`) })}
+          >
+            {a.remindedAt ? "Remind again" : "Send reminder"}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setMoving(true)}>
             Move
@@ -190,7 +206,9 @@ export function AppointmentActions({ appointment }: { appointment: Appointment }
           Cancel
         </Button>
       )}
-      {change.error && <span className="basis-full text-right text-caption text-critical">{change.error.message}</span>}
+      {(change.error ?? remind.error) && (
+        <span className="basis-full text-right text-caption text-critical">{(change.error ?? remind.error)!.message}</span>
+      )}
       <CancelDialog appointment={a} open={cancelling} onClose={() => setCancelling(false)} />
       {a.status === "BOOKED" && <RescheduleDialog appointment={a} open={moving} onClose={() => setMoving(false)} />}
     </div>

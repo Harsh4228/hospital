@@ -5,12 +5,15 @@ import { useState } from "react";
 import { useServices } from "@/features/settings";
 import { Button, buttonClass } from "@/shared/components/button";
 import { DataTable, type Column } from "@/shared/components/data-table";
+import { Combobox } from "@/shared/components/combobox";
 import { Dialog } from "@/shared/components/dialog";
+import { Field, Input, Select } from "@/shared/components/field";
 import { PageHeader } from "@/shared/components/page-header";
 import { StatusPill } from "@/shared/components/status-pill";
 import { formatMoney } from "@/shared/lib/format";
 import { useCreateLabTest, useLabTests } from "../hooks/use-lab";
 import {
+  LAB_SAMPLE_TYPE_LABELS,
   LAB_SAMPLE_TYPES,
   type LabSampleType,
   type LabTestSummary,
@@ -25,7 +28,10 @@ export function TestsMasterPage() {
   // Form states
   const [serviceId, setServiceId] = useState("");
   const [sampleType, setSampleType] = useState<LabSampleType>("BLOOD");
-  const [turnaroundHours, setTurnaroundHours] = useState(4);
+  // Kept as typed, so clearing the box means "not set" (the API takes null) instead of 1 hour.
+  const [turnaroundHours, setTurnaroundHours] = useState("4");
+  const tat = turnaroundHours.trim();
+  const tatError = tat !== "" && !/^\d{1,3}$/.test(tat) ? "Enter whole hours, e.g. 4" : tat !== "" && Number(tat) < 1 ? "At least 1 hour" : null;
   const [parameterName, setParameterName] = useState("");
   const [parameterUnit, setParameterUnit] = useState("");
   const [normalLow, setNormalLow] = useState("");
@@ -50,13 +56,13 @@ export function TestsMasterPage() {
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!serviceId) return;
+    if (!serviceId || tatError) return;
 
     createTestMutation.mutate(
       {
         serviceId,
         sampleType,
-        turnaroundHours: turnaroundHours || null,
+        turnaroundHours: tat ? Number(tat) : null,
         isActive: true,
         parameters: parameterName.trim()
           ? [
@@ -103,7 +109,7 @@ export function TestsMasterPage() {
     {
       key: "sampleType",
       header: "Specimen",
-      cell: (t) => <span className="text-label text-ink-muted">{t.sampleType}</span>,
+      cell: (t) => <span className="text-label text-ink-muted">{LAB_SAMPLE_TYPE_LABELS[t.sampleType]}</span>,
     },
     {
       key: "tat",
@@ -191,68 +197,46 @@ export function TestsMasterPage() {
             <Button variant="ghost" type="button" onClick={() => setDialogOpen(false)} disabled={createTestMutation.isPending}>
               Cancel
             </Button>
-            <Button variant="primary" type="button" onClick={handleCreate} disabled={!serviceId || createTestMutation.isPending}>
+            <Button variant="primary" type="button" onClick={handleCreate} disabled={!serviceId || !!tatError || createTestMutation.isPending}>
               {createTestMutation.isPending ? "Creating…" : "Create Lab Test"}
             </Button>
           </div>
         }
       >
         <div className="space-y-4 py-2">
-          <div>
-            <label htmlFor="service-select" className="block text-label font-medium text-ink mb-1">
-              Link to Service Master *
-            </label>
-            <select
+          <Field label="Service" htmlFor="service-select" required hint="The lab service in the service master; its price is billed">
+            <Combobox
               id="service-select"
-              aria-label="Link to Service Master"
-              required
               value={serviceId}
-              onChange={(e) => setServiceId(e.target.value)}
-              className="w-full rounded border border-border bg-surface px-3 py-2 text-body"
-            >
-              <option value="">Select a service item…</option>
-              {servicesQuery.data?.data.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({s.code}) - {formatMoney(s.priceMinor)}
-                </option>
-              ))}
-            </select>
-          </div>
+              onChange={setServiceId}
+              loading={servicesQuery.isPending}
+              placeholder="Type a test name or code"
+              emptyMessage={servicesQuery.data?.data.length === 0 ? "No lab services yet. Add them under Services first." : "No service matches."}
+              options={(servicesQuery.data?.data ?? []).map((s) => ({ value: s.id, label: s.name, caption: `${s.code} · ${formatMoney(s.priceMinor)}` }))}
+            />
+          </Field>
 
           <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="specimen-select" className="block text-label font-medium text-ink mb-1">
-                Specimen Type *
-              </label>
-              <select
-                id="specimen-select"
-                aria-label="Specimen Type"
-                value={sampleType}
-                onChange={(e) => setSampleType(e.target.value as LabSampleType)}
-                className="w-full rounded border border-border bg-surface px-3 py-2 text-body"
-              >
+            <Field label="Sample" htmlFor="specimen-select" required>
+              <Select id="specimen-select" value={sampleType} onChange={(e) => setSampleType(e.target.value as LabSampleType)}>
                 {LAB_SAMPLE_TYPES.map((t) => (
                   <option key={t} value={t}>
-                    {t}
+                    {LAB_SAMPLE_TYPE_LABELS[t]}
                   </option>
                 ))}
-              </select>
-            </div>
+              </Select>
+            </Field>
 
-            <div>
-              <label htmlFor="tat-input" className="block text-label font-medium text-ink mb-1">
-                Turnaround Hours
-              </label>
-              <input
+            <Field label="Turnaround in hours (optional)" htmlFor="tat-input" error={tatError ?? undefined}>
+              <Input
                 id="tat-input"
-                aria-label="Turnaround Hours"
-                type="number"
-                min={1}
+                inputMode="numeric"
+                className="font-mono"
+                invalid={!!tatError}
                 value={turnaroundHours}
-                onChange={(e) => setTurnaroundHours(parseInt(e.target.value, 10) || 1)}
-                className="w-full rounded border border-border bg-surface px-3 py-2 text-body"
+                onChange={(e) => setTurnaroundHours(e.target.value)}
               />
-            </div>
+            </Field>
           </div>
 
           {/* Primary parameter definition */}

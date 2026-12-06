@@ -112,8 +112,13 @@ function Totals({ bill, money }: { bill: BillDetail; money: (minor: number) => s
       {row("CGST", money(cgstMinor))}
       {row("SGST", money(sgstMinor))}
       {row("Total", money(bill.totalMinor), true)}
+      {bill.creditedMinor > 0 && row("Credit notes", `−${money(bill.creditedMinor)}`)}
+      {bill.payer.kind !== "SELF" && bill.payer.shareMinor > 0 && row(`Payable by ${bill.payer.name ?? "payer"}`, money(bill.payer.shareMinor))}
       {bill.status === "FINAL" && row("Paid", money(bill.paidMinor))}
-      {bill.status === "FINAL" && row(bill.dueMinor > 0 ? "Balance due" : "Nothing due", money(bill.dueMinor))}
+      {bill.status === "FINAL" &&
+        (bill.payer.kind !== "SELF" && bill.payer.shareMinor > 0
+          ? row(bill.patientDueMinor > 0 ? "Payable by patient" : "Nothing due from patient", money(bill.patientDueMinor))
+          : row(bill.dueMinor > 0 ? "Balance due" : "Nothing due", money(bill.dueMinor)))}
     </dl>
   );
 }
@@ -202,6 +207,7 @@ export function BillPrintPage({ billId }: { billId: string }) {
           <span className="font-bold">Amount in words: </span>
           {amountInWords(b.totalMinor)}
         </p>
+        {b.tariff && <p className="text-[9pt]">Tariff: {b.tariff.name}</p>}
         {b.discountReason && <p className="text-[9pt]">Discount: {b.discountReason}</p>}
         {b.note && <p className="text-[9pt]">Note: {b.note}</p>}
 

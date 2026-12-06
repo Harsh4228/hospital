@@ -20,6 +20,8 @@ export const ID_SEQUENCES = {
   inventory_purchase: { label: 'Goods received note', prefix: 'GRN', resetRule: 'FINANCIAL_YEAR', padding: 5 },
   inventory_indent: { label: 'Store indent', prefix: 'IND', resetRule: 'FINANCIAL_YEAR', padding: 5 },
   inventory_adjustment: { label: 'Stock adjustment', prefix: 'ADJ', resetRule: 'FINANCIAL_YEAR', padding: 5 },
+  visitor_pass: { label: 'Visitor pass', prefix: 'VP', resetRule: 'CALENDAR_YEAR', padding: 6 },
+  credit_note: { label: 'Credit note', prefix: 'CN', resetRule: 'FINANCIAL_YEAR', padding: 5, invoice: true },
 } as const satisfies Record<string, { label: string; prefix: string; resetRule: ResetRule; padding: number; invoice?: boolean }>;
 
 export type IdSequenceKey = keyof typeof ID_SEQUENCES;

@@ -8,6 +8,7 @@ import { Button } from "@/shared/components/button";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input, Select } from "@/shared/components/field";
 import { formatMoney, minorToInput } from "@/shared/lib/format";
+import { ApiError } from "@/shared/lib/api-client";
 import { applyApiErrors } from "@/shared/lib/forms";
 import { useSessionInfo } from "@/shared/lib/session-context";
 import { toast } from "@/shared/lib/toast";
@@ -71,7 +72,12 @@ function PaymentForm({ target, onDone }: { target: PaymentTarget; onDone: () => 
         onDone();
         toast(`${payment.receiptNumber}: ${formatMoney(payment.amountMinor, hospital.currency)} ${target.kind === "REFUND" ? "refunded" : "received"}`);
       },
-      onError: (error) => setFormError(applyApiErrors(error, setError, ["mode", "amountMinor", "reference", "note"])),
+      onError: (error) => {
+        // The API names the amount amountMinor; the form field is amount.
+        const amountError = error instanceof ApiError ? error.fieldErrors().amountMinor : undefined;
+        if (amountError) setError("amount", { message: amountError });
+        setFormError(applyApiErrors(error, setError, ["mode", "amountMinor", "reference", "note"]));
+      },
     });
   });
 
@@ -109,7 +115,7 @@ function PaymentForm({ target, onDone }: { target: PaymentTarget; onDone: () => 
       <Field label="Reference (optional)" htmlFor="pay-ref" hint="Card slip, UPI or bank reference" error={errors.reference?.message}>
         <Input id="pay-ref" className="font-mono" invalid={!!errors.reference} {...register("reference")} />
       </Field>
-      <Field label={target.kind === "REFUND" ? "Reason" : "Note (optional)"} htmlFor="pay-note" error={errors.note?.message}>
+      <Field label={target.kind === "REFUND" ? "Reason (optional)" : "Note (optional)"} htmlFor="pay-note" error={errors.note?.message}>
         <Input id="pay-note" invalid={!!errors.note} {...register("note")} />
       </Field>
     </form>

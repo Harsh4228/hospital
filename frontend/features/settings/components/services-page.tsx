@@ -3,11 +3,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
 import { DataTable, type Column } from "@/shared/components/data-table";
 import { Dialog } from "@/shared/components/dialog";
+import { Combobox } from "@/shared/components/combobox";
 import { Field, Input, Select } from "@/shared/components/field";
 import { PageHeader } from "@/shared/components/page-header";
 import { SearchInput } from "@/shared/components/search-input";
@@ -29,6 +30,7 @@ function ServiceDialog({ service, open, onClose }: { service: Service | null; op
   const [formError, setFormError] = useState<string | null>(null);
   const {
     register,
+    control,
     handleSubmit,
     setError,
     formState: { errors },
@@ -118,17 +120,28 @@ function ServiceDialog({ service, open, onClose }: { service: Service | null; op
           <Input id="svc-hsn" inputMode="numeric" className="max-w-40 font-mono" invalid={!!errors.hsnSac} {...register("hsnSac")} />
         </Field>
         <Field label="Department (optional)" htmlFor="svc-dept" error={errors.departmentId?.message} className="sm:col-span-2">
-          <Select id="svc-dept" invalid={!!errors.departmentId} {...register("departmentId")}>
-            <option value="">No department</option>
-            {departments.data?.data.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-            {service?.department && !departments.data?.data.some((d) => d.id === service.department!.id) && (
-              <option value={service.department.id}>{service.department.name} (inactive)</option>
+          <Controller
+            control={control}
+            name="departmentId"
+            render={({ field }) => (
+              <Combobox
+                id="svc-dept"
+                invalid={!!errors.departmentId}
+                loading={departments.isPending}
+                placeholder="Type a department"
+                emptyMessage="No department matches."
+                options={[
+                  { value: "", label: "No department" },
+                  ...(departments.data?.data ?? []).map((d) => ({ value: d.id, label: d.name, caption: d.code })),
+                  ...(service?.department && !departments.data?.data.some((d) => d.id === service.department!.id)
+                    ? [{ value: service.department.id, label: `${service.department.name} (inactive)` }]
+                    : []),
+                ]}
+                {...field}
+                value={field.value ?? ""}
+              />
             )}
-          </Select>
+          />
         </Field>
       </form>
     </Dialog>

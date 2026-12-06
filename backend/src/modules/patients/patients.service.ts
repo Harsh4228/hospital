@@ -3,6 +3,7 @@ import { AppError, businessRule, notFound } from '../../common/errors.ts';
 import { toPage } from '../../common/pagination.ts';
 import type { AuthedContext } from '../../common/request-context.ts';
 import { assertVersion } from '../../common/optimistic-lock.ts';
+import { publish } from '../../common/events.ts';
 import { prisma, type Db } from '../../database/client.ts';
 import type { PatientVitals } from '../../database/generated/client.ts';
 import { usersService } from '../auth/index.ts';
@@ -11,6 +12,7 @@ import { idProofColumns, idProofHash } from './id-proof.ts';
 import { flagVitals } from './vitals-flags.ts';
 import { patientsRepository as repo, type PatientProfileRow } from './patients.repository.ts';
 import type {
+  MergePatientsInput,
   MedicalHistoryInput,
   RecordVitalsInput,
   RegisterPatientInput,
@@ -22,7 +24,39 @@ const DEMOGRAPHIC_FIELDS = [
   'firstName', 'middleName', 'lastName', 'gender', 'dateOfBirth', 'dobIsEstimated', 'phone', 'alternatePhone', 'email',
   'addressLine1', 'addressLine2', 'city', 'state', 'postalCode',
   'emergencyContactName', 'emergencyContactRelation', 'emergencyContactPhone',
+  'category', 'categoryCardNumber', 'corporateName', 'abhaNumber', 'abhaAddress',
+  'insurerName', 'insurancePolicyNumber', 'insuranceValidUntil',
 ] as const;
+
+const dateOrNull = (value: string | null | undefined) => (value ? new Date(`${value}T00:00:00Z`) : null);
+
+// Category, ABHA and insurance columns from register/update input. Undefined leaves a column as it is.
+function payerColumns(input: {
+  category?: RegisterPatientInput['category'];
+  categoryCardNumber?: string | null;
+  corporateName?: string | null;
+  abhaNumber?: string | null;
+  abhaAddress?: string | null;
+  insurerName?: string | null;
+  insurancePolicyNumber?: string | null;
+  insuranceValidUntil?: string | null;
+}) {
+  return {
+    category: input.category,
+    categoryCardNumber: input.categoryCardNumber,
+    corporateName: input.category !== undefined && input.category !== 'CORPORATE' ? null : input.corporateName,
+    abhaNumber: input.abhaNumber,
+    abhaAddress: input.abhaAddress,
+    insurerName: input.insurerName,
+    insurancePolicyNumber: input.insurancePolicyNumber,
+    insuranceValidUntil: input.insuranceValidUntil === undefined ? undefined : dateOrNull(input.insuranceValidUntil),
+  };
+}
+
+// 12-3456-7890-1234
+export function formatAbha(abha: string | null) {
+  return abha ? `${abha.slice(0, 2)}-${abha.slice(2, 6)}-${abha.slice(6, 10)}-${abha.slice(10)}` : null;
+}
 
 // ---- Mapping rows to API shapes -------------------------------------------
 
@@ -96,6 +130,15 @@ function toProfile(row: PatientProfileRow) {
     emergencyContact: row.emergencyContactName
       ? { name: row.emergencyContactName, relation: row.emergencyContactRelation, phone: row.emergencyContactPhone }
       : null,
+    category: row.category,
+    categoryCardNumber: row.categoryCardNumber,
+    corporateName: row.corporateName,
+    abha: row.abhaNumber || row.abhaAddress ? { number: formatAbha(row.abhaNumber), address: row.abhaAddress, verifiedAt: row.abhaVerifiedAt } : null,
+    hasPhoto: row.photoKey !== null,
+    insurance: row.insurerName
+      ? { insurerName: row.insurerName, policyNumber: row.insurancePolicyNumber, validUntil: row.insuranceValidUntil ? isoDate(row.insuranceValidUntil) : null }
+      : null,
+    deceasedAt: row.deceasedAt,
     bloodGroup: row.bloodGroup,
     noKnownAllergies: row.noKnownAllergies,
     allergies: row.allergies.map(({ id, kind, allergen, reaction, severity }) => ({ id, kind, allergen, reaction, severity })),
@@ -111,13 +154,23 @@ function toProfile(row: PatientProfileRow) {
   };
 }
 
-function toSummary(row: { id: string; mrn: string; fullName: string; gender: string; dateOfBirth: Date; dobIsEstimated: boolean; phone: string; city: string | null; createdAt: Date }) {
-  return { ...row, dateOfBirth: isoDate(row.dateOfBirth) };
+function toSummary(row: { id: string; mrn: string; fullName: string; gender: string; dateOfBirth: Date; dobIsEstimated: boolean; phone: string; city: string | null; category?: string; createdAt: Date }) {
+  return { ...row, category: row.category ?? 'GENERAL', dateOfBirth: isoDate(row.dateOfBirth) };
+}
+
+// A merged-away record answers with where the patient's record is now, so the web app can open it.
+async function notFoundOrMerged(ctx: AuthedContext, id: string): Promise<never> {
+  const merged = await repo.findMerged(ctx.user.hospitalId, id);
+  if (merged?.mergedIntoId) {
+    const kept = await repo.findPatient(ctx.user.hospitalId, merged.mergedIntoId);
+    throw new AppError(404, 'PATIENT_MERGED', `This record was merged into ${kept?.mrn ?? 'another record'}.`, { mergedIntoId: merged.mergedIntoId, mrn: kept?.mrn ?? null });
+  }
+  throw notFound('Patient');
 }
 
 async function profileOrThrow(ctx: AuthedContext, id: string, db: Db = prisma) {
   const row = await repo.findProfile(ctx.user.hospitalId, id, db);
-  if (!row) throw notFound('Patient');
+  if (!row) return notFoundOrMerged(ctx, id);
   return row;
 }
 
@@ -135,7 +188,30 @@ export const patientsService = {
   async brief(ctx: AuthedContext, id: string, db: Db = prisma) {
     const row = await repo.findPatient(ctx.user.hospitalId, id, db);
     if (!row) throw notFound('Patient');
-    return { id: row.id, mrn: row.mrn, fullName: row.fullName, firstName: row.firstName, gender: row.gender, phone: row.phone, dateOfBirth: isoDate(row.dateOfBirth) };
+    return {
+      id: row.id,
+      mrn: row.mrn,
+      fullName: row.fullName,
+      firstName: row.firstName,
+      gender: row.gender,
+      phone: row.phone,
+      dateOfBirth: isoDate(row.dateOfBirth),
+      // Billing picks the tariff from these.
+      category: row.category,
+      categoryCardNumber: row.categoryCardNumber,
+      corporateName: row.corporateName,
+      insurerName: row.insurerName,
+      deceasedAt: row.deceasedAt,
+    };
+  },
+
+  // Called by IPD (death summary), emergency and mortuary. Idempotent.
+  async markDeceased(ctx: AuthedContext, id: string, at: Date, db: Db) {
+    const row = await repo.findPatient(ctx.user.hospitalId, id, db);
+    if (!row) throw notFound('Patient');
+    if (row.deceasedAt) return;
+    await repo.update(id, { deceasedAt: at, updatedBy: ctx.user.id }, db);
+    await auditService.record(ctx, { action: 'update', entity: 'patient', entityId: id, patientId: id, summary: `Recorded death of ${row.fullName} (${row.mrn})` }, db);
   },
 
   // id -> { id, mrn, fullName } for lists.
@@ -158,15 +234,17 @@ export const patientsService = {
       const proofHash = input.idProof ? idProofHash(input.idProof.type, input.idProof.number) : null;
       const matches = await repo.findPossibleDuplicates(ctx.user.hospitalId, {
         idProofHash: proofHash,
+        abhaNumber: input.abhaNumber,
         phone: input.phone,
         fullName,
         birthYear: birth.dateOfBirth.getUTCFullYear(),
       });
       if (matches.length > 0) {
-        const candidates = matches.map(({ idProofHash: hash, ...m }) => ({
+        const candidates = matches.map(({ idProofHash: hash, abhaNumber, ...m }) => ({
           ...toSummary(m),
           reasons: [
             ...(proofHash && hash === proofHash ? ['Same ID proof'] : []),
+            ...(input.abhaNumber && abhaNumber === input.abhaNumber ? ['Same ABHA number'] : []),
             ...(m.phone.slice(-10) === input.phone.slice(-10) ? ['Same phone number'] : []),
             ...(m.fullName.toLowerCase() === fullName.toLowerCase() ? ['Same name and similar age'] : []),
           ],
@@ -201,6 +279,7 @@ export const patientsService = {
           emergencyContactName: ec?.name ?? null,
           emergencyContactRelation: ec?.relation ?? null,
           emergencyContactPhone: ec?.phone ?? null,
+          ...payerColumns(input),
           createdBy: ctx.user.id,
           updatedBy: ctx.user.id,
         },
@@ -302,6 +381,7 @@ export const patientsService = {
           ...(ec !== undefined
             ? { emergencyContactName: ec?.name ?? null, emergencyContactRelation: ec?.relation ?? null, emergencyContactPhone: ec?.phone ?? null }
             : {}),
+          ...payerColumns(input),
           updatedBy: ctx.user.id,
         },
         tx,
@@ -469,5 +549,109 @@ export const patientsService = {
     events.sort((a, b) => b.at.getTime() - a.at.getTime());
     await auditService.record(ctx, { action: 'read', entity: 'patient', entityId: patientId, patientId, summary: `Viewed the timeline of ${patient.fullName} (${patient.mrn})` });
     return { data: events };
+  },
+
+  // ---- Duplicates and merging ----
+
+  // Pairs of records that look like the same person, with why.
+  async duplicates(ctx: AuthedContext, query: { page: number; pageSize: number }) {
+    const pairs = await repo.findDuplicatePairs(ctx.user.hospitalId, query);
+    const people = new Map((await repo.findSummaries(ctx.user.hospitalId, pairs.flatMap((p) => [p.a_id, p.b_id]))).map((r) => [r.id, toSummary(r)]));
+    const data = pairs.flatMap((p) => {
+      const a = people.get(p.a_id);
+      const b = people.get(p.b_id);
+      if (!a || !b) return [];
+      const reasons = [
+        ...(p.same_proof ? ['Same ID proof'] : []),
+        ...(p.same_abha ? ['Same ABHA number'] : []),
+        ...(p.same_phone ? ['Same phone number'] : []),
+        ...(p.same_name ? ['Same name and similar age'] : []),
+      ];
+      return [{ a, b, reasons }];
+    });
+    await auditService.record(ctx, { action: 'read', entity: 'patient_duplicates', summary: `Viewed possible duplicate patients (page ${query.page})` });
+    // The pair list has no cheap exact total; report what is known so the table can page forward.
+    return { data, meta: { page: query.page, pageSize: query.pageSize, total: (query.page - 1) * query.pageSize + data.length + (data.length === query.pageSize ? 1 : 0) } };
+  },
+
+  // Merges a duplicate into the record that is kept. Nothing is deleted: the merged record keeps
+  // its MRN and history in the audit log, points at the kept record, and drops out of search.
+  // Every module moves its own rows through the PatientsMerged event, in this transaction.
+  async merge(ctx: AuthedContext, input: MergePatientsInput) {
+    await prisma.$transaction(async (tx) => {
+      const keep = await repo.findPatient(ctx.user.hospitalId, input.keepPatientId, tx);
+      const drop = await repo.findPatient(ctx.user.hospitalId, input.mergePatientId, tx);
+      if (!keep) throw notFound('Patient to keep');
+      if (!drop) throw notFound('Patient to merge');
+      assertVersion('patient record', keep, input.keepVersion);
+      assertVersion('patient record', drop, input.mergeVersion);
+      if (input.confirmMrn.trim().toUpperCase() !== drop.mrn.toUpperCase()) {
+        throw businessRule('MRN_MISMATCH', `Type ${drop.mrn} to confirm which record is merged away.`);
+      }
+
+      // Allergies: move those the kept record does not already have, soft-delete the rest.
+      const keptAllergens = new Set((await repo.allergiesOf(keep.id, tx)).map((a) => a.allergen.toLowerCase()));
+      for (const allergy of await repo.allergiesOf(drop.id, tx)) {
+        if (keptAllergens.has(allergy.allergen.toLowerCase())) await repo.updateAllergy(allergy.id, { deletedAt: new Date(), updatedBy: ctx.user.id }, tx);
+        else await repo.moveAllergy(allergy.id, keep.id, tx);
+      }
+      await repo.repointRecords(drop.id, keep.id, tx);
+
+      // Fill gaps on the kept record from the merged one; never overwrite what is there.
+      const fill = <K extends keyof typeof drop>(key: K) => (keep[key] === null && drop[key] !== null ? { [key]: drop[key] } : {});
+      await repo.update(
+        keep.id,
+        {
+          ...fill('email'),
+          ...fill('alternatePhone'),
+          ...fill('addressLine1'),
+          ...fill('city'),
+          ...fill('state'),
+          ...fill('postalCode'),
+          ...fill('bloodGroup'),
+          ...fill('abhaNumber'),
+          ...fill('abhaAddress'),
+          ...fill('photoKey'),
+          ...fill('insurerName'),
+          ...fill('insurancePolicyNumber'),
+          ...(keep.idProofHash === null && drop.idProofHash !== null
+            ? { idProofType: drop.idProofType, idProofNumberEncrypted: drop.idProofNumberEncrypted, idProofLast4: drop.idProofLast4, idProofHash: drop.idProofHash }
+            : {}),
+          updatedBy: ctx.user.id,
+        },
+        tx,
+        input.keepVersion,
+      );
+      await repo.update(
+        drop.id,
+        { mergedIntoId: keep.id, mergedAt: new Date(), mergeReason: input.reason, deletedAt: new Date(), updatedBy: ctx.user.id },
+        tx,
+        input.mergeVersion,
+      );
+
+      await publish(ctx, { name: 'PatientsMerged', keptPatientId: keep.id, mergedPatientId: drop.id, hospitalId: ctx.user.hospitalId, branchId: ctx.user.branchId }, tx);
+
+      const summary = `Merged ${drop.fullName} (${drop.mrn}) into ${keep.fullName} (${keep.mrn}): ${input.reason}`;
+      await auditService.record(ctx, { action: 'update', entity: 'patient', entityId: keep.id, patientId: keep.id, summary, changes: { mergedFrom: { from: null, to: drop.mrn } } }, tx);
+      await auditService.record(ctx, { action: 'delete', entity: 'patient', entityId: drop.id, patientId: drop.id, summary, changes: { mergedInto: { from: null, to: keep.mrn } } }, tx);
+    });
+    return toProfile(await profileOrThrow(ctx, input.keepPatientId));
+  },
+
+  // ---- Photo ----
+
+  async photoKey(ctx: AuthedContext, id: string) {
+    const row = await repo.findPatient(ctx.user.hospitalId, id);
+    if (!row) return notFoundOrMerged(ctx, id);
+    return { key: row.photoKey, fullName: row.fullName, mrn: row.mrn };
+  },
+
+  async setPhotoKey(ctx: AuthedContext, id: string, key: string) {
+    await prisma.$transaction(async (tx) => {
+      const row = await repo.findPatient(ctx.user.hospitalId, id, tx);
+      if (!row) throw notFound('Patient');
+      await repo.update(id, { photoKey: key, updatedBy: ctx.user.id }, tx);
+      await auditService.record(ctx, { action: 'update', entity: 'patient', entityId: id, patientId: id, summary: `${row.photoKey ? 'Changed' : 'Added'} the photo of ${row.fullName} (${row.mrn})` }, tx);
+    });
   },
 };

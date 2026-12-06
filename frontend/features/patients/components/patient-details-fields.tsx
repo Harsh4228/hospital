@@ -2,9 +2,18 @@
 
 import { useWatch, type Control, type FieldErrors, type UseFormRegister } from "react-hook-form";
 import { Field, Input, Select } from "@/shared/components/field";
-import { GENDER_LABELS, ID_PROOF_LABELS } from "../labels";
+import { CATEGORY_LABELS, GENDER_LABELS, ID_PROOF_LABELS } from "../labels";
 import type { PatientDetailsForm } from "../schemas/patient-schemas";
-import { GENDERS, ID_PROOF_TYPES } from "../types";
+import { GENDERS, ID_PROOF_TYPES, PATIENT_CATEGORIES, SCHEME_CATEGORIES } from "../types";
+
+const CARD_LABEL: Partial<Record<string, string>> = {
+  PMJAY: "PM-JAY beneficiary ID",
+  CGHS: "CGHS card number",
+  ECHS: "ECHS card number",
+  OTHER_SCHEME: "Scheme card number",
+  CORPORATE: "Employee ID (optional)",
+  STAFF: "Staff ID (optional)",
+};
 
 interface Props {
   register: UseFormRegister<PatientDetailsForm>;
@@ -27,6 +36,8 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 export function PatientDetailsFields({ register, control, errors, existingIdProofLast4 }: Props) {
   const birthMode = useWatch({ control, name: "birthMode" });
   const idProofType = useWatch({ control, name: "idProofType" });
+  const category = useWatch({ control, name: "category" });
+  const cardLabel = CARD_LABEL[category];
   const field = (name: keyof PatientDetailsForm) => ({ id: `pt-${name}`, invalid: !!errors[name], ...register(name) });
 
   return (
@@ -96,6 +107,49 @@ export function PatientDetailsFields({ register, control, errors, existingIdProo
         </Field>
         <Field label="PIN code" htmlFor="pt-postalCode" error={errors.postalCode?.message}>
           <Input inputMode="numeric" maxLength={6} className="max-w-32 font-mono" {...field("postalCode")} />
+        </Field>
+      </Section>
+
+      <Section title="Category and payment">
+        <Field label="Patient category" htmlFor="pt-category" hint="Decides the price list on bills." error={errors.category?.message}>
+          <Select className="max-w-72" {...field("category")}>
+            {PATIENT_CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {CATEGORY_LABELS[c]}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        {category === "CORPORATE" && (
+          <Field label="Company" htmlFor="pt-corporateName" required error={errors.corporateName?.message}>
+            <Input autoComplete="off" {...field("corporateName")} />
+          </Field>
+        )}
+        {cardLabel && (
+          <Field label={cardLabel} htmlFor="pt-categoryCardNumber" required={SCHEME_CATEGORIES.includes(category)} error={errors.categoryCardNumber?.message}>
+            <Input autoComplete="off" className="max-w-72 font-mono uppercase" {...field("categoryCardNumber")} />
+          </Field>
+        )}
+        <Field label="Insurance company (optional)" htmlFor="pt-insurerName" error={errors.insurerName?.message}>
+          <Input autoComplete="off" {...field("insurerName")} />
+        </Field>
+        <Field label="Policy number" htmlFor="pt-insurancePolicyNumber" error={errors.insurancePolicyNumber?.message}>
+          <Input autoComplete="off" className="max-w-72 font-mono" {...field("insurancePolicyNumber")} />
+        </Field>
+        <Field label="Policy valid until" htmlFor="pt-insuranceValidUntil" error={errors.insuranceValidUntil?.message}>
+          <Input type="date" className="max-w-48" {...field("insuranceValidUntil")} />
+        </Field>
+      </Section>
+
+      <Section title="ABHA, Ayushman Bharat Health Account (optional)">
+        <p className="text-label text-ink-muted sm:col-span-2">
+          Type the patient&apos;s ABHA from their card or app. Creating an ABHA and Aadhaar verification start once the hospital connects to ABDM.
+        </p>
+        <Field label="ABHA number" htmlFor="pt-abhaNumber" hint="14 digits, like 12-3456-7890-1234" error={errors.abhaNumber?.message}>
+          <Input inputMode="numeric" autoComplete="off" className="max-w-64 font-mono" {...field("abhaNumber")} />
+        </Field>
+        <Field label="ABHA address" htmlFor="pt-abhaAddress" hint="Like name@abdm" error={errors.abhaAddress?.message}>
+          <Input autoComplete="off" className="max-w-72 font-mono lowercase" {...field("abhaAddress")} />
         </Field>
       </Section>
 

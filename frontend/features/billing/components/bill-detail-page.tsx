@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { BadgeCheck, Ban, Printer, Undo2, Wallet } from "lucide-react";
+import { BadgeCheck, Ban, FileMinus, Printer, Undo2, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -22,9 +22,9 @@ import { ApiError } from "@/shared/lib/api-client";
 import { formatDateTime, formatMoney, formatRate } from "@/shared/lib/format";
 import { useSessionInfo } from "@/shared/lib/session-context";
 import { toast } from "@/shared/lib/toast";
-import { useBill, useCancelBill, useFinaliseBill, usePatientAccount, useUpdateBill } from "../hooks/use-billing";
-import { cancelSchema } from "../schemas/billing-schemas";
-import { BILL_SOURCE_LABELS, BILL_STATUS, type BillDetail, type BillItem } from "../types";
+import { useBill, useCancelBill, useFinaliseBill, useIssueCreditNote, usePatientAccount, useUpdateBill } from "../hooks/use-billing";
+import { cancelSchema, creditNoteSchema, type CreditNoteFormInput, type CreditNoteFormValues } from "../schemas/billing-schemas";
+import { BILL_SOURCE_LABELS, BILL_STATUS, PAYER_KIND_LABELS, type BillDetail, type BillItem } from "../types";
 import { BillEditor, linesOf } from "./bill-editor";
 import { BillTotals } from "./bill-totals";
 import { PaymentDialog, type PaymentTarget } from "./payment-dialog";
@@ -73,6 +73,67 @@ function CancelDialog({ bill, open, onClose }: { bill: BillDetail; open: boolean
         )}
         <Field label="Reason" htmlFor="cancel-reason" required error={errors.reason?.message}>
           <Input id="cancel-reason" invalid={!!errors.reason} {...register("reason")} />
+        </Field>
+      </form>
+    </Dialog>
+  );
+}
+
+// Lowers what the patient owes on a final bill, e.g. a service charged but not given. Money
+// already paid goes back as a refund instead.
+function CreditNoteDialog({ bill, open, onClose }: { bill: BillDetail; open: boolean; onClose: () => void }) {
+  const { hospital } = useSessionInfo();
+  const issue = useIssueCreditNote();
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<CreditNoteFormInput, unknown, CreditNoteFormValues>({ resolver: zodResolver(creditNoteSchema), defaultValues: { amount: "", reason: "" } });
+  const close = () => {
+    reset();
+    issue.reset();
+    onClose();
+  };
+  const onSubmit = handleSubmit(({ amount, reason }) =>
+    issue.mutate(
+      { billId: bill.id, amountMinor: amount, reason, version: bill.version },
+      {
+        onSuccess: (note) => {
+          toast(`Credit note ${note.creditNoteNumber} issued`);
+          close();
+        },
+      },
+    ),
+  );
+  return (
+    <Dialog
+      open={open}
+      onClose={close}
+      title={`Issue a credit note on ${bill.billNumber}`}
+      description={`The bill stays as printed; the credit note lowers what is due. Up to ${formatMoney(bill.patientDueMinor, hospital.currency)} can be credited.`}
+      footer={
+        <>
+          <Button variant="secondary" onClick={close}>
+            Cancel
+          </Button>
+          <Button type="submit" form="credit-form" disabled={issue.isPending}>
+            Issue credit note
+          </Button>
+        </>
+      }
+    >
+      <form id="credit-form" onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
+        {issue.error && (
+          <Alert tone="critical" title="Not issued">
+            {issue.error.message}
+          </Alert>
+        )}
+        <Field label={`Amount (${hospital.currency})`} htmlFor="credit-amount" required error={errors.amount?.message}>
+          <Input id="credit-amount" inputMode="decimal" className="font-mono" invalid={!!errors.amount} {...register("amount")} />
+        </Field>
+        <Field label="Reason" htmlFor="credit-reason" required error={errors.reason?.message} hint="Printed on the credit note">
+          <Input id="credit-reason" invalid={!!errors.reason} {...register("reason")} />
         </Field>
       </form>
     </Dialog>
@@ -161,8 +222,22 @@ function BillLines({ bill }: { bill: BillDetail }) {
               </p>
             )}
             {bill.note && <p>Note: {bill.note}</p>}
+            {bill.tariff && (
+              <p>
+                Tariff: {bill.tariff.name}
+                {bill.tariffOverrideReason ? ` (chosen instead of the category tariff: ${bill.tariffOverrideReason})` : ""}
+              </p>
+            )}
           </div>
-          <BillTotals totals={{ ...bill, paidMinor: final ? bill.paidMinor : undefined, dueMinor: final ? bill.dueMinor : undefined }} />
+          <BillTotals
+            totals={{
+              ...bill,
+              paidMinor: final ? bill.paidMinor : undefined,
+              dueMinor: final ? bill.dueMinor : undefined,
+              patientDueMinor: final ? bill.patientDueMinor : undefined,
+              payer: bill.payer.kind !== "SELF" ? { name: bill.payer.name ?? PAYER_KIND_LABELS[bill.payer.kind], shareMinor: bill.payer.shareMinor } : undefined,
+            }}
+          />
         </div>
       </div>
     </Card>
@@ -177,6 +252,8 @@ export function BillDetailPage({ billId }: { billId: string }) {
   const canTake = usePermission("billing.payments.record");
   const canRefund = usePermission("billing.refunds.create");
   const canCancelFinal = usePermission("billing.bills.cancel");
+  const canCredit = usePermission("billing.credit_notes.create");
+  const [crediting, setCrediting] = useState(false);
   const [paying, setPaying] = useState<PaymentTarget | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const account = usePatientAccount(bill.data?.patient.id ?? "", bill.data?.status === "FINAL");
@@ -219,6 +296,11 @@ export function BillDetailPage({ billId }: { billId: string }) {
                 <Undo2 size={18} aria-hidden /> Refund
               </Button>
             )}
+            {b.status === "FINAL" && canCredit && b.patientDueMinor > 0 && (
+              <Button variant="secondary" onClick={() => setCrediting(true)}>
+                <FileMinus size={18} aria-hidden /> Issue credit note
+              </Button>
+            )}
             {b.status !== "DRAFT" && (
               <Link href={`/billing/${b.id}/print`} className={buttonClass("secondary")}>
                 <Printer size={18} aria-hidden /> Print bill
@@ -235,6 +317,7 @@ export function BillDetailPage({ billId }: { billId: string }) {
       <p className="flex flex-wrap items-center gap-2">
         <StatusPill tone={status.tone}>{status.label}</StatusPill>
         <StatusPill tone="neutral">{BILL_SOURCE_LABELS[b.source]}</StatusPill>
+        {b.payer.kind !== "SELF" && <StatusPill tone="info">{b.payer.name ?? PAYER_KIND_LABELS[b.payer.kind]} pays {formatMoney(b.payer.shareMinor, hospital.currency)}</StatusPill>}
         {b.status === "FINAL" && b.dueMinor > 0 && <StatusPill tone="warning">{formatMoney(b.dueMinor, hospital.currency)} due</StatusPill>}
         {b.status === "FINAL" && b.dueMinor === 0 && <StatusPill tone="success">Paid in full</StatusPill>}
         <Link href={`/patients/${b.patient.id}`} className="text-primary hover:underline">
@@ -260,6 +343,7 @@ export function BillDetailPage({ billId }: { billId: string }) {
       )}
       <PaymentDialog target={paying} onClose={() => setPaying(null)} />
       <CancelDialog bill={b} open={cancelling} onClose={() => setCancelling(false)} />
+      {b.status === "FINAL" && <CreditNoteDialog bill={b} open={crediting} onClose={() => setCrediting(false)} />}
     </>
   );
 }

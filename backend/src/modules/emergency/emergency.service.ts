@@ -84,6 +84,12 @@ function assertOpen(c: { status: string }) {
 }
 
 export const emergencyService = {
+  // For the front desk enquiry: is the patient in Emergency now? No clinical detail; the caller audits.
+  async currentLocation(ctx: AuthedContext, patientId: string) {
+    const c = await repo.findOpenForPatient(ctx.user.branchId, patientId);
+    return c ? { caseId: c.id, caseNumber: c.caseNumber, status: c.status as 'WAITING' | 'IN_TREATMENT', arrivalTime: c.arrivalTime.toISOString() } : null;
+  },
+
   // The live board: most urgent first, then the longest wait; patients past their target are flagged.
   async listCases(ctx: AuthedContext, query: ListEmergencyCasesQuery) {
     const matches = query.search ? await patientsService.search(ctx, { search: query.search, page: 1, pageSize: 50, sort: undefined }) : null;

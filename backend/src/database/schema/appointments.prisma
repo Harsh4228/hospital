@@ -20,6 +20,25 @@ enum AppointmentKind {
   @@map("appointments_kind")
 }
 
+// How the booking reached the hospital. Online and WhatsApp bookings are entered by staff until
+// the patient portal and WhatsApp bot exist.
+enum AppointmentChannel {
+  FRONT_DESK
+  WALK_IN
+  PHONE
+  ONLINE
+  WHATSAPP
+
+  @@map("appointments_channel")
+}
+
+enum AppointmentMode {
+  IN_PERSON
+  TELECONSULT
+
+  @@map("appointments_mode")
+}
+
 model Appointment {
   id           String            @id @default(uuid(7)) @db.Uuid
   hospitalId   String            @map("hospital_id") @db.Uuid
@@ -34,6 +53,12 @@ model Appointment {
   slotMinutes  Int?              @map("slot_minutes")
   room         String?
   kind         AppointmentKind
+  channel      AppointmentChannel @default(FRONT_DESK)
+  mode         AppointmentMode    @default(IN_PERSON)
+  // Teleconsultations: the https video link the patient and doctor join.
+  videoLink    String?           @map("video_link")
+  // Last time a reminder was queued for this appointment.
+  remindedAt   DateTime?         @map("reminded_at") @db.Timestamptz(3)
   // NEW or FOLLOW_UP, as the staff module's consultation fees are set.
   visitType    String            @map("visit_type")
   // Queue number for the doctor that day; never reused, even after a cancel.

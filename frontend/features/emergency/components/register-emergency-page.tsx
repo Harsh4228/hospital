@@ -12,10 +12,13 @@ import { Field, Input, Select } from "@/shared/components/field";
 import { PageHeader } from "@/shared/components/page-header";
 import { TRIAGE_LEVELS, TriageChip } from "@/shared/components/triage-chip";
 import { usePermission } from "@/shared/hooks/use-permission";
+import { ApiError } from "@/shared/lib/api-client";
 import { applyApiErrors } from "@/shared/lib/forms";
 import { toast } from "@/shared/lib/toast";
 import { useCreateCase } from "../hooks/use-emergency";
 import { newCaseSchema, newCaseToBody, type NewCaseFormInput, type NewCaseValues } from "../schemas/emergency-schemas";
+
+const NEW_PATIENT_FIELDS = ["firstName", "lastName", "gender", "ageYears", "phone"] as const;
 
 // Quick registration, usable in seconds: a registered patient found by search, or whatever is
 // known about a new one. For an unconscious patient a guessed age is enough; the case is marked
@@ -51,7 +54,16 @@ export function RegisterEmergencyPage() {
         toast(`${c.caseNumber} registered`);
         router.push(`/emergency/${c.id}`);
       },
-      onError: (error) => setFormError(applyApiErrors(error, setError, ["chiefComplaint", "triageLevel", "triageNotes"])),
+      onError: (error) => {
+        // The new patient's fields come back as newPatient.<field>; show them on the form's fields.
+        if (error instanceof ApiError) {
+          for (const [path, message] of Object.entries(error.fieldErrors())) {
+            const name = path.replace(/^newPatient\./, "");
+            if (path !== name && (NEW_PATIENT_FIELDS as readonly string[]).includes(name)) setError(name as (typeof NEW_PATIENT_FIELDS)[number], { message });
+          }
+        }
+        setFormError(applyApiErrors(error, setError, ["chiefComplaint", "triageLevel", "triageNotes", ...NEW_PATIENT_FIELDS.map((f) => `newPatient.${f}`)]));
+      },
     });
   });
 

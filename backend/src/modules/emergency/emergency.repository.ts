@@ -16,6 +16,10 @@ export const emergencyRepository = {
     return db.emergencyCase.findFirst({ where: { branchId, id }, include: withNotes });
   },
 
+  async findOpenForPatient(branchId: string, patientId: string) {
+    return prisma.emergencyCase.findFirst({ where: { branchId, patientId, status: { in: ['WAITING', 'IN_TREATMENT'] } }, orderBy: { arrivalTime: 'desc' } });
+  },
+
   // The board: most urgent level first, then the longest wait (earliest arrival).
   async listCases(branchId: string, query: ListEmergencyCasesQuery, patientIds: string[] | null, db: Db = prisma) {
     const where: Prisma.EmergencyCaseWhereInput = { branchId };

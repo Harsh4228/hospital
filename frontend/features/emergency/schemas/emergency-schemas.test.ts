@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { admitSchema, newCaseSchema, newCaseToBody, noteErrorSchema, statusSchema } from "./emergency-schemas";
+import { admitSchema, completeDetailsSchema, newCaseSchema, newCaseToBody, noteErrorSchema, statusSchema } from "./emergency-schemas";
 
 function errors(result: { error?: { issues: { path: PropertyKey[]; message: string }[] } }) {
   return Object.fromEntries((result.error?.issues ?? []).map((i) => [i.path.join("."), i.message]));
@@ -28,6 +28,22 @@ describe("newCaseSchema", () => {
       chiefComplaint: "Say why they came, in a few words",
       triageLevel: "Choose the triage level",
     });
+  });
+});
+
+describe("completeDetailsSchema", () => {
+  const details = { firstName: "Ravi", lastName: "", gender: "MALE" as const, dateOfBirth: "", ageYears: "", phone: "" };
+
+  it("takes the date of birth or the age, and neither is required", () => {
+    expect(completeDetailsSchema.parse(details)).toMatchObject({ dateOfBirth: undefined, ageYears: undefined });
+    expect(completeDetailsSchema.parse({ ...details, dateOfBirth: "1980-04-12" })).toMatchObject({ dateOfBirth: "1980-04-12", ageYears: undefined });
+    expect(completeDetailsSchema.parse({ ...details, ageYears: "45" })).toMatchObject({ dateOfBirth: undefined, ageYears: 45 });
+    expect(errors(completeDetailsSchema.safeParse({ ...details, dateOfBirth: "1980-04-12", ageYears: "45" }))).toHaveProperty("ageYears");
+  });
+
+  it("checks the phone the way the API does", () => {
+    expect(errors(completeDetailsSchema.safeParse({ ...details, phone: "12345" }))).toHaveProperty("phone");
+    expect(completeDetailsSchema.parse({ ...details, phone: "080 2345 6789" }).phone).toBe("080 2345 6789");
   });
 });
 

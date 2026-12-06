@@ -15,10 +15,12 @@ vi.mock('../settings/index.ts', () => ({
 vi.mock('../auth/index.ts', () => ({ usersService: { names: vi.fn(async () => new Map()) } }));
 vi.mock('../patients/index.ts', () => ({
   patientsService: {
-    brief: vi.fn(async (_ctx: unknown, id: string) => ({ id, mrn: 'MRN-2026-000001', fullName: 'Asha Rao', phone: '9876543210', dateOfBirth: '1984-03-14' })),
+    brief: vi.fn(async (_ctx: unknown, id: string) => ({ id, mrn: 'MRN-2026-000001', fullName: 'Asha Rao', phone: '9876543210', dateOfBirth: '1984-03-14', category: 'GENERAL', corporateName: null, insurerName: null })),
     briefs: vi.fn(async () => new Map([['patient-1', { id: 'patient-1', mrn: 'MRN-2026-000001', fullName: 'Asha Rao' }]])),
   },
 }));
+// Patients in these tests have no tariff: every bill uses the service master price.
+vi.mock('./tariffs.service.ts', () => ({ resolveTariff: vi.fn(async () => null) }));
 vi.mock('./billing.repository.ts', () => ({
   billingRepository: {
     findBill: vi.fn(),
@@ -63,6 +65,14 @@ function bill(overrides: Record<string, unknown> = {}) {
     taxMinor: 0,
     totalMinor: 50000,
     paidMinor: 0,
+    creditedMinor: 0,
+    tariffId: null,
+    tariffName: null,
+    tariffOverrideReason: null,
+    payerKind: 'SELF',
+    payerName: null,
+    corporateId: null,
+    payerShareMinor: 0,
     discountReason: null,
     discountApprovedBy: null,
     finalisedAt: null,

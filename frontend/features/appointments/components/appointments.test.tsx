@@ -9,12 +9,12 @@ import { AppointmentsTable } from "./appointments-table";
 import { SlotPicker } from "./slot-picker";
 
 describe("bookingSchema", () => {
-  const form = { kind: "SCHEDULED", date: "2026-11-02", doctorId: "doc-1", time: "09:15", visitType: "NEW", reason: " Fever ", note: "" } as const;
+  const form = { kind: "SCHEDULED", date: "2026-11-02", doctorId: "doc-1", time: "09:15", visitType: "NEW", reason: " Fever ", note: "", channel: "PHONE", mode: "IN_PERSON", videoLink: "", notifyPatient: true } as const;
 
   it("needs a time for a booked visit, but sends none for a walk-in", () => {
     expect(bookingSchema.safeParse({ ...form, time: "" }).error?.issues[0]).toMatchObject({ path: ["time"], message: "Choose a time" });
     const walkIn = bookingSchema.parse({ ...form, kind: "WALK_IN" });
-    expect(bookingToBody(walkIn, "patient-1")).toEqual({ patientId: "patient-1", doctorId: "doc-1", date: "2026-11-02", time: null, kind: "WALK_IN", visitType: "NEW", reason: "Fever", note: null });
+    expect(bookingToBody(walkIn, "patient-1")).toEqual({ patientId: "patient-1", doctorId: "doc-1", date: "2026-11-02", time: null, kind: "WALK_IN", visitType: "NEW", reason: "Fever", note: null, channel: "WALK_IN", mode: "IN_PERSON", videoLink: null, notifyPatient: false });
   });
 });
 

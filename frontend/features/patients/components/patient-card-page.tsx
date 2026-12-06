@@ -11,7 +11,8 @@ import { PageSkeleton } from "@/shared/components/skeleton";
 import { useMinimumLoading } from "@/shared/hooks/use-minimum-loading";
 import { useSessionInfo } from "@/shared/lib/session-context";
 import { usePatient } from "../hooks/use-patients";
-import { BLOOD_GROUP_LABELS, GENDER_LABELS } from "../labels";
+import { patientsApi } from "../api/patients-api";
+import { BLOOD_GROUP_LABELS, categoryTag, GENDER_LABELS } from "../labels";
 
 // The patient ID card: credit-card size (85.6 × 54 mm), MRN as a Code 128 barcode for scanners
 // at registration, OPD, lab and pharmacy.
@@ -51,14 +52,21 @@ export function PatientCardPage({ patientId }: { patientId: string }) {
           <div className="text-[9pt] leading-tight font-semibold">{hospital.name}</div>
           <div className="text-[6.5pt] leading-tight">Patient card</div>
         </header>
-        <div className="flex flex-col gap-[0.5mm]">
+        <div className="flex items-center gap-[2mm]">
+          {p.hasPhoto && (
+            // eslint-disable-next-line @next/next/no-img-element -- served by the API with the session cookie
+            <img src={patientsApi.photoUrl(p.id, p.version)} alt="" className="h-[15mm] w-[15mm] border border-black object-cover" />
+          )}
+        <div className="flex min-w-0 flex-col gap-[0.5mm]">
           <div className="truncate text-[11pt] leading-tight font-semibold">{p.fullName}</div>
+          {categoryTag(p) && <div className="text-[7pt] leading-tight font-semibold">{categoryTag(p)}</div>}
           <div className="text-[7.5pt] leading-tight">
             {GENDER_LABELS[p.gender]} · Born {formatDay(p.dateOfBirth)}
             {p.dobIsEstimated && " (est.)"}
             {p.bloodGroup && ` · Blood ${BLOOD_GROUP_LABELS[p.bloodGroup]}`}
           </div>
           <div className="font-mono text-[7.5pt] leading-tight">{formatPhone(p.phone)}</div>
+        </div>
         </div>
         <footer className="flex flex-col items-start gap-[0.5mm]">
           <svg ref={barcode} role="img" aria-label={`Barcode for ${p.mrn}`} className="h-[9mm] max-w-full" />

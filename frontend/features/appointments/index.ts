@@ -2,4 +2,5 @@
 export { QueuePage } from "./components/queue-page";
 export { BookAppointmentPage } from "./components/book-appointment-page";
 export { PatientAppointmentsTab } from "./components/patient-appointments-tab";
-export type { Appointment, DoctorDay } from "./types";
+export { QueueDisplay } from "./components/queue-display";
+export type { Appointment, DoctorDay, QueueBoard } from "./types";

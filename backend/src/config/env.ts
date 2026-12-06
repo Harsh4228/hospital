@@ -47,6 +47,27 @@ const envSchema = z.object({
     .uuid('PUBLIC_HOSPITAL_ID must be a hospital id (UUID)')
     .optional()
     .or(z.literal('').transform(() => undefined)),
+
+  // ---- Outside services (decision 0021). Every one is off by default; the app works without
+  // them (manual entry, messages saved as "not sent"), and turning one on needs its keys.
+  // ABDM gateway (ABHA creation, linking, health records exchange).
+  ABDM_ENABLED: booleanString.default(false),
+  // SMS / WhatsApp / email. 'none' stores messages as not sent; 'console' logs that one was sent (no content).
+  MESSAGING_PROVIDER: z.enum(['none', 'console']).default('none'),
+  // Teleconsultation links: 'none' means staff paste a link; 'jitsi' makes a meet.jit.si room.
+  VIDEO_PROVIDER: z.enum(['none', 'jitsi']).default('none'),
+  // Lab analysers, bedside monitors, PACS, Tally and payment links: interfaces come later.
+  LAB_ANALYSER_IMPORT: booleanString.default(false),
+  PACS_VIEWER_URL: z
+    .url()
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
+  // AI helpers (scribe, ICD suggestions, lab summaries, forecasts). Off unless a key is set.
+  AI_FEATURES_ENABLED: booleanString.default(false),
+  ANTHROPIC_API_KEY: z
+    .string()
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
 });
 
 export type Env = z.infer<typeof envSchema>;

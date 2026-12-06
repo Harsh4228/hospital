@@ -8,3 +8,7 @@ export { ReceiptPrintPage } from "./components/receipt-print-page";
 export { PatientBillingTab, PatientServicesTab } from "./components/patient-billing-tabs";
 export type { BillSummary, BillDetail, Payment, PatientAccount } from "./types";
 export { BillingTimelineSource } from "./components/billing-timeline-source";
+export { TariffsPage } from "./components/tariffs-page";
+export { TariffRatesPage, type RateService } from "./components/tariff-rates-page";
+export { CorporatesPage } from "./components/corporates-page";
+export type { Tariff, Corporate, CreditNote } from "./types";

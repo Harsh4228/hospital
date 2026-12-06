@@ -9,7 +9,29 @@ export const GENDERS = ['MALE', 'FEMALE', 'OTHER', 'UNKNOWN'] as const;
 export const BLOOD_GROUPS = ['A_POS', 'A_NEG', 'B_POS', 'B_NEG', 'AB_POS', 'AB_NEG', 'O_POS', 'O_NEG'] as const;
 export const ALLERGY_SEVERITIES = ['MILD', 'MODERATE', 'SEVERE'] as const;
 export const ALLERGY_KINDS = ['DRUG', 'FOOD', 'OTHER'] as const;
-export const DOCUMENT_KINDS = ['PREVIOUS_REPORT', 'SCAN', 'CONSENT_FORM', 'ID_PROOF', 'OTHER'] as const;
+export const DOCUMENT_KINDS = ['PREVIOUS_REPORT', 'SCAN', 'CONSENT_FORM', 'ID_PROOF', 'INSURANCE_CARD', 'OTHER'] as const;
+export const PATIENT_CATEGORIES = ['GENERAL', 'VIP', 'STAFF', 'CORPORATE', 'PMJAY', 'CGHS', 'ECHS', 'OTHER_SCHEME'] as const;
+export type PatientCategory = (typeof PATIENT_CATEGORIES)[number];
+// Scheme patients are identified by their beneficiary card.
+export const SCHEME_CATEGORIES: readonly PatientCategory[] = ['PMJAY', 'CGHS', 'ECHS', 'OTHER_SCHEME'];
+
+// ABHA number: 14 digits, often written 12-3456-7890-1234. ABHA address: name@abdm (or @sbx in the sandbox).
+export const abhaNumberSchema = z
+  .string()
+  .trim()
+  .transform((v) => v.replace(/[\s-]/g, ''))
+  .pipe(z.string().regex(/^\d{14}$/, 'ABHA number is 14 digits'))
+  .nullish()
+  .or(z.literal(''))
+  .transform((v) => v || null);
+export const abhaAddressSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.string().regex(/^[a-z0-9][a-z0-9._]{2,31}@(abdm|sbx)$/, 'ABHA address looks like name@abdm'))
+  .nullish()
+  .or(z.literal(''))
+  .transform((v) => v || null);
 
 const text = (max: number) =>
   z
@@ -65,7 +87,34 @@ const demographics = {
     .transform((value) => value || null),
   idProof: idProof.nullish().transform((value) => value ?? null),
   emergencyContact: emergencyContact.nullish().transform((value) => value ?? null),
+  category: z.enum(PATIENT_CATEGORIES).default('GENERAL'),
+  categoryCardNumber: text(40),
+  corporateName: text(120),
+  abhaNumber: abhaNumberSchema,
+  abhaAddress: abhaAddressSchema,
+  insurerName: text(120),
+  insurancePolicyNumber: text(60),
+  insuranceValidUntil: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use the format YYYY-MM-DD')
+    .nullish()
+    .or(z.literal(''))
+    .transform((v) => v || null),
 };
+
+// Corporate patients need the employer; scheme patients their card number.
+function checkCategory(
+  v: { category?: PatientCategory; categoryCardNumber?: string | null; corporateName?: string | null },
+  ctx: z.RefinementCtx,
+) {
+  if (v.category === undefined) return;
+  if (SCHEME_CATEGORIES.includes(v.category) && !v.categoryCardNumber) {
+    ctx.addIssue({ code: 'custom', path: ['categoryCardNumber'], message: 'Enter the scheme card number' });
+  }
+  if (v.category === 'CORPORATE' && !v.corporateName) {
+    ctx.addIssue({ code: 'custom', path: ['corporateName'], message: 'Enter the company name' });
+  }
+}
 
 // Either the date of birth, or the age in years when the date is not known.
 const birth = {
@@ -83,7 +132,8 @@ export const registerPatientBody = z
   .refine((v) => (v.dateOfBirth === undefined) !== (v.ageYears === undefined), {
     message: 'Give either the date of birth or the age',
     path: ['dateOfBirth'],
-  });
+  })
+  .superRefine(checkCategory);
 
 export const updatePatientBody = z
   .object({
@@ -101,21 +151,48 @@ export const updatePatientBody = z
     postalCode: demographics.postalCode.optional(),
     idProof: demographics.idProof.optional(),
     emergencyContact: demographics.emergencyContact.optional(),
+    category: z.enum(PATIENT_CATEGORIES).optional(),
+    categoryCardNumber: demographics.categoryCardNumber.optional(),
+    corporateName: demographics.corporateName.optional(),
+    abhaNumber: demographics.abhaNumber.optional(),
+    abhaAddress: demographics.abhaAddress.optional(),
+    insurerName: demographics.insurerName.optional(),
+    insurancePolicyNumber: demographics.insurancePolicyNumber.optional(),
+    insuranceValidUntil: demographics.insuranceValidUntil.optional(),
     ...birth,
     version,
   })
   .refine((v) => v.dateOfBirth === undefined || v.ageYears === undefined, {
     message: 'Give either the date of birth or the age, not both',
     path: ['dateOfBirth'],
-  });
+  })
+  .superRefine(checkCategory);
 
 export type RegisterPatientInput = z.infer<typeof registerPatientBody>;
 export type UpdatePatientInput = z.infer<typeof updatePatientBody>;
 
 export const searchPatientsQuery = paginationQuery.extend({
   sort: sortQuery(['fullName', 'mrn', 'createdAt']),
+  category: z.enum(PATIENT_CATEGORIES).optional(),
 });
 export type SearchPatientsQuery = z.infer<typeof searchPatientsQuery>;
+
+// ---- Merging duplicates ------------------------------------------------------------------------
+
+export const mergePatientsBody = z
+  .object({
+    keepPatientId: z.uuid(),
+    mergePatientId: z.uuid(),
+    reason: z.string().trim().min(5, 'Say why these are the same person').max(300),
+    // Typed by staff as a last check: the MRN of the record that will be merged away.
+    confirmMrn: z.string().trim().min(1, 'Type the MRN being merged'),
+    keepVersion: version,
+    mergeVersion: version,
+  })
+  .refine((v) => v.keepPatientId !== v.mergePatientId, { path: ['mergePatientId'], message: 'Choose two different patients' });
+export type MergePatientsInput = z.infer<typeof mergePatientsBody>;
+
+export const duplicatesQuery = paginationQuery.pick({ page: true, pageSize: true });
 
 export const patientParams = z.object({ id: z.uuid('Invalid patient id') });
 

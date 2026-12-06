@@ -6,7 +6,7 @@ import { DataTable, type Column, type DataTableProps } from "@/shared/components
 import { StatusPill } from "@/shared/components/status-pill";
 import { formatDateTime, formatMoney } from "@/shared/lib/format";
 import { useSessionInfo } from "@/shared/lib/session-context";
-import { BILL_STATUS, type BillSummary } from "../types";
+import { BILL_STATUS, PAYER_KIND_LABELS, type BillSummary } from "../types";
 
 // Bills in a table: number (or "Draft"), when, total, paid, what is due, and the state in words.
 // Rows open the bill. `showPatient` adds the patient for lists across patients.
@@ -50,7 +50,22 @@ export function BillsTable({
         ]
       : []),
     { key: "items", header: "Services", numeric: true, cell: (b) => b.itemCount },
-    { key: "total", header: "Total", numeric: true, sortKey: "totalMinor", cell: (b) => <span className="font-mono">{formatMoney(b.totalMinor, hospital.currency)}</span> },
+    {
+      key: "total",
+      header: "Total",
+      numeric: true,
+      sortKey: "totalMinor",
+      cell: (b) => (
+        <span className="flex flex-col items-end">
+          <span className="font-mono">{formatMoney(b.totalMinor, hospital.currency)}</span>
+          {b.payer.kind !== "SELF" && b.payer.shareMinor > 0 && (
+            <span className="text-caption text-ink-muted">
+              {b.payer.name ?? PAYER_KIND_LABELS[b.payer.kind]} {formatMoney(b.payer.shareMinor, hospital.currency)}
+            </span>
+          )}
+        </span>
+      ),
+    },
     { key: "paid", header: "Paid", numeric: true, cell: (b) => <span className="font-mono">{formatMoney(b.paidMinor, hospital.currency)}</span> },
     {
       key: "status",

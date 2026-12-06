@@ -19,8 +19,18 @@ export const bookingSchema = z
     visitType: z.enum(["NEW", "FOLLOW_UP"]),
     reason: optional(300),
     note: optional(500),
+    channel: z.enum(["FRONT_DESK", "WALK_IN", "PHONE", "ONLINE", "WHATSAPP"]),
+    mode: z.enum(["IN_PERSON", "TELECONSULT"]),
+    videoLink: z
+      .string()
+      .trim()
+      .max(500)
+      .refine((v) => v === "" || /^https:\/\/\S+$/.test(v), "Enter the full https:// link")
+      .transform((v) => v || null),
+    notifyPatient: z.boolean(),
   })
   .superRefine((form, ctx) => {
+    if (form.kind === "WALK_IN" && form.mode === "TELECONSULT") ctx.addIssue({ code: "custom", path: ["mode"], message: "A walk-in is here in person" });
     if (form.kind === "SCHEDULED" && !form.time) ctx.addIssue({ code: "custom", path: ["time"], message: "Choose a time" });
   });
 
@@ -36,10 +46,23 @@ export interface BookingBody {
   visitType: "NEW" | "FOLLOW_UP";
   reason: string | null;
   note: string | null;
+  channel: "FRONT_DESK" | "WALK_IN" | "PHONE" | "ONLINE" | "WHATSAPP";
+  mode: "IN_PERSON" | "TELECONSULT";
+  videoLink: string | null;
+  notifyPatient: boolean;
 }
 
 export function bookingToBody(values: BookingFormValues, patientId: string): BookingBody {
-  return { ...values, patientId, time: values.kind === "WALK_IN" ? null : values.time };
+  const walkIn = values.kind === "WALK_IN";
+  return {
+    ...values,
+    patientId,
+    time: walkIn ? null : values.time,
+    channel: walkIn ? "WALK_IN" : values.channel,
+    mode: walkIn ? "IN_PERSON" : values.mode,
+    videoLink: !walkIn && values.mode === "TELECONSULT" ? values.videoLink : null,
+    notifyPatient: !walkIn && values.notifyPatient,
+  };
 }
 
 export const cancelSchema = z.object({ reason: z.string().trim().min(1, "Give the reason").max(300) });

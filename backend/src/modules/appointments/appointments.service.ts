@@ -1,4 +1,6 @@
+import { randomBytes } from 'node:crypto';
 import { auditService } from '../../audit/index.ts';
+import { env } from '../../config/env.ts';
 import { businessRule, forbidden, notFound } from '../../common/errors.ts';
 import { toPage } from '../../common/pagination.ts';
 import type { AuthedContext } from '../../common/request-context.ts';
@@ -7,11 +9,12 @@ import { localParts, todayIn, zonedTime } from '../../common/time-zone.ts';
 import { prisma, type Db } from '../../database/client.ts';
 import type { Appointment } from '../../database/generated/client.ts';
 import { usersService } from '../auth/index.ts';
+import { outboundService } from '../notifications/index.ts';
 import { patientsService } from '../patients/index.ts';
 import { settingsService } from '../settings/index.ts';
 import { staffService } from '../staff/index.ts';
 import { appointmentsRepository as repo } from './appointments.repository.ts';
-import type { ChangeStatusInput, CreateAppointmentInput, ListAppointmentsQuery, RescheduleInput } from './appointments.schemas.ts';
+import type { ChangeStatusInput, CreateAppointmentInput, ListAppointmentsQuery, RescheduleInput, VideoLinkInput } from './appointments.schemas.ts';
 
 const stamp = (ctx: AuthedContext) => ({ createdBy: ctx.user.id, updatedBy: ctx.user.id });
 // Every row carries its tenant (hospital) and site (branch): see decision 0014.
@@ -80,6 +83,10 @@ function toAppointment(a: Appointment, l: Lookups) {
     visitType: a.visitType as 'NEW' | 'FOLLOW_UP',
     tokenNumber: a.tokenNumber,
     status: a.status,
+    channel: a.channel,
+    mode: a.mode,
+    videoLink: a.videoLink,
+    remindedAt: a.remindedAt,
     reason: a.reason,
     note: a.note,
     cancelReason: a.cancelReason,
@@ -157,6 +164,68 @@ async function doctorDays(ctx: AuthedContext, date: string, filter: { doctorId?:
   }));
 }
 
+// ---- Messages to the patient -----------------------------------------------------------------
+// Short and free of clinical detail: an SMS can be read by anyone holding the phone.
+
+export type MessageTemplate = 'APPOINTMENT_BOOKED' | 'APPOINTMENT_MOVED' | 'APPOINTMENT_CANCELLED' | 'APPOINTMENT_REMINDER';
+
+const shortDate = (date: string) =>
+  new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+export function appointmentMessage(
+  template: MessageTemplate,
+  a: { hospitalName: string; firstName: string; doctorName: string; date: string; time: string | null; tokenNumber: number; videoLink: string | null },
+) {
+  const when = `${shortDate(a.date)}${a.time ? ` at ${a.time}` : ''}`;
+  const video = a.videoLink ? ` Join the video call: ${a.videoLink}` : '';
+  switch (template) {
+    case 'APPOINTMENT_BOOKED':
+      return `${a.hospitalName}: Dear ${a.firstName}, your appointment with ${a.doctorName} is on ${when}. Token ${a.tokenNumber}.${video}`;
+    case 'APPOINTMENT_MOVED':
+      return `${a.hospitalName}: Dear ${a.firstName}, your appointment with ${a.doctorName} has moved to ${when}. Token ${a.tokenNumber}.${video}`;
+    case 'APPOINTMENT_CANCELLED':
+      return `${a.hospitalName}: Dear ${a.firstName}, your appointment with ${a.doctorName} on ${when} is cancelled. Call us to book again.`;
+    case 'APPOINTMENT_REMINDER':
+      return `${a.hospitalName}: Reminder, ${a.firstName}: your appointment with ${a.doctorName} is on ${when}. Token ${a.tokenNumber}.${video}`;
+  }
+}
+
+async function queueAppointmentMessage(ctx: AuthedContext, template: MessageTemplate, row: Appointment, tx: Db) {
+  const [patient, doctors, hospital] = await Promise.all([
+    patientsService.brief(ctx, row.patientId, tx),
+    staffService.names(ctx, [row.doctorId]),
+    settingsService.getHospitalSummary(ctx.user.hospitalId),
+  ]);
+  if (!patient.phone || patient.deceasedAt) return null;
+  const body = appointmentMessage(template, {
+    hospitalName: hospital.name,
+    firstName: patient.firstName,
+    doctorName: doctors.get(row.doctorId) ?? 'the doctor',
+    date: isoDate(row.date),
+    time: row.startAt ? localParts(hospital.timezone, row.startAt).time : null,
+    tokenNumber: row.tokenNumber,
+    videoLink: row.mode === 'TELECONSULT' ? row.videoLink : null,
+  });
+  return outboundService.queue(
+    ctx,
+    { channel: 'SMS', recipient: patient.phone, template, body, patientId: row.patientId, entityType: 'appointment', entityId: row.id },
+    tx,
+  );
+}
+
+// A room on the public Jitsi server when VIDEO_PROVIDER=jitsi; otherwise staff paste a link.
+export function makeVideoLink() {
+  if (env.VIDEO_PROVIDER !== 'jitsi') return null;
+  return `https://meet.jit.si/hms-${randomBytes(9).toString('base64url')}`;
+}
+
+// "Ramesh K.": enough for a waiting patient to know it is them, not enough to identify them.
+export function displayName(firstName: string | null | undefined, lastName: string | null | undefined) {
+  const first = (firstName ?? '').trim();
+  const initial = (lastName ?? '').trim().slice(0, 1).toUpperCase();
+  return [first, initial ? `${initial}.` : ''].filter(Boolean).join(' ') || 'Patient';
+}
+
 // ---- Service ---------------------------------------------------------------------------------
 
 export const appointmentsService = {
@@ -215,9 +284,14 @@ export const appointmentsService = {
           checkedInAt: input.kind === 'WALK_IN' ? now : null,
           reason: input.reason,
           note: input.note,
+          channel: input.kind === 'WALK_IN' ? 'WALK_IN' : (input.channel ?? 'FRONT_DESK'),
+          mode: input.mode,
+          videoLink: input.mode === 'TELECONSULT' ? (input.videoLink ?? makeVideoLink()) : null,
         },
         tx,
       );
+      // A walk-in is standing at the desk: no confirmation needed.
+      if (input.kind === 'SCHEDULED' && input.notifyPatient) await queueAppointmentMessage(ctx, 'APPOINTMENT_BOOKED', created, tx);
       await auditService.record(
         ctx,
         {
@@ -282,6 +356,21 @@ export const appointmentsService = {
     }));
   },
 
+  // For the front desk enquiry: a patient's appointments today (the caller audits the read).
+  async todayFor(ctx: AuthedContext, patientId: string, today: string) {
+    const rows = (await repo.recentFor(ctx.user.branchId, patientId, today, 10)).filter((r) => isoDate(r.date) === today);
+    const timezone = await timezoneOf(ctx);
+    const doctors = await staffService.names(ctx, rows.map((r) => r.doctorId));
+    return rows.map((a) => ({
+      id: a.id,
+      doctorName: doctors.get(a.doctorId) ?? null,
+      time: a.startAt ? localParts(timezone, a.startAt).time : null,
+      room: a.room,
+      tokenNumber: a.tokenNumber,
+      status: a.status,
+    }));
+  },
+
   // For OPD, inside its transaction. Starting a visit calls a checked-in patient in.
   async beginConsultation(ctx: AuthedContext, id: string, db: Db) {
     const row = await appointmentOrThrow(ctx, id, db);
@@ -339,6 +428,7 @@ export const appointmentsService = {
         },
         tx,
       );
+      if (input.status === 'CANCELLED' && before.status === 'BOOKED') await queueAppointmentMessage(ctx, 'APPOINTMENT_CANCELLED', before, tx);
       return after;
     });
     return present(ctx, row);
@@ -381,8 +471,94 @@ export const appointmentsService = {
         },
         tx,
       );
+      if (input.notifyPatient) await queueAppointmentMessage(ctx, 'APPOINTMENT_MOVED', after, tx);
       return after;
     });
     return present(ctx, row);
+  },
+
+  // "Call next": the patient with the lowest token who has checked in goes in to the doctor.
+  // Anyone still with the doctor is finished first by OPD, so this refuses while one is inside.
+  async callNext(ctx: AuthedContext, doctorId: string) {
+    const date = todayIn(await timezoneOf(ctx));
+    const row = await prisma.$transaction(async (tx) => {
+      await repo.lockDoctorDay(doctorId, date, tx);
+      const inside = await repo.firstWithStatus(ctx.user.branchId, doctorId, date, 'IN_CONSULTATION', tx);
+      if (inside) throw businessRule('DOCTOR_BUSY', `Token ${inside.tokenNumber} is still with the doctor. Finish that consultation first.`);
+      const next = await repo.firstWithStatus(ctx.user.branchId, doctorId, date, 'CHECKED_IN', tx);
+      if (!next) throw businessRule('QUEUE_EMPTY', 'Nobody is waiting. Check patients in as they arrive.');
+      const after = await repo.update(next.id, { status: 'IN_CONSULTATION', startedAt: new Date(), updatedBy: ctx.user.id }, tx, next.version);
+      await auditService.record(
+        ctx,
+        {
+          action: 'update',
+          entity: 'appointment',
+          entityId: next.id,
+          patientId: next.patientId,
+          summary: `Called token ${next.tokenNumber} in`,
+          changes: { status: { from: 'CHECKED_IN', to: 'IN_CONSULTATION' } },
+        },
+        tx,
+      );
+      return after;
+    });
+    return present(ctx, row);
+  },
+
+  // A manual reminder from the desk (an automatic day-before run comes with background jobs).
+  async remind(ctx: AuthedContext, id: string) {
+    const row = await prisma.$transaction(async (tx) => {
+      const before = await appointmentOrThrow(ctx, id, tx);
+      if (before.status !== 'BOOKED') throw businessRule('INVALID_STATUS_CHANGE', 'Only a booked appointment can be reminded.');
+      const messageId = await queueAppointmentMessage(ctx, 'APPOINTMENT_REMINDER', before, tx);
+      if (!messageId) throw businessRule('NO_PHONE', 'The patient has no phone number on record.');
+      const after = await repo.update(id, { remindedAt: new Date(), updatedBy: ctx.user.id }, tx);
+      await auditService.record(ctx, { action: 'update', entity: 'appointment', entityId: id, patientId: before.patientId, summary: `Sent a reminder for token ${before.tokenNumber}` }, tx);
+      return after;
+    });
+    return present(ctx, row);
+  },
+
+  async setVideoLink(ctx: AuthedContext, id: string, input: VideoLinkInput) {
+    const row = await prisma.$transaction(async (tx) => {
+      const before = await appointmentOrThrow(ctx, id, tx);
+      assertVersion('appointment', before, input.version);
+      if (before.mode !== 'TELECONSULT') throw businessRule('NOT_TELECONSULT', 'Only a teleconsultation has a video link.');
+      if (['COMPLETED', 'CANCELLED', 'NO_SHOW'].includes(before.status)) throw businessRule('INVALID_STATUS_CHANGE', 'This appointment is over.');
+      const after = await repo.update(id, { videoLink: input.videoLink ?? makeVideoLink(), updatedBy: ctx.user.id }, tx, input.version);
+      await auditService.record(ctx, { action: 'update', entity: 'appointment', entityId: id, patientId: before.patientId, summary: 'Changed the video link', changes: { videoLink: { from: before.videoLink, to: after.videoLink } } }, tx);
+      return after;
+    });
+    return present(ctx, row);
+  },
+
+  // The waiting-room screen: per doctor today, the token inside and the next few waiting.
+  // Names are first name and last initial only; nothing else about the patient is shown.
+  async queueBoard(ctx: AuthedContext, filter: { doctorId?: string; departmentId?: string }) {
+    const hospital = await settingsService.getHospitalSummary(ctx.user.hospitalId);
+    const date = todayIn(hospital.timezone);
+    const doctors = await staffService.doctorsOn(ctx, date, filter);
+    const rows = await repo.queueFor(ctx.user.branchId, date, doctors.map((d) => d.id));
+    const patients = await patientsService.briefs(ctx, rows.map((r) => r.patientId));
+    const name = (patientId: string) => {
+      const p = patients.get(patientId) as { firstName?: string; lastName?: string | null } | undefined;
+      return displayName(p?.firstName, p?.lastName);
+    };
+    const board = doctors
+      .filter((d) => !d.onLeave)
+      .map((d) => {
+        const mine = rows.filter((r) => r.doctorId === d.id);
+        const inside = mine.find((r) => r.status === 'IN_CONSULTATION') ?? null;
+        const waiting = mine.filter((r) => r.status === 'CHECKED_IN');
+        return {
+          doctor: { id: d.id, name: d.fullName, specialty: d.specialty, department: d.department?.name ?? null },
+          room: inside?.room ?? d.sessions[0]?.room ?? null,
+          now: inside ? { tokenNumber: inside.tokenNumber, name: name(inside.patientId), since: inside.startedAt } : null,
+          next: waiting.slice(0, 3).map((r) => ({ tokenNumber: r.tokenNumber, name: name(r.patientId) })),
+          waiting: waiting.length,
+        };
+      });
+    // Not audited per refresh (every 10 s): it shows what the waiting room already sees on the wall.
+    return { hospitalName: hospital.name, date, updatedAt: new Date(), doctors: board };
   },
 };

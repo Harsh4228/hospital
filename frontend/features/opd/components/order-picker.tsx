@@ -57,7 +57,7 @@ export function OrderPicker({
           id="order-category-filter"
           value={category}
           onChange={(e) => setCategory(e.target.value as "LAB_TEST" | "IMAGING" | "")}
-          className="w-48 text-label"
+          className="max-w-48"
           aria-label="Filter order category"
         >
           {ORDERABLE_CATEGORIES.map((c) => (

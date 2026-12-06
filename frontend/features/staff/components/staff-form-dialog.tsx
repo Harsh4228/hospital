@@ -3,12 +3,13 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { roleNames, useUsers } from "@/features/auth";
 import { useActiveDepartments } from "@/features/settings";
 import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
 import { Dialog } from "@/shared/components/dialog";
+import { Combobox } from "@/shared/components/combobox";
 import { Field, Input, Select } from "@/shared/components/field";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { applyApiErrors } from "@/shared/lib/forms";
@@ -30,6 +31,7 @@ export function StaffFormDialog({ staff, open, onClose }: { staff: StaffProfile 
   const [formError, setFormError] = useState<string | null>(null);
   const {
     register,
+    control,
     handleSubmit,
     setError,
     formState: { errors },
@@ -84,15 +86,22 @@ export function StaffFormDialog({ staff, open, onClose }: { staff: StaffProfile 
         <Field label="Employee number (optional)" htmlFor="st-staffCode" error={errors.staffCode?.message}>
           <Input className="font-mono uppercase" {...field("staffCode")} />
         </Field>
-        <Field label="Department" htmlFor="st-departmentId" error={errors.departmentId?.message}>
-          <Select {...field("departmentId")}>
-            <option value="">None</option>
-            {departments.data?.data.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-          </Select>
+        <Field label="Department (optional)" htmlFor="st-departmentId" error={errors.departmentId?.message}>
+          <Controller
+            control={control}
+            name="departmentId"
+            render={({ field: f }) => (
+              <Combobox
+                id="st-departmentId"
+                invalid={!!errors.departmentId}
+                loading={departments.isPending}
+                placeholder="Type a department"
+                emptyMessage="No department matches. Add it under Departments first."
+                options={[{ value: "", label: "None" }, ...(departments.data?.data ?? []).map((d) => ({ value: d.id, label: d.name, caption: d.code }))]}
+                {...f}
+              />
+            )}
+          />
         </Field>
         <Field label="Designation (optional)" htmlFor="st-designation" hint="For example Consultant, Staff nurse" error={errors.designation?.message}>
           <Input {...field("designation")} />
@@ -120,14 +129,28 @@ export function StaffFormDialog({ staff, open, onClose }: { staff: StaffProfile 
         </Field>
         {canSeeUsers && (
           <Field label="Login account (optional)" htmlFor="st-userId" hint="Link the account this person uses to log in to Hospital." error={errors.userId?.message} className="sm:col-span-2">
-            <Select {...field("userId")}>
-              <option value="">No login</option>
-              {users.data?.data.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.fullName} · {u.email} ({roleNames(u.roles)})
-                </option>
-              ))}
-            </Select>
+            <Controller
+              control={control}
+              name="userId"
+              render={({ field: f }) => (
+                <Combobox
+                  id="st-userId"
+                  invalid={!!errors.userId}
+                  loading={users.isPending}
+                  placeholder="Type a name or email"
+                  emptyMessage="No active login matches."
+                  options={[
+                    { value: "", label: "No login" },
+                    // The linked account stays a choice even when it is inactive or past the first 100.
+                    ...(staff?.user && !users.data?.data.some((u) => u.id === staff.user!.id)
+                      ? [{ value: staff.user.id, label: staff.user.fullName, caption: `${staff.user.email}${staff.user.isActive ? "" : " · Inactive"}` }]
+                      : []),
+                    ...(users.data?.data ?? []).map((u) => ({ value: u.id, label: u.fullName, caption: `${u.email} · ${roleNames(u.roles)}` })),
+                  ]}
+                  {...f}
+                />
+              )}
+            />
           </Field>
         )}
       </form>

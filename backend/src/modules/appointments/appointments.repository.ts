@@ -82,6 +82,24 @@ export const appointmentsRepository = {
     });
   },
 
+  async firstWithStatus(branchId: string, doctorId: string, date: string, status: 'CHECKED_IN' | 'IN_CONSULTATION', db: Db) {
+    return db.appointment.findFirst({ where: { branchId, doctorId, date: toDate(date), status }, orderBy: [{ tokenNumber: 'asc' }] });
+  },
+
+  // Today's waiting and in-consultation patients for the queue screen.
+  async queueFor(branchId: string, date: string, doctorIds: string[]) {
+    if (doctorIds.length === 0) return [];
+    return prisma.appointment.findMany({
+      where: { branchId, date: toDate(date), doctorId: { in: doctorIds }, status: { in: ['CHECKED_IN', 'IN_CONSULTATION'] } },
+      orderBy: [{ tokenNumber: 'asc' }],
+      select: { id: true, doctorId: true, patientId: true, tokenNumber: true, status: true, room: true, startedAt: true },
+    });
+  },
+
+  async repointPatient(fromId: string, toId: string, db: Db) {
+    await db.appointment.updateMany({ where: { patientId: fromId }, data: { patientId: toId } });
+  },
+
   // Per doctor that day: scheduled visits still holding a slot, and walk-ins.
   async countsByDoctor(branchId: string, date: string, doctorIds: string[]) {
     if (doctorIds.length === 0) return [];

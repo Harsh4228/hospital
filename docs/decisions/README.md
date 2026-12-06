@@ -23,6 +23,8 @@ Short records of the big choices: what was decided, why, and what it costs. Add 
 | [0017](0017-in-process-domain-events.md) | In-process synchronous domain events executed inside the caller's transaction | Accepted |
 | [0018](0018-pharmacy-sales-billed-through-billing.md) | Pharmacy sales are billed through billing, priced from the medicine master | Accepted |
 | [0019](0019-one-gender-wards.md) | A ward can be kept for one gender; admission and transfer enforce it | Accepted |
+| [0020](0020-merge-patients-without-delete.md) | Duplicate patient records are merged without deleting either | Accepted |
+| [0021](0021-outside-services-behind-switches.md) | Outside services (ABDM, SMS, video, PACS, AI) are built behind switches that start off | Accepted |
 
 Template:
 

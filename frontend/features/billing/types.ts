@@ -23,7 +23,7 @@ export type PaymentKind = (typeof PAYMENT_KINDS)[number];
 export const PAYMENT_KIND_LABELS: Record<PaymentKind, string> = { PAYMENT: "Payment", DEPOSIT: "Deposit", REFUND: "Refund" };
 
 // ADVANCE moves money between a bill and the patient's deposit; it is not a way to pay in.
-export const MONEY_MODES = ["CASH", "CARD", "UPI", "BANK_TRANSFER"] as const;
+export const MONEY_MODES = ["CASH", "CARD", "UPI", "BANK_TRANSFER", "CHEQUE"] as const;
 export const PAYMENT_MODES = [...MONEY_MODES, "ADVANCE"] as const;
 export type PaymentMode = (typeof PAYMENT_MODES)[number];
 export const PAYMENT_MODE_LABELS: Record<PaymentMode, string> = {
@@ -31,6 +31,7 @@ export const PAYMENT_MODE_LABELS: Record<PaymentMode, string> = {
   CARD: "Card",
   UPI: "UPI",
   BANK_TRANSFER: "Bank transfer",
+  CHEQUE: "Cheque",
   ADVANCE: "From deposit",
 };
 
@@ -87,6 +88,11 @@ export interface BillSummary {
   totalMinor: number;
   paidMinor: number;
   dueMinor: number;
+  // What the patient still owes once the payer (company, insurer, scheme) pays its share.
+  patientDueMinor: number;
+  creditedMinor: number;
+  payer: { kind: PayerKind; name: string | null; corporateId: string | null; shareMinor: number };
+  tariff: { id: string; name: string } | null;
   itemCount: number;
   createdAt: string;
   finalisedAt: string | null;
@@ -110,6 +116,7 @@ export interface Payment {
 export interface BillDetail extends BillSummary {
   note: string | null;
   discountReason: string | null;
+  tariffOverrideReason: string | null;
   discountApprovedBy: Person | null;
   createdBy: Person | null;
   finalisedBy: Person | null;
@@ -171,4 +178,82 @@ export interface PaymentsQuery extends ListQuery {
   mode?: PaymentMode;
   from?: string;
   to?: string;
+}
+
+// ---- Tariffs, corporate clients and credit notes --------------------------------------------------
+
+export const PAYER_KINDS = ["SELF", "CORPORATE", "INSURANCE", "SCHEME"] as const;
+export type PayerKind = (typeof PAYER_KINDS)[number];
+export const PAYER_KIND_LABELS: Record<PayerKind, string> = {
+  SELF: "Patient pays",
+  CORPORATE: "Company pays",
+  INSURANCE: "Insurance",
+  SCHEME: "Government scheme",
+};
+
+// Patient categories (patients module), repeated here: features share no code.
+export const PATIENT_CATEGORIES = ["GENERAL", "VIP", "STAFF", "CORPORATE", "PMJAY", "CGHS", "ECHS", "OTHER_SCHEME"] as const;
+export type PatientCategory = (typeof PATIENT_CATEGORIES)[number];
+export const PATIENT_CATEGORY_LABELS: Record<PatientCategory, string> = {
+  GENERAL: "General",
+  VIP: "VIP",
+  STAFF: "Staff",
+  CORPORATE: "Corporate",
+  PMJAY: "PM-JAY",
+  CGHS: "CGHS",
+  ECHS: "ECHS",
+  OTHER_SCHEME: "Other scheme",
+};
+
+export interface Tariff {
+  id: string;
+  code: string;
+  name: string;
+  payerKind: PayerKind;
+  categories: PatientCategory[];
+  corporate: { id: string; name: string | null } | null;
+  payerShareBasisPoints: number;
+  isActive: boolean;
+  note: string | null;
+  rateCount: number;
+  version: number;
+}
+
+export interface TariffRate {
+  serviceId: string;
+  priceMinor: number;
+}
+
+export interface TariffDetail extends Tariff {
+  rates: TariffRate[];
+}
+
+export interface PatientTariff {
+  category: PatientCategory;
+  tariff: { id: string; name: string; payerKind: PayerKind; payerName: string | null; payerShareBasisPoints: number; rates: TariffRate[] } | null;
+}
+
+export interface Corporate {
+  id: string;
+  code: string;
+  name: string;
+  contactName: string | null;
+  phone: string | null;
+  email: string | null;
+  gstin: string | null;
+  address: string | null;
+  creditDays: number;
+  creditLimitMinor: number | null;
+  isActive: boolean;
+  version: number;
+}
+
+export interface CreditNote {
+  id: string;
+  creditNoteNumber: string;
+  bill: { id: string; billNumber: string | null };
+  patientId: string;
+  amountMinor: number;
+  reason: string;
+  issuedAt: string;
 }

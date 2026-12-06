@@ -8,6 +8,10 @@ interface Totals {
   totalMinor: number;
   paidMinor?: number;
   dueMinor?: number;
+  creditedMinor?: number;
+  // A company, insurer or scheme paying part of the bill.
+  payer?: { name: string; shareMinor: number };
+  patientDueMinor?: number;
 }
 
 // The money column under a bill: subtotal, discount, tax, total, and once final what is paid
@@ -26,8 +30,15 @@ export function BillTotals({ totals }: { totals: Totals }) {
       {totals.discountMinor > 0 && row("Discount", -totals.discountMinor)}
       {row("Tax", totals.taxMinor)}
       {row("Total", totals.totalMinor, true)}
+      {!!totals.creditedMinor && row("Credit notes", -totals.creditedMinor)}
+      {totals.payer && totals.payer.shareMinor > 0 && row(`${totals.payer.name} pays`, totals.payer.shareMinor)}
       {totals.paidMinor !== undefined && row("Paid", totals.paidMinor)}
-      {totals.dueMinor !== undefined && (
+      {totals.payer && totals.payer.shareMinor > 0 && totals.patientDueMinor !== undefined ? (
+        <div className="flex justify-between gap-6 font-semibold">
+          <dt>{totals.patientDueMinor > 0 ? "Patient owes" : "Patient owes nothing"}</dt>
+          <dd className={`font-mono ${totals.patientDueMinor > 0 ? "text-warning" : "text-success"}`}>{formatMoney(totals.patientDueMinor, hospital.currency)}</dd>
+        </div>
+      ) : totals.dueMinor !== undefined && (
         <div className="flex justify-between gap-6 font-semibold">
           <dt>{totals.dueMinor > 0 ? "Due" : "Nothing due"}</dt>
           <dd className={`font-mono ${totals.dueMinor > 0 ? "text-warning" : "text-success"}`}>{formatMoney(totals.dueMinor, hospital.currency)}</dd>

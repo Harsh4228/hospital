@@ -240,11 +240,25 @@ function MedicationsTab({ admission }: { admission: IpdAdmissionDetail }) {
     );
   };
 
-  const chart = (orderId: string, status: IpdDoseStatus) =>
+  // A held or missed dose needs its reason (the API refuses it without notes), so those open a dialog.
+  const [skipping, setSkipping] = useState<{ id: string; medicine: string; status: 'HELD' | 'MISSED' } | null>(null);
+  const chart = (orderId: string, status: IpdDoseStatus, notes?: string) =>
     recordDose.mutate(
-      { orderId, dueTime: new Date().toISOString(), status },
-      { onSuccess: () => toast(`Dose recorded: ${DOSE_TONES[status].label.toLowerCase()}`), onError: (e) => setError(errorText(e)) },
+      { orderId, dueTime: new Date().toISOString(), status, notes: notes ?? null },
+      {
+        onSuccess: () => {
+          toast(`Dose recorded: ${DOSE_TONES[status].label.toLowerCase()}`);
+          setSkipping(null);
+        },
+        onError: (e) => {
+          if (!notes) setError(errorText(e));
+        },
+      },
     );
+  const closeSkip = () => {
+    recordDose.reset();
+    setSkipping(null);
+  };
 
   const [stopping, setStopping] = useState<{ id: string; medicine: string } | null>(null);
   const closeStop = () => {
@@ -315,10 +329,10 @@ function MedicationsTab({ admission }: { admission: IpdAdmissionDetail }) {
                   <Button size="sm" onClick={() => chart(m.id, 'GIVEN')}>
                     Record given
                   </Button>
-                  <Button size="sm" variant="secondary" onClick={() => chart(m.id, 'HELD')}>
+                  <Button size="sm" variant="secondary" onClick={() => setSkipping({ id: m.id, medicine: m.medicine, status: 'HELD' })}>
                     Record held
                   </Button>
-                  <Button size="sm" variant="secondary" onClick={() => chart(m.id, 'MISSED')}>
+                  <Button size="sm" variant="secondary" onClick={() => setSkipping({ id: m.id, medicine: m.medicine, status: 'MISSED' })}>
                     Record missed
                   </Button>
                 </div>
@@ -352,6 +366,19 @@ function MedicationsTab({ admission }: { admission: IpdAdmissionDetail }) {
           error={stop.error ? errorText(stop.error) : null}
           onConfirm={stopOrder}
           onClose={closeStop}
+        />
+      )}
+      {skipping && (
+        <ReasonDialog
+          id="ipd-skip-dose"
+          title={`Record ${skipping.medicine} ${skipping.status === 'HELD' ? 'held' : 'missed'}?`}
+          description="The dose is charted as not given, with your reason."
+          label={skipping.status === 'HELD' ? 'Why is the dose held?' : 'Why was the dose missed?'}
+          confirm={skipping.status === 'HELD' ? 'Record held' : 'Record missed'}
+          pending={recordDose.isPending}
+          error={recordDose.error ? errorText(recordDose.error) : null}
+          onConfirm={(reason) => chart(skipping.id, skipping.status, reason)}
+          onClose={closeSkip}
         />
       )}
 

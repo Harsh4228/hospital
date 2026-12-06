@@ -5,7 +5,8 @@ import { PatientBanner } from "@/shared/components/patient-banner";
 import { Skeleton } from "@/shared/components/skeleton";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { usePatient } from "../hooks/use-patients";
-import { BLOOD_GROUP_LABELS } from "../labels";
+import { patientsApi } from "../api/patients-api";
+import { BLOOD_GROUP_LABELS, categoryTag } from "../labels";
 
 function Banner({ patientId }: { patientId: string }) {
   const patient = usePatient(patientId);
@@ -30,6 +31,9 @@ function Banner({ patientId }: { patientId: string }) {
       bloodGroup={p.bloodGroup ? BLOOD_GROUP_LABELS[p.bloodGroup] : null}
       allergies={p.allergies}
       noKnownAllergies={p.noKnownAllergies}
+      photoUrl={p.hasPhoto ? patientsApi.photoUrl(p.id, p.version) : null}
+      category={categoryTag(p)}
+      deceased={p.deceasedAt !== null}
     />
   );
 }

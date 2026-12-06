@@ -232,6 +232,31 @@ export const ipdService = {
     };
   },
 
+  // For the front desk enquiry: where an admitted patient lies now (no clinical detail). The
+  // caller audits the read. Null when the patient is not admitted.
+  async currentLocation(ctx: AuthedContext, patientId: string) {
+    const admission = await repo.findOpenAdmissionForPatient(ctx.user.branchId, patientId);
+    if (!admission) return null;
+    const [bed, doctors] = await Promise.all([
+      bedsService.bedsBriefs(ctx.user.branchId, [admission.bedId]).then((m) => m.get(admission.bedId)),
+      usersService.names(ctx, [admission.admittingDoctorId]),
+    ]);
+    return {
+      admissionId: admission.id,
+      admissionNumber: admission.admissionNumber,
+      wardName: bed?.wardName ?? 'Ward',
+      roomName: bed?.roomName ?? null,
+      bedCode: bed?.code ?? 'Bed',
+      doctorName: doctors.get(admission.admittingDoctorId) ?? null,
+      admittedAt: admission.admittedAt.toISOString(),
+    };
+  },
+
+  // For visitor passes: is this patient admitted right now?
+  async openAdmissionId(ctx: AuthedContext, patientId: string, db: Db = prisma) {
+    return (await repo.findOpenAdmissionForPatient(ctx.user.branchId, patientId, db))?.id ?? null;
+  },
+
   async detail(ctx: AuthedContext, admission: Admission) {
     const [patientMap, doctorNames, bedMap, departmentNames] = await Promise.all([
       patientsService.briefs(ctx, [admission.patientId]),

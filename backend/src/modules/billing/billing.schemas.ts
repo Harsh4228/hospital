@@ -4,7 +4,9 @@ import { booleanQuery, paginationQuery, sortQuery } from '../../common/paginatio
 
 export const BILL_STATUSES = ['DRAFT', 'FINAL', 'CANCELLED'] as const;
 export const PAYMENT_KINDS = ['PAYMENT', 'DEPOSIT', 'REFUND'] as const;
-export const PAYMENT_MODES = ['CASH', 'CARD', 'UPI', 'BANK_TRANSFER', 'ADVANCE'] as const;
+export const PAYMENT_MODES = ['CASH', 'CARD', 'UPI', 'BANK_TRANSFER', 'CHEQUE', 'ADVANCE'] as const;
+export const PAYER_KINDS = ['SELF', 'CORPORATE', 'INSURANCE', 'SCHEME'] as const;
+export const PATIENT_CATEGORIES = ['GENERAL', 'VIP', 'STAFF', 'CORPORATE', 'PMJAY', 'CGHS', 'ECHS', 'OTHER_SCHEME'] as const;
 
 const optionalText = (max: number) =>
   z
@@ -36,12 +38,16 @@ const billItem = z
 
 const items = z.array(billItem).min(1, 'Add at least one service').max(100);
 
-export const createBillBody = z.object({
-  patientId: id,
-  note: optionalText(500),
-  discountReason: optionalText(300),
-  items,
-});
+// The tariff comes from the patient's category; choosing another needs a reason.
+export const createBillBody = z
+  .object({
+    patientId: id,
+    note: optionalText(500),
+    discountReason: optionalText(300),
+    tariffId: id.nullish().transform((value) => value ?? null),
+    tariffOverrideReason: optionalText(300),
+    items,
+  });
 
 export const updateBillBody = z.object({
   note: optionalText(500).optional(),
@@ -59,6 +65,7 @@ export const listBillsQuery = paginationQuery.extend({
   patientId: id.optional(),
   status: z.enum(BILL_STATUSES).optional(),
   unpaid: booleanQuery,
+  payerKind: z.enum(PAYER_KINDS).optional(),
   from: day.optional(),
   to: day.optional(),
 });
@@ -97,3 +104,85 @@ export type ListBillsQuery = z.infer<typeof listBillsQuery>;
 export type CreatePaymentInput = z.infer<typeof createPaymentBody>;
 export type ListPaymentsQuery = z.infer<typeof listPaymentsQuery>;
 export type PatientServicesQuery = z.infer<typeof patientServicesQuery>;
+
+// ---- Tariffs and corporate clients ------------------------------------------------------------
+
+const code = z.string().trim().min(1, 'Enter a code').max(20).regex(/^[A-Za-z0-9_-]+$/, 'Letters, digits, - and _ only').transform((v) => v.toUpperCase());
+
+export const tariffBody = z
+  .object({
+    code,
+    name: z.string().trim().min(2, 'Enter a name').max(120),
+    payerKind: z.enum(PAYER_KINDS).default('SELF'),
+    categories: z.array(z.enum(PATIENT_CATEGORIES)).max(8).default([]),
+    corporateId: id.nullish().transform((value) => value ?? null),
+    payerShareBasisPoints: z.number().int().min(0).max(10_000).default(0),
+    isActive: z.boolean().default(true),
+    note: optionalText(300),
+  })
+  .superRefine((t, ctx) => {
+    if (t.payerKind === 'SELF' && t.payerShareBasisPoints > 0) ctx.addIssue({ code: 'custom', path: ['payerShareBasisPoints'], message: 'A self-pay tariff has no payer share' });
+    if (t.payerKind === 'CORPORATE' && !t.corporateId) ctx.addIssue({ code: 'custom', path: ['corporateId'], message: 'Choose the company' });
+  });
+
+export const updateTariffBody = z.object({
+  name: z.string().trim().min(2).max(120).optional(),
+  categories: z.array(z.enum(PATIENT_CATEGORIES)).max(8).optional(),
+  payerShareBasisPoints: z.number().int().min(0).max(10_000).optional(),
+  isActive: z.boolean().optional(),
+  note: optionalText(300).optional(),
+  version,
+});
+
+// Replaces the tariff's whole rate list. A service left out is billed at the master price.
+export const tariffRatesBody = z.object({
+  rates: z.array(z.object({ serviceId: id, priceMinor: money.min(0) })).max(2000),
+  version,
+});
+
+export const listTariffsQuery = paginationQuery.extend({ active: booleanQuery });
+
+export const corporateBody = z.object({
+  code,
+  name: z.string().trim().min(2, 'Enter the company name').max(160),
+  contactName: optionalText(120),
+  phone: optionalText(20),
+  email: z.email('Enter a valid email').nullish().transform((v) => v || null),
+  gstin: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/, 'Enter a 15-character GSTIN')
+    .nullish()
+    .or(z.literal('').transform(() => null)),
+  address: optionalText(300),
+  creditDays: z.number().int().min(0).max(365).default(30),
+  creditLimitMinor: money.min(0).nullish().transform((v) => v ?? null),
+  isActive: z.boolean().default(true),
+});
+
+export const updateCorporateBody = corporateBody.partial().omit({ code: true }).extend({ version });
+
+export const listCorporatesQuery = paginationQuery.extend({ active: booleanQuery });
+
+export const tariffForPatientQuery = z.object({ patientId: id });
+
+// ---- Credit notes ------------------------------------------------------------------------------
+
+export const creditNoteBody = z.object({
+  amountMinor: money.positive('Enter an amount above 0'),
+  reason: z.string().trim().min(5, 'Say why the bill is reduced').max(300),
+  version,
+});
+
+export const listCreditNotesQuery = paginationQuery.extend({ billId: id.optional(), patientId: id.optional() });
+
+export type TariffInput = z.infer<typeof tariffBody>;
+export type UpdateTariffInput = z.infer<typeof updateTariffBody>;
+export type TariffRatesInput = z.infer<typeof tariffRatesBody>;
+export type ListTariffsQuery = z.infer<typeof listTariffsQuery>;
+export type CorporateInput = z.infer<typeof corporateBody>;
+export type UpdateCorporateInput = z.infer<typeof updateCorporateBody>;
+export type ListCorporatesQuery = z.infer<typeof listCorporatesQuery>;
+export type CreditNoteInput = z.infer<typeof creditNoteBody>;
+export type ListCreditNotesQuery = z.infer<typeof listCreditNotesQuery>;

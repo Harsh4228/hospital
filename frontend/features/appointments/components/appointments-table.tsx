@@ -48,7 +48,10 @@ export function AppointmentsTable({
       header: "Visit",
       cell: (a) => (
         <span className="flex flex-col">
-          <span>{VISIT_TYPE_LABELS[a.visitType]}</span>
+          <span>
+            {VISIT_TYPE_LABELS[a.visitType]}
+            {a.mode === "TELECONSULT" && <span className="text-ink-muted"> · Video call</span>}
+          </span>
           {a.reason && <span className="text-caption text-ink-muted">{a.reason}</span>}
         </span>
       ),

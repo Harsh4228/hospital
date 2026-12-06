@@ -1,6 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CACHE, POLL } from "@/shared/lib/query-policy";
 import { useIdempotencyKey } from "@/shared/hooks/use-idempotency-key";
 import { emergencyApi } from "../api/emergency-api";
 import type { AdmitBody, CompleteDetailsBody, NewCaseBody, NoteBody, NoteErrorBody, StatusBody, TriageBody } from "../schemas/emergency-schemas";
@@ -15,14 +16,13 @@ export const emergencyKeys = {
 };
 
 // The board is live: waits and overdue flags change by the minute.
-const BOARD_REFRESH_MS = 30_000;
 
 export function useEmergencyCases(query: CasesQuery) {
   return useQuery({
     queryKey: emergencyKeys.caseList(query),
     queryFn: () => emergencyApi.listCases(query),
     placeholderData: keepPreviousData,
-    refetchInterval: BOARD_REFRESH_MS,
+    ...CACHE.live(POLL.board),
   });
 }
 
@@ -35,7 +35,7 @@ export function useNurseTasks(query: NurseTasksQuery) {
     queryKey: emergencyKeys.nurseTasks(query),
     queryFn: () => emergencyApi.nurseTasks(query),
     placeholderData: keepPreviousData,
-    refetchInterval: BOARD_REFRESH_MS,
+    ...CACHE.live(POLL.board),
   });
 }
 

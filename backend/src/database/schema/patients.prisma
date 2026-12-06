@@ -36,6 +36,21 @@ enum IdProofType {
   @@map("patients_id_proof_type")
 }
 
+// Who pays and how the patient is treated at the desk. Corporate and scheme patients carry a
+// scheme or employer card number.
+enum PatientCategory {
+  GENERAL
+  VIP
+  STAFF
+  CORPORATE
+  PMJAY
+  CGHS
+  ECHS
+  OTHER_SCHEME
+
+  @@map("patients_category")
+}
+
 model Patient {
   id                       String       @id @default(uuid(7)) @db.Uuid
   hospitalId               String       @map("hospital_id") @db.Uuid
@@ -71,6 +86,27 @@ model Patient {
   // True only when someone checked and found no allergies. False with no allergy rows means
   // allergies have not been recorded yet.
   noKnownAllergies         Boolean      @default(false) @map("no_known_allergies")
+  category                 PatientCategory @default(GENERAL)
+  // Scheme beneficiary ID (PMJAY, CGHS, ECHS) or corporate employee ID.
+  categoryCardNumber       String?      @map("category_card_number")
+  // Corporate patients: the employer, matched against corporate tariffs in billing.
+  corporateName            String?      @map("corporate_name")
+  // ABDM: entered by hand until the ABDM gateway is connected (ABDM_ENABLED).
+  abhaNumber               String?      @map("abha_number")
+  abhaAddress              String?      @map("abha_address")
+  abhaVerifiedAt           DateTime?    @map("abha_verified_at") @db.Timestamptz(3)
+  // Photo in file storage (JPEG/PNG), shown on the banner, card and wristband.
+  photoKey                 String?      @map("photo_key")
+  // Insurance card details; the card scans are documents of kind INSURANCE_CARD.
+  insurerName              String?      @map("insurer_name")
+  insurancePolicyNumber    String?      @map("insurance_policy_number")
+  insuranceValidUntil      DateTime?    @map("insurance_valid_until") @db.Date
+  // A duplicate merged into another record: kept, read-only, pointing at the record kept.
+  mergedIntoId             String?      @map("merged_into_id") @db.Uuid
+  mergedAt                 DateTime?    @map("merged_at") @db.Timestamptz(3)
+  mergeReason              String?      @map("merge_reason")
+  // Deceased patients: set by IPD death summary, emergency or mortuary.
+  deceasedAt               DateTime?    @map("deceased_at") @db.Timestamptz(3)
   createdAt                DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt                DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
   // Optimistic locking: every edit sends the version it loaded; see common/optimistic-lock.ts.
@@ -88,6 +124,8 @@ model Patient {
   @@unique([hospitalId, mrn])
   @@index([hospitalId, phone])
   @@index([hospitalId, idProofHash])
+  @@index([hospitalId, abhaNumber])
+  @@index([mergedIntoId])
   @@index([fullName(ops: raw("gin_trgm_ops"))], type: Gin, map: "patients_patient_full_name_trgm_idx")
   @@map("patients_patient")
 }
@@ -192,6 +230,7 @@ enum DocumentKind {
   SCAN
   CONSENT_FORM
   ID_PROOF
+  INSURANCE_CARD
   OTHER
 
   @@map("patients_document_kind")

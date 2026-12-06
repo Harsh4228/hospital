@@ -22,6 +22,7 @@ const summarySelect = {
   dobIsEstimated: true,
   phone: true,
   city: true,
+  category: true,
   createdAt: true,
 } satisfies Prisma.PatientSelect;
 
@@ -33,7 +34,7 @@ export const patientsRepository = {
   async search(hospitalId: string, query: SearchPatientsQuery) {
     const term = query.search;
     const digits = term?.replace(/\D/g, '') ?? '';
-    const where: Prisma.PatientWhereInput = { hospitalId, ...active };
+    const where: Prisma.PatientWhereInput = { hospitalId, ...active, ...(query.category ? { category: query.category } : {}) };
     if (term) {
       const or: Prisma.PatientWhereInput[] = [
         { mrn: { contains: term, mode: 'insensitive' } },
@@ -63,7 +64,7 @@ export const patientsRepository = {
   // Possible duplicates of a new registration: same ID proof, same phone, or same name and birth year.
   async findPossibleDuplicates(
     hospitalId: string,
-    probe: { idProofHash: string | null; phone: string; fullName: string; birthYear: number },
+    probe: { idProofHash: string | null; abhaNumber?: string | null; phone: string; fullName: string; birthYear: number },
   ) {
     const yearStart = new Date(Date.UTC(probe.birthYear - 1, 0, 1));
     const yearEnd = new Date(Date.UTC(probe.birthYear + 2, 0, 1));
@@ -73,14 +74,64 @@ export const patientsRepository = {
         ...active,
         OR: [
           ...(probe.idProofHash ? [{ idProofHash: probe.idProofHash }] : []),
+          ...(probe.abhaNumber ? [{ abhaNumber: probe.abhaNumber }] : []),
           // Last 10 digits: the same number with or without the trunk 0.
           { phone: { endsWith: probe.phone.slice(-10) } },
           { fullName: { equals: probe.fullName, mode: 'insensitive' }, dateOfBirth: { gte: yearStart, lt: yearEnd } },
         ],
       },
-      select: { ...summarySelect, idProofHash: true },
+      select: { ...summarySelect, idProofHash: true, abhaNumber: true },
       take: 10,
     });
+  },
+
+  // A record merged into another one: kept, but out of search. Used to send staff to the kept record.
+  async findMerged(hospitalId: string, id: string) {
+    return prisma.patient.findFirst({ where: { id, hospitalId, mergedIntoId: { not: null } }, select: { mergedIntoId: true } });
+  },
+
+  // Groups of active patients that look like the same person, for the duplicates list. Each row is
+  // one pair, with why they match; the pair is listed once (a.id < b.id).
+  async findDuplicatePairs(hospitalId: string, query: { page: number; pageSize: number }) {
+    const offset = (query.page - 1) * query.pageSize;
+    const pairs = await prisma.$queryRaw<{ a_id: string; b_id: string; same_phone: boolean; same_proof: boolean; same_abha: boolean; same_name: boolean }[]>`
+      SELECT a.id AS a_id, b.id AS b_id,
+        (right(a.phone, 10) = right(b.phone, 10) AND length(a.phone) >= 10) AS same_phone,
+        (a.id_proof_hash IS NOT NULL AND a.id_proof_hash = b.id_proof_hash) AS same_proof,
+        (a.abha_number IS NOT NULL AND a.abha_number = b.abha_number) AS same_abha,
+        (lower(a.full_name) = lower(b.full_name) AND abs(extract(year from a.date_of_birth) - extract(year from b.date_of_birth)) <= 1) AS same_name
+      FROM patients_patient a
+      JOIN patients_patient b ON a.hospital_id = b.hospital_id AND a.id < b.id
+      WHERE a.hospital_id = ${hospitalId}::uuid AND a.deleted_at IS NULL AND b.deleted_at IS NULL
+        AND (
+          (right(a.phone, 10) = right(b.phone, 10) AND length(a.phone) >= 10 AND lower(a.first_name) = lower(b.first_name))
+          OR (a.id_proof_hash IS NOT NULL AND a.id_proof_hash = b.id_proof_hash)
+          OR (a.abha_number IS NOT NULL AND a.abha_number = b.abha_number)
+          OR (lower(a.full_name) = lower(b.full_name) AND abs(extract(year from a.date_of_birth) - extract(year from b.date_of_birth)) <= 1)
+        )
+      ORDER BY a.created_at DESC
+      LIMIT ${query.pageSize} OFFSET ${offset}`;
+    return pairs;
+  },
+
+  async findSummaries(hospitalId: string, ids: string[]) {
+    return prisma.patient.findMany({ where: { hospitalId, id: { in: ids } }, select: summarySelect });
+  },
+
+  // Moves everything recorded against one patient to another, for a merge.
+  async repointRecords(fromId: string, toId: string, db: Db) {
+    await db.patientHistoryItem.updateMany({ where: { patientId: fromId }, data: { patientId: toId } });
+    await db.patientVitals.updateMany({ where: { patientId: fromId }, data: { patientId: toId } });
+    await db.patientDocument.updateMany({ where: { patientId: fromId }, data: { patientId: toId } });
+    await db.patientConsent.updateMany({ where: { patientId: fromId }, data: { patientId: toId } });
+  },
+
+  async allergiesOf(patientId: string, db: Db) {
+    return db.patientAllergy.findMany({ where: { patientId, ...active } });
+  },
+
+  async moveAllergy(id: string, toPatientId: string, db: Db) {
+    await db.patientAllergy.update({ where: { id }, data: { patientId: toPatientId } });
   },
 
   async findProfile(hospitalId: string, id: string, db: Db = prisma) {
@@ -94,7 +145,7 @@ export const patientsRepository = {
   // Name and MRN for other modules' screens. Includes merged/removed patients, so old bills
   // still show who they were for.
   async findBriefs(hospitalId: string, ids: string[]) {
-    return prisma.patient.findMany({ where: { hospitalId, id: { in: ids } }, select: { id: true, mrn: true, fullName: true, gender: true } });
+    return prisma.patient.findMany({ where: { hospitalId, id: { in: ids } }, select: { id: true, mrn: true, fullName: true, firstName: true, lastName: true, gender: true } });
   },
 
   async create(data: Prisma.PatientUncheckedCreateInput, db: Db = prisma) {

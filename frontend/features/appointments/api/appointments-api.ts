@@ -1,6 +1,6 @@
 import { apiRequest, type Page } from "@/shared/lib/api-client";
 import type { BookingBody } from "../schemas/appointment-schemas";
-import type { Appointment, AppointmentsQuery, DoctorDay, DoctorSlots, StatusTarget } from "../types";
+import type { Appointment, AppointmentsQuery, DoctorDay, DoctorSlots, QueueBoard, StatusTarget } from "../types";
 
 const unwrap = <T,>(res: { data: T }) => res.data;
 
@@ -16,4 +16,12 @@ export const appointmentsApi = {
     apiRequest<{ data: Appointment }>(`/appointments/${id}/status`, { method: "POST", body, idempotencyKey }).then(unwrap),
   reschedule: (id: string, body: { date: string; time: string; doctorId?: string; version: number }, idempotencyKey?: string) =>
     apiRequest<{ data: Appointment }>(`/appointments/${id}/reschedule`, { method: "POST", body, idempotencyKey }).then(unwrap),
+  remind: (id: string, idempotencyKey?: string) =>
+    apiRequest<{ data: Appointment }>(`/appointments/${id}/remind`, { method: "POST", idempotencyKey }).then(unwrap),
+  setVideoLink: (id: string, body: { videoLink: string | null; version: number }) =>
+    apiRequest<{ data: Appointment }>(`/appointments/${id}/video-link`, { method: "PUT", body }).then(unwrap),
+  callNext: (doctorId: string, idempotencyKey?: string) =>
+    apiRequest<{ data: Appointment }>("/appointments/call-next", { method: "POST", body: { doctorId }, idempotencyKey }).then(unwrap),
+  queueBoard: (query: { doctorId?: string; departmentId?: string }) =>
+    apiRequest<{ data: QueueBoard }>("/appointments/queue-board", { query }).then(unwrap),
 };

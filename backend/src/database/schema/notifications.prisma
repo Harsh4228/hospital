@@ -27,3 +27,53 @@ model NotificationsNotification {
   @@index([userId, kind, entityId])
   @@map("notifications_notification")
 }
+
+enum NotificationsChannel {
+  SMS
+  WHATSAPP
+  EMAIL
+
+  @@map("notifications_channel")
+}
+
+enum NotificationsOutboundStatus {
+  QUEUED
+  SENT
+  FAILED
+  // MESSAGING_PROVIDER=none: kept so staff can see what would have gone, and resend later.
+  NOT_SENT_DISABLED
+
+  @@map("notifications_outbound_status")
+}
+
+// Messages to patients (reminders, receipts, report ready, campaigns). Every message is stored
+// before it is sent, whatever the provider. Bodies never carry diagnoses or results.
+model NotificationsOutboundMessage {
+  id          String                      @id @default(uuid(7)) @db.Uuid
+  hospitalId  String                      @map("hospital_id") @db.Uuid
+  branchId    String                      @map("branch_id") @db.Uuid
+  channel     NotificationsChannel
+  // Phone digits or an email address.
+  recipient   String
+  // APPOINTMENT_BOOKED, APPOINTMENT_REMINDER, APPOINTMENT_CANCELLED, REPORT_READY, BILL_RECEIPT, CAMPAIGN, ...
+  template    String
+  body        String
+  status      NotificationsOutboundStatus @default(QUEUED)
+  error       String?
+  // The provider's id for the message, for delivery reports.
+  providerRef String?                     @map("provider_ref")
+  patientId   String?                     @map("patient_id") @db.Uuid
+  // What it is about, e.g. "appointment" and its id.
+  entityType  String?                     @map("entity_type")
+  entityId    String?                     @map("entity_id") @db.Uuid
+  sentAt      DateTime?                   @map("sent_at") @db.Timestamptz(3)
+  createdAt   DateTime                    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime                    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy   String?                     @map("created_by") @db.Uuid
+  updatedBy   String?                     @map("updated_by") @db.Uuid
+
+  @@index([branchId, createdAt])
+  @@index([branchId, status])
+  @@index([patientId])
+  @@map("notifications_outbound_message")
+}

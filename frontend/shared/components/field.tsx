@@ -1,4 +1,5 @@
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
+import { ChevronDown } from "lucide-react";
+import type { InputHTMLAttributes, ReactNode, Ref, SelectHTMLAttributes } from "react";
 
 // Hospital Field: label above, input, then a hint or an error. Labels never sit inside inputs.
 interface FieldProps {
@@ -32,7 +33,8 @@ export function Field({ label, htmlFor, required, hint, error, className = "", c
   );
 }
 
-const controlClass = (invalid: boolean) =>
+// The box of every text control (Input, Select, Combobox), so they line up in a form.
+export const controlClass = (invalid: boolean) =>
   [
     "h-10 w-full rounded-sm bg-surface px-3 text-body text-ink",
     "disabled:bg-surface-sunken disabled:text-ink-muted",
@@ -56,13 +58,29 @@ export function Input({ invalid = false, className = "", ...props }: InputProps)
 
 interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
   invalid?: boolean;
+  ref?: Ref<HTMLSelectElement>;
 }
 
+// A native select for short fixed lists (status, gender, payment mode). For long or searched lists
+// (doctors, services, tariffs, companies) use Combobox from combobox.tsx.
+//
+//   <Select id="pay-mode" invalid={!!errors.mode} {...register("mode")}>...</Select>
+//
+// `className` sizes the control (max-w-48, font-mono); it goes on the wrapper, which also holds the
+// chevron. The yellow/teal focus ring comes from globals.css, the same as Input.
 export function Select({ invalid = false, className = "", children, ...props }: SelectProps) {
   return (
-    <select aria-invalid={invalid || undefined} className={`${controlClass(invalid)} ${className}`} {...props}>
-      {children}
-    </select>
+    <div className={`relative w-full ${className}`}>
+      <select
+        aria-invalid={invalid || undefined}
+        aria-describedby={invalid && props.id ? `${props.id}-error` : undefined}
+        className={`${controlClass(invalid)} cursor-pointer appearance-none pr-9 disabled:cursor-not-allowed`}
+        {...props}
+      >
+        {children}
+      </select>
+      <ChevronDown size={16} aria-hidden className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-ink-muted" />
+    </div>
   );
 }
 

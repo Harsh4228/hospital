@@ -20,6 +20,31 @@ export type AppointmentKind = "SCHEDULED" | "WALK_IN";
 export type VisitType = "NEW" | "FOLLOW_UP";
 export const VISIT_TYPE_LABELS: Record<VisitType, string> = { NEW: "New visit", FOLLOW_UP: "Follow-up" };
 
+export const APPOINTMENT_CHANNELS = ["FRONT_DESK", "WALK_IN", "PHONE", "ONLINE", "WHATSAPP"] as const;
+export type AppointmentChannel = (typeof APPOINTMENT_CHANNELS)[number];
+export const CHANNEL_LABELS: Record<AppointmentChannel, string> = {
+  FRONT_DESK: "At the desk",
+  WALK_IN: "Walk-in",
+  PHONE: "Phone call",
+  ONLINE: "Online",
+  WHATSAPP: "WhatsApp",
+};
+export type AppointmentMode = "IN_PERSON" | "TELECONSULT";
+
+// The waiting-room screen (GET /appointments/queue-board).
+export interface QueueBoard {
+  hospitalName: string;
+  date: string;
+  updatedAt: string;
+  doctors: {
+    doctor: { id: string; name: string; specialty: string | null; department: string | null };
+    room: string | null;
+    now: { tokenNumber: number; name: string; since: string | null } | null;
+    next: { tokenNumber: number; name: string }[];
+    waiting: number;
+  }[];
+}
+
 type Person = { id: string; name: string | null };
 
 export interface DoctorDay {
@@ -61,6 +86,10 @@ export interface Appointment {
   visitType: VisitType;
   tokenNumber: number;
   status: AppointmentStatus;
+  channel: AppointmentChannel;
+  mode: AppointmentMode;
+  videoLink: string | null;
+  remindedAt: string | null;
   reason: string | null;
   note: string | null;
   cancelReason: string | null;

@@ -103,7 +103,7 @@ export function CompleteDetailsDialog({ c, open, onClose }: { c: EmergencyCaseDe
     formState: { errors },
   } = useForm<CompleteDetailsFormInput, unknown, CompleteDetailsValues>({
     resolver: zodResolver(completeDetailsSchema),
-    defaultValues: { firstName: "", lastName: "", gender: "UNKNOWN", ageYears: "", phone: "" },
+    defaultValues: { firstName: "", lastName: "", gender: "UNKNOWN", dateOfBirth: "", ageYears: "", phone: "" },
   });
   const onSubmit = handleSubmit((values) => {
     setFormError(null);
@@ -114,7 +114,7 @@ export function CompleteDetailsDialog({ c, open, onClose }: { c: EmergencyCaseDe
           toast("Details saved");
           onClose();
         },
-        onError: (error) => setFormError(applyApiErrors(error, setError, ["firstName", "lastName", "gender", "ageYears", "phone"])),
+        onError: (error) => setFormError(applyApiErrors(error, setError, ["firstName", "lastName", "gender", "dateOfBirth", "ageYears", "phone"])),
       },
     );
   });
@@ -142,7 +142,10 @@ export function CompleteDetailsDialog({ c, open, onClose }: { c: EmergencyCaseDe
             <option value="OTHER">Other</option>
           </Select>
         </Field>
-        <Field label="Age (years)" htmlFor="cd-age" required error={errors.ageYears?.message}>
+        <Field label="Date of birth (optional)" htmlFor="cd-dob" hint="If known. Leave both empty to keep what the record has." error={errors.dateOfBirth?.message}>
+          <Input id="cd-dob" type="date" className="font-mono" invalid={!!errors.dateOfBirth} {...register("dateOfBirth")} />
+        </Field>
+        <Field label="Or age in years (optional)" htmlFor="cd-age" hint="A guess is fine when the date is not known" error={errors.ageYears?.message}>
           <Input id="cd-age" inputMode="numeric" className="font-mono" invalid={!!errors.ageYears} {...register("ageYears")} />
         </Field>
         <Field label="Phone" htmlFor="cd-phone" hint="Details stay incomplete until there is a phone." error={errors.phone?.message} className="sm:col-span-2">

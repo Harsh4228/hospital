@@ -1,7 +1,8 @@
 import { authed } from '../../common/request-context.ts';
 import { validate } from '../../common/validate.ts';
-import { idParams, listNotificationsQuery } from './notifications.schemas.ts';
+import { idParams, listNotificationsQuery, listOutboundQuery } from './notifications.schemas.ts';
 import { notificationsService } from './notifications.service.ts';
+import { outboundService } from './outbound.service.ts';
 
 export const notificationsController = {
   list: validate({ query: listNotificationsQuery }, async (req, res) => {
@@ -22,5 +23,13 @@ export const notificationsController = {
 
   acknowledge: validate({ params: idParams }, async (req, res) => {
     res.json({ data: await notificationsService.acknowledge(authed(req.ctx), req.valid.params.id) });
+  }),
+
+  listOutbound: validate({ query: listOutboundQuery }, async (req, res) => {
+    res.json(await outboundService.list(authed(req.ctx), req.valid.query));
+  }),
+
+  resendOutbound: validate({ params: idParams }, async (req, res) => {
+    res.json({ data: await outboundService.resend(authed(req.ctx), req.valid.params.id) });
   }),
 };

@@ -1,5 +1,5 @@
 import { apiRequest, type Page } from "@/shared/lib/api-client";
-import type { Notification, NotificationCounts, NotificationsQuery } from "../types";
+import type { Notification, NotificationCounts, NotificationsQuery, OutboundMessage, OutboundQuery } from "../types";
 
 const unwrap = <T,>(res: { data: T }) => res.data;
 
@@ -22,4 +22,10 @@ export const notificationsApi = {
 
   acknowledge: (id: string) =>
     apiRequest<{ data: Notification }>(`/notifications/${id}/acknowledge`, { method: "POST" }).then(unwrap),
+
+  listOutbound: (query: OutboundQuery) =>
+    apiRequest<Page<OutboundMessage> & { messagingEnabled: boolean }>("/notifications/outbound", { query: { ...query } }),
+
+  resendOutbound: (id: string) =>
+    apiRequest<{ data: OutboundMessage }>(`/notifications/outbound/${id}/resend`, { method: "POST" }).then(unwrap),
 };

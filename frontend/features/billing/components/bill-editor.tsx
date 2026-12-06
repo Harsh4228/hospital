@@ -18,7 +18,7 @@ import type { BillDetail } from "../types";
 import { BillTotals } from "./bill-totals";
 
 // Finds services in the service master as the user types; a click adds one to the bill.
-function ServicePicker({ onPick }: { onPick: (line: BillLineInput) => void }) {
+function ServicePicker({ onPick, rates }: { onPick: (line: BillLineInput) => void; rates?: Map<string, number> }) {
   const { hospital } = useSessionInfo();
   const [search, setSearch] = useState("");
   const term = useDebouncedValue(search.trim());
@@ -30,13 +30,15 @@ function ServicePicker({ onPick }: { onPick: (line: BillLineInput) => void }) {
       {term && (
         <ul aria-label="Services found" className="flex flex-col divide-y divide-border rounded-sm border border-border bg-surface">
           {rows.length === 0 && !services.isPending && <li className="px-3 py-2 text-ink-muted">No service matches. Services are set up in Hospital setup.</li>}
-          {rows.map((s) => (
+          {rows.map((s) => {
+            const price = rates?.get(s.id) ?? s.priceMinor;
+            return (
             <li key={s.id}>
               <button
                 type="button"
                 className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-surface-sunken"
                 onClick={() => {
-                  onPick({ serviceId: s.id, name: s.name, unitPriceMinor: s.priceMinor, taxRateBasisPoints: s.tax?.rateBasisPoints ?? 0, quantity: "1", discount: "" });
+                  onPick({ serviceId: s.id, name: s.name, unitPriceMinor: price, taxRateBasisPoints: s.tax?.rateBasisPoints ?? 0, quantity: "1", discount: "" });
                   setSearch("");
                 }}
               >
@@ -44,12 +46,14 @@ function ServicePicker({ onPick }: { onPick: (line: BillLineInput) => void }) {
                   <span className="font-medium">{s.name}</span>
                 </span>
                 <span className="font-mono text-label">
-                  {formatMoney(s.priceMinor, hospital.currency)}
+                  {formatMoney(price, hospital.currency)}
+                  {price !== s.priceMinor && <span className="font-sans text-caption text-ink-muted"> tariff, master {formatMoney(s.priceMinor, hospital.currency)}</span>}
                   {s.tax ? <span className="font-sans text-caption text-ink-muted"> + {s.tax.name}</span> : null}
                 </span>
               </button>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
     </div>
@@ -76,6 +80,8 @@ export function BillEditor({
   submitting,
   onSubmit,
   extraActions,
+  rates,
+  children,
 }: {
   initial?: { lines: BillLineInput[]; discountReason: string | null; note: string | null };
   submitLabel: string;
@@ -84,6 +90,10 @@ export function BillEditor({
   // Buttons beside Save. A function gets `dirty`: true while there are changes not yet saved,
   // so an action such as Finalise cannot run on the saved bill while the screen shows another.
   extraActions?: React.ReactNode | ((state: { dirty: boolean }) => React.ReactNode);
+  // Prices of the bill's tariff by service id; services without one use the master price.
+  rates?: Map<string, number>;
+  // Shown above the service search, e.g. the tariff choice on a new bill.
+  children?: React.ReactNode;
 }) {
   const { hospital } = useSessionInfo();
   const [formError, setFormError] = useState<string | null>(null);
@@ -114,7 +124,8 @@ export function BillEditor({
           {formError}
         </Alert>
       )}
-      <ServicePicker onPick={(line) => lines.append(line)} />
+      {children}
+      <ServicePicker rates={rates} onPick={(line) => lines.append(line)} />
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-section-title">Services on this bill</legend>
         {errors.lines?.message && <p className="text-label font-medium text-critical">{errors.lines.message}</p>}

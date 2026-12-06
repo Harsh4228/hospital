@@ -74,7 +74,18 @@ export interface BillingBillCancelledEvent {
   hospitalId: string;
 }
 
+// A duplicate patient record was merged into another. Every module that stores patient_id moves
+// its rows from mergedPatientId to keptPatientId, inside the merge transaction.
+export interface PatientsMergedEvent {
+  name: 'PatientsMerged';
+  keptPatientId: string;
+  mergedPatientId: string;
+  branchId: string;
+  hospitalId: string;
+}
+
 export type DomainEvent =
+  | PatientsMergedEvent
   | OpdVisitCompletedEvent
   | LabResultVerifiedEvent
   | LabCriticalResultEvent

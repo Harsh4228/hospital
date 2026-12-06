@@ -161,11 +161,27 @@ CI (`.github/workflows/ci.yml`) runs these checks on every push to `main` and ev
 
 ## GitHub and CI
 
-The project uses only free GitHub features. `.github/workflows/ci.yml` lints, typechecks and tests both apps on every push to `main` and every pull request:
+The project uses only free GitHub features. `.github/workflows/ci.yml` lints, typechecks and tests both apps on every push to `main` or `develop` and every pull request:
 
 - Standard `ubuntu-latest` runners only. No larger, macOS or Windows runners (they cost money or use minutes at 2 to 10 times the rate), no paid Marketplace actions, no paid services.
 - A private repository gets 2,000 free Actions minutes a month. To stay inside them, changes to docs alone do not run CI, each job stops after 15 to 20 minutes, and the Docker image build runs only on a version tag (`v1.2.0`) or when started by hand (Actions tab > CI > Run workflow).
 - In the account's Billing settings, keep the Actions budget (spending limit) at $0: when the free minutes run out, CI pauses until next month instead of charging. A job that fails with a message about payments or the spending limit means the account has a billing problem (for example an expired card for another product, or used-up minutes), not that the code is broken.
+
+### Development and production deploys
+
+`.github/workflows/deploy.yml` runs after CI passes on a push: `develop` deploys to the **development** environment, `main` to **production**. It calls the hosts' deploy hooks, so build and runtime settings stay where they are (`backend/render.yaml` for the API on Render, the Vercel project for the web app).
+
+Set up once, in GitHub Settings > Environments:
+
+| Environment | Secrets | Variables | Protection |
+| --- | --- | --- | --- |
+| `development` | `RENDER_DEPLOY_HOOK_URL`, `VERCEL_DEPLOY_HOOK_URL` (of the dev services) | `API_HEALTH_URL`, `WEB_URL` | none |
+| `production` | `RENDER_DEPLOY_HOOK_URL`, `VERCEL_DEPLOY_HOOK_URL` (of the live services) | `API_HEALTH_URL`, `WEB_URL` | Required reviewers; deployment branch `main` only |
+
+- Render: service > Settings > Deploy Hook. Turn off Render's own auto-deploy on that service, or it deploys twice. Vercel: Project > Settings > Git > Deploy Hooks (one per branch); turn off automatic Git deploys for that branch, or deploy twice.
+- A missing hook or health URL is skipped with a notice, not a failure.
+- Runtime settings (`NODE_ENV`, `COOKIE_SECURE`, `CORS_ORIGIN`, `DATABASE_URL`, `API_URL`...) stay in Render and Vercel, one set per environment, never in Actions or in the repo.
+- Promote: merge `develop` into `main` with a pull request; after CI and the production approval, it deploys.
 
 ## Build status
 
@@ -185,9 +201,10 @@ The order comes from [docs/features.md](docs/features.md#build-order).
 | 4. Lab and pharmacy | Lab: test master with ranges, orders from OPD and walk-in, samples, results with flags, verification by a second person, printed report. Pharmacy: medicines and batches, goods received, dispensing against OPD prescriptions with an allergy check, counter sales, returns against a sale, ward indents from IPD charged to the stay, low-stock and expiry lists | Done |
 | 5. IPD flow | Wards, rooms, beds and tariffs, bed board, admission with deposit, transfers, notes, medication chart, running bill with room charges, discharge summary with print, final bill and clearance (unpaid balance needs a reason); emergency quick registration, triage, notes and nurse task list | Done |
 | 6. Store and reports | Inventory; reports (daily summary, revenue, bed occupancy, pharmacy sales and stock value, pending dues) with Excel export; in-app notifications | Done |
+| 7a. Wave 1: front office | Duplicate patient merge (decision 0020), wristband print, appointment channel and video-call mode, SMS outbox with resend (off until a provider is set, decision 0021), reminders, call next, waiting-room TV screen, enquiry desk, visitor and attendant passes with QR, tariffs by patient category, corporate clients, payer share, credit notes, cheque payments | Built, not yet tested |
 | 7. Later additions | Insurance, OT and ICU, patient portal, HR, integrations, multi-branch | |
 
-Still open: daily backups, background jobs (Redis), more end-to-end browser tests (admit to discharge is written), merging duplicate patients (Later in the feature list). Go-live items are listed in [decision 0010](docs/decisions/0010-hosting-in-india.md).
+Still open: daily backups, background jobs (Redis), more end-to-end browser tests (admit to discharge is written), Go-live items are listed in [decision 0010](docs/decisions/0010-hosting-in-india.md).
 
 ## Open questions
 

@@ -27,3 +27,29 @@ export interface NotificationsQuery {
   unread?: boolean;
   critical?: boolean;
 }
+
+// Messages to patients (GET /notifications/outbound).
+export type OutboundStatus = "QUEUED" | "SENT" | "FAILED" | "NOT_SENT_DISABLED";
+
+export interface OutboundMessage {
+  id: string;
+  channel: "SMS" | "WHATSAPP" | "EMAIL";
+  // Masked by the API, e.g. 98•••••210.
+  recipient: string;
+  template: string;
+  body: string;
+  status: OutboundStatus;
+  error: string | null;
+  patientId: string | null;
+  entityType: string | null;
+  entityId: string | null;
+  sentAt: string | null;
+  createdAt: string;
+}
+
+export interface OutboundQuery {
+  page: number;
+  pageSize: number;
+  status?: OutboundStatus;
+  patientId?: string;
+}

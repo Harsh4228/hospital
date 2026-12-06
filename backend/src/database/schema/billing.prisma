@@ -37,6 +37,7 @@ enum BillingPaymentMode {
   CARD
   UPI
   BANK_TRANSFER
+  CHEQUE
   // Moves money between a bill and the patient's deposit; no money changes hands.
   ADVANCE
 
@@ -61,6 +62,18 @@ model BillingBill {
   // Payments less refunds; kept here so "paid" and "due" can be listed and checked atomically.
   paidMinor          Int               @default(0) @map("paid_minor")
   discountReason     String?           @map("discount_reason")
+  // The rate list the bill was priced from (copied name: tariffs can be renamed later).
+  tariffId           String?           @map("tariff_id") @db.Uuid
+  tariffName         String?           @map("tariff_name")
+  // Why staff chose a tariff other than the one the patient's category gives.
+  tariffOverrideReason String?         @map("tariff_override_reason")
+  // Who else pays: a company, insurer or government scheme. Patient due = total - payerShare - credited - paid.
+  payerKind          BillingPayerKind  @default(SELF) @map("payer_kind")
+  payerName          String?           @map("payer_name")
+  corporateId        String?           @map("corporate_id") @db.Uuid
+  payerShareMinor    Int               @default(0) @map("payer_share_minor")
+  // Credit notes issued against this final bill.
+  creditedMinor      Int               @default(0) @map("credited_minor")
   discountApprovedBy String?           @map("discount_approved_by") @db.Uuid
   finalisedAt        DateTime?         @map("finalised_at") @db.Timestamptz(3)
   finalisedBy        String?           @map("finalised_by") @db.Uuid
@@ -73,8 +86,9 @@ model BillingBill {
   createdBy          String?           @map("created_by") @db.Uuid
   updatedBy          String?           @map("updated_by") @db.Uuid
 
-  items    BillingBillItem[]
-  payments BillingPayment[]
+  items       BillingBillItem[]
+  payments    BillingPayment[]
+  creditNotes BillingCreditNote[]
 
   @@unique([branchId, billNumber])
   @@index([branchId, patientId, createdAt])
@@ -142,4 +156,110 @@ model BillingPayment {
   @@index([branchId, receivedAt])
   @@index([billId])
   @@map("billing_payment")
+}
+
+enum BillingPayerKind {
+  SELF
+  CORPORATE
+  INSURANCE
+  SCHEME
+
+  @@map("billing_payer_kind")
+}
+
+// A rate list: what each service costs for one kind of patient (cash, a company, a scheme such
+// as PM-JAY or CGHS). A service with no rate here is billed at the service master price.
+model BillingTariff {
+  id                String           @id @default(uuid(7)) @db.Uuid
+  hospitalId        String           @map("hospital_id") @db.Uuid
+  branchId          String           @map("branch_id") @db.Uuid
+  code              String
+  name              String
+  payerKind         BillingPayerKind @default(SELF) @map("payer_kind")
+  // Patient categories (patients module) this tariff applies to by default, e.g. {PMJAY}.
+  categories        String[]         @default([])
+  corporateId       String?          @map("corporate_id") @db.Uuid
+  // Share the payer covers, in basis points (10000 = all of it). The rest is the patient's.
+  payerShareBasisPoints Int          @default(0) @map("payer_share_basis_points")
+  isActive          Boolean          @default(true) @map("is_active")
+  note              String?
+  version           Int              @default(1)
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy         String?          @map("created_by") @db.Uuid
+  updatedBy         String?          @map("updated_by") @db.Uuid
+
+  rates BillingTariffRate[]
+
+  @@unique([branchId, code])
+  @@map("billing_tariff")
+}
+
+model BillingTariffRate {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  hospitalId String   @map("hospital_id") @db.Uuid
+  branchId   String   @map("branch_id") @db.Uuid
+  tariffId   String   @map("tariff_id") @db.Uuid
+  // The service master row (settings module).
+  serviceId  String   @map("service_id") @db.Uuid
+  priceMinor Int      @map("price_minor")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy  String?  @map("created_by") @db.Uuid
+  updatedBy  String?  @map("updated_by") @db.Uuid
+
+  tariff BillingTariff @relation(fields: [tariffId], references: [id])
+
+  @@unique([tariffId, serviceId])
+  @@map("billing_tariff_rate")
+}
+
+// A company that pays for its employees' treatment, on credit.
+model BillingCorporate {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  hospitalId       String   @map("hospital_id") @db.Uuid
+  branchId         String   @map("branch_id") @db.Uuid
+  code             String
+  name             String
+  contactName      String?  @map("contact_name")
+  phone            String?
+  email            String?
+  gstin            String?
+  address          String?
+  creditDays       Int      @default(30) @map("credit_days")
+  creditLimitMinor Int?     @map("credit_limit_minor")
+  isActive         Boolean  @default(true) @map("is_active")
+  version          Int      @default(1)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy        String?  @map("created_by") @db.Uuid
+  updatedBy        String?  @map("updated_by") @db.Uuid
+
+  @@unique([branchId, code])
+  @@map("billing_corporate")
+}
+
+// Takes money off a final bill (a wrong charge, a goodwill reduction). Numbered like invoices;
+// never edited or deleted.
+model BillingCreditNote {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  hospitalId       String   @map("hospital_id") @db.Uuid
+  branchId         String   @map("branch_id") @db.Uuid
+  creditNoteNumber String   @map("credit_note_number")
+  billId           String   @map("bill_id") @db.Uuid
+  patientId        String   @map("patient_id") @db.Uuid
+  amountMinor      Int      @map("amount_minor")
+  reason           String
+  issuedAt         DateTime @default(now()) @map("issued_at") @db.Timestamptz(3)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy        String?  @map("created_by") @db.Uuid
+  updatedBy        String?  @map("updated_by") @db.Uuid
+
+  bill BillingBill @relation(fields: [billId], references: [id])
+
+  @@unique([branchId, creditNoteNumber])
+  @@index([billId])
+  @@index([branchId, issuedAt])
+  @@map("billing_credit_note")
 }

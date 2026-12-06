@@ -1,4 +1,23 @@
-import type { AllergyKind, AllergySeverity, BloodGroup, DocumentKind, Gender, IdProofType } from "./types";
+import type { AllergyKind, AllergySeverity, BloodGroup, DocumentKind, Gender, IdProofType, PatientCategory } from "./types";
+
+export const CATEGORY_LABELS: Record<PatientCategory, string> = {
+  GENERAL: "General",
+  VIP: "VIP",
+  STAFF: "Staff",
+  CORPORATE: "Corporate",
+  PMJAY: "PM-JAY (Ayushman Bharat)",
+  CGHS: "CGHS",
+  ECHS: "ECHS",
+  OTHER_SCHEME: "Other government scheme",
+};
+
+// The short payer tag on the patient banner; general patients have none.
+export function categoryTag(p: { category: PatientCategory; corporateName: string | null }) {
+  if (p.category === "GENERAL") return null;
+  if (p.category === "CORPORATE") return p.corporateName ? `Corporate: ${p.corporateName}` : "Corporate";
+  if (p.category === "PMJAY") return "PM-JAY";
+  return CATEGORY_LABELS[p.category];
+}
 
 export const GENDER_LABELS: Record<Gender, string> = { MALE: "Male", FEMALE: "Female", OTHER: "Other", UNKNOWN: "Not known yet" };
 
@@ -32,5 +51,6 @@ export const DOCUMENT_KIND_LABELS: Record<DocumentKind, string> = {
   SCAN: "Scan or X-ray",
   CONSENT_FORM: "Consent form",
   ID_PROOF: "ID proof copy",
+  INSURANCE_CARD: "Insurance card",
   OTHER: "Other",
 };

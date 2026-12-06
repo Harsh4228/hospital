@@ -11,8 +11,11 @@ import { usePermission } from "@/shared/hooks/use-permission";
 import { useListState } from "@/shared/hooks/use-list-state";
 import { formatAge, formatDateTime, formatPhone } from "@/shared/lib/format";
 import { useSessionInfo } from "@/shared/lib/session-context";
+import { Select } from "@/shared/components/field";
+import { StatusPill } from "@/shared/components/status-pill";
 import { usePatientSearch } from "../hooks/use-patients";
-import type { PatientSummary } from "../types";
+import { CATEGORY_LABELS } from "../labels";
+import { PATIENT_CATEGORIES, type PatientCategory, type PatientSummary } from "../types";
 
 const SEX = { MALE: "M", FEMALE: "F", OTHER: "O", UNKNOWN: "Sex unknown" } as const;
 
@@ -20,8 +23,8 @@ export function PatientsPage() {
   const router = useRouter();
   const { hospital } = useSessionInfo();
   const canRegister = usePermission("patients.create");
-  const list = useListState();
-  const patients = usePatientSearch(list.query);
+  const list = useListState({ filters: { category: "" } });
+  const patients = usePatientSearch({ ...list.query, category: (list.filters.category || undefined) as PatientCategory | undefined });
 
   const columns: Column<PatientSummary>[] = [
     { key: "mrn", header: "MRN", sortKey: "mrn", cell: (p) => <span className="font-mono">{p.mrn}</span> },
@@ -46,6 +49,7 @@ export function PatientsPage() {
       ),
     },
     { key: "phone", header: "Phone", cell: (p) => <span className="font-mono">{formatPhone(p.phone)}</span> },
+    { key: "category", header: "Category", cell: (p) => (p.category === "GENERAL" ? <span className="text-ink-muted">General</span> : <StatusPill tone="info">{CATEGORY_LABELS[p.category]}</StatusPill>) },
     { key: "city", header: "City", cell: (p) => p.city ?? <span className="text-ink-muted">—</span> },
     {
       key: "registered",
@@ -82,6 +86,7 @@ export function PatientsPage() {
         pagination={patients.data && { ...patients.data.meta, onPageChange: list.setPage }}
         emptyMessage={list.debouncedSearch ? "No patient matches. Check the spelling or search by phone number." : "No patients registered yet."}
         toolbar={
+          <div className="flex w-full flex-wrap items-end gap-3">
           <form
             role="search"
             className="w-full max-w-sm"
@@ -94,6 +99,15 @@ export function PatientsPage() {
           >
             <SearchInput label="Search patients" placeholder="Name, phone number or MRN" value={list.search} onChange={list.setSearch} />
           </form>
+          <Select aria-label="Category" className="max-w-56" value={list.filters.category} onChange={(e) => list.setFilter("category", e.target.value)}>
+            <option value="">All categories</option>
+            {PATIENT_CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {CATEGORY_LABELS[c]}
+              </option>
+            ))}
+          </Select>
+          </div>
         }
       />
     </>

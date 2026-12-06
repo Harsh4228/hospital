@@ -19,22 +19,36 @@ export interface PatientBannerProps {
   // Bed, OPD room or treating doctor, once those modules exist.
   location?: ReactNode;
   actions?: ReactNode;
+  // The patient's photo (an API URL); initials are shown without it.
+  photoUrl?: string | null;
+  // Short payer label, e.g. "PM-JAY" or "Corporate: Infosys". Hidden for general patients.
+  category?: string | null;
+  deceased?: boolean;
 }
 
 const SEX = { MALE: "M", FEMALE: "F", OTHER: "O", UNKNOWN: "Sex not known" } as const;
 
 export function PatientBanner(props: PatientBannerProps) {
-  const { fullName, gender, dateOfBirth, dobIsEstimated, mrn, phone, bloodGroup, allergies, noKnownAllergies, location, actions } = props;
+  const { fullName, gender, dateOfBirth, dobIsEstimated, mrn, phone, bloodGroup, allergies, noKnownAllergies, location, actions, photoUrl, category, deceased } = props;
   return (
     <section
       aria-label={`Patient: ${fullName}`}
       className="sticky top-[52px] z-10 grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3 rounded-md border border-border bg-surface p-4 lg:grid-cols-[auto_1fr_auto]"
     >
-      <span aria-hidden className="grid size-11 place-items-center rounded-pill bg-primary-soft font-semibold text-primary">
-        {initials(fullName)}
-      </span>
+      {photoUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element -- served by the API with the session cookie
+        <img src={photoUrl} alt={`Photo of ${fullName}`} className="size-11 rounded-pill border border-border object-cover" />
+      ) : (
+        <span aria-hidden className="grid size-11 place-items-center rounded-pill bg-primary-soft font-semibold text-primary">
+          {initials(fullName)}
+        </span>
+      )}
       <div className="min-w-0">
-        <h1 className="truncate text-section-title">{fullName}</h1>
+        <h1 className="flex flex-wrap items-center gap-2 text-section-title">
+          <span className="truncate">{fullName}</span>
+          {deceased && <StatusPill tone="neutral">Deceased</StatusPill>}
+          {category && <StatusPill tone="info">{category}</StatusPill>}
+        </h1>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-label text-ink-muted">
           <span>
             {SEX[gender]} · {formatAge(dateOfBirth)}

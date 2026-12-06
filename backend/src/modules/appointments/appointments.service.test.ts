@@ -4,12 +4,13 @@ import { mockDbModule } from '../../test/mock-db.ts';
 
 vi.mock('../../database/client.ts', () => mockDbModule());
 vi.mock('../../audit/index.ts', () => ({ auditService: { record: vi.fn() } }));
-vi.mock('../settings/index.ts', () => ({ settingsService: { getHospitalSummary: vi.fn(async () => ({ timezone: 'Asia/Kolkata' })) } }));
+vi.mock('../settings/index.ts', () => ({ settingsService: { getHospitalSummary: vi.fn(async () => ({ name: 'City Hospital', timezone: 'Asia/Kolkata' })) } }));
 vi.mock('../auth/index.ts', () => ({ usersService: { names: vi.fn(async () => new Map()) } }));
+vi.mock('../notifications/index.ts', () => ({ outboundService: { queue: vi.fn(async () => ({ id: 'msg-1' })) } }));
 vi.mock('../patients/index.ts', () => ({
   patientsService: {
-    brief: vi.fn(async (_ctx: unknown, id: string) => ({ id, mrn: 'MRN-2026-000001', fullName: 'Asha Rao' })),
-    briefs: vi.fn(async () => new Map([['patient-1', { id: 'patient-1', mrn: 'MRN-2026-000001', fullName: 'Asha Rao' }]])),
+    brief: vi.fn(async (_ctx: unknown, id: string) => ({ id, mrn: 'MRN-2026-000001', fullName: 'Asha Rao', firstName: 'Asha', phone: '+919876543210', deceasedAt: null })),
+    briefs: vi.fn(async () => new Map([['patient-1', { id: 'patient-1', mrn: 'MRN-2026-000001', fullName: 'Asha Rao', firstName: 'Asha', lastName: 'Rao' }]])),
   },
 }));
 vi.mock('../staff/index.ts', () => ({ staffService: { doctorsOn: vi.fn(), names: vi.fn(async () => new Map([['doc-1', 'Dr Meera Iyer']])) } }));
@@ -23,10 +24,13 @@ vi.mock('./appointments.repository.ts', () => ({
     find: vi.fn(),
     update: vi.fn(async (id: string, data: Record<string, unknown>) => ({ ...appointment(), id, ...data })),
     countsByDoctor: vi.fn(async () => []),
+    firstWithStatus: vi.fn(async () => null),
+    queueFor: vi.fn(async () => []),
   },
 }));
 
-const { appointmentsService, slotTimes, TRANSITIONS } = await import('./appointments.service.ts');
+const { appointmentsService, displayName, slotTimes, TRANSITIONS } = await import('./appointments.service.ts');
+const { outboundService } = await import('../notifications/index.ts');
 const { appointmentsRepository: repo } = await import('./appointments.repository.ts');
 const { staffService } = await import('../staff/index.ts');
 const { auditService } = await import('../../audit/index.ts');
@@ -58,6 +62,10 @@ function appointment(overrides: Record<string, unknown> = {}) {
     visitType: 'NEW',
     tokenNumber: 3,
     status: 'BOOKED',
+    channel: 'FRONT_DESK',
+    mode: 'IN_PERSON',
+    videoLink: null,
+    remindedAt: null,
     reason: null,
     note: null,
     cancelReason: null,
@@ -75,7 +83,7 @@ function appointment(overrides: Record<string, unknown> = {}) {
 }
 
 const booking = (overrides: Record<string, unknown> = {}) =>
-  ({ patientId: 'patient-1', doctorId: 'doc-1', date: TODAY, time: '09:30', kind: 'SCHEDULED', visitType: 'NEW', reason: 'Fever for 3 days', note: null, ...overrides }) as never;
+  ({ patientId: 'patient-1', doctorId: 'doc-1', date: TODAY, time: '09:30', kind: 'SCHEDULED', visitType: 'NEW', channel: 'FRONT_DESK', mode: 'IN_PERSON', videoLink: null, notifyPatient: true, reason: 'Fever for 3 days', note: null, ...overrides }) as never;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -205,5 +213,58 @@ describe('rescheduling', () => {
 
     vi.mocked(repo.find).mockResolvedValueOnce(appointment({ status: 'CHECKED_IN' }) as never);
     await expect(appointmentsService.reschedule(desk, 'appt-1', { date: TODAY, time: '09:45', version: 2 })).rejects.toMatchObject({ code: 'INVALID_STATUS_CHANGE' });
+  });
+});
+
+describe('messages to the patient', () => {
+  it('queues a booking SMS for a scheduled visit, and none when the desk says not to', async () => {
+    await appointmentsService.book(desk, booking());
+    expect(outboundService.queue).toHaveBeenCalledWith(
+      desk,
+      expect.objectContaining({ channel: 'SMS', template: 'APPOINTMENT_BOOKED', patientId: 'patient-1', entityType: 'appointment' }),
+      expect.anything(),
+    );
+    vi.mocked(outboundService.queue).mockClear();
+    await appointmentsService.book(desk, booking({ notifyPatient: false }));
+    expect(outboundService.queue).not.toHaveBeenCalled();
+  });
+
+  it('refuses a reminder for a visit that is no longer booked', async () => {
+    vi.mocked(repo.find).mockResolvedValueOnce(appointment({ status: 'COMPLETED' }) as never);
+    await expect(appointmentsService.remind(desk, 'appt-1')).rejects.toMatchObject({ code: 'INVALID_STATUS_CHANGE' });
+  });
+});
+
+describe('call next', () => {
+  it('calls the lowest waiting token in when the doctor is free', async () => {
+    vi.mocked(repo.firstWithStatus).mockResolvedValueOnce(null).mockResolvedValueOnce(appointment({ id: 'appt-2', status: 'CHECKED_IN', tokenNumber: 4 }) as never);
+    await appointmentsService.callNext(doctorCtx, 'doc-1');
+    expect(repo.lockDoctorDay).toHaveBeenCalledWith('doc-1', TODAY, expect.anything());
+    expect(repo.update).toHaveBeenCalledWith('appt-2', expect.objectContaining({ status: 'IN_CONSULTATION', startedAt: NOW }), expect.anything(), 2);
+  });
+
+  it('refuses while a patient is still inside, or when nobody is waiting', async () => {
+    vi.mocked(repo.firstWithStatus).mockResolvedValueOnce(appointment({ status: 'IN_CONSULTATION' }) as never);
+    await expect(appointmentsService.callNext(doctorCtx, 'doc-1')).rejects.toMatchObject({ code: 'DOCTOR_BUSY' });
+    vi.mocked(repo.firstWithStatus).mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+    await expect(appointmentsService.callNext(doctorCtx, 'doc-1')).rejects.toMatchObject({ code: 'QUEUE_EMPTY' });
+  });
+});
+
+describe('waiting-room board', () => {
+  it('shows first name and last initial only, and is not audited', async () => {
+    vi.mocked(repo.queueFor).mockResolvedValueOnce([
+      appointment({ status: 'IN_CONSULTATION', tokenNumber: 2, startedAt: NOW }),
+      appointment({ id: 'appt-3', status: 'CHECKED_IN', tokenNumber: 5 }),
+    ] as never);
+    const board = await appointmentsService.queueBoard(desk, {});
+    expect(board.doctors[0]).toMatchObject({ now: { tokenNumber: 2, name: 'Asha R.' }, next: [{ tokenNumber: 5, name: 'Asha R.' }], waiting: 1 });
+    expect(JSON.stringify(board)).not.toContain('Rao');
+    expect(auditService.record).not.toHaveBeenCalled();
+  });
+
+  it('falls back to a neutral word when there is no name', () => {
+    expect(displayName(null, null)).toBe('Patient');
+    expect(displayName('Ramesh', 'kumar')).toBe('Ramesh K.');
   });
 });

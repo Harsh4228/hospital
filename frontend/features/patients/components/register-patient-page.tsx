@@ -26,6 +26,7 @@ const API_FIELD_MAP: Record<string, keyof PatientDetailsForm> = {
   "emergencyContact.phone": "emergencyPhone",
   "emergencyContact.relation": "emergencyRelation",
 };
+// The rest of the API's fields have the same names as the form's.
 const FORM_FIELDS = Object.keys(emptyPatientDetails);
 
 export function RegisterPatientPage() {

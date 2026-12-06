@@ -16,6 +16,14 @@ const age = z
   .transform(Number)
   .refine((n) => n <= 130, "Enter 0 to 130");
 
+// Same rule as the API (backend/src/common/phone.ts): a mobile, or a landline with its STD code.
+const isPhone = (v: string) => {
+  let d = v.replace(/[\s\-().]/g, "");
+  if (d.startsWith("+91")) d = d.slice(3);
+  else if (d.startsWith("0091")) d = d.slice(4);
+  return /^[6-9]\d{9}$/.test(d) || /^0[1-9]\d{9}$/.test(d);
+};
+
 // ---- Quick registration ----------------------------------------------------
 // A registered patient (picked by search), or whatever is known about a new one. For an
 // unconscious patient only a guessed age is needed; the desk completes the rest later.
@@ -27,7 +35,7 @@ export const newCaseSchema = z
     lastName: text(60),
     gender: z.enum(GENDERS),
     ageYears: z.string().trim(),
-    phone: text(20),
+    phone: text(20).refine((v) => v === "" || isPhone(v), "Enter a 10-digit mobile number, or a landline with its STD code"),
     chiefComplaint: required(300, "Say why they came, in a few words"),
     triageLevel: level,
     triageNotes: orNull(1000),
@@ -75,16 +83,34 @@ export const noteErrorSchema = z.object({ reason: text(300).min(3, "Say why the 
 export type NoteErrorValues = z.output<typeof noteErrorSchema>;
 export type NoteErrorBody = z.output<typeof noteErrorSchema> & { version: number };
 
-export const completeDetailsSchema = z.object({
-  firstName: required(60, "Enter the first name"),
-  lastName: orNull(60),
-  gender: z.enum(GENDERS),
-  ageYears: age,
-  phone: orNull(20),
-});
+// Once the patient is identified the real date of birth is often known; the API takes it or an
+// age (never both), and both may be left out to keep what the record already has. Sending an age
+// every time would overwrite a real date of birth with an estimate.
+export const completeDetailsSchema = z
+  .object({
+    firstName: required(60, "Enter the first name"),
+    lastName: orNull(60),
+    gender: z.enum(GENDERS),
+    dateOfBirth: z
+      .string()
+      .trim()
+      .refine((v) => v === "" || /^\d{4}-\d{2}-\d{2}$/.test(v), "Enter the date of birth")
+      .transform((v) => v || undefined),
+    ageYears: z
+      .string()
+      .trim()
+      .refine((v) => v === "" || age.safeParse(v).success, "Enter 0 to 130 years, a guess is fine")
+      .transform((v) => (v ? Number(v) : undefined)),
+    phone: text(20).refine((v) => v === "" || isPhone(v), "Enter a 10-digit mobile number, or a landline with its STD code").transform((v) => v || null),
+  })
+  .superRefine((v, ctx) => {
+    if (v.dateOfBirth !== undefined && v.ageYears !== undefined) {
+      ctx.addIssue({ code: "custom", path: ["ageYears"], message: "Give the date of birth or the age, not both" });
+    }
+  });
 export type CompleteDetailsFormInput = z.input<typeof completeDetailsSchema>;
 export type CompleteDetailsValues = z.output<typeof completeDetailsSchema>;
-export type CompleteDetailsBody = Omit<z.output<typeof completeDetailsSchema>, "ageYears"> & { ageYears?: number; dateOfBirth?: string; version: number };
+export type CompleteDetailsBody = CompleteDetailsValues & { version: number };
 
 // ---- Leaving the department ------------------------------------------------
 

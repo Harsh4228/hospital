@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CACHE, POLL } from "@/shared/lib/query-policy";
 import { bedsApi } from '../api/beds-api';
 import type {
   CreateBedInput,
@@ -23,7 +24,7 @@ export function useBeds(query?: ListBedsQuery) {
   return useQuery({
     queryKey: bedsKeys.board(query),
     queryFn: () => bedsApi.listBeds(query),
-    refetchInterval: 30000, // Bed board live auto-refresh every 30 seconds
+    ...CACHE.live(POLL.board),
   });
 }
 

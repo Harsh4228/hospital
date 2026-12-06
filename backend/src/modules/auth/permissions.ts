@@ -25,6 +25,7 @@ export const PERMISSIONS = {
   'patients.documents.upload': { module: 'patients', description: 'Upload patient documents' },
   'patients.documents.delete': { module: 'patients', description: 'Remove patient documents uploaded by mistake' },
   'patients.consents.record': { module: 'patients', description: 'Record a consent (signed on screen or a scanned form) and its withdrawal' },
+  'patients.merge': { module: 'patients', description: 'See possible duplicate patients and merge two records of the same person' },
   
   'staff.read': { module: 'staff', description: 'View staff profiles, consultation fees and schedules' },
   'staff.manage': { module: 'staff', description: 'Add and edit staff profiles and consultation fees' },
@@ -41,6 +42,13 @@ export const PERMISSIONS = {
   'appointments.read': { module: 'appointments', description: "View doctors' days, slots, appointments and the queue" },
   'appointments.book': { module: 'appointments', description: 'Book, reschedule and cancel appointments, add walk-ins, check patients in, mark no-shows' },
   'appointments.consult': { module: 'appointments', description: 'Call the next patient in and complete the consultation' },
+  'appointments.queue.display': { module: 'appointments', description: 'Open the waiting-room TV screen (token numbers and first names only)' },
+
+  'notifications.outbound.read': { module: 'notifications', description: 'See SMS, WhatsApp and email messages sent to patients, and resend them' },
+
+  'frontdesk.enquiry.read': { module: 'frontdesk', description: 'Answer enquiries: free beds, doctors on duty, where an admitted patient is (audited)' },
+  'frontdesk.visitors.manage': { module: 'frontdesk', description: 'Issue, check in, check out and cancel visitor passes' },
+  'frontdesk.attendants.manage': { module: 'frontdesk', description: 'Record the attendant staying with an admitted patient' },
 
   'portal.links.manage': { module: 'portal', description: 'Share a link with a patient to see their own bills, receipts and appointments, and switch it off' },
 
@@ -55,6 +63,9 @@ export const PERMISSIONS = {
   'billing.refunds.create': { module: 'billing', description: 'Give refunds, against a bill or from the deposit' },
   'billing.discount.approve': { module: 'billing', description: 'Finalise bills that have a discount (recorded as the approver)' },
   'billing.bills.cancel': { module: 'billing', description: 'Cancel a final bill once it is fully refunded' },
+  'billing.tariffs.manage': { module: 'billing', description: 'Create and edit tariffs (rate lists) for cash, corporate and scheme patients' },
+  'billing.corporates.manage': { module: 'billing', description: 'Add and edit corporate clients and their credit terms' },
+  'billing.credit_notes.create': { module: 'billing', description: 'Issue credit notes against final bills' },
 
   'lab.read': { module: 'lab', description: 'View lab tests, orders, results and reports' },
   'lab.tests.manage': { module: 'lab', description: 'Create and edit lab test definitions, parameters and normal ranges' },
@@ -189,6 +200,11 @@ export const DEFAULT_ROLES: ReadonlyArray<{
       'staff.read',
       'appointments.read',
       'appointments.book',
+      'appointments.queue.display',
+      'notifications.outbound.read',
+      'frontdesk.enquiry.read',
+      'frontdesk.visitors.manage',
+      'frontdesk.attendants.manage',
       'opd.visits.list',
       'opd.visits.bill',
       'billing.read',
@@ -209,7 +225,7 @@ export const DEFAULT_ROLES: ReadonlyArray<{
     key: 'billing',
     name: 'Billing',
     description: 'Bills, payments, deposits, refunds.',
-    permissions: ['settings.read', 'patients.read', 'staff.read', 'billing.read', 'billing.bills.create', 'billing.payments.record', 'billing.refunds.create', 'portal.links.manage', 'opd.visits.list', 'opd.visits.bill'],
+    permissions: ['settings.read', 'patients.read', 'staff.read', 'billing.read', 'billing.bills.create', 'billing.payments.record', 'billing.refunds.create', 'billing.credit_notes.create', 'portal.links.manage', 'opd.visits.list', 'opd.visits.bill'],
   },
   {
     key: 'pharmacist',
@@ -273,10 +289,14 @@ export const DEFAULT_ROLES: ReadonlyArray<{
       'staff.read',
       'inventory.read',
       'appointments.read',
+      'notifications.outbound.read',
       'opd.visits.list',
       'billing.read',
       'billing.bills.create',
       'billing.refunds.create',
+      'billing.tariffs.manage',
+      'billing.corporates.manage',
+      'billing.credit_notes.create',
       'billing.discount.approve',
       'billing.bills.cancel',
       'beds.read',

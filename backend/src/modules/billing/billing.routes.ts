@@ -1,5 +1,6 @@
 import { createRouter } from '../../common/router.ts';
 import { billingController as c } from './billing.controller.ts';
+import { tariffsController as t } from './tariffs.controller.ts';
 
 const r = createRouter();
 const read = { permission: 'billing.read' } as const;
@@ -22,5 +23,23 @@ r.post('/billing/payments', { anyPermission: ['billing.payments.record', 'billin
 r.get('/billing/patients/:patientId/account', read, c.patientAccount);
 r.get('/billing/patients/:patientId/services', read, c.patientServices);
 r.get('/billing/collections', read, c.collections);
+
+// Tariffs (rate lists). Anyone who bills can read them; changing them is its own permission.
+const tariffs = { permission: 'billing.tariffs.manage' } as const;
+r.get('/billing/tariffs', read, t.listTariffs);
+r.post('/billing/tariffs', tariffs, t.createTariff);
+r.get('/billing/tariff-for-patient', read, t.tariffForPatient);
+r.get('/billing/tariffs/:id', read, t.getTariff);
+r.patch('/billing/tariffs/:id', tariffs, t.updateTariff);
+r.put('/billing/tariffs/:id/rates', tariffs, t.setRates);
+
+const corporates = { permission: 'billing.corporates.manage' } as const;
+r.get('/billing/corporates', read, t.listCorporates);
+r.post('/billing/corporates', corporates, t.createCorporate);
+r.get('/billing/corporates/:id', read, t.getCorporate);
+r.patch('/billing/corporates/:id', corporates, t.updateCorporate);
+
+r.get('/billing/credit-notes', read, t.listCreditNotes);
+r.post('/billing/bills/:id/credit-notes', { permission: 'billing.credit_notes.create' }, t.issueCreditNote);
 
 export const billingRoutes = r.router;

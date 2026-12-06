@@ -2,7 +2,7 @@
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useIdempotencyKey } from "@/shared/hooks/use-idempotency-key";
-import { patientsApi } from "../api/patients-api";
+import { patientsApi, type MergeBody } from "../api/patients-api";
 import type { DocumentKind } from "../types";
 import type { ConsentBody } from "../schemas/consent-schemas";
 import type { MedicalHistoryValues, PatientDetailsValues, VitalsValues } from "../schemas/patient-schemas";
@@ -18,8 +18,33 @@ export const patientKeys = {
   timeline: (id: string) => ["patients", id, "timeline"] as const,
 };
 
-export function usePatientSearch(query: { page: number; pageSize: number; search?: string; sort?: string }) {
+export function usePatientSearch(query: Parameters<typeof patientsApi.search>[0]) {
   return useQuery({ queryKey: patientKeys.search(query), queryFn: () => patientsApi.search(query), placeholderData: keepPreviousData });
+}
+
+export function useDuplicatePairs(query: { page: number; pageSize: number }) {
+  return useQuery({ queryKey: ["patients", "duplicates", query], queryFn: () => patientsApi.duplicates(query), placeholderData: keepPreviousData });
+}
+
+export function useMergePatients() {
+  const queryClient = useQueryClient();
+  const idem = useIdempotencyKey();
+  return useMutation({
+    mutationFn: (body: MergeBody) => patientsApi.merge(body, idem.keyFor(body)),
+    onSuccess: (patient) => {
+      idem.reset();
+      queryClient.invalidateQueries({ queryKey: patientKeys.all });
+      queryClient.setQueryData(patientKeys.detail(patient.id), patient);
+    },
+  });
+}
+
+export function useUploadPhoto(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (file: Blob) => patientsApi.uploadPhoto(id, file),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: patientKeys.detail(id) }),
+  });
 }
 
 export function usePatient(id: string) {
