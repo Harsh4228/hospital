@@ -8,11 +8,13 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
   type MouseEvent,
   type Ref,
   type SelectHTMLAttributes,
 } from "react";
+import { followAnchor, placeBelowOrAbove } from "@/shared/lib/floating";
 import { EASE_OUT, prefersReducedMotion } from "@/shared/lib/motion";
 import { controlClass } from "./field";
 
@@ -87,6 +89,8 @@ export function Select({ invalid = false, className = "", children, ref, onKeyDo
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1); // option index (select.options index)
   const [placement, setPlacement] = useState<"down" | "up">("down");
+  // The list floats (fixed) so a Dialog's scrolling body cannot clip it.
+  const [floatStyle, setFloatStyle] = useState<CSSProperties>({});
   const [reduced, setReduced] = useState(true);
   const typeahead = useRef({ text: "", timer: 0 as ReturnType<typeof setTimeout> | 0 });
 
@@ -170,10 +174,10 @@ export function Select({ invalid = false, className = "", children, ref, onKeyDo
     const current = enabled.find((o) => o.index === fresh.selectedIndex);
     setActive(current?.index ?? enabled[0]?.index ?? -1);
     // Measure in the event, never during render (Cache Components).
-    const rect = wrapRef.current?.getBoundingClientRect();
-    if (rect && typeof window !== "undefined") {
-      const below = window.innerHeight - rect.bottom;
-      setPlacement(below < 300 && rect.top > below ? "up" : "down");
+    if (wrapRef.current && typeof window !== "undefined") {
+      const { style, side } = placeBelowOrAbove(wrapRef.current);
+      setPlacement(side);
+      setFloatStyle(style);
     }
     setReduced(prefersReducedMotion());
     setOpen(true);
@@ -202,6 +206,14 @@ export function Select({ invalid = false, className = "", children, ref, onKeyDo
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
   }, [open, close]);
+
+  // Follow the control while open (the dialog or page scrolls under a fixed list).
+  useEffect(() => {
+    if (!open) return;
+    return followAnchor(() => {
+      if (wrapRef.current) setFloatStyle(placeBelowOrAbove(wrapRef.current).style);
+    });
+  }, [open]);
 
   // Keep the highlighted (on open: the selected) row in view.
   useEffect(() => {
@@ -337,12 +349,13 @@ export function Select({ invalid = false, className = "", children, ref, onKeyDo
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reduced ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: placement === "down" ? -4 : 4, scale: 0.98 }}
             transition={{ duration: 0.14, ease: EASE_OUT }}
+            style={floatStyle}
             className={[
-              "absolute left-0 z-30 w-max min-w-full max-w-[min(28rem,90vw)] overflow-hidden rounded-md border border-border bg-surface shadow-overlay",
+              "absolute left-0 z-50 flex w-max min-w-full max-w-[min(28rem,90vw)] flex-col overflow-hidden rounded-md border border-border bg-surface shadow-overlay",
               placement === "down" ? "top-full mt-1 origin-top" : "bottom-full mb-1 origin-bottom",
             ].join(" ")}
           >
-            <ul ref={listRef} role="listbox" className="max-h-72 overflow-y-auto py-1">
+            <ul ref={listRef} role="listbox" className="max-h-72 min-h-0 overflow-y-auto py-1">
               {snap.items.map((item) =>
                 item.kind === "group" ? (
                   <li key={item.key} role="presentation" className="px-3 pt-2 pb-1 text-caption font-medium text-ink-muted">

@@ -41,6 +41,7 @@ function BookSurgeryDialog({ open, onClose, day }: { open: boolean; onClose: () 
   const doctors = useStaffList({ page: 1, pageSize: 100, staffType: "DOCTOR", isActive: true, sort: "fullName" });
   const [patient, setPatient] = useState<PickedPatient | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const doctorsEmpty = doctors.error ? "The list of doctors could not load." : (doctors.data?.data.length ?? 0) === 0 ? "No active doctor yet. Add one in Staff." : "No doctor found";
   const doctorOptions = (doctors.data?.data ?? []).map((d) => ({ value: d.id, label: d.fullName, caption: d.specialty ?? d.department?.name ?? undefined }));
   const {
     register,
@@ -107,7 +108,7 @@ function BookSurgeryDialog({ open, onClose, day }: { open: boolean; onClose: () 
                 control={control}
                 name="surgeonId"
                 render={({ field }) => (
-                  <Combobox id="srg-surgeon" value={field.value} onChange={field.onChange} onBlur={field.onBlur} options={doctorOptions} loading={doctors.isPending} invalid={!!errors.surgeonId} placeholder="Search doctors" emptyMessage="No doctor found" />
+                  <Combobox id="srg-surgeon" value={field.value} onChange={field.onChange} onBlur={field.onBlur} options={doctorOptions} loading={doctors.isPending} invalid={!!errors.surgeonId} placeholder="Search doctors" emptyMessage={doctorsEmpty} />
                 )}
               />
             </Field>
@@ -116,7 +117,7 @@ function BookSurgeryDialog({ open, onClose, day }: { open: boolean; onClose: () 
                 control={control}
                 name="anaesthetistId"
                 render={({ field }) => (
-                  <Combobox id="srg-anaes" value={field.value} onChange={field.onChange} onBlur={field.onBlur} options={doctorOptions} loading={doctors.isPending} invalid={!!errors.anaesthetistId} placeholder="Search doctors" emptyMessage="No doctor found" />
+                  <Combobox id="srg-anaes" value={field.value} onChange={field.onChange} onBlur={field.onBlur} options={doctorOptions} loading={doctors.isPending} invalid={!!errors.anaesthetistId} placeholder="Search doctors" emptyMessage={doctorsEmpty} />
                 )}
               />
             </Field>

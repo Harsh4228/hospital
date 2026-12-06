@@ -76,6 +76,31 @@ describe("DatePicker", () => {
     expect(screen.getByRole("button", { name: / 10 March 2026/ })).toBeEnabled();
   });
 
+  it("jumps to another month and year from the title", async () => {
+    const user = userEvent.setup();
+    renderWithApp(<Form initial="2026-03-15" />);
+    await user.click(screen.getByRole("button", { name: "Choose date" }));
+    await user.click(screen.getByRole("button", { name: /choose month and year/ }));
+    await user.click(screen.getByRole("button", { name: /choose year/ }));
+    await user.click(screen.getByRole("button", { name: "Previous years" }));
+    await user.click(screen.getByRole("button", { name: "2010" }));
+    await user.click(screen.getByRole("button", { name: "August 2010" }));
+    expect(screen.getByText("August 2010")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /15 August 2010/ }));
+    expect(screen.getByLabelText("Day")).toHaveValue("2010-08-15");
+  });
+
+  it("MonthPicker picks a year, then a month", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    renderWithApp(<MonthPicker aria-label="Month" value="2026-03" onChange={(e) => onChange(e.target.value)} />);
+    await user.click(screen.getByRole("button", { name: "Choose month" }));
+    await user.click(screen.getByRole("button", { name: /choose year/ }));
+    await user.click(screen.getByRole("button", { name: "2024" }));
+    await user.click(screen.getByRole("button", { name: "May 2024" }));
+    expect(onChange).toHaveBeenCalledWith("2024-05");
+  });
+
   it("MonthPicker picks a month into a controlled field", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

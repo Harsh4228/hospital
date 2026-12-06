@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useRef, useState, type InputHTMLAttributes, type KeyboardEvent, type Ref } from "react";
 import { EASE_OUT, prefersReducedMotion } from "@/shared/lib/motion";
@@ -18,6 +18,9 @@ import { controlClass } from "./field";
 //   <MonthPicker id="att-month" value={month} onChange={(e) => setMonth(e.target.value)} />
 
 type Kind = "date" | "datetime-local" | "month";
+// Which grid shows: days of a month, months of a year, or a block of 12 years.
+type View = "days" | "months" | "years";
+const YEAR_BLOCK = 12;
 
 export interface DatePickerProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "type"> {
   invalid?: boolean;
@@ -59,6 +62,7 @@ function Picker({ kind, invalid = false, className = "", ref, disabled, readOnly
   // The day (or month, for MonthPicker) that has keyboard focus in the grid.
   const [focus, setFocus] = useState<Date>(() => new Date(2000, 0, 1));
   const [time, setTime] = useState("");
+  const [view, setView] = useState<View>("days");
   const [reduced, setReduced] = useState(false);
 
   const minS = typeof min === "string" ? min : min != null ? String(min) : "";
@@ -79,6 +83,7 @@ function Picker({ kind, invalid = false, className = "", ref, disabled, readOnly
     setReduced(prefersReducedMotion());
     const start = kind === "month" ? (/^\d{4}-\d{2}$/.test(value) ? parseDay(`${value}-01`) : null) : parseDay(value);
     setFocus(start ?? now);
+    setView(kind === "month" ? "months" : "days");
     setTime(kind === "datetime-local" ? (value.slice(11, 16) || `${pad(now.getHours())}:${pad(now.getMinutes())}`) : "");
     setOpen(true);
   };
@@ -97,7 +102,7 @@ function Picker({ kind, invalid = false, className = "", ref, disabled, readOnly
   useEffect(() => {
     if (!open) return;
     gridRef.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
-  }, [open, focus]);
+  }, [open, focus, view]);
 
   const commit = (value: string, keepOpen = false) => {
     if (inputRef.current) setNativeValue(inputRef.current, value);
@@ -115,29 +120,59 @@ function Picker({ kind, invalid = false, className = "", ref, disabled, readOnly
   };
 
   const onGridKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    const month = kind === "month";
-    const steps: Record<string, number> = month
-      ? { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 }
-      : { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+    const steps: Record<string, number> =
+      view === "days" ? { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 } : { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 };
     if (e.key in steps) {
       e.preventDefault();
       const n = steps[e.key]!;
-      setFocus((f) => (month ? new Date(f.getFullYear(), f.getMonth() + n, 1) : addDays(f, n)));
+      setFocus((f) =>
+        view === "days" ? addDays(f, n) : view === "months" ? new Date(f.getFullYear(), f.getMonth() + n, 1) : new Date(f.getFullYear() + n, f.getMonth(), 1),
+      );
     } else if (e.key === "PageUp" || e.key === "PageDown") {
       e.preventDefault();
       const n = e.key === "PageUp" ? -1 : 1;
-      setFocus((f) => (month ? new Date(f.getFullYear() + n, f.getMonth(), 1) : new Date(f.getFullYear(), f.getMonth() + n, Math.min(f.getDate(), 28))));
+      setFocus((f) =>
+        view === "days"
+          ? new Date(f.getFullYear(), f.getMonth() + n, Math.min(f.getDate(), 28))
+          : new Date(f.getFullYear() + n * (view === "years" ? YEAR_BLOCK : 1), f.getMonth(), 1),
+      );
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (month) {
-        const iso = isoMonth(focus.getFullYear(), focus.getMonth());
-        if (!monthDisabled(iso)) commit(iso);
-      } else pickDay(isoDay(focus));
+      if (view === "years") pickYear(focus.getFullYear());
+      else if (view === "months") pickMonth(focus.getMonth());
+      else pickDay(isoDay(focus));
     }
   };
 
   const shift = (n: number) =>
-    setFocus((f) => (kind === "month" ? new Date(f.getFullYear() + n, f.getMonth(), 1) : new Date(f.getFullYear(), f.getMonth() + n, 1)));
+    setFocus((f) =>
+      view === "years"
+        ? new Date(f.getFullYear() + n * YEAR_BLOCK, f.getMonth(), 1)
+        : view === "months"
+          ? new Date(f.getFullYear() + n, f.getMonth(), 1)
+          : new Date(f.getFullYear(), f.getMonth() + n, 1),
+    );
+
+  // A year picked in the years grid opens that year's months.
+  const pickYear = (y: number) => {
+    setFocus((f) => new Date(y, f.getMonth(), 1));
+    setView("months");
+  };
+
+  // A month picked: MonthPicker saves it; the date pickers open that month's days.
+  const pickMonth = (m: number) => {
+    const y = focus.getFullYear();
+    if (kind === "month") {
+      const iso = isoMonth(y, m);
+      if (!monthDisabled(iso)) commit(iso);
+      return;
+    }
+    setFocus((f) => new Date(y, m, Math.min(f.getDate(), new Date(y, m + 1, 0).getDate())));
+    setView("days");
+  };
+
+  // The title in the header steps out: days, then months, then years.
+  const zoomOut = () => setView((v) => (v === "days" ? "months" : "years"));
 
   const pickToday = () => {
     const now = new Date();
@@ -151,13 +186,40 @@ function Picker({ kind, invalid = false, className = "", ref, disabled, readOnly
   const selectedDay = selected.slice(0, 10);
   const cell = "grid h-9 place-items-center rounded-sm text-label font-mono disabled:cursor-not-allowed disabled:text-ink-muted disabled:opacity-50";
 
+  const startYear = Math.floor(year / YEAR_BLOCK) * YEAR_BLOCK;
   let grid;
-  if (kind === "month") {
+  if (view === "years") {
+    const minY = minS ? Number(minS.slice(0, 4)) : -Infinity;
+    const maxY = maxS ? Number(maxS.slice(0, 4)) : Infinity;
+    grid = (
+      <div ref={gridRef} role="grid" aria-label={`${startYear} to ${startYear + YEAR_BLOCK - 1}`} onKeyDown={onGridKey} className="grid grid-cols-3 gap-1">
+        {Array.from({ length: YEAR_BLOCK }, (_, i) => {
+          const y = startYear + i;
+          const isSel = selected.slice(0, 4) === String(y);
+          const isNow = today.slice(0, 4) === String(y);
+          return (
+            <button
+              key={y}
+              type="button"
+              tabIndex={y === year ? 0 : -1}
+              aria-pressed={isSel}
+              aria-label={`${y}`}
+              disabled={y < minY || y > maxY}
+              onClick={() => pickYear(y)}
+              className={`${cell} ${isSel ? "bg-primary text-on-primary" : "text-ink hover:bg-primary-soft"} ${isNow && !isSel ? "ring-1 ring-primary" : ""}`}
+            >
+              {y}
+            </button>
+          );
+        })}
+      </div>
+    );
+  } else if (view === "months") {
     grid = (
       <div ref={gridRef} role="grid" aria-label={`${year}`} onKeyDown={onGridKey} className="grid grid-cols-3 gap-1">
         {MONTHS.map((name, i) => {
           const iso = isoMonth(year, i);
-          const isSel = selected === iso;
+          const isSel = selected.slice(0, 7) === iso;
           const isNow = today.slice(0, 7) === iso;
           return (
             <button
@@ -167,7 +229,7 @@ function Picker({ kind, invalid = false, className = "", ref, disabled, readOnly
               aria-pressed={isSel}
               aria-label={`${name} ${year}`}
               disabled={monthDisabled(iso)}
-              onClick={() => commit(iso)}
+              onClick={() => pickMonth(i)}
               className={`${cell} font-sans ${isSel ? "bg-primary text-on-primary" : "text-ink hover:bg-primary-soft"} ${isNow && !isSel ? "ring-1 ring-primary" : ""}`}
             >
               {name.slice(0, 3)}
@@ -272,13 +334,25 @@ function Picker({ kind, invalid = false, className = "", ref, disabled, readOnly
           className="absolute top-full left-0 z-30 mt-1 w-72 rounded-md border border-border bg-surface p-3 text-ink shadow-overlay"
         >
           <div className="mb-2 flex items-center justify-between">
-            <button type="button" aria-label={kind === "month" ? "Previous year" : "Previous month"} onClick={() => shift(-1)} className={navBtn}>
+            <button type="button" aria-label={view === "years" ? "Previous years" : view === "months" ? "Previous year" : "Previous month"} onClick={() => shift(-1)} className={navBtn}>
               <ChevronLeft size={16} aria-hidden />
             </button>
-            <span className="text-label font-medium" aria-live="polite">
-              {kind === "month" ? year : `${MONTHS[monthIdx]} ${year}`}
-            </span>
-            <button type="button" aria-label={kind === "month" ? "Next year" : "Next month"} onClick={() => shift(1)} className={navBtn}>
+            {view === "years" ? (
+              <span className="text-label font-medium" aria-live="polite">
+                {startYear} – {startYear + YEAR_BLOCK - 1}
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={zoomOut}
+                aria-label={view === "days" ? `${MONTHS[monthIdx]} ${year}, choose month and year` : `${year}, choose year`}
+                className="flex items-center gap-1 rounded-sm px-2 py-1 text-label font-medium text-ink hover:bg-surface-sunken"
+              >
+                <span aria-live="polite">{view === "months" ? year : `${MONTHS[monthIdx]} ${year}`}</span>
+                <ChevronDown size={14} aria-hidden />
+              </button>
+            )}
+            <button type="button" aria-label={view === "years" ? "Next years" : view === "months" ? "Next year" : "Next month"} onClick={() => shift(1)} className={navBtn}>
               <ChevronRight size={16} aria-hidden />
             </button>
           </div>

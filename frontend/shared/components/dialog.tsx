@@ -31,7 +31,12 @@ export function Dialog({ open, onClose, title, description, children, footer }: 
     if (open && !dialog.open) {
       dialog.showModal();
       // Pops open with a small spring; the backdrop fades in (globals.css).
-      if (!prefersReducedMotion()) animate(dialog, { opacity: [0, 1], scale: [0.94, 1], y: [14, 0] }, SPRING_SOFT);
+      // The leftover transform is cleared afterwards: a transformed dialog would trap fixed
+      // dropdown lists (Select, Combobox) inside its own box, where they get clipped.
+      if (!prefersReducedMotion())
+        animate(dialog, { opacity: [0, 1], scale: [0.94, 1], y: [14, 0] }, SPRING_SOFT).then(() => {
+          dialog.style.transform = "";
+        });
     }
     if (!open && dialog.open) dialog.close();
     return () => {

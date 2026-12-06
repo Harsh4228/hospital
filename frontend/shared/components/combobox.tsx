@@ -1,7 +1,8 @@
 "use client";
 
 import { Check, ChevronDown } from "lucide-react";
-import { useEffect, useId, useMemo, useState, type KeyboardEvent, type Ref } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type Ref } from "react";
+import { followAnchor, placeBelowOrAbove } from "@/shared/lib/floating";
 import { controlClass } from "./field";
 import { Skeleton } from "./skeleton";
 
@@ -84,6 +85,18 @@ export function Combobox({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [active, setActive] = useState(-1);
+  // The list floats (fixed) so a Dialog's scrolling body cannot clip it.
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [floatStyle, setFloatStyle] = useState<CSSProperties>({});
+
+  useEffect(() => {
+    if (!open) return;
+    const place = () => {
+      if (wrapRef.current) setFloatStyle(placeBelowOrAbove(wrapRef.current).style);
+    };
+    place();
+    return followAnchor(place);
+  }, [open]);
 
   const selected = options.find((o) => o.value === value);
   const shownLabel = selected?.label ?? (value ? (selectedLabel ?? "") : "");
@@ -155,7 +168,7 @@ export function Combobox({
   const activeId = open && active >= 0 && visible[active] ? `${optionPrefix}-${active}` : undefined;
 
   return (
-    <div className={`relative w-full ${className}`}>
+    <div ref={wrapRef} className={`relative w-full ${className}`}>
       {name && <input type="hidden" name={name} value={value} />}
       <input
         ref={ref}
@@ -213,9 +226,10 @@ export function Combobox({
           is one of the few places with shadow-overlay. */}
       <div
         hidden={!open}
-        className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-md border border-border bg-surface shadow-overlay motion-safe:animate-[rise-in_140ms_cubic-bezier(0.2,0.8,0.2,1)_both]"
+        style={floatStyle}
+        className="absolute inset-x-0 top-full z-50 mt-1 flex flex-col overflow-hidden rounded-md border border-border bg-surface shadow-overlay motion-safe:animate-[rise-in_140ms_cubic-bezier(0.2,0.8,0.2,1)_both]"
       >
-        <ul id={listId} role="listbox" aria-label={ariaLabel ?? "Options"} className="max-h-72 overflow-y-auto empty:hidden py-1">
+        <ul id={listId} role="listbox" aria-label={ariaLabel ?? "Options"} className="max-h-72 min-h-0 overflow-y-auto empty:hidden py-1">
           {open &&
             !loading &&
             visible.map((option, i) => {

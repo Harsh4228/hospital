@@ -47,11 +47,11 @@ function setup() {
 }
 
 describe("AdmitDialog", () => {
-  it("offers only doctors with a login, by name", () => {
+  it("offers doctors with a login, and shows the others greyed out", () => {
     setup();
     const doctor = screen.getByLabelText(/Admitting doctor/);
     expect(screen.getByRole("option", { name: "Dr. Meera Rao (Medicine)" })).toHaveValue(DOCTOR_USER);
-    expect(screen.queryByRole("option", { name: /No Login/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /No Login.*\(no login\)/ })).toBeDisabled();
     expect(doctor).toBeInTheDocument();
   });
 

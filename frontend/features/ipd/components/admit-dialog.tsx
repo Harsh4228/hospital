@@ -40,7 +40,9 @@ function AdmitForm({ onClose, onAdmitted, initialPatientId = '', initialDoctorId
   const beds = useBeds({ status: 'FREE' });
   // The admitting doctor is a login (a user id): only doctors with a login can be chosen.
   const doctors = useStaffList({ page: 1, pageSize: 100, staffType: 'DOCTOR', isActive: true, sort: 'fullName' });
-  const withLogin = doctors.data?.data.filter((d) => d.userId) ?? [];
+  const allDoctors = doctors.data?.data ?? [];
+  const withLogin = allDoctors.filter((d) => d.userId);
+  const withoutLogin = allDoctors.filter((d) => !d.userId);
   const [picked, setPicked] = useState<PickedPatient | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const {
@@ -140,7 +142,17 @@ function AdmitForm({ onClose, onAdmitted, initialPatientId = '', initialDoctorId
             htmlFor="admit-doctor"
             required
             error={errors.admittingDoctorId?.message}
-            hint={doctors.error ? 'The list of doctors could not load.' : doctors.data && withLogin.length === 0 ? 'No doctor has a login yet.' : undefined}
+            hint={
+              doctors.error
+                ? 'The list of doctors could not load.'
+                : doctors.data && allDoctors.length === 0
+                  ? 'No active doctor yet. Add one in Staff.'
+                  : doctors.data && withLogin.length === 0
+                    ? 'No doctor has a login yet. Create one from the staff profile.'
+                    : withoutLogin.length > 0
+                      ? `${withoutLogin.length} doctor(s) without a login cannot be chosen until they get one.`
+                      : undefined
+            }
           >
             {doctors.isPending ? (
               <Skeleton className="h-10 w-full" />
@@ -151,6 +163,11 @@ function AdmitForm({ onClose, onAdmitted, initialPatientId = '', initialDoctorId
                   <option key={d.id} value={d.userId!}>
                     {d.fullName}
                     {d.specialty ? ` (${d.specialty})` : ''}
+                  </option>
+                ))}
+                {withoutLogin.map((d) => (
+                  <option key={d.id} value="" disabled>
+                    {d.fullName} (no login)
                   </option>
                 ))}
               </Select>
