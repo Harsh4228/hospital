@@ -81,7 +81,7 @@ Source of truth: https://claude.ai/artifact/6mmfQuzqXHvreG2QAyEyFt. A copy lives
 - Structured logs with a request ID; a health-check endpoint. Logs never contain patient data: no query strings, headers or bodies (see `common/logger.ts`). Never log a patient object or a search term.
 
 ## GitHub
-- Free features only: standard `ubuntu-latest` runners, official or free actions, no paid services, Marketplace apps or larger runners. Keep CI within the free minutes (docs-only changes skip CI, every job has `timeout-minutes`, heavy jobs run on tags or by hand).
+- No GitHub Actions for now: Render (backend) and Vercel (frontend) deploy from Git on push to `main`, so run lint, typecheck and tests locally before pushing. If CI comes back, free features only (standard `ubuntu-latest` runners, official or free actions, `timeout-minutes` on every job).
 
 ## Commands
 - Install with `npm ci` in each app (never `npm install`, which can rewrite the lockfile under personal npm settings).

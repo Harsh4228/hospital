@@ -25,6 +25,8 @@ Short records of the big choices: what was decided, why, and what it costs. Add 
 | [0019](0019-one-gender-wards.md) | A ward can be kept for one gender; admission and transfer enforce it | Accepted |
 | [0020](0020-merge-patients-without-delete.md) | Duplicate patient records are merged without deleting either | Accepted |
 | [0021](0021-outside-services-behind-switches.md) | Outside services (ABDM, SMS, video, PACS, AI) are built behind switches that start off | Accepted |
+| [0022](0022-radiology-module-and-pacs-link.md) | Radiology is its own module; PACS is a viewer link, no image storage | Accepted |
+| [0023](0023-blood-bank-units-per-bag.md) | Blood bank tracks each bag; issue only after a compatible cross-match | Accepted |
 
 Template:
 
