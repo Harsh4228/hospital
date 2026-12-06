@@ -85,65 +85,32 @@ function activeHref(pathname: string) {
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 }
 
-// Which sidebar groups the user has closed, kept in localStorage and shared by the desktop
-// sidebar and the mobile menu. Read through useSyncExternalStore, never during render.
-const COLLAPSED_KEY = "hospital.sidebar.collapsed";
-const collapsedListeners = new Set<() => void>();
-let collapsedRaw: string | null = null;
-let collapsedCache: string[] = [];
-const NONE: string[] = [];
+// The sidebar is an accordion: every group starts closed, and opening one closes the others.
+// The open group is shared by the desktop sidebar and the mobile menu (module state, not storage).
+const openListeners = new Set<() => void>();
+let openGroupLabel: string | null = null;
 
-function readCollapsed(): string[] {
-  let raw: string | null = null;
-  try {
-    raw = window.localStorage.getItem(COLLAPSED_KEY);
-  } catch {
-    raw = null;
-  }
-  if (raw !== collapsedRaw) {
-    collapsedRaw = raw;
-    try {
-      const parsed: unknown = raw ? JSON.parse(raw) : [];
-      collapsedCache = Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === "string") : [];
-    } catch {
-      collapsedCache = [];
-    }
-  }
-  return collapsedCache;
+function setOpenGroup(label: string | null) {
+  openGroupLabel = label;
+  openListeners.forEach((listener) => listener());
 }
 
-function writeCollapsed(labels: string[]) {
-  try {
-    window.localStorage.setItem(COLLAPSED_KEY, JSON.stringify(labels));
-  } catch {
-    // Storage blocked (private window): the choice lasts until reload only.
-    collapsedRaw = JSON.stringify(labels);
-    collapsedCache = labels;
-  }
-  collapsedListeners.forEach((listener) => listener());
-}
-
-function subscribeCollapsed(listener: () => void) {
-  collapsedListeners.add(listener);
-  const onStorage = (event: StorageEvent) => {
-    if (event.key === COLLAPSED_KEY) listener();
-  };
-  window.addEventListener("storage", onStorage);
+function subscribeOpenGroup(listener: () => void) {
+  openListeners.add(listener);
   return () => {
-    collapsedListeners.delete(listener);
-    window.removeEventListener("storage", onStorage);
+    openListeners.delete(listener);
   };
 }
 
-function useCollapsedGroups() {
-  return useSyncExternalStore(subscribeCollapsed, readCollapsed, () => NONE);
+function useOpenGroup() {
+  return useSyncExternalStore(subscribeOpenGroup, () => openGroupLabel, () => null);
 }
 
 function Sidebar({ id, onNavigate }: { id: string; onNavigate?: () => void }) {
   const pathname = usePathname();
   const { permissions } = useSessionInfo();
   const current = activeHref(pathname);
-  const collapsed = useCollapsedGroups();
+  const openGroup = useOpenGroup();
   const reduceMotion = useReducedMotion();
   const baseId = useId();
   const groups = useMemo(
@@ -154,29 +121,17 @@ function Sidebar({ id, onNavigate }: { id: string; onNavigate?: () => void }) {
       })).filter((group) => group.items.length > 0),
     [permissions],
   );
-  const labelled = groups.flatMap((group) => (group.label ? [group.label] : []));
-  // The group holding the current page is always open, so the page is always in view.
-  const activeGroup = groups.find((group) => group.items.some((item) => item.href === current))?.label;
-  const isOpen = (label: string) => label === activeGroup || !collapsed.includes(label);
-  const allOpen = labelled.every(isOpen);
-
-  const toggle = (label: string) => {
-    writeCollapsed(collapsed.includes(label) ? collapsed.filter((l) => l !== label) : [...collapsed, label]);
-  };
-  const toggleAll = () => writeCollapsed(allOpen ? labelled : []);
+  // The group holding the current page opens when you arrive on it, so the page is in view.
+  const activeGroup = groups.find((group) => group.items.some((item) => item.href === current))?.label ?? null;
+  useEffect(() => {
+    if (activeGroup) setOpenGroup(activeGroup);
+  }, [activeGroup]);
+  const isOpen = (label: string) => label === openGroup;
+  const toggle = (label: string) => setOpenGroup(openGroup === label ? null : label);
 
   return (
     <LayoutGroup id={id}>
     <nav aria-label="Main" className="flex flex-col gap-1 px-2 py-3">
-      {labelled.length > 0 && (
-        <button
-          type="button"
-          onClick={toggleAll}
-          className="self-end rounded-sm px-2 py-0.5 text-eyebrow font-medium text-ink-muted hover:text-primary"
-        >
-          {allOpen ? "Collapse all" : "Expand all"}
-        </button>
-      )}
       {groups.map((group, index) => {
         const label = group.label;
         const open = !label || isOpen(label);

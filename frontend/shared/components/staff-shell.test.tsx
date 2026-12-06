@@ -23,43 +23,44 @@ function nav() {
 
 describe("StaffShell sidebar", () => {
   beforeEach(() => {
-    window.localStorage.clear();
     pathname = "/dashboard";
   });
 
-  it("collapses and expands a group from its header, and remembers it", async () => {
+  it("opens one group at a time: opening a group closes the one that was open", async () => {
     const user = userEvent.setup();
     renderShell();
-    const header = within(nav()).getByRole("button", { name: "Laboratory" });
-    expect(header).toHaveAttribute("aria-expanded", "true");
-    expect(within(nav()).getByRole("link", { name: "Lab worklist" })).toBeInTheDocument();
-
-    await user.click(header);
-    expect(header).toHaveAttribute("aria-expanded", "false");
+    const lab = within(nav()).getByRole("button", { name: "Laboratory" });
+    const beds = within(nav()).getByRole("button", { name: "Wards and beds" });
+    // Clear whatever an earlier test left open.
+    if (lab.getAttribute("aria-expanded") === "true") await user.click(lab);
+    if (beds.getAttribute("aria-expanded") === "true") await user.click(beds);
     expect(within(nav()).queryByRole("link", { name: "Lab worklist" })).not.toBeInTheDocument();
-    expect(window.localStorage.getItem("hospital.sidebar.collapsed")).toContain("Laboratory");
 
-    await user.click(header);
+    await user.click(lab);
+    expect(lab).toHaveAttribute("aria-expanded", "true");
     expect(within(nav()).getByRole("link", { name: "Lab worklist" })).toBeInTheDocument();
+
+    await user.click(beds);
+    expect(beds).toHaveAttribute("aria-expanded", "true");
+    expect(lab).toHaveAttribute("aria-expanded", "false");
+    expect(within(nav()).getByRole("link", { name: "Bed board" })).toBeInTheDocument();
+    expect(within(nav()).queryByRole("link", { name: "Lab worklist" })).not.toBeInTheDocument();
+
+    await user.click(beds);
+    expect(beds).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("keeps the active page's group open even when it was collapsed", async () => {
-    window.localStorage.setItem("hospital.sidebar.collapsed", JSON.stringify(["Laboratory", "Wards and beds"]));
+  it("opens the group of the page you are on", () => {
     pathname = "/lab";
     renderShell();
     expect(within(nav()).getByRole("button", { name: "Laboratory" })).toHaveAttribute("aria-expanded", "true");
     expect(within(nav()).getByRole("link", { name: "Lab worklist" })).toHaveAttribute("aria-current", "page");
     expect(within(nav()).getByRole("button", { name: "Wards and beds" })).toHaveAttribute("aria-expanded", "false");
-    expect(within(nav()).queryByRole("link", { name: "Bed board" })).not.toBeInTheDocument();
   });
 
-  it("collapses and expands every group at once", async () => {
-    const user = userEvent.setup();
+  it("has no collapse-all or expand-all button, and Home is always shown", () => {
     renderShell();
-    await user.click(within(nav()).getByRole("button", { name: "Collapse all" }));
-    expect(within(nav()).queryByRole("link", { name: "Lab worklist" })).not.toBeInTheDocument();
+    expect(within(nav()).queryByRole("button", { name: /collapse all|expand all/i })).not.toBeInTheDocument();
     expect(within(nav()).getByRole("link", { name: "Home" })).toBeInTheDocument();
-    await user.click(within(nav()).getByRole("button", { name: "Expand all" }));
-    expect(within(nav()).getByRole("link", { name: "Bed board" })).toBeInTheDocument();
   });
 });
