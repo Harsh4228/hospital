@@ -34,7 +34,8 @@ export const createPassBody = z.object({
   relation: optionalText(40),
   visitorPhone: optionalPhoneSchema,
   // How long the pass is good for, from now. Attendant passes default to a day.
-  validHours: z.coerce.number().int().min(1).max(72).default(4),
+  // Omitted: 4 hours for a visitor, 24 for an attendant. A value sent is always kept.
+  validHours: z.coerce.number().int().min(1).max(72).optional(),
   note: optionalText(300),
 });
 

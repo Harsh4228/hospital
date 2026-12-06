@@ -63,7 +63,8 @@ describe("Combobox", () => {
   it("filters as the user types, on the name and the caption line", async () => {
     renderWithApp(<Picker />);
     const box = screen.getByRole("combobox", { name: "Doctor" });
-    await userEvent.type(box, "paed");
+    // "paed" or "paedi" would also match "Orthopaedics".
+    await userEvent.type(box, "paedia");
     expect(screen.getAllByRole("option")).toHaveLength(1);
     expect(screen.getByRole("option", { name: /Kavya Reddy/ })).toHaveTextContent("Paediatrics");
 

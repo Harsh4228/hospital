@@ -29,6 +29,7 @@ export function StaffFormDialog({ staff, open, onClose }: { staff: StaffProfile 
   const canSeeUsers = usePermission("users.read");
   const users = useUsers({ page: 1, pageSize: 100, isActive: true }, open && canSeeUsers);
   const [formError, setFormError] = useState<string | null>(null);
+  const linkedUser = staff?.user ?? null;
   const {
     register,
     control,
@@ -142,8 +143,8 @@ export function StaffFormDialog({ staff, open, onClose }: { staff: StaffProfile 
                   options={[
                     { value: "", label: "No login" },
                     // The linked account stays a choice even when it is inactive or past the first 100.
-                    ...(staff?.user && !users.data?.data.some((u) => u.id === staff.user!.id)
-                      ? [{ value: staff.user.id, label: staff.user.fullName, caption: `${staff.user.email}${staff.user.isActive ? "" : " · Inactive"}` }]
+                    ...(linkedUser && !users.data?.data.some((u) => u.id === linkedUser.id)
+                      ? [{ value: linkedUser.id, label: linkedUser.fullName, caption: `${linkedUser.email}${linkedUser.isActive ? "" : " · Inactive"}` }]
                       : []),
                     ...(users.data?.data ?? []).map((u) => ({ value: u.id, label: u.fullName, caption: `${u.email} · ${roleNames(u.roles)}` })),
                   ]}

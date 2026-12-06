@@ -201,18 +201,18 @@ describe('the queue', () => {
 describe('rescheduling', () => {
   it('moves a booked visit within the day, keeping its token', async () => {
     vi.mocked(repo.find).mockResolvedValueOnce(appointment() as never);
-    await appointmentsService.reschedule(desk, 'appt-1', { date: TODAY, time: '09:45', version: 2 });
+    await appointmentsService.reschedule(desk, 'appt-1', { date: TODAY, time: '09:45', version: 2, notifyPatient: false });
     expect(repo.takenStarts).toHaveBeenCalledWith('doc-1', TODAY, 'appt-1', expect.anything());
     expect(repo.update).toHaveBeenCalledWith('appt-1', expect.objectContaining({ startAt: new Date('2026-10-30T04:15:00Z'), tokenNumber: 3 }), expect.anything(), 2);
   });
 
   it('gives a new token on another day, and refuses once the patient has arrived', async () => {
     vi.mocked(repo.find).mockResolvedValueOnce(appointment() as never);
-    await appointmentsService.reschedule(desk, 'appt-1', { date: '2026-11-02', time: '09:00', version: 2 });
+    await appointmentsService.reschedule(desk, 'appt-1', { date: '2026-11-02', time: '09:00', version: 2, notifyPatient: false });
     expect(repo.update).toHaveBeenCalledWith('appt-1', expect.objectContaining({ date: new Date('2026-11-02T00:00:00Z'), tokenNumber: 7 }), expect.anything(), 2);
 
     vi.mocked(repo.find).mockResolvedValueOnce(appointment({ status: 'CHECKED_IN' }) as never);
-    await expect(appointmentsService.reschedule(desk, 'appt-1', { date: TODAY, time: '09:45', version: 2 })).rejects.toMatchObject({ code: 'INVALID_STATUS_CHANGE' });
+    await expect(appointmentsService.reschedule(desk, 'appt-1', { date: TODAY, time: '09:45', version: 2, notifyPatient: false })).rejects.toMatchObject({ code: 'INVALID_STATUS_CHANGE' });
   });
 });
 

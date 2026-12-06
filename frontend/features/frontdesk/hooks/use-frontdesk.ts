@@ -76,7 +76,7 @@ export function usePassAction() {
         ? frontdeskApi.checkIn(vars.pass.id, vars.pass.version)
         : vars.action === "check-out"
           ? frontdeskApi.checkOut(vars.pass.id, vars.pass.version)
-          : frontdeskApi.cancel(vars.pass.id, vars.pass.version, vars.reason),
+          : frontdeskApi.cancel(vars.pass.id, vars.pass.version, (vars as Extract<PassAction, { action: "cancel" }>).reason),
     onSuccess: refresh,
   });
 }

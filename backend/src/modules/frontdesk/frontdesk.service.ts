@@ -4,7 +4,7 @@ import { assertVersion } from '../../common/optimistic-lock.ts';
 import { toPage } from '../../common/pagination.ts';
 import type { AuthedContext } from '../../common/request-context.ts';
 import { todayIn } from '../../common/time-zone.ts';
-import { prisma } from '../../database/client.ts';
+import { prisma, type Db } from '../../database/client.ts';
 import type { FrontdeskVisitorPass } from '../../database/generated/client.ts';
 import { appointmentsService } from '../appointments/index.ts';
 import { bedsService } from '../beds/index.ts';
@@ -50,7 +50,7 @@ async function present(ctx: AuthedContext, row: FrontdeskVisitorPass) {
   return toPass(row, patients.get(row.patientId), new Date());
 }
 
-async function passOrThrow(ctx: AuthedContext, id: string, db = prisma) {
+async function passOrThrow(ctx: AuthedContext, id: string, db: Db = prisma) {
   const row = await repo.find(ctx.user.branchId, id, db);
   if (!row) throw notFound('Visitor pass');
   return row;
@@ -156,7 +156,7 @@ export const frontdeskService = {
             : `Only ${MAX_ACTIVE_VISITORS} visitors at a time. Check one out, or wait until a pass expires.`,
         );
       }
-      const hours = input.kind === 'ATTENDANT' && input.validHours === 4 ? 24 : input.validHours;
+      const hours = input.validHours ?? (input.kind === 'ATTENDANT' ? 24 : 4);
       const passNumber = await settingsService.nextId(ctx, 'visitor_pass', tx);
       const created = await repo.create(
         {

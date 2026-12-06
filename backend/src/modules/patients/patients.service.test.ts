@@ -88,6 +88,14 @@ const registration = {
   postalCode: null,
   idProof: { type: 'AADHAAR' as const, number: '2345 6789 0124' },
   emergencyContact: null,
+  category: 'GENERAL' as const,
+  categoryCardNumber: null,
+  corporateName: null,
+  abhaNumber: null,
+  abhaAddress: null,
+  insurerName: null,
+  insurancePolicyNumber: null,
+  insuranceValidUntil: null,
   confirmNotDuplicate: false,
 };
 

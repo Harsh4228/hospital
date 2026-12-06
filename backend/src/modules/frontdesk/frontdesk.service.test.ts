@@ -112,8 +112,11 @@ describe('issuing a pass', () => {
   });
 
   it('gives an attendant a day by default', async () => {
-    await frontdeskService.issuePass(desk, input({ kind: 'ATTENDANT' }));
+    await frontdeskService.issuePass(desk, input({ kind: 'ATTENDANT', validHours: undefined }));
     expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ validUntil: new Date(NOW.getTime() + 24 * 3_600_000) }), expect.anything());
+    // Hours typed in are kept, even 4 for an attendant.
+    await frontdeskService.issuePass(desk, input({ kind: 'ATTENDANT', validHours: 4 }));
+    expect(repo.create).toHaveBeenLastCalledWith(expect.objectContaining({ validUntil: new Date(NOW.getTime() + 4 * 3_600_000) }), expect.anything());
   });
 
   it('refuses a patient who is not admitted, or has died', async () => {

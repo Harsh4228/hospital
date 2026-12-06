@@ -125,7 +125,7 @@ describe('priceLine', () => {
 
 describe('bills', () => {
   it('starts a draft with prices copied from the service master, and audits it for the patient', async () => {
-    await billingService.createBill(cashier, { patientId: 'patient-1', note: null, discountReason: null, items: [{ serviceId: consult.id, quantity: 1, discountMinor: 0 }, { serviceId: dressing.id, quantity: 1, discountMinor: 0 }] });
+    await billingService.createBill(cashier, { patientId: 'patient-1', note: null, discountReason: null, tariffId: null, tariffOverrideReason: null, items: [{ serviceId: consult.id, quantity: 1, discountMinor: 0 }, { serviceId: dressing.id, quantity: 1, discountMinor: 0 }] });
     const data = vi.mocked(repo.createBill).mock.calls[0]![0] as { totalMinor: number; items: { create: { unitPriceMinor: number; taxRateBasisPoints: number }[] } };
     expect(data.totalMinor).toBe(50000 + 20000 + 3600);
     expect(data.items.create.map((l) => [l.unitPriceMinor, l.taxRateBasisPoints])).toEqual([[50000, 0], [20000, 1800]]);
@@ -134,11 +134,11 @@ describe('bills', () => {
 
   it('will not bill a service that is no longer in use', async () => {
     vi.mocked(settingsService.pricedServices).mockResolvedValue(new Map([[consult.id, { ...consult, isActive: false }]]) as never);
-    await expect(billingService.createBill(cashier, { patientId: 'patient-1', note: null, discountReason: null, items: [{ serviceId: consult.id, quantity: 1, discountMinor: 0 }] })).rejects.toMatchObject({ code: 'INVALID_SERVICE' });
+    await expect(billingService.createBill(cashier, { patientId: 'patient-1', note: null, discountReason: null, tariffId: null, tariffOverrideReason: null, items: [{ serviceId: consult.id, quantity: 1, discountMinor: 0 }] })).rejects.toMatchObject({ code: 'INVALID_SERVICE' });
   });
 
   it('needs a reason for any discount', async () => {
-    await expect(billingService.createBill(cashier, { patientId: 'patient-1', note: null, discountReason: null, items: [{ serviceId: consult.id, quantity: 1, discountMinor: 5000 }] })).rejects.toMatchObject({ code: 'DISCOUNT_REASON_REQUIRED' });
+    await expect(billingService.createBill(cashier, { patientId: 'patient-1', note: null, discountReason: null, tariffId: null, tariffOverrideReason: null, items: [{ serviceId: consult.id, quantity: 1, discountMinor: 5000 }] })).rejects.toMatchObject({ code: 'DISCOUNT_REASON_REQUIRED' });
   });
 
   it('changes only drafts', async () => {
