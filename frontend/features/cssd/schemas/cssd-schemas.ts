@@ -36,7 +36,7 @@ export const setSchema = z.object({
     .string()
     .transform(parseContents)
     .refine((items) => items.length <= 200, "At most 200 lines")
-    .refine((items) => items.every((i) => i.quantity >= 1 && i.name.length <= 120), "Each line: a name up to 120 characters, quantity 1 or more"),
+    .refine((items) => items.every((i) => i.quantity >= 1 && i.quantity <= 500 && i.name.length <= 120), "Each line: a name up to 120 characters, quantity 1 to 500"),
   departmentId: z.string().transform((v) => v || null),
   sterileDays: z
     .string()
@@ -82,12 +82,15 @@ export const resultsSchema = z.object({
 export type ResultsFormInput = z.input<typeof resultsSchema>;
 export type ResultsFormValues = z.output<typeof resultsSchema>;
 
+const sameMinute = (a: string, b: string | null) => b !== null && Math.floor(Date.parse(a) / 60_000) === Math.floor(Date.parse(b) / 60_000);
+
 export function toResultsBody(v: ResultsFormValues, before: { version: number; chemicalResult: string; biologicalResult: string; endedAt: string | null }): ResultsBody {
   return {
     version: before.version,
     ...(v.chemicalResult && v.chemicalResult !== before.chemicalResult ? { chemicalResult: v.chemicalResult } : {}),
     ...(v.biologicalResult && v.biologicalResult !== before.biologicalResult ? { biologicalResult: v.biologicalResult } : {}),
-    ...(v.endedAt !== before.endedAt && v.endedAt !== null ? { endedAt: v.endedAt } : {}),
+    // The picker shows minutes only: a saved end time is unchanged while its minute is.
+    ...(v.endedAt !== null && !sameMinute(v.endedAt, before.endedAt) ? { endedAt: v.endedAt } : {}),
     note: v.note,
   };
 }

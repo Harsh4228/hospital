@@ -94,7 +94,7 @@ function HandoverDialog({ admissionId, editing, onClose }: { admissionId: string
                 loading={receivers.isPending}
                 options={(receivers.data ?? []).map((r) => ({ value: r.id, label: r.name }))}
                 selectedLabel={editing?.receivedBy.name}
-                emptyMessage="No other nurse on this branch can take a handover."
+                emptyMessage={receivers.isError ? "The list of nurses could not load. Close and try again." : "No other nurse on this branch can take a handover."}
                 {...field}
               />
             )}
@@ -102,7 +102,7 @@ function HandoverDialog({ admissionId, editing, onClose }: { admissionId: string
         </Field>
         {SBAR.map((s) => (
           <Field key={s.name} label={`${s.letter} · ${s.label}`} htmlFor={`handover-${s.name}`} required hint={s.hint} error={errors[s.name]?.message}>
-            <Textarea id={`handover-${s.name}`} rows={3} invalid={!!errors[s.name]} {...register(s.name)} />
+            <Textarea id={`handover-${s.name}`} rows={3} maxLength={2000} invalid={!!errors[s.name]} {...register(s.name)} />
           </Field>
         ))}
       </form>

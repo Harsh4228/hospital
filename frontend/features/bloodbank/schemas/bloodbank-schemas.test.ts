@@ -14,6 +14,13 @@ describe("blood bank schemas", () => {
     expect(donationSchema.safeParse({ ...base, components: [{ component: "PRBC", selected: true, volumeMl: "280" }] }).success).toBe(true);
   });
 
+  it("refuses a bag outside the API's 10 to 600 ml", () => {
+    const base = { kind: "WHOLE_BLOOD", volumeMl: "450", hemoglobinGdl: "", weightKg: "", note: "" };
+    expect(donationSchema.safeParse({ ...base, components: [{ component: "CRYO", selected: true, volumeMl: "5" }] }).success).toBe(false);
+    expect(donationSchema.safeParse({ ...base, components: [{ component: "PRBC", selected: true, volumeMl: "700" }] }).success).toBe(false);
+    expect(donationSchema.safeParse({ ...base, components: [{ component: "CRYO", selected: true, volumeMl: "10" }] }).success).toBe(true);
+  });
+
   it("builds a request body", () => {
     const v = requestSchema.parse({ bloodGroup: "A_POS", component: "FFP", units: "2", urgency: "EMERGENCY", indication: "" });
     expect(requestToBody(v, "p1")).toEqual({ patientId: "p1", bloodGroup: "A_POS", component: "FFP", units: 2, urgency: "EMERGENCY", indication: null, requiredBy: null });

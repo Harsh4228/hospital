@@ -280,7 +280,7 @@ function LeaveCard({ staff, canEdit }: { staff: StaffProfile; canEdit: boolean }
               <DatePicker id="leave-end" min={form.startDate || todayIn(hospital.timezone)} className="w-44" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} />
             </Field>
             <Field label="Reason (optional)" htmlFor="leave-reason" className="min-w-60 flex-1">
-              <Input id="leave-reason" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
+              <Input id="leave-reason" maxLength={200} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
             </Field>
           </div>
           <div className="flex gap-2">

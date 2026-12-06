@@ -82,9 +82,14 @@ export function SetDialog({ set, onClose }: { set: CssdSet | null; onClose: () =
           <Textarea id="cssd-set-contents" rows={6} invalid={!!errors.contents} {...register("contents")} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Department" htmlFor="cssd-set-dept" hint="Where the set belongs" error={errors.departmentId?.message}>
-            <Select id="cssd-set-dept" {...register("departmentId")}>
-              <option value="">None</option>
+          <Field
+            label="Department"
+            htmlFor="cssd-set-dept"
+            hint="Where the set belongs"
+            error={errors.departmentId?.message ?? (departments.error ? "The departments could not load. Close and try again." : undefined)}
+          >
+            <Select id="cssd-set-dept" disabled={departments.isPending} {...register("departmentId")}>
+              <option value="">{departments.isPending ? "Loading departments…" : "None"}</option>
               {departments.data?.data.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name}

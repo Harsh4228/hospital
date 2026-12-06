@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { Button } from "@/shared/components/button";
 import { Dialog } from "@/shared/components/dialog";
-import { LAB_SAMPLE_TYPES, type LabSampleType } from "../types";
+import { Field, Select } from "@/shared/components/field";
+import { LAB_SAMPLE_TYPE_LABELS, LAB_SAMPLE_TYPES, type LabSampleType } from "../types";
 
 export function SampleBarcodeDialog({
   open,
@@ -63,24 +64,19 @@ export function SampleBarcodeDialog({
     >
       <div className="space-y-4 py-2">
         {!sampleNumber && onCollect ? (
-          <div>
-            <label htmlFor="sample-type-select" className="block text-label font-medium text-ink mb-1.5">
-              Select Sample Specimen Type
-            </label>
-            <select
+          <Field label="Sample type" htmlFor="sample-type-select" required>
+            <Select
               id="sample-type-select"
-              aria-label="Sample type"
               value={selectedType}
-              onChange={(e) => setSelectedType(e.target.value as LabSampleType)}
-              className="w-full rounded-md border border-border bg-surface px-3 py-2 text-body text-ink"
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSelectedType(e.target.value as LabSampleType)}
             >
               {LAB_SAMPLE_TYPES.map((type) => (
                 <option key={type} value={type}>
-                  {type}
+                  {LAB_SAMPLE_TYPE_LABELS[type]}
                 </option>
               ))}
-            </select>
-          </div>
+            </Select>
+          </Field>
         ) : null}
 
         {/* Barcode Label Container (optimized for label printers 50x25mm / 2x1 inch) */}

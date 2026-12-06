@@ -12,7 +12,8 @@ import { Alert } from "@/shared/components/alert";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input, Select } from "@/shared/components/field";
 import { DatePicker } from "@/shared/components/date-picker";
-import { formatDay, formatMoney } from "@/shared/lib/format";
+import { formatDay, formatMoney, parseMoneyToMinor, todayIn } from "@/shared/lib/format";
+import { useSessionInfo } from "@/shared/lib/session-context";
 import { toast } from "@/shared/lib/toast";
 import {
   useCreateBed,
@@ -25,6 +26,7 @@ import {
 } from "../hooks/use-beds";
 import {
   BED_TYPE_LABELS,
+  BED_TYPES,
   type BedTariffSummary,
   type BedType,
   type WardGender,
@@ -36,6 +38,7 @@ const WARD_GENDER_LABELS: Record<WardGender | "", string> = { "": "Anyone", MALE
 const rupees = (minor: number) => formatMoney(minor);
 
 export function BedSetupPage() {
+  const { timezone } = useSessionInfo().hospital;
   const { data: wardsData, isLoading: wardsLoading } = useWards();
   const { data: tariffsData, isLoading: tariffsLoading } = useTariffs();
 
@@ -60,15 +63,17 @@ export function BedSetupPage() {
   });
   const [tariffForm, setTariffForm] = useState<{
     bedType: BedType;
-    dailyRate: number;
-    taxPercent: number;
+    dailyRate: string;
+    taxPercent: string;
     effectiveFrom: string;
-  }>({
+  }>(() => ({
     bedType: "GENERAL",
-    dailyRate: 1500,
-    taxPercent: 5,
-    effectiveFrom: new Date().toISOString().slice(0, 10),
-  });
+    dailyRate: "1500",
+    taxPercent: "5",
+    // The hospital's today: before 05:30 IST, toISOString() is still yesterday.
+    effectiveFrom: todayIn(timezone),
+  }));
+  const [tariffError, setTariffError] = useState<string | null>(null);
 
   const wards = wardsData?.data ?? [];
   const tariffs = tariffsData?.data ?? [];
@@ -129,11 +134,18 @@ export function BedSetupPage() {
 
   const handleSaveTariff = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Rupees typed by staff become whole paise, never a float times 100.
+    const dailyRateMinor = parseMoneyToMinor(tariffForm.dailyRate);
+    const tax = tariffForm.taxPercent.trim();
+    const taxPercent = /^\d{1,2}$/.test(tax) ? Number(tax) : null;
+    if (dailyRateMinor === null) return setTariffError("Enter the daily rate in rupees, for example 1500 or 1500.50.");
+    if (taxPercent === null || taxPercent > 28) return setTariffError("Enter GST as a whole percent from 0 to 28.");
+    setTariffError(null);
     try {
       await createTariffMutation.mutateAsync({
         bedType: tariffForm.bedType,
-        dailyRateMinor: Math.round(tariffForm.dailyRate * 100),
-        taxPercent: tariffForm.taxPercent,
+        dailyRateMinor,
+        taxPercent,
         effectiveFrom: tariffForm.effectiveFrom,
       });
       toast("Tariff saved");
@@ -322,7 +334,9 @@ export function BedSetupPage() {
                       variant="ghost"
                       size="sm"
                       onClick={() => {
-                        setAddBedRoomId(row.rooms[0].id);
+                        const firstRoom = row.rooms[0];
+                        if (!firstRoom) return;
+                        setAddBedRoomId(firstRoom.id);
                         setBedForm({ code: "", bedType: "GENERAL", notes: "" });
                       }}
                     >
@@ -354,6 +368,7 @@ export function BedSetupPage() {
             <Field label="Name" required htmlFor="ward-name">
               <Input
                 id="ward-name"
+                maxLength={100}
                 required
                 value={wardForm.name}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
@@ -365,6 +380,7 @@ export function BedSetupPage() {
             <Field label="Code" required hint="Short and unique, for example GW-F." htmlFor="ward-code">
               <Input
                 id="ward-code"
+                maxLength={20}
                 required
                 value={wardForm.code}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
@@ -378,6 +394,7 @@ export function BedSetupPage() {
           <Field label="Floor (optional)" htmlFor="ward-floor">
             <Input
               id="ward-floor"
+              maxLength={50}
               value={wardForm.floor}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                 setWardForm({ ...wardForm, floor: e.target.value })
@@ -403,6 +420,7 @@ export function BedSetupPage() {
           <Field label="Description (optional)" htmlFor="ward-desc">
             <Input
               id="ward-desc"
+              maxLength={500}
               value={wardForm.description}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                 setWardForm({ ...wardForm, description: e.target.value })
@@ -439,6 +457,7 @@ export function BedSetupPage() {
             <Field label="Name" required htmlFor="room-name">
               <Input
                 id="room-name"
+                maxLength={100}
                 required
                 value={roomForm.name}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
@@ -450,6 +469,7 @@ export function BedSetupPage() {
             <Field label="Code" required htmlFor="room-code">
               <Input
                 id="room-code"
+                maxLength={20}
                 required
                 value={roomForm.code}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
@@ -463,6 +483,7 @@ export function BedSetupPage() {
           <Field label="Kind of room (optional)" htmlFor="room-type">
             <Input
               id="room-type"
+              maxLength={50}
               value={roomForm.roomType}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                 setRoomForm({ ...roomForm, roomType: e.target.value })
@@ -499,6 +520,7 @@ export function BedSetupPage() {
             <Field label="Bed code" required hint="What staff call the bed, for example 201-A." htmlFor="bed-code">
               <Input
                 id="bed-code"
+                maxLength={20}
                 required
                 value={bedForm.code}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
@@ -509,23 +531,24 @@ export function BedSetupPage() {
             </Field>
 
             <Field label="Bed type" required htmlFor="bed-type">
-              <select
+              <Select
                 id="bed-type"
-                className="w-full h-10 rounded-sm border border-border-strong bg-surface px-3 text-body"
                 value={bedForm.bedType}
-                onChange={(e) => setBedForm({ ...bedForm, bedType: e.target.value as BedType })}
+                onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setBedForm({ ...bedForm, bedType: e.target.value as BedType })}
               >
-                <option value="GENERAL">General Ward</option>
-                <option value="SEMI_PRIVATE">Semi-Private Room</option>
-                <option value="PRIVATE">Private Room</option>
-                <option value="ICU">Intensive Care Unit (ICU)</option>
-              </select>
+                {BED_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {BED_TYPE_LABELS[type]}
+                  </option>
+                ))}
+              </Select>
             </Field>
           </div>
 
           <Field label="Notes (optional)" htmlFor="bed-notes">
             <Input
               id="bed-notes"
+              maxLength={500}
               value={bedForm.notes}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                 setBedForm({ ...bedForm, notes: e.target.value })
@@ -553,36 +576,34 @@ export function BedSetupPage() {
         description="The charge per day for this bed type, from the date you choose. Bills already made keep their old rate."
       >
         <form onSubmit={handleSaveTariff} className="space-y-4">
-          {createTariffMutation.error && (
+          {(tariffError || createTariffMutation.error) && (
             <Alert tone="critical" title="Tariff not saved">
-              {createTariffMutation.error.message}
+              {tariffError ?? createTariffMutation.error?.message}
             </Alert>
           )}
           <Field label="Bed type" required htmlFor="tariff-type">
-            <select
+            <Select
               id="tariff-type"
-              className="w-full h-10 rounded-sm border border-border-strong bg-surface px-3 text-body"
               value={tariffForm.bedType}
-              onChange={(e) => setTariffForm({ ...tariffForm, bedType: e.target.value as BedType })}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setTariffForm({ ...tariffForm, bedType: e.target.value as BedType })}
             >
-              <option value="GENERAL">General Ward</option>
-              <option value="SEMI_PRIVATE">Semi-Private Room</option>
-              <option value="PRIVATE">Private Room</option>
-              <option value="ICU">Intensive Care Unit (ICU)</option>
-            </select>
+              {BED_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {BED_TYPE_LABELS[type]}
+                </option>
+              ))}
+            </Select>
           </Field>
 
           <div className="grid grid-cols-2 gap-4">
             <Field label="Per day (₹)" required htmlFor="tariff-rate">
               <Input
                 id="tariff-rate"
-                type="number"
-                min="0"
-                step="1"
+                inputMode="decimal"
                 required
                 value={tariffForm.dailyRate}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                  setTariffForm({ ...tariffForm, dailyRate: parseFloat(e.target.value) || 0 })
+                  setTariffForm({ ...tariffForm, dailyRate: e.target.value })
                 }
               />
             </Field>
@@ -597,7 +618,7 @@ export function BedSetupPage() {
                 required
                 value={tariffForm.taxPercent}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                  setTariffForm({ ...tariffForm, taxPercent: parseInt(e.target.value) || 0 })
+                  setTariffForm({ ...tariffForm, taxPercent: e.target.value })
                 }
               />
             </Field>

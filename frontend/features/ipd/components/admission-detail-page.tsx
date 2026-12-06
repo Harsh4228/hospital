@@ -12,7 +12,7 @@ import { PageSkeleton } from '@/shared/components/skeleton';
 import { StatusPill, type Tone } from '@/shared/components/status-pill';
 import { Tabs } from '@/shared/components/tabs';
 import { usePermission } from '@/shared/hooks/use-permission';
-import { formatDateTime, formatDay } from '@/shared/lib/format';
+import { formatDateTime, formatDay, todayIn } from '@/shared/lib/format';
 import { useSessionInfo } from '@/shared/lib/session-context';
 import { toast } from '@/shared/lib/toast';
 import {
@@ -94,6 +94,7 @@ function NotesTab({ admission }: { admission: IpdAdmissionDetail }) {
   const save = (event: FormEvent) => {
     event.preventDefault();
     if (!text.trim()) return;
+    setError(null);
     addNote.mutate(
       { kind, note: text.trim() },
       {
@@ -221,6 +222,7 @@ function MedicationsTab({ admission }: { admission: IpdAdmissionDetail }) {
 
   const save = (event: FormEvent) => {
     event.preventDefault();
+    setError(null);
     order.mutate(
       {
         medicine: form.medicine.trim(),
@@ -288,7 +290,7 @@ function MedicationsTab({ admission }: { admission: IpdAdmissionDetail }) {
         {admitted && canOrder && (
           <Button
             onClick={() => {
-              setForm((f) => ({ ...f, startDate: f.startDate || new Date().toISOString().slice(0, 10) }));
+              setForm((f) => ({ ...f, startDate: f.startDate || todayIn(hospital.timezone) }));
               setOpen(true);
             }}
           >
@@ -427,14 +429,16 @@ function TransferDialog({ admission, onClose }: { admission: IpdAdmissionDetail;
   const freeBeds = useBeds({ status: 'FREE' });
   // Only beds whose ward takes this patient.
   const beds = freeBeds.data?.data.filter((b) => bedSuits(b, admission.gender));
-  const [chosen, setChosen] = useState('');
+  // The new bed is always chosen, never pre-picked: a move to the wrong bed is easy to miss.
+  const [bedId, setBedId] = useState('');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const bedId = chosen || beds?.[0]?.id || '';
   const close = onClose;
 
   const save = (event: FormEvent) => {
     event.preventDefault();
+    if (!bedId) return setError('Choose the new bed.');
+    setError(null);
     transfer.mutate(
       { toBedId: bedId, notes: notes.trim() || undefined },
       {
@@ -458,8 +462,14 @@ function TransferDialog({ admission, onClose }: { admission: IpdAdmissionDetail;
         <p>
           Now in <span className="font-mono">{admission.bedCode}</span>, {admission.wardName}.
         </p>
-        <Field label="New bed" htmlFor="transfer-bed" required hint={beds && beds.length === 0 ? 'No bed is free.' : undefined}>
-          <Select id="transfer-bed" value={bedId} onChange={(e) => setChosen(e.target.value)} required>
+        <Field
+          label="New bed"
+          htmlFor="transfer-bed"
+          required
+          hint={freeBeds.isPending ? 'Finding free beds…' : beds && beds.length === 0 ? 'No bed is free.' : undefined}
+        >
+          <Select id="transfer-bed" value={bedId} onChange={(e) => setBedId(e.target.value)} disabled={freeBeds.isPending} required>
+            <option value="">{beds && beds.length === 0 ? 'No free bed' : 'Choose a free bed'}</option>
             {(beds ?? []).map((b) => (
               <option key={b.id} value={b.id}>
                 {b.wardName} · {b.code} ({BED_TYPE_LABELS[b.bedType]})

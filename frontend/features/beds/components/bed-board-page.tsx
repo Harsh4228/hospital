@@ -19,12 +19,13 @@ import { SearchInput } from "@/shared/components/search-input";
 import { StatusPill } from "@/shared/components/status-pill";
 import { StatCard } from "@/shared/components/stat-card";
 import { Dialog } from "@/shared/components/dialog";
-import { Field, Input } from "@/shared/components/field";
+import { Field, Input, Select } from "@/shared/components/field";
 import { toast } from "@/shared/lib/toast";
 import { useBeds, useUpdateBedStatus, useWards } from "../hooks/use-beds";
 import {
   BED_STATUS_INFO,
   BED_TYPE_LABELS,
+  BED_TYPES,
   type BedStatus,
   type BedSummary,
   type BedType,
@@ -47,7 +48,7 @@ export function BedBoardPage() {
     search: search || undefined,
   });
 
-  const { data: wardsData } = useWards();
+  const { data: wardsData, isLoading: wardsLoading } = useWards();
   const updateStatusMutation = useUpdateBedStatus();
 
   const beds = useMemo(() => bedsData?.data ?? [], [bedsData?.data]);
@@ -110,7 +111,7 @@ export function BedBoardPage() {
         id: activeBed.id,
         input: {
           status: targetStatus,
-          notes: statusNotes || null,
+          notes: statusNotes.trim() || null,
         },
       });
       toast(`Bed ${activeBed.code} marked as ${BED_STATUS_INFO[targetStatus].label}`, "success");
@@ -193,11 +194,13 @@ export function BedBoardPage() {
 
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
-            <label className="text-caption font-medium text-ink-muted">Ward:</label>
-            <select
-              className="h-9 rounded-sm border border-border bg-surface px-2.5 text-body text-ink"
+            <label htmlFor="bed-ward-filter" className="text-caption font-medium text-ink-muted">Ward:</label>
+            <Select
+              id="bed-ward-filter"
+              className="w-48"
               value={wardFilter}
-              onChange={(e) => setWardFilter(e.target.value)}
+              disabled={wardsLoading}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setWardFilter(e.target.value)}
             >
               <option value="ALL">All Wards</option>
               {wards.map((w) => (
@@ -205,22 +208,24 @@ export function BedBoardPage() {
                   {w.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           <div className="flex items-center gap-2">
-            <label className="text-caption font-medium text-ink-muted">Type:</label>
-            <select
-              className="h-9 rounded-sm border border-border bg-surface px-2.5 text-body text-ink"
+            <label htmlFor="bed-type-filter" className="text-caption font-medium text-ink-muted">Type:</label>
+            <Select
+              id="bed-type-filter"
+              className="w-48"
               value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setTypeFilter(e.target.value)}
             >
               <option value="ALL">All Types</option>
-              <option value="GENERAL">General Ward</option>
-              <option value="SEMI_PRIVATE">Semi-Private</option>
-              <option value="PRIVATE">Private</option>
-              <option value="ICU">ICU</option>
-            </select>
+              {BED_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {BED_TYPE_LABELS[type]}
+                </option>
+              ))}
+            </Select>
           </div>
 
           <div className="flex items-center gap-1.5 rounded-sm bg-surface-sunken p-1 border border-border">
@@ -394,6 +399,7 @@ export function BedBoardPage() {
           <Field label="Turnover / Handover Note (optional)" htmlFor="bed-status-note">
             <Input
               id="bed-status-note"
+              maxLength={500}
               value={statusNotes}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => setStatusNotes(e.target.value)}
               placeholder="e.g. Cleaned and sanitized by housekeeping shift"

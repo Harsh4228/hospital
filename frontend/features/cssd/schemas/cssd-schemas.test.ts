@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { setState } from "../types";
-import { contentsToText, cycleSchema, issueSchema, parseContents, resultsSchema, setSchema, toResultsBody, toSetBody } from "./cssd-schemas";
+import { contentsToText, cycleSchema, issueSchema, parseContents, resultsSchema, setSchema, toLocalInput, toResultsBody, toSetBody } from "./cssd-schemas";
 
 describe("setSchema", () => {
   const base = { code: "lap-01", name: "Laparotomy set", contents: "2 x Mayo scissors\nNeedle holder\n\n", departmentId: "", sterileDays: "30", isActive: true };
@@ -26,6 +26,11 @@ describe("setSchema", () => {
     expect(setSchema.safeParse({ ...base, sterileDays: "400" }).success).toBe(false);
     expect(setSchema.safeParse({ ...base, sterileDays: "abc" }).success).toBe(false);
     expect(setSchema.safeParse({ ...base, name: "" }).success).toBe(false);
+  });
+
+  it("refuses a quantity over the API's 500", () => {
+    expect(setSchema.safeParse({ ...base, contents: "501 x Swabs" }).success).toBe(false);
+    expect(setSchema.safeParse({ ...base, contents: "500 x Swabs" }).success).toBe(true);
   });
 });
 
@@ -59,6 +64,11 @@ describe("resultsSchema", () => {
   it("treats a locked (absent) result as unchanged", () => {
     const v = resultsSchema.parse({ biologicalResult: "PASS", endedAt: "", note: "" });
     expect(toResultsBody(v, before)).toEqual({ version: 2, biologicalResult: "PASS", note: null });
+  });
+  it("does not resend a saved end time that has seconds", () => {
+    const saved = { ...before, endedAt: "2026-12-06T05:00:42.123Z" };
+    const v = resultsSchema.parse({ biologicalResult: "PASS", endedAt: toLocalInput(saved.endedAt), note: "" });
+    expect(toResultsBody(v, saved)).toEqual({ version: 2, biologicalResult: "PASS", note: null });
   });
   it("refuses an unknown result", () => {
     expect(resultsSchema.safeParse({ chemicalResult: "OK", biologicalResult: "PENDING", endedAt: "", note: "" }).success).toBe(false);

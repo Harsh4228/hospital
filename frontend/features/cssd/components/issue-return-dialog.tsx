@@ -77,9 +77,15 @@ function IssueForm({ set, onClose }: { set: CssdSet; onClose: () => void }) {
             {formError}
           </Alert>
         )}
-        <Field label="Issue to" htmlFor="cssd-issue-dept" required error={errors.departmentId?.message}>
-          <Select id="cssd-issue-dept" invalid={!!errors.departmentId} {...register("departmentId")}>
-            <option value="">Choose a department</option>
+        <Field
+          label="Issue to"
+          htmlFor="cssd-issue-dept"
+          required
+          error={errors.departmentId?.message ?? (departments.error ? "The departments could not load. Close and try again." : undefined)}
+          hint={departments.data?.data.length === 0 ? "No active department yet. Add one under Departments." : undefined}
+        >
+          <Select id="cssd-issue-dept" invalid={!!errors.departmentId} disabled={departments.isPending} {...register("departmentId")}>
+            <option value="">{departments.isPending ? "Loading departments…" : "Choose a department"}</option>
             {departments.data?.data.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name}

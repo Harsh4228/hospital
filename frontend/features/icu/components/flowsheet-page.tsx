@@ -131,7 +131,7 @@ function ChartHourDialog({ admissionId, open, onClose, timeZone }: { admissionId
           {VENT_FIELDS.map(numberField)}
         </fieldset>
         <Field label="Note" htmlFor="icu-note" error={errors.note?.message}>
-          <Textarea id="icu-note" rows={2} {...register("note")} />
+          <Textarea id="icu-note" rows={2} maxLength={500} {...register("note")} />
         </Field>
       </form>
     </Dialog>
@@ -183,7 +183,7 @@ function MarkErrorDialog({ admissionId, entry, onClose, timeZone }: { admissionI
           </Alert>
         )}
         <Field label="Reason" htmlFor="icu-error-reason" required error={errors.reason?.message}>
-          <Input id="icu-error-reason" invalid={!!errors.reason} {...register("reason")} />
+          <Input id="icu-error-reason" maxLength={300} invalid={!!errors.reason} {...register("reason")} />
         </Field>
       </form>
     </Dialog>

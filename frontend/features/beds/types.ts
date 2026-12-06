@@ -1,6 +1,7 @@
 import type { Tone } from '@/shared/components/status-pill';
 
 export type BedType = 'GENERAL' | 'SEMI_PRIVATE' | 'PRIVATE' | 'ICU';
+export const BED_TYPES: readonly BedType[] = ['GENERAL', 'SEMI_PRIVATE', 'PRIVATE', 'ICU'];
 export type BedStatus = 'FREE' | 'OCCUPIED' | 'RESERVED' | 'CLEANING';
 
 export interface BedOccupantSummary {

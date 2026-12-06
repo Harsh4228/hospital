@@ -12,6 +12,7 @@ import { Dialog } from "@/shared/components/dialog";
 import { Combobox } from "@/shared/components/combobox";
 import { Field, Input, Select } from "@/shared/components/field";
 import { DatePicker } from "@/shared/components/date-picker";
+import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { applyApiErrors } from "@/shared/lib/forms";
 import { toast } from "@/shared/lib/toast";
@@ -28,7 +29,10 @@ export function StaffFormDialog({ staff, open, onClose }: { staff: StaffProfile 
   const update = useUpdateStaff(staff?.id ?? "");
   const departments = useActiveDepartments();
   const canSeeUsers = usePermission("users.read");
-  const users = useUsers({ page: 1, pageSize: 100, isActive: true }, open && canSeeUsers);
+  // Searched on the server: a hospital can have more logins than one page holds.
+  const [userSearch, setUserSearch] = useState("");
+  const userTerm = useDebouncedValue(userSearch.trim());
+  const users = useUsers({ page: 1, pageSize: 20, isActive: true, search: userTerm || undefined }, open && canSeeUsers);
   const [formError, setFormError] = useState<string | null>(null);
   const linkedUser = staff?.user ?? null;
   const {
@@ -141,9 +145,11 @@ export function StaffFormDialog({ staff, open, onClose }: { staff: StaffProfile 
                   loading={users.isPending}
                   placeholder="Type a name or email"
                   emptyMessage="No active login matches."
+                  onSearchChange={setUserSearch}
+                  selectedLabel={linkedUser && f.value === linkedUser.id ? linkedUser.fullName : undefined}
                   options={[
                     { value: "", label: "No login" },
-                    // The linked account stays a choice even when it is inactive or past the first 100.
+                    // The linked account stays a choice even when it is inactive or not among the matches.
                     ...(linkedUser && !users.data?.data.some((u) => u.id === linkedUser.id)
                       ? [{ value: linkedUser.id, label: linkedUser.fullName, caption: `${linkedUser.email}${linkedUser.isActive ? "" : " · Inactive"}` }]
                       : []),

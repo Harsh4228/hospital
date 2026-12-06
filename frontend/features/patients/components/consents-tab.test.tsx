@@ -58,6 +58,17 @@ describe("ConsentsTab", () => {
     await vi.waitFor(() => expect(withdraw).toHaveBeenCalledWith("patient-1", "consent-1", { reason: "Wants a second opinion", version: 1 }, expect.any(String)));
   });
 
+  it("does not say no forms were uploaded while the documents are still loading", async () => {
+    vi.spyOn(patientsApi, "listConsents").mockResolvedValue([]);
+    vi.spyOn(patientsApi, "listDocuments").mockReturnValue(new Promise(() => {}));
+    renderWithApp(<ConsentsTab patientId="patient-1" patientName="Asha Rao" />, { permissions: ["patients.read", "patients.consents.record"] });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /Record consent/ }));
+    const select = within(screen.getByRole("dialog")).getByLabelText(/signed paper form/);
+    expect(select).toBeDisabled();
+    expect(within(select).getByRole("option", { name: "Checking uploaded forms…" })).toBeInTheDocument();
+  });
+
   it("shows no actions without the permission", async () => {
     vi.spyOn(patientsApi, "listConsents").mockResolvedValue([given]);
     renderWithApp(<ConsentsTab patientId="patient-1" patientName="Asha Rao" />, { permissions: ["patients.read"] });

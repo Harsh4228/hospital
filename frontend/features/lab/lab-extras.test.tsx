@@ -64,6 +64,28 @@ describe("WalkInOrderPage with packages", () => {
     );
     expect(push).toHaveBeenCalledWith("/lab/orders/ord-9");
   });
+
+  it("keeps a picked test in the total after the search hides it", async () => {
+    vi.spyOn(patientsApi, "search").mockResolvedValue(page([{ id: uuid(9), fullName: "Asha Rao", mrn: "MRN-1", phone: null }]) as never);
+    const cbc = { ...FIXTURE_LAB_TEST_SUMMARY, id: uuid(20), name: "CBC", basePrice: 300 };
+    const lft = { ...FIXTURE_LAB_TEST_SUMMARY, id: uuid(21), name: "LFT", basePrice: 500 };
+    vi.spyOn(labApi, "listTests").mockImplementation(async (q) => page(q.search ? [lft] : [cbc, lft]) as never);
+    vi.spyOn(labApi, "listPackages").mockResolvedValue(page([]) as never);
+    const create = vi.spyOn(labApi, "createOrder").mockResolvedValue({ ...FIXTURE_LAB_ORDER_COLLECTED, id: "ord-9" });
+    const user = userEvent.setup();
+
+    renderWithApp(<WalkInOrderPage />, { permissions: ["lab.orders.create", "patients.read"] });
+    await user.type(screen.getByPlaceholderText(/Search patient/), "Asha");
+    await user.click(await screen.findByRole("button", { name: /Asha Rao/ }));
+    await user.click(await screen.findByText("CBC"));
+    await user.type(screen.getByPlaceholderText(/Filter tests/), "LFT");
+    await vi.waitFor(() => expect(screen.queryByText("CBC")).not.toBeInTheDocument());
+    await user.click(screen.getByText("LFT"));
+
+    expect(screen.getByTestId("walk-in-total")).toHaveTextContent("800");
+    await user.click(screen.getByRole("button", { name: "Place order and open the bill" }));
+    await vi.waitFor(() => expect(create).toHaveBeenCalledWith({ patientId: uuid(9), testIds: [uuid(20), uuid(21)], packageIds: [] }, expect.any(String)));
+  });
 });
 
 describe("OrderDetailPage outsourced tests", () => {

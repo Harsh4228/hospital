@@ -33,6 +33,13 @@ import type { EmergencyCaseDetail, EmergencyNote } from "../types";
 
 type Close = { onClose: () => void };
 
+// Says why the doctor list is empty, so it is never silently blank.
+function doctorsHint(doctors: { isPending: boolean; error: unknown; data?: unknown }, withLogin: number) {
+  if (doctors.error) return "The list of doctors could not load.";
+  if (!doctors.isPending && withLogin === 0) return "No active doctor has a login yet. Create one from the staff profile.";
+  return undefined;
+}
+
 // Starting treatment names the treating doctor: the user when they are a doctor, else whoever
 // they choose. A nurse or administrator who opens the case is not recorded as the doctor.
 export function StartTreatmentDialog({ c, open, onClose }: { c: EmergencyCaseDetail; open: boolean } & Close) {
@@ -65,9 +72,9 @@ export function StartTreatmentDialog({ c, open, onClose }: { c: EmergencyCaseDet
             {error}
           </Alert>
         )}
-        <Field label="Treating doctor" htmlFor="er-start-doctor" required>
-          <Select id="er-start-doctor" value={doctorId} onChange={(e) => setChosen(e.target.value)}>
-            <option value="">Choose a doctor</option>
+        <Field label="Treating doctor" htmlFor="er-start-doctor" required hint={doctorsHint(doctors, withLogin.length)}>
+          <Select id="er-start-doctor" value={doctorId} disabled={doctors.isPending} onChange={(e) => setChosen(e.target.value)}>
+            <option value="">{doctors.isPending ? "Loading doctors…" : "Choose a doctor"}</option>
             {withLogin.map((d) => (
               <option key={d.id} value={d.userId!}>
                 {d.fullName}
@@ -96,6 +103,9 @@ function Footer({ form, label, pending, onClose }: { form: string; label: string
 // The real name, sex, age and phone of a patient registered with placeholder details.
 export function CompleteDetailsDialog({ c, open, onClose }: { c: EmergencyCaseDetail; open: boolean } & Close) {
   const save = useCompleteDetails(c.id);
+  // Start from what the record already has: the sex and phone taken at quick registration would
+  // otherwise be overwritten with "Not known" and nothing. The placeholder name is not kept.
+  const patient = usePatient(c.patientId).data;
   const [formError, setFormError] = useState<string | null>(null);
   const {
     register,
@@ -105,6 +115,17 @@ export function CompleteDetailsDialog({ c, open, onClose }: { c: EmergencyCaseDe
   } = useForm<CompleteDetailsFormInput, unknown, CompleteDetailsValues>({
     resolver: zodResolver(completeDetailsSchema),
     defaultValues: { firstName: "", lastName: "", gender: "UNKNOWN", dateOfBirth: "", ageYears: "", phone: "" },
+    values: patient
+      ? {
+          firstName: patient.firstName.startsWith("Unknown ") ? "" : patient.firstName,
+          lastName: patient.lastName ?? "",
+          gender: patient.gender,
+          dateOfBirth: "",
+          ageYears: "",
+          phone: patient.phone ?? "",
+        }
+      : undefined,
+    resetOptions: { keepDirtyValues: true },
   });
   const onSubmit = handleSubmit((values) => {
     setFormError(null);
@@ -252,9 +273,9 @@ export function AdmitDialog({ c, open, onClose }: { c: EmergencyCaseDetail; open
             </Alert>
           </div>
         )}
-        <Field label="Admitting doctor" htmlFor="er-doctor" required error={errors.admittingDoctorId?.message}>
-          <Select id="er-doctor" invalid={!!errors.admittingDoctorId} {...register("admittingDoctorId")}>
-            <option value="">Choose a doctor</option>
+        <Field label="Admitting doctor" htmlFor="er-doctor" required error={errors.admittingDoctorId?.message} hint={doctorsHint(doctors, withLogin.length)}>
+          <Select id="er-doctor" invalid={!!errors.admittingDoctorId} disabled={doctors.isPending} {...register("admittingDoctorId")}>
+            <option value="">{doctors.isPending ? "Loading doctors…" : "Choose a doctor"}</option>
             {withLogin.map((d) => (
               <option key={d.id} value={d.userId!}>
                 {d.fullName}
@@ -262,9 +283,9 @@ export function AdmitDialog({ c, open, onClose }: { c: EmergencyCaseDetail; open
             ))}
           </Select>
         </Field>
-        <Field label="Bed" htmlFor="er-bed" required error={errors.bedId?.message}>
-          <Select id="er-bed" invalid={!!errors.bedId} className="font-mono" {...register("bedId")}>
-            <option value="">{suitableBeds.length === 0 ? "No free bed" : "Choose a free bed"}</option>
+        <Field label="Bed" htmlFor="er-bed" required error={errors.bedId?.message} hint={beds.error ? "The list of free beds could not load." : undefined}>
+          <Select id="er-bed" invalid={!!errors.bedId} className="font-mono" disabled={beds.isPending} {...register("bedId")}>
+            <option value="">{beds.isPending ? "Loading beds…" : suitableBeds.length === 0 ? "No free bed" : "Choose a free bed"}</option>
             {suitableBeds.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.code} · {b.wardName}
@@ -272,7 +293,13 @@ export function AdmitDialog({ c, open, onClose }: { c: EmergencyCaseDetail; open
             ))}
           </Select>
         </Field>
-        <Field label="Department (optional)" htmlFor="er-dept" error={errors.departmentId?.message} className="sm:col-span-2">
+        <Field
+          label="Department (optional)"
+          htmlFor="er-dept"
+          error={errors.departmentId?.message}
+          hint={departments.error ? "The list of departments could not load." : undefined}
+          className="sm:col-span-2"
+        >
           <Select id="er-dept" invalid={!!errors.departmentId} {...register("departmentId")}>
             <option value="">No department</option>
             {departments.data?.data.map((d) => (

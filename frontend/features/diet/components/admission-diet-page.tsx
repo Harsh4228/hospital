@@ -56,9 +56,15 @@ function OrderForm({ admissionId, hasActive }: { admissionId: string; hasActive:
           </Alert>
         )}
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Diet" htmlFor="diet-order-type" required error={errors.dietTypeId?.message}>
-            <Select id="diet-order-type" invalid={!!errors.dietTypeId} {...register("dietTypeId")}>
-              <option value="">Choose</option>
+          <Field
+            label="Diet"
+            htmlFor="diet-order-type"
+            required
+            error={errors.dietTypeId?.message ?? (types.error ? "The diet types could not load. Reload the page." : undefined)}
+            hint={types.data?.data.length === 0 ? "No diet type in use yet. Add one under Diet types." : undefined}
+          >
+            <Select id="diet-order-type" invalid={!!errors.dietTypeId} disabled={types.isPending} {...register("dietTypeId")}>
+              <option value="">{types.isPending ? "Loading diets…" : "Choose"}</option>
               {types.data?.data.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name}

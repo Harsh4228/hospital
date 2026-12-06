@@ -126,8 +126,10 @@ function RecordConsentDialog({ patientId, patientName, open, onClose }: { patien
           </Field>
         </div>
         <Field label="Or the signed paper form" htmlFor="consent-doc" hint="Upload it under Documents as a consent form first" error={errors.documentId?.message} className="sm:col-span-2">
-          <Select id="consent-doc" invalid={!!errors.documentId} {...register("documentId")}>
-            <option value="">{forms.length === 0 ? "No consent forms uploaded" : "None"}</option>
+          <Select id="consent-doc" invalid={!!errors.documentId} disabled={documents.isPending} {...register("documentId")}>
+            <option value="">
+              {documents.isPending ? "Checking uploaded forms…" : documents.isError ? "Uploaded forms could not load" : forms.length === 0 ? "No consent forms uploaded" : "None"}
+            </option>
             {forms.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.title}

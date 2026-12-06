@@ -173,7 +173,13 @@ function AdmitForm({ onClose, onAdmitted, initialPatientId = '', initialDoctorId
               </Select>
             )}
           </Field>
-          <Field label="Bed" htmlFor="admit-bed" required error={errors.bedId?.message}>
+          <Field
+            label="Bed"
+            htmlFor="admit-bed"
+            required
+            error={errors.bedId?.message}
+            hint={beds.error ? 'The list of free beds could not load.' : undefined}
+          >
             {beds.isPending ? (
               <Skeleton className="h-10 w-full" />
             ) : (

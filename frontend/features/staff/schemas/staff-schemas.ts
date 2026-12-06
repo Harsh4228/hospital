@@ -5,6 +5,7 @@ import { STAFF_TYPES, type StaffProfile } from "../types";
 const isPhone = (v: string) => {
   let d = v.replace(/[\s\-().]/g, "");
   if (d.startsWith("+91")) d = d.slice(3);
+  else if (d.startsWith("0091")) d = d.slice(4);
   return /^[6-9]\d{9}$/.test(d) || /^0[1-9]\d{9}$/.test(d);
 };
 
@@ -19,7 +20,7 @@ export const staffSchema = z.object({
   registrationNumber: z.string().trim().max(40),
   hprId: z.string().trim().refine((v) => !v || /^\d{14}$/.test(v.replace(/[\s-]/g, "")), "An HPR ID is 14 digits, like 71-1234-5678-9012"),
   phone: z.string().refine((v) => !v.trim() || isPhone(v), "Enter a 10-digit mobile number, or a landline with its STD code"),
-  email: z.string().trim().refine((v) => !v || z.email().safeParse(v).success, "Enter a valid email address"),
+  email: z.string().trim().max(160, "Keep the email under 160 characters").refine((v) => !v || z.email().safeParse(v).success, "Enter a valid email address"),
   userId: z.string(),
   joinedOn: z.string(),
 });

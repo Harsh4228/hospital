@@ -9,7 +9,7 @@ import { Button, buttonClass } from "@/shared/components/button";
 import { PageHeader } from "@/shared/components/page-header";
 import { formatMoney } from "@/shared/lib/format";
 import { useCreateLabOrder, useLabPackages, useLabTests } from "../hooks/use-lab";
-import type { LabPackage } from "../types";
+import { LAB_SAMPLE_TYPE_LABELS, type LabPackage, type LabTestSummary } from "../types";
 
 export function WalkInOrderPage() {
   const router = useRouter();
@@ -19,7 +19,10 @@ export function WalkInOrderPage() {
   const [selectedPatient, setSelectedPatient] = useState<{ id: string; fullName: string; mrn: string } | null>(null);
 
   // Tests selection state
-  const [selectedTestIds, setSelectedTestIds] = useState<string[]>([]);
+  // The picked tests themselves, not just ids: the list below shows only what the search finds, and
+  // the summary must still count a test picked before the search changed.
+  const [pickedTests, setPickedTests] = useState<LabTestSummary[]>([]);
+  const selectedTestIds = pickedTests.map((t) => t.id);
   const [testSearch, setTestSearch] = useState("");
 
   // Queries & Mutations
@@ -45,15 +48,13 @@ export function WalkInOrderPage() {
   const activePackages = packagesQuery.data?.data ?? [];
   // A test inside a chosen package is done and billed with the package, so it is not charged again.
   const inPackage = new Set(selectedPackages.flatMap((p) => p.tests.map((t) => t.testId)));
-  const selectedTests = activeTests.filter((t) => selectedTestIds.includes(t.id) && !inPackage.has(t.id));
+  const selectedTests = pickedTests.filter((t) => !inPackage.has(t.id));
   const totalMinor =
     selectedPackages.reduce((sum, p) => sum + p.priceMinor, 0) + selectedTests.reduce((sum, t) => sum + Math.round(t.basePrice * 100), 0);
   const nothingChosen = selectedTestIds.length === 0 && selectedPackages.length === 0;
 
-  const toggleTest = (testId: string) => {
-    setSelectedTestIds((prev) =>
-      prev.includes(testId) ? prev.filter((id) => id !== testId) : [...prev, testId],
-    );
+  const toggleTest = (test: LabTestSummary) => {
+    setPickedTests((prev) => (prev.some((t) => t.id === test.id) ? prev.filter((t) => t.id !== test.id) : [...prev, test]));
   };
 
   const togglePackage = (pkg: LabPackage) => {
@@ -67,7 +68,7 @@ export function WalkInOrderPage() {
     createOrderMutation.mutate(
       {
         patientId: selectedPatient.id,
-        testIds: selectedTestIds.filter((id) => !inPackage.has(id)),
+        testIds: selectedTests.map((t) => t.id),
         packageIds: selectedPackages.map((p) => p.id),
       },
       {
@@ -207,7 +208,7 @@ export function WalkInOrderPage() {
               return (
                 <div
                   key={test.id}
-                  onClick={() => toggleTest(test.id)}
+                  onClick={() => toggleTest(test)}
                   className={`flex items-start justify-between p-3 rounded-lg border cursor-pointer transition-colors ${
                     isSelected
                       ? "border-primary bg-primary-soft/10 text-primary"
@@ -225,7 +226,7 @@ export function WalkInOrderPage() {
                       <span>{test.name}</span>
                     </div>
                     <div className="text-caption text-ink-muted pl-5">
-                      Specimen: {test.sampleType} {test.turnaroundHours ? `· TAT: ${test.turnaroundHours}h` : ""}
+                      Specimen: {LAB_SAMPLE_TYPE_LABELS[test.sampleType]} {test.turnaroundHours ? `· TAT: ${test.turnaroundHours}h` : ""}
                     </div>
                   </div>
                   <div className="font-mono font-medium text-label text-ink">

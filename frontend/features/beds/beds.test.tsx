@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SessionContext, type SessionInfo } from '@/shared/lib/session-context';
 import { bedsApi } from './api/beds-api';
@@ -102,6 +103,33 @@ describe('Beds Feature Components', () => {
       expect(await screen.findByRole('cell', { name: 'General Ward' })).toBeInTheDocument();
       expect(await screen.findByText('₹1,500.00')).toBeInTheDocument();
     });
+    it('sends the daily rate as whole paise and refuses a rate that is not money', async () => {
+      const user = userEvent.setup();
+      vi.spyOn(bedsApi, 'listWards').mockResolvedValue({ data: [mockWardSummary] });
+      vi.spyOn(bedsApi, 'listTariffs').mockResolvedValue({ data: [mockTariffSummary] });
+      const create = vi.spyOn(bedsApi, 'createTariff').mockResolvedValue({ data: mockTariffSummary });
+
+      render(
+        <Wrapper>
+          <BedSetupPage />
+        </Wrapper>,
+      );
+
+      await user.click((await screen.findAllByRole('button', { name: /Set bed tariff/i }))[0]!);
+      await user.selectOptions(screen.getByLabelText(/Bed type/), 'ICU');
+      const rate = screen.getByLabelText(/Per day/);
+      await user.clear(rate);
+      await user.type(rate, '12.3.4');
+      await user.click(screen.getByRole('button', { name: 'Save tariff' }));
+      expect(await screen.findByText(/Enter the daily rate in rupees/)).toBeInTheDocument();
+      expect(create).not.toHaveBeenCalled();
+
+      await user.clear(rate);
+      await user.type(rate, '1234.57');
+      await user.click(screen.getByRole('button', { name: 'Save tariff' }));
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({ bedType: 'ICU', dailyRateMinor: 123457, taxPercent: 5 }),
+      );
+    });
   });
 });
-

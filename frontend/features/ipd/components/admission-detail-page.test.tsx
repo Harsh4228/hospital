@@ -8,7 +8,19 @@ import type { IpdMedicationOrderDetail, IpdNoteDetail } from "../types";
 import { AdmissionDetailPage } from "./admission-detail-page";
 
 vi.mock("@/features/patients", () => ({ PatientHeader: () => null }));
-vi.mock("@/features/beds", () => ({ useBeds: () => ({ data: { data: [] } }) }));
+vi.mock("@/features/beds", () => ({
+  BED_TYPE_LABELS: { GENERAL: "General" },
+  bedSuits: () => true,
+  useBeds: () => ({
+    isPending: false,
+    data: {
+      data: [
+        { id: "bed-7", code: "G-07", wardName: "General", bedType: "GENERAL", wardGender: null },
+        { id: "bed-9", code: "G-09", wardName: "General", bedType: "GENERAL", wardGender: null },
+      ],
+    },
+  }),
+}));
 
 const note: IpdNoteDetail = {
   id: "note-1",
@@ -74,6 +86,21 @@ describe("AdmissionDetailPage", () => {
     await user.click(screen.getAllByRole("button", { name: "Stop medicine" }).at(-1)!);
 
     expect(stop).toHaveBeenCalledWith("adm-1", "ord-1", { reason: "Rash" }, expect.any(String));
+  });
+
+  it("makes the desk choose the new bed instead of moving to the first free one", async () => {
+    const user = setup(["ipd.transfer"]);
+    const transfer = vi.spyOn(ipdApi, "transferBed").mockResolvedValue({ data: admission() });
+
+    await user.click(await screen.findByRole("button", { name: "Move to another bed" }));
+    expect(screen.getByLabelText(/New bed/)).toHaveValue("");
+    await user.click(screen.getByRole("button", { name: "Move patient" }));
+    expect(transfer).not.toHaveBeenCalled();
+
+    await user.selectOptions(screen.getByLabelText(/New bed/), "bed-9");
+    await user.type(screen.getByLabelText(/Reason for the move/), " Needs isolation ");
+    await user.click(screen.getByRole("button", { name: "Move patient" }));
+    expect(transfer).toHaveBeenCalledWith("adm-1", { toBedId: "bed-9", notes: "Needs isolation" }, expect.any(String));
   });
 
   it("links to a ward indent for this admission only with the indent permission", async () => {

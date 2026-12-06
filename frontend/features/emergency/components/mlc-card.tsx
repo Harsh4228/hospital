@@ -410,7 +410,8 @@ export function MlcCard({ caseId }: { caseId: string }) {
           </div>
         )}
       </div>
-      <IntimationDialog caseId={caseId} open={dialog === "intimation"} onClose={() => setDialog(null)} />
+      {/* Mounted only while open: each intimation starts empty, "Told at" set to the moment it is opened. */}
+      {dialog === "intimation" && <IntimationDialog caseId={caseId} open onClose={() => setDialog(null)} />}
       <MlcErrorDialog caseId={caseId} mlc={mlc} open={dialog === "error"} onClose={() => setDialog(null)} />
       <ReferenceDialog caseId={caseId} intimation={reference} onClose={() => setReference(null)} />
     </Card>

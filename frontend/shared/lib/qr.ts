@@ -37,8 +37,8 @@ function rsRemainder(data: number[], degree: number) {
   for (let i = 0; i < degree; i++) {
     const next = new Array<number>(gen.length + 1).fill(0);
     gen.forEach((c, j) => {
-      next[j] ^= c;
-      next[j + 1] ^= mul(c, EXP[i]!);
+      next[j] = next[j]! ^ c;
+      next[j + 1] = next[j + 1]! ^ mul(c, EXP[i]!);
     });
     gen = next;
   }
@@ -46,7 +46,7 @@ function rsRemainder(data: number[], degree: number) {
   for (const byte of data) {
     const factor = byte ^ rem.shift()!;
     rem.push(0);
-    for (let i = 0; i < degree; i++) rem[i] ^= mul(gen[i + 1]!, factor);
+    for (let i = 0; i < degree; i++) rem[i] = rem[i]! ^ mul(gen[i + 1]!, factor);
   }
   return rem;
 }

@@ -17,6 +17,7 @@ import { DateTimePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { ContentSkeleton } from "@/shared/components/skeleton";
 import { StatusPill } from "@/shared/components/status-pill";
+import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { applyApiErrors } from "@/shared/lib/forms";
 import { formatDay, todayIn } from "@/shared/lib/format";
@@ -34,15 +35,41 @@ function shiftDay(day: string, by: number) {
   return d.toISOString().slice(0, 10);
 }
 
+// A doctor, searched on the server: a hospital can have more doctors than one page of 100.
+function DoctorPicker({ id, value, onChange, onBlur, invalid }: { id: string; value: string; onChange: (value: string) => void; onBlur: () => void; invalid: boolean }) {
+  const [search, setSearch] = useState("");
+  const [picked, setPicked] = useState<{ id: string; label: string } | null>(null);
+  const debounced = useDebouncedValue(search.trim());
+  const doctors = useStaffList({ page: 1, pageSize: 20, staffType: "DOCTOR", isActive: true, sort: "fullName", search: debounced || undefined });
+  const options = (doctors.data?.data ?? []).map((d) => ({ value: d.id, label: d.fullName, caption: d.specialty ?? d.department?.name ?? undefined }));
+  const empty = doctors.error ? "The list of doctors could not load." : debounced ? "No doctor found" : "No active doctor yet. Add one in Staff.";
+  return (
+    <Combobox
+      id={id}
+      value={value}
+      onChange={(next) => {
+        const option = options.find((o) => o.value === next);
+        setPicked(option ? { id: option.value, label: option.label } : null);
+        onChange(next);
+      }}
+      onBlur={onBlur}
+      onSearchChange={setSearch}
+      selectedLabel={picked?.id === value ? picked.label : undefined}
+      options={options}
+      loading={doctors.isPending}
+      invalid={invalid}
+      placeholder="Search doctors"
+      emptyMessage={empty}
+    />
+  );
+}
+
 function BookSurgeryDialog({ open, onClose, day }: { open: boolean; onClose: () => void; day: string }) {
   const router = useRouter();
   const book = useBookSurgery();
   const theatres = useTheatres();
-  const doctors = useStaffList({ page: 1, pageSize: 100, staffType: "DOCTOR", isActive: true, sort: "fullName" });
   const [patient, setPatient] = useState<PickedPatient | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
-  const doctorsEmpty = doctors.error ? "The list of doctors could not load." : (doctors.data?.data.length ?? 0) === 0 ? "No active doctor yet. Add one in Staff." : "No doctor found";
-  const doctorOptions = (doctors.data?.data ?? []).map((d) => ({ value: d.id, label: d.fullName, caption: d.specialty ?? d.department?.name ?? undefined }));
   const {
     register,
     control,
@@ -100,7 +127,7 @@ function BookSurgeryDialog({ open, onClose, day }: { open: boolean; onClose: () 
             </Alert>
           )}
           <Field label="Procedure" htmlFor="srg-procedure" required error={errors.procedureName?.message}>
-            <Input id="srg-procedure" invalid={!!errors.procedureName} {...register("procedureName")} />
+            <Input id="srg-procedure" maxLength={200} invalid={!!errors.procedureName} {...register("procedureName")} />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Surgeon" htmlFor="srg-surgeon" required error={errors.surgeonId?.message}>
@@ -108,7 +135,7 @@ function BookSurgeryDialog({ open, onClose, day }: { open: boolean; onClose: () 
                 control={control}
                 name="surgeonId"
                 render={({ field }) => (
-                  <Combobox id="srg-surgeon" value={field.value} onChange={field.onChange} onBlur={field.onBlur} options={doctorOptions} loading={doctors.isPending} invalid={!!errors.surgeonId} placeholder="Search doctors" emptyMessage={doctorsEmpty} />
+                  <DoctorPicker id="srg-surgeon" value={field.value} onChange={field.onChange} onBlur={field.onBlur} invalid={!!errors.surgeonId} />
                 )}
               />
             </Field>
@@ -117,13 +144,19 @@ function BookSurgeryDialog({ open, onClose, day }: { open: boolean; onClose: () 
                 control={control}
                 name="anaesthetistId"
                 render={({ field }) => (
-                  <Combobox id="srg-anaes" value={field.value} onChange={field.onChange} onBlur={field.onBlur} options={doctorOptions} loading={doctors.isPending} invalid={!!errors.anaesthetistId} placeholder="Search doctors" emptyMessage={doctorsEmpty} />
+                  <DoctorPicker id="srg-anaes" value={field.value ?? ""} onChange={field.onChange} onBlur={field.onBlur} invalid={!!errors.anaesthetistId} />
                 )}
               />
             </Field>
-            <Field label="Theatre" htmlFor="srg-theatre" required error={errors.theatreId?.message}>
-              <Select id="srg-theatre" invalid={!!errors.theatreId} {...register("theatreId")}>
-                <option value="">Choose a theatre</option>
+            <Field
+              label="Theatre"
+              htmlFor="srg-theatre"
+              required
+              error={errors.theatreId?.message ?? (theatres.error ? "The theatres could not load. Close and try again." : undefined)}
+              hint={theatres.data?.length === 0 ? "No active theatre yet. Add one under Theatres." : undefined}
+            >
+              <Select id="srg-theatre" invalid={!!errors.theatreId} disabled={theatres.isPending} {...register("theatreId")}>
+                <option value="">{theatres.isPending ? "Loading theatres…" : "Choose a theatre"}</option>
                 {theatres.data?.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.code} {t.name}

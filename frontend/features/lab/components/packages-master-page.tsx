@@ -34,7 +34,9 @@ function PackageDialog({ pkg, open, onClose }: { pkg: LabPackage | null; open: b
   const [formError, setFormError] = useState<string | null>(null);
   const [testSearch, setTestSearch] = useState("");
 
-  const services = useServices({ page: 1, pageSize: 100, category: "LAB_TEST", isActive: true });
+  // Searched on the server: the service master can hold more lab services than one page.
+  const [serviceSearch, setServiceSearch] = useState("");
+  const services = useServices({ page: 1, pageSize: 50, category: "LAB_TEST", isActive: true, search: serviceSearch.trim() || undefined });
   const tests = useLabTests({ page: 1, pageSize: 100, isActive: true, search: testSearch.trim() || undefined }, { enabled: open });
 
   const {
@@ -113,9 +115,12 @@ function PackageDialog({ pkg, open, onClose }: { pkg: LabPackage | null; open: b
                   id="package-service"
                   value={field.value}
                   onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  onSearchChange={setServiceSearch}
+                  invalid={!!errors.serviceId}
                   loading={services.isPending}
                   placeholder="Type a package name or code"
-                  emptyMessage="No service matches. Add the package under Services first."
+                  emptyMessage={services.isError ? "The services could not load. Close and try again." : "No service matches. Add the package under Services first."}
                   options={(services.data?.data ?? []).map((s) => ({ value: s.id, label: s.name, caption: `${s.code} · ${formatMoney(s.priceMinor)}` }))}
                 />
               )}
@@ -124,7 +129,7 @@ function PackageDialog({ pkg, open, onClose }: { pkg: LabPackage | null; open: b
         )}
 
         <Field label="Description (optional)" htmlFor="package-description" error={errors.description?.message}>
-          <Textarea id="package-description" rows={2} {...register("description")} />
+          <Textarea id="package-description" rows={2} maxLength={500} {...register("description")} />
         </Field>
 
         {pkg && (

@@ -3,10 +3,11 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm, type Control } from "react-hook-form";
 import { useActiveDepartments } from "@/features/settings";
 import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
+import { Combobox } from "@/shared/components/combobox";
 import { DataTable, type Column } from "@/shared/components/data-table";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input, Select, Textarea } from "@/shared/components/field";
@@ -14,6 +15,7 @@ import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { SearchInput } from "@/shared/components/search-input";
 import { StatusPill } from "@/shared/components/status-pill";
+import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { useListState } from "@/shared/hooks/use-list-state";
 import { applyApiErrors } from "@/shared/lib/forms";
@@ -24,14 +26,60 @@ import { leadSchema, leadToBody, lostSchema, taskSchema, type LeadFormInput, typ
 import { LEAD_NEXT, LEAD_SOURCES, LEAD_STATUS_LABELS, LEAD_STATUS_TONES, LEAD_STATUSES, SOURCE_LABELS, type CrmLead, type LeadSource, type LeadStatus } from "../types";
 import { AssigneeSelect } from "./assignee-select";
 
+// Campaigns and referral sources can grow past one page, so they are searched on the server.
+function CampaignPicker({ control }: { control: Control<LeadFormInput, unknown, LeadFormValues> }) {
+  const [search, setSearch] = useState("");
+  const term = useDebouncedValue(search.trim());
+  const campaigns = useCampaigns({ page: 1, pageSize: 20, search: term || undefined });
+  return (
+    <Controller
+      control={control}
+      name="campaignId"
+      render={({ field }) => (
+        <Combobox
+          id="lead-campaign"
+          loading={campaigns.isPending}
+          placeholder="Type a campaign name"
+          emptyMessage={campaigns.isError ? "Campaigns could not load." : "No campaign matches."}
+          onSearchChange={setSearch}
+          options={[{ value: "", label: "None" }, ...(campaigns.data?.data ?? []).map((c) => ({ value: c.id, label: c.name }))]}
+          {...field}
+        />
+      )}
+    />
+  );
+}
+
+function ReferralSourcePicker({ control }: { control: Control<LeadFormInput, unknown, LeadFormValues> }) {
+  const [search, setSearch] = useState("");
+  const term = useDebouncedValue(search.trim());
+  const sources = useReferralSources({ page: 1, pageSize: 20, activeOnly: "true", search: term || undefined });
+  return (
+    <Controller
+      control={control}
+      name="referralSourceId"
+      render={({ field }) => (
+        <Combobox
+          id="lead-ref"
+          loading={sources.isPending}
+          placeholder="Type a name or clinic"
+          emptyMessage={sources.isError ? "Referral sources could not load." : "No referral source matches."}
+          onSearchChange={setSearch}
+          options={[{ value: "", label: "None" }, ...(sources.data?.data ?? []).map((s) => ({ value: s.id, label: s.name, caption: s.organisation ?? undefined }))]}
+          {...field}
+        />
+      )}
+    />
+  );
+}
+
 export function NewLeadDialog({ onClose }: { onClose: () => void }) {
   const create = useCreateLead();
   const departments = useActiveDepartments();
-  const campaigns = useCampaigns({ page: 1, pageSize: 100 });
-  const sources = useReferralSources({ page: 1, pageSize: 100, activeOnly: "true" });
   const [formError, setFormError] = useState<string | null>(null);
   const {
     register,
+    control,
     handleSubmit,
     setError,
     formState: { errors },
@@ -102,24 +150,10 @@ export function NewLeadDialog({ onClose }: { onClose: () => void }) {
             </Select>
           </Field>
           <Field label="Campaign" htmlFor="lead-campaign">
-            <Select id="lead-campaign" {...register("campaignId")}>
-              <option value="">None</option>
-              {campaigns.data?.data.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </Select>
+            <CampaignPicker control={control} />
           </Field>
           <Field label="Referred by" htmlFor="lead-ref">
-            <Select id="lead-ref" {...register("referralSourceId")}>
-              <option value="">None</option>
-              {sources.data?.data.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </Select>
+            <ReferralSourcePicker control={control} />
           </Field>
           <Field label="Owner" htmlFor="lead-owner">
             <AssigneeSelect id="lead-owner" emptyLabel="Me" {...register("ownerId")} />

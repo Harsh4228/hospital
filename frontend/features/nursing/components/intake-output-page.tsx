@@ -108,7 +108,7 @@ function AddEntryDialog({ admissionId, onClose, timeZone }: { admissionId: strin
           </Field>
         </div>
         <Field label="Note (optional)" htmlFor="io-note" error={errors.note?.message} hint="e.g. colour, IV fluid name">
-          <Input id="io-note" {...register("note")} />
+          <Input id="io-note" maxLength={300} {...register("note")} />
         </Field>
       </form>
     </Dialog>

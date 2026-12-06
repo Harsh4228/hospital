@@ -75,7 +75,7 @@ export const patientDetailsSchema = z
     ageYears: z.string(),
     phone: z.string().refine((v) => normalizePhone(v) !== null, PHONE_HINT),
     alternatePhone: z.string().refine((v) => !v.trim() || normalizePhone(v) !== null, PHONE_HINT),
-    email: z.string().trim().refine((v) => !v || z.email().safeParse(v).success, "Enter a valid email address"),
+    email: z.string().trim().max(160, "Keep the email under 160 characters").refine((v) => !v || z.email().safeParse(v).success, "Enter a valid email address"),
     addressLine1: z.string().trim().max(160),
     addressLine2: z.string().trim().max(160),
     city: z.string().trim().max(80),

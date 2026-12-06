@@ -19,6 +19,12 @@ import {
   type LabTestSummary,
 } from "../types";
 
+// A typed limit, or null when blank or not a number (never NaN, which JSON sends as null anyway).
+const toLimit = (v: string) => {
+  const n = Number(v.trim());
+  return v.trim() === "" || !Number.isFinite(n) ? null : n;
+};
+
 export function TestsMasterPage() {
   const [page, setPage] = useState(1);
   const [pageSize] = useState(25);
@@ -45,11 +51,14 @@ export function TestsMasterPage() {
     search: search.trim() || undefined,
   });
 
+  // Searched on the server: the service master can hold more lab services than one page.
+  const [serviceSearch, setServiceSearch] = useState("");
   const servicesQuery = useServices({
     page: 1,
-    pageSize: 100,
+    pageSize: 50,
     category: "LAB_TEST",
     isActive: true,
+    search: serviceSearch.trim() || undefined,
   });
 
   const createTestMutation = useCreateLabTest();
@@ -70,10 +79,10 @@ export function TestsMasterPage() {
                 name: parameterName.trim(),
                 unit: parameterUnit.trim() || null,
                 decimalPlaces: 1,
-                defaultNormalLow: normalLow ? parseFloat(normalLow) : null,
-                defaultNormalHigh: normalHigh ? parseFloat(normalHigh) : null,
-                defaultCriticalLow: criticalLow ? parseFloat(criticalLow) : null,
-                defaultCriticalHigh: criticalHigh ? parseFloat(criticalHigh) : null,
+                defaultNormalLow: toLimit(normalLow),
+                defaultNormalHigh: toLimit(normalHigh),
+                defaultCriticalLow: toLimit(criticalLow),
+                defaultCriticalHigh: toLimit(criticalHigh),
                 position: 0,
                 ranges: [],
               },
@@ -209,9 +218,10 @@ export function TestsMasterPage() {
               id="service-select"
               value={serviceId}
               onChange={setServiceId}
+              onSearchChange={setServiceSearch}
               loading={servicesQuery.isPending}
               placeholder="Type a test name or code"
-              emptyMessage={servicesQuery.data?.data.length === 0 ? "No lab services yet. Add them under Services first." : "No service matches."}
+              emptyMessage={servicesQuery.isError ? "The services could not load. Close and try again." : serviceSearch.trim() ? "No service matches." : "No lab services yet. Add them under Services first."}
               options={(servicesQuery.data?.data ?? []).map((s) => ({ value: s.id, label: s.name, caption: `${s.code} · ${formatMoney(s.priceMinor)}` }))}
             />
           </Field>
@@ -251,6 +261,7 @@ export function TestsMasterPage() {
                   id="param-name-input"
                   aria-label="Parameter Name"
                   type="text"
+                  maxLength={120}
                   value={parameterName}
                   onChange={(e) => setParameterName(e.target.value)}
                   placeholder="e.g. Hemoglobin"
@@ -265,6 +276,7 @@ export function TestsMasterPage() {
                   id="param-unit-input"
                   aria-label="Unit"
                   type="text"
+                  maxLength={30}
                   value={parameterUnit}
                   onChange={(e) => setParameterUnit(e.target.value)}
                   placeholder="e.g. g/dL, mg/dL"

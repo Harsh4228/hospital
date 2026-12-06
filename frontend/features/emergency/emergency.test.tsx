@@ -1,6 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { patientsApi } from "@/features/patients";
 import { renderWithApp } from "@/shared/test/render";
 import { emergencyApi } from "./api/emergency-api";
 import { EmergencyBoardPage } from "./components/emergency-board-page";
@@ -101,6 +102,31 @@ describe("EmergencyCasePage", () => {
     expect(await screen.findByText("Entered in error")).toBeInTheDocument();
     expect(screen.getByText(/Wrong patient/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Discharge" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Complete details", () => {
+  it("starts from the sex and phone already on the record, not Not known, and sends the version", async () => {
+    vi.spyOn(emergencyApi, "getCase").mockResolvedValue(emergencyCase());
+    vi.spyOn(patientsApi, "get").mockResolvedValue({ id: "patient-1", firstName: "Unknown ER-000123", lastName: null, gender: "FEMALE", phone: "9876543210" } as never);
+    const save = vi.spyOn(emergencyApi, "completeDetails").mockResolvedValue(emergencyCase({ detailsIncomplete: false }));
+    renderWithApp(<EmergencyCasePage caseId="case-1" />, { permissions: erDoctor });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Complete details" }));
+    const dialog = screen.getByRole("dialog", { name: "Complete details" });
+    await vi.waitFor(() => expect(within(dialog).getByLabelText(/Sex/)).toHaveValue("FEMALE"));
+    expect(within(dialog).getByLabelText(/First name/)).toHaveValue("");
+    await user.type(within(dialog).getByLabelText(/First name/), "Sunita");
+    await user.click(within(dialog).getByRole("button", { name: "Save details" }));
+
+    await vi.waitFor(() =>
+      expect(save).toHaveBeenCalledWith(
+        "case-1",
+        { firstName: "Sunita", lastName: null, gender: "FEMALE", dateOfBirth: undefined, ageYears: undefined, phone: "9876543210", version: 2 },
+        expect.any(String),
+      ),
+    );
   });
 });
 

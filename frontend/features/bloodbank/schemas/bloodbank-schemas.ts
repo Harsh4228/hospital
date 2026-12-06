@@ -73,7 +73,10 @@ export const donationSchema = z
     const picked = v.components.filter((c) => c.selected);
     if (picked.length === 0) ctx.addIssue({ code: "custom", path: ["components"], message: "Choose at least one bag" });
     v.components.forEach((c, i) => {
-      if (c.selected && !/^\d+$/.test(c.volumeMl.trim())) ctx.addIssue({ code: "custom", path: ["components", i, "volumeMl"], message: "Enter ml" });
+      // Same range as the API: a bag holds 10 to 600 ml.
+      const ml = c.volumeMl.trim();
+      if (c.selected && (!/^\d+$/.test(ml) || Number(ml) < 10 || Number(ml) > 600))
+        ctx.addIssue({ code: "custom", path: ["components", i, "volumeMl"], message: "Enter 10 to 600 ml" });
     });
   });
 
