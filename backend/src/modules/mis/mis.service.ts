@@ -2,8 +2,7 @@
 // its own and no patient-identifiable data in any response (counts, money, department, service
 // and doctor names only), so nothing here is audited. Revenue comes from the reports module's
 // revenue report so both screens agree. Aggregates that the owning module does not export yet
-// (see backend/wave7-snippets/mis.md, "Other modules") are looked up at run time: when absent the
-// metric is null and its key is listed in `unavailable`.
+// are looked up at run time: when absent the metric is null and its key is listed in `unavailable`.
 import type { AuthedContext } from '../../common/request-context.ts';
 import { dayRangeIn } from '../../common/time-zone.ts';
 import { appointmentsService } from '../appointments/index.ts';

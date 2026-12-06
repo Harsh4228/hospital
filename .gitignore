@@ -35,7 +35,8 @@ desktop.ini
 # Database dumps and backups: may contain patient data
 *.sql.gz
 *.dump
-backups/
+/backups/
+/backend/backups/
 
 # IntelliJ IDEA
 .idea

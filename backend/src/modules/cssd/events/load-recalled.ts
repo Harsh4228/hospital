@@ -12,7 +12,7 @@ export interface LoadRecalledPayload {
 
 // A sterilisation load failed an indicator and its sets were recalled (inside the recording
 // transaction). Notifications can alert the departments holding recalled sets. The event type
-// `CssdLoadRecalled` is added to common/events.ts from backend/wave4-snippets/cssd.md.
+// `CssdLoadRecalled` is declared in common/events.ts.
 export async function publishLoadRecalled(ctx: AuthedContext, payload: LoadRecalledPayload, tx: Db) {
   await publish(ctx, { name: 'CssdLoadRecalled', ...payload, branchId: ctx.user.branchId, hospitalId: ctx.user.hospitalId }, tx);
 }

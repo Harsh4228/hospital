@@ -1,7 +1,7 @@
 import type { AuthedContext } from '../../common/request-context.ts';
 
 // Patient-portal feedback comes from the portal module. CRM does not import portal directly:
-// app.ts registers the portal's list function here at startup (see wave7-snippets/crm.md), so this
+// app.ts registers the portal's list function here at startup, so this
 // module builds and runs before the portal exports it.
 export interface PortalFeedbackRow {
   id: string;

@@ -623,7 +623,7 @@ export const bloodbankService = {
       // TODO(billing): billing has no general "add a charge to this patient's bill" API yet
       // (changeRunningBill needs an IPD running bill id and prices lines as PHARMACY;
       // createSaleBill is pharmacy-only). Billing should subscribe to this event and add the
-      // charge; see backend/wave3-snippets/bloodbank.md.
+      // charge.
       await publish(
         ctx,
         {

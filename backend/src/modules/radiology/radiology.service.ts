@@ -156,7 +156,7 @@ export const radiologyService = {
 
   // Walk-in and inpatient orders. A walk-in order opens a draft bill for the study, like a walk-in
   // lab order. An inpatient study is not billed here yet (the stay's running bill takes it by
-  // hand until IPD exposes its bill id; see wave3-snippets/radiology.md). OPD orders
+  // hand until IPD exposes its bill id). OPD orders
   // come from the finished visit (events/opd-visit-completed.ts), already on the visit's bill.
   async createOrder(ctx: AuthedContext, input: CreateOrderInput) {
     const patient = await patientsService.brief(ctx, input.patientId);

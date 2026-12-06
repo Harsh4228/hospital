@@ -177,36 +177,3 @@ flowchart LR
 
 Every report can be exported as CSV.
 
-## Demo data
-
-For development and demos, the dev database can be emptied and filled with a realistic hospital, Sanjeevani Multispeciality Hospital, Ahmedabad, made through the real API so the audit log, numbers, events, bills and stock ledger are all genuine. Never against production.
-
-1. Back up first, for example `pg_dump -Fc -d <owner url> -f before-wipe.dump`.
-2. `npm run db:wipe -- --yes` (in `backend/`): empties every table as the database owner (`MIGRATION_DATABASE_URL`), keeping the schema and migration history. The audit log's append-only triggers are skipped for that one transaction only.
-3. `npm run db:seed`, then `npm run db:seed:demo`: system data, roles, the Admin login, store locations and suppliers.
-4. Start the API (`npm run dev`), then `DEMO_USER_PASSWORD=... npm run db:demo-data`. It logs in as the seeded Admin (`ADMIN_EMAIL`/`ADMIN_PASSWORD`, default the `SEED_ADMIN_*` values); a first login that must change the password is changed away and back, so the Admin keeps the same password. Optional: `API_URL`, `DEMO_LOGINS_FILE`. Run it once per wipe; it creates about 22 logins, within the login rate limit of 30 per 15 minutes.
-
-What it makes: hospital settings; 8 departments; 4 GST rates; services with HSN/SAC codes; 9 lab tests with reference ranges; 6 wards with 29 beds and bed tariffs; 20 medicines with a supplier purchase (batches); 10 store items with a goods receipt; 17 staff with logins; 40 registered patients plus 2 registered from emergency (11 with history, 7 with allergies); 16 completed OPD consultations with vitals, prescriptions and orders, a queue still waiting and one consultation under way; 20 appointments in the coming days (one rescheduled, one cancelled); OPD bills paid by cash, UPI and card, one left due; a discount approved by the administrator; a refund; OPD lab orders collected, entered and verified by a second person, with abnormal values; prescriptions dispensed, counter sales and a return; 5 admissions with deposits, notes, medication charts, a transfer and ward indents, one fully discharged; 6 emergency cases with one admitted to ICU; store indents, one issued.
-
-Demo accounts (all use `DEMO_USER_PASSWORD`; the Admin keeps its own):
-
-| Email | Role |
-| --- | --- |
-| `SEED_ADMIN_EMAIL` | Admin |
-| rajesh.mehta@sanjeevani.example | Doctor, General Medicine |
-| anjali.desai@sanjeevani.example | Doctor, Paediatrics |
-| vikram.shah@sanjeevani.example | Doctor, Orthopaedics |
-| neha.patel@sanjeevani.example | Doctor, Gynaecology |
-| sameer.joshi@sanjeevani.example | Doctor, Cardiology |
-| kavita.trivedi@sanjeevani.example | Doctor, Emergency |
-| hemant.bhatt@sanjeevani.example | Doctor + Lab, Pathology (verifies results) |
-| mary.thomas@sanjeevani.example | Nurse, ward sister |
-| pooja.parmar@sanjeevani.example | Nurse |
-| rekha.solanki@sanjeevani.example | Nurse, casualty |
-| kiran.chauhan@sanjeevani.example | Front desk |
-| mehul.rathod@sanjeevani.example | Front desk, admissions |
-| darshana.vyas@sanjeevani.example | Billing, cashier |
-| jignesh.prajapati@sanjeevani.example | Lab technician |
-| bhavesh.modi@sanjeevani.example | Pharmacist |
-| ramesh.thakor@sanjeevani.example | Store keeper |
-| nirav.kapadia@sanjeevani.example | Management + Billing, administrator (approves discounts) |
