@@ -13,6 +13,8 @@
 import 'dotenv/config';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
+import type { DemoContext, NewStaff } from './demo/context.ts';
+import { DEMO_STEPS } from './demo/steps.ts';
 
 type Data = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -783,7 +785,9 @@ async function main() {
   rtaCase = await casualty('POST', `/emergency/cases/${rta.id}/complete-details`, { firstName: 'Suresh', lastName: 'Vaghela', gender: 'MALE', ageYears: 35, phone: '9724501836', version: rtaCase.version });
   rtaCase = await er('GET', `/emergency/cases/${rta.id}`);
   if (rtaCase.status === 'WAITING') rtaCase = await er('PATCH', `/emergency/cases/${rta.id}/status`, { status: 'IN_TREATMENT', disposition: null, dispositionNotes: null, version: rtaCase.version });
-  await er('POST', `/emergency/cases/${rta.id}/admit`, { admittingDoctorId: S('trivedi').userId, bedId: beds['ICU-02'], departmentId: dept['EMERG'], reason: 'Head injury with falling GCS, for ICU observation', version: rtaCase.version });
+  const rtaAdmitted = await er('POST', `/emergency/cases/${rta.id}/admit`, { admittingDoctorId: S('trivedi').userId, bedId: beds['ICU-02'], departmentId: dept['EMERG'], reason: 'Head injury with falling GCS, for ICU observation', version: rtaCase.version });
+  // The admit call answers with the case; the admission it opened is what ICU and nursing chart on.
+  stay['rta'] = { id: rtaAdmitted.admissionId as string };
 
   const asthma = await casualty('POST', '/emergency/cases', { patientId: P(17).id, newPatient: null, chiefComplaint: 'Breathlessness and wheeze since evening', triageLevel: 3, triageNotes: 'SpO2 92% on room air' });
   let c = await er('PATCH', `/emergency/cases/${asthma.id}/status`, { status: 'IN_TREATMENT', disposition: null, dispositionNotes: null, version: asthma.version });
@@ -820,6 +824,40 @@ async function main() {
   });
   await S('solanki').call('POST', '/inventory/indents', { departmentId: dept['EMERG'], note: 'Casualty top-up', lines: [{ itemId: item['GAUZE'], quantity: 30 }, { itemId: item['CANN-20'], quantity: 25 }] });
   log('store: 2 indents (1 issued, partly for bed sheets; 1 waiting)');
+
+  // ---- Every other module, each linked to the records above (src/database/demo/*.ts) ----
+  const roleList: Data[] = await admin('GET', '/roles');
+  const addStaff = async (s: NewStaff) => {
+    if (staff[s.key]) return staff[s.key]!;
+    const profile = await admin('POST', '/staff', {
+      fullName: s.fullName, staffType: s.staffType, designation: s.designation, departmentId: s.dept ? dept[s.dept] : null,
+      specialty: s.specialty ?? null, qualifications: s.qualifications ?? null, registrationNumber: s.reg ?? null, phone: s.phone, email: s.email, joinedOn: '2024-04-01',
+    });
+    const temporaryPassword = `${USER_PASSWORD}Tmp1`;
+    const roleIds = s.roles.map((key) => {
+      const r = roleList.find((x) => x.key === key);
+      if (!r) throw new Error(`Role ${key} is not seeded: run npm run db:seed`);
+      return r.id as string;
+    });
+    await admin('POST', `/staff/${profile.id}/account`, { email: s.email, roleIds, temporaryPassword });
+    const call = await login(s.email, temporaryPassword, USER_PASSWORD!);
+    const userId = (await call('GET', '/auth/me')).user.id as string;
+    staff[s.key] = { staffId: profile.id, userId, call, name: s.fullName };
+    logins.push(`${s.email}  ${s.roles.map((r) => roleList.find((x) => x.key === r)!.name).join(' + ')}  (${s.fullName}, ${s.designation})`);
+    return staff[s.key]!;
+  };
+  const ctx: DemoContext = {
+    admin, browser, tz, today, dayIn: (n) => dayIn(tz, n), log, refused, rupees, ApiError: ApiError as never,
+    S, addStaff, P, dept, service, tax, labTest, medicine, batchOf,
+    pharmaSupplierId: pharmaSupplier.id, storeSupplierId: storeSupplier.id, item, beds, stay,
+    visits: visits.map((v) => ({ patient: v.visit.patient, doctor: v.visit.doctor, id: v.id })),
+    emergencyCases: { rta, asthma, dogBite, chestPain, snake },
+    logins,
+  };
+  for (const [name, step] of DEMO_STEPS) {
+    console.log(`\n${name}`);
+    await step(ctx);
+  }
 
   console.log('\nDemo logins (password: DEMO_USER_PASSWORD; the admin keeps ADMIN_PASSWORD):');
   for (const l of logins) console.log(`  ${l}`);
