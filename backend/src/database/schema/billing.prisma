@@ -75,6 +75,12 @@ model BillingBill {
   // Credit notes issued against this final bill.
   creditedMinor        Int               @default(0) @map("credited_minor")
   discountApprovedBy   String?           @map("discount_approved_by") @db.Uuid
+  // A fixed-price package applied to this bill (one per bill), copied as it was when applied:
+  // what it includes ([{ serviceId, quantity }]) and until when those services are covered.
+  packageId            String?           @map("package_id") @db.Uuid
+  packageName          String?           @map("package_name")
+  packageIncludes      Json?             @map("package_includes")
+  packageValidUntil    DateTime?         @map("package_valid_until") @db.Timestamptz(3)
   finalisedAt          DateTime?         @map("finalised_at") @db.Timestamptz(3)
   finalisedBy          String?           @map("finalised_by") @db.Uuid
   cancelledAt          DateTime?         @map("cancelled_at") @db.Timestamptz(3)
@@ -86,9 +92,10 @@ model BillingBill {
   createdBy            String?           @map("created_by") @db.Uuid
   updatedBy            String?           @map("updated_by") @db.Uuid
 
-  items       BillingBillItem[]
-  payments    BillingPayment[]
-  creditNotes BillingCreditNote[]
+  items        BillingBillItem[]
+  payments     BillingPayment[]
+  creditNotes  BillingCreditNote[]
+  paymentLinks BillingPaymentLink[]
 
   @@unique([branchId, billNumber])
   @@index([branchId, patientId, createdAt])
@@ -116,6 +123,8 @@ model BillingBillItem {
   taxMinor           Int       @default(0) @map("tax_minor")
   totalMinor         Int       @map("total_minor")
   position           Int
+  // Charged at zero because the bill's package covers it.
+  includedInPackage  Boolean   @default(false) @map("included_in_package")
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   createdBy          String?   @map("created_by") @db.Uuid
@@ -262,4 +271,96 @@ model BillingCreditNote {
   @@index([billId])
   @@index([branchId, issuedAt])
   @@map("billing_credit_note")
+}
+
+// A fixed-price package (normal delivery, cataract surgery ...): one price for the services it
+// includes. Applying it to a bill adds one line at this price; included services charged on that
+// bill afterwards go in at zero, up to the quantity here. Never deleted: switched off instead.
+model BillingPackage {
+  id                 String   @id @default(uuid(7)) @db.Uuid
+  hospitalId         String   @map("hospital_id") @db.Uuid
+  branchId           String   @map("branch_id") @db.Uuid
+  code               String
+  name               String
+  priceMinor         Int      @map("price_minor")
+  taxName            String?  @map("tax_name")
+  taxRateBasisPoints Int      @default(0) @map("tax_rate_basis_points")
+  // How long after it is applied the included services stay covered.
+  validityDays       Int      @default(30) @map("validity_days")
+  exclusions         String?
+  isActive           Boolean  @default(true) @map("is_active")
+  version            Int      @default(1)
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy          String?  @map("created_by") @db.Uuid
+  updatedBy          String?  @map("updated_by") @db.Uuid
+
+  services BillingPackageService[]
+
+  @@unique([branchId, code])
+  @@map("billing_package")
+}
+
+model BillingPackageService {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  hospitalId String   @map("hospital_id") @db.Uuid
+  branchId   String   @map("branch_id") @db.Uuid
+  packageId  String   @map("package_id") @db.Uuid
+  // The service master row (settings module); code and name copied for display.
+  serviceId  String   @map("service_id") @db.Uuid
+  code       String
+  name       String
+  quantity   Int
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy  String?  @map("created_by") @db.Uuid
+  updatedBy  String?  @map("updated_by") @db.Uuid
+
+  package BillingPackage @relation(fields: [packageId], references: [id])
+
+  @@unique([packageId, serviceId])
+  @@map("billing_package_service")
+}
+
+enum BillingPaymentLinkStatus {
+  CREATED
+  PAID
+  EXPIRED
+  CANCELLED
+
+  @@map("billing_payment_link_status")
+}
+
+// An online payment link for a final bill's balance (decision 0021: PAYMENT_GATEWAY). With the
+// gateway off the link is kept as not sent. The gateway's webhook records the payment once.
+model BillingPaymentLink {
+  id                String                   @id @default(uuid(7)) @db.Uuid
+  hospitalId        String                   @map("hospital_id") @db.Uuid
+  branchId          String                   @map("branch_id") @db.Uuid
+  billId            String                   @map("bill_id") @db.Uuid
+  patientId         String                   @map("patient_id") @db.Uuid
+  amountMinor       Int                      @map("amount_minor")
+  status            BillingPaymentLinkStatus @default(CREATED)
+  expiresAt         DateTime                 @map("expires_at") @db.Timestamptz(3)
+  // The driver that made it; 'none' means not sent (payment gateway off).
+  provider          String
+  providerRef       String?                  @map("provider_ref")
+  url               String?
+  notSentReason     String?                  @map("not_sent_reason")
+  paidAt            DateTime?                @map("paid_at") @db.Timestamptz(3)
+  paymentId         String?                  @map("payment_id") @db.Uuid
+  gatewayPaymentRef String?                  @map("gateway_payment_ref")
+  cancelledAt       DateTime?                @map("cancelled_at") @db.Timestamptz(3)
+  cancelledBy       String?                  @map("cancelled_by") @db.Uuid
+  version           Int                      @default(1)
+  createdAt         DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy         String?                  @map("created_by") @db.Uuid
+  updatedBy         String?                  @map("updated_by") @db.Uuid
+
+  bill BillingBill @relation(fields: [billId], references: [id])
+
+  @@index([billId])
+  @@index([branchId, status, expiresAt])
+  @@map("billing_payment_link")
 }

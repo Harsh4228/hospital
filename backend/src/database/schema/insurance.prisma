@@ -1,0 +1,238 @@
+// insurance: payers (insurers, TPAs, corporates, schemes), patient policies, pre-authorisations
+// for an admission with enhancements, claims against a final bill, and their documents. Owned by
+// the insurance module; only its repository queries these tables. Patients, admissions and bills
+// are plain UUID columns. Nothing here is hard-deleted: payers and policies are deactivated,
+// documents hidden with deleted_at.
+
+enum InsurancePayerKind {
+  INSURER
+  TPA
+  CORPORATE
+  SCHEME
+
+  @@map("insurance_payer_kind")
+}
+
+enum InsuranceRelationship {
+  SELF
+  SPOUSE
+  CHILD
+  PARENT
+  OTHER
+
+  @@map("insurance_relationship")
+}
+
+enum InsurancePreauthStatus {
+  DRAFT
+  SUBMITTED
+  QUERY
+  APPROVED
+  PARTIALLY_APPROVED
+  REJECTED
+
+  @@map("insurance_preauth_status")
+}
+
+enum InsuranceEnhancementStatus {
+  PENDING
+  APPROVED
+  REJECTED
+
+  @@map("insurance_enhancement_status")
+}
+
+enum InsuranceClaimStatus {
+  SUBMITTED
+  QUERY
+  SETTLED
+  PARTIALLY_SETTLED
+  REJECTED
+
+  @@map("insurance_claim_status")
+}
+
+model InsurancePayer {
+  id          String             @id @default(uuid(7)) @db.Uuid
+  hospitalId  String             @map("hospital_id") @db.Uuid
+  branchId    String             @map("branch_id") @db.Uuid
+  kind        InsurancePayerKind
+  name        String
+  code        String
+  contactName String?            @map("contact_name")
+  phone       String?
+  email       String?
+  isActive    Boolean            @default(true) @map("is_active")
+  version     Int                @default(1)
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy   String?            @map("created_by") @db.Uuid
+  updatedBy   String?            @map("updated_by") @db.Uuid
+
+  @@unique([hospitalId, code])
+  @@index([hospitalId, kind, name])
+  @@map("insurance_payer")
+}
+
+model InsurancePolicy {
+  id                    String                @id @default(uuid(7)) @db.Uuid
+  hospitalId            String                @map("hospital_id") @db.Uuid
+  branchId              String                @map("branch_id") @db.Uuid
+  patientId             String                @map("patient_id") @db.Uuid
+  insurerId             String                @map("insurer_id") @db.Uuid
+  tpaId                 String?               @map("tpa_id") @db.Uuid
+  // AES-256-GCM ciphertext of the policy number. Never returned by the API.
+  policyNumberEncrypted String                @map("policy_number_encrypted")
+  policyNumberLast4     String                @map("policy_number_last4")
+  // Keyed hash of insurer + number, to find the same policy twice without decrypting.
+  policyNumberHash      String                @map("policy_number_hash")
+  memberId              String?               @map("member_id")
+  sumInsuredMinor       Int                   @map("sum_insured_minor")
+  validFrom             DateTime              @map("valid_from") @db.Date
+  validTo               DateTime              @map("valid_to") @db.Date
+  relationship          InsuranceRelationship @default(SELF)
+  primaryHolderName     String?               @map("primary_holder_name")
+  isActive              Boolean               @default(true) @map("is_active")
+  version               Int                   @default(1)
+  createdAt             DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy             String?               @map("created_by") @db.Uuid
+  updatedBy             String?               @map("updated_by") @db.Uuid
+
+  preauths InsurancePreauth[]
+  claims   InsuranceClaim[]
+
+  @@index([patientId])
+  @@index([hospitalId, policyNumberHash])
+  @@map("insurance_policy")
+}
+
+model InsurancePreauth {
+  id               String                 @id @default(uuid(7)) @db.Uuid
+  hospitalId       String                 @map("hospital_id") @db.Uuid
+  branchId         String                 @map("branch_id") @db.Uuid
+  // PA-2026-000123, from settings nextId('insurance_preauth').
+  preauthNumber    String                 @map("preauth_number")
+  patientId        String                 @map("patient_id") @db.Uuid
+  policyId         String                 @map("policy_id") @db.Uuid
+  admissionId      String?                @map("admission_id") @db.Uuid
+  admissionNumber  String?                @map("admission_number")
+  diagnosis        String
+  plannedProcedure String?                @map("planned_procedure")
+  requestedMinor   Int                    @map("requested_minor")
+  // The payer's approval, including approved enhancements.
+  approvedMinor    Int?                   @map("approved_minor")
+  status           InsurancePreauthStatus @default(DRAFT)
+  payerReference   String?                @map("payer_reference")
+  queryNote        String?                @map("query_note")
+  decisionNote     String?                @map("decision_note")
+  submittedAt      DateTime?              @map("submitted_at") @db.Timestamptz(3)
+  decidedAt        DateTime?              @map("decided_at") @db.Timestamptz(3)
+  version          Int                    @default(1)
+  createdAt        DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy        String?                @map("created_by") @db.Uuid
+  updatedBy        String?                @map("updated_by") @db.Uuid
+
+  policy       InsurancePolicy        @relation(fields: [policyId], references: [id])
+  enhancements InsuranceEnhancement[]
+  documents    InsuranceDocument[]
+  claims       InsuranceClaim[]
+
+  @@unique([branchId, preauthNumber])
+  @@index([branchId, status, createdAt])
+  @@index([patientId])
+  @@index([admissionId])
+  @@map("insurance_preauth")
+}
+
+model InsuranceEnhancement {
+  id             String                     @id @default(uuid(7)) @db.Uuid
+  hospitalId     String                     @map("hospital_id") @db.Uuid
+  branchId       String                     @map("branch_id") @db.Uuid
+  preauthId      String                     @map("preauth_id") @db.Uuid
+  requestedMinor Int                        @map("requested_minor")
+  reason         String
+  status         InsuranceEnhancementStatus @default(PENDING)
+  approvedMinor  Int?                       @map("approved_minor")
+  decidedAt      DateTime?                  @map("decided_at") @db.Timestamptz(3)
+  decisionNote   String?                    @map("decision_note")
+  createdAt      DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy      String?                    @map("created_by") @db.Uuid
+  updatedBy      String?                    @map("updated_by") @db.Uuid
+
+  preauth InsurancePreauth @relation(fields: [preauthId], references: [id])
+
+  @@index([preauthId, createdAt])
+  @@map("insurance_enhancement")
+}
+
+model InsuranceClaim {
+  id                  String               @id @default(uuid(7)) @db.Uuid
+  hospitalId          String               @map("hospital_id") @db.Uuid
+  branchId            String               @map("branch_id") @db.Uuid
+  // CLM-2026-000123, from settings nextId('insurance_claim').
+  claimNumber         String               @map("claim_number")
+  patientId           String               @map("patient_id") @db.Uuid
+  policyId            String               @map("policy_id") @db.Uuid
+  preauthId           String?              @map("preauth_id") @db.Uuid
+  billId              String               @map("bill_id") @db.Uuid
+  // Copied from the final bill when the claim was made.
+  billNumber          String               @map("bill_number")
+  billTotalMinor      Int                  @map("bill_total_minor")
+  claimedMinor        Int                  @map("claimed_minor")
+  status              InsuranceClaimStatus @default(SUBMITTED)
+  submittedAt         DateTime             @map("submitted_at") @db.Timestamptz(3)
+  queryNote           String?              @map("query_note")
+  settledMinor        Int?                 @map("settled_minor")
+  tdsMinor            Int?                 @map("tds_minor")
+  disallowedMinor     Int?                 @map("disallowed_minor")
+  disallowanceReason  String?              @map("disallowance_reason")
+  settledOn           DateTime?            @map("settled_on") @db.Date
+  settlementReference String?              @map("settlement_reference")
+  rejectionReason     String?              @map("rejection_reason")
+  closedAt            DateTime?            @map("closed_at") @db.Timestamptz(3)
+  version             Int                  @default(1)
+  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy           String?              @map("created_by") @db.Uuid
+  updatedBy           String?              @map("updated_by") @db.Uuid
+
+  policy    InsurancePolicy     @relation(fields: [policyId], references: [id])
+  preauth   InsurancePreauth?   @relation(fields: [preauthId], references: [id])
+  documents InsuranceDocument[]
+
+  @@unique([branchId, claimNumber])
+  @@index([branchId, status, submittedAt])
+  @@index([billId])
+  @@index([patientId])
+  @@map("insurance_claim")
+}
+
+model InsuranceDocument {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  hospitalId String    @map("hospital_id") @db.Uuid
+  branchId   String    @map("branch_id") @db.Uuid
+  patientId  String    @map("patient_id") @db.Uuid
+  preauthId  String?   @map("preauth_id") @db.Uuid
+  claimId    String?   @map("claim_id") @db.Uuid
+  title      String
+  fileName   String    @map("file_name")
+  mimeType   String    @map("mime_type")
+  sizeBytes  Int       @map("size_bytes")
+  storageKey String    @map("storage_key")
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy  String?   @map("created_by") @db.Uuid
+  updatedBy  String?   @map("updated_by") @db.Uuid
+
+  preauth InsurancePreauth? @relation(fields: [preauthId], references: [id])
+  claim   InsuranceClaim?   @relation(fields: [claimId], references: [id])
+
+  @@index([preauthId])
+  @@index([claimId])
+  @@index([patientId])
+  @@map("insurance_document")
+}

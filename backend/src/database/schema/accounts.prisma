@@ -1,0 +1,148 @@
+// accounts: double-entry books. Account groups and ledgers (the chart of accounts), and vouchers
+// (receipt, payment, journal, contra) with their debit and credit lines. Money in paise. Owned by
+// the accounts module; only its repository queries these tables. Vouchers are never edited or
+// deleted: a wrong one is reversed by a new voucher with the lines swapped.
+
+enum AccountsNature {
+  ASSET
+  LIABILITY
+  INCOME
+  EXPENSE
+  EQUITY
+
+  @@map("accounts_nature")
+}
+
+enum AccountsVoucherType {
+  RECEIPT
+  PAYMENT
+  JOURNAL
+  CONTRA
+
+  @@map("accounts_voucher_type")
+}
+
+enum AccountsVoucherStatus {
+  POSTED
+  REVERSED
+
+  @@map("accounts_voucher_status")
+}
+
+enum AccountsVoucherSource {
+  MANUAL
+  // The summary journal of a day's billing.
+  DAY_END
+  // The contra entry that undoes another voucher.
+  REVERSAL
+
+  @@map("accounts_voucher_source")
+}
+
+model AccountsGroup {
+  id         String         @id @default(uuid(7)) @db.Uuid
+  hospitalId String         @map("hospital_id") @db.Uuid
+  branchId   String         @map("branch_id") @db.Uuid
+  code       String
+  name       String
+  nature     AccountsNature
+  // Created with the default chart; cannot be removed.
+  isSystem   Boolean        @default(false) @map("is_system")
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy  String?        @map("created_by") @db.Uuid
+  updatedBy  String?        @map("updated_by") @db.Uuid
+
+  ledgers AccountsLedger[]
+
+  @@unique([branchId, code])
+  @@map("accounts_group")
+}
+
+model AccountsLedger {
+  id                  String   @id @default(uuid(7)) @db.Uuid
+  hospitalId          String   @map("hospital_id") @db.Uuid
+  branchId            String   @map("branch_id") @db.Uuid
+  groupId             String   @map("group_id") @db.Uuid
+  code                String
+  name                String
+  // CASH, BANK, PATIENT_RECEIVABLES ... on the default ledgers the day-end posting uses.
+  systemKey           String?  @map("system_key")
+  // Receipts debit and payments credit one of these; contra vouchers use only these.
+  cashOrBank          Boolean  @default(false) @map("cash_or_bank")
+  // Signed paise: positive is a debit balance, negative a credit balance.
+  openingBalanceMinor Int      @default(0) @map("opening_balance_minor")
+  isActive            Boolean  @default(true) @map("is_active")
+  version             Int      @default(1)
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy           String?  @map("created_by") @db.Uuid
+  updatedBy           String?  @map("updated_by") @db.Uuid
+
+  group AccountsGroup         @relation(fields: [groupId], references: [id])
+  lines AccountsVoucherLine[]
+
+  @@unique([branchId, code])
+  @@unique([branchId, systemKey])
+  @@index([groupId])
+  @@map("accounts_ledger")
+}
+
+model AccountsVoucher {
+  id            String                @id @default(uuid(7)) @db.Uuid
+  hospitalId    String                @map("hospital_id") @db.Uuid
+  branchId      String                @map("branch_id") @db.Uuid
+  // JV-2026-000123, from settings nextId('accounts_voucher'); restarts each financial year.
+  voucherNumber String                @map("voucher_number")
+  type          AccountsVoucherType
+  voucherDate   DateTime              @map("voucher_date") @db.Date
+  narration     String
+  // Total of the debits, equal to the credits.
+  totalMinor    Int                   @map("total_minor")
+  status        AccountsVoucherStatus @default(POSTED)
+  source        AccountsVoucherSource @default(MANUAL)
+  // The billing day a DAY_END journal posts. One unreversed journal per day (checked under a lock).
+  dayEndDate    DateTime?             @map("day_end_date") @db.Date
+  reversalOfId  String?               @map("reversal_of_id") @db.Uuid
+  reversedById  String?               @map("reversed_by_id") @db.Uuid
+  reversedAt    DateTime?             @map("reversed_at") @db.Timestamptz(3)
+  reverseReason String?               @map("reverse_reason")
+  version       Int                   @default(1)
+  createdAt     DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy     String?               @map("created_by") @db.Uuid
+  updatedBy     String?               @map("updated_by") @db.Uuid
+  // Never set: vouchers are reversed, not deleted. Kept for the financial-record rule.
+  deletedAt     DateTime?             @map("deleted_at") @db.Timestamptz(3)
+
+  lines AccountsVoucherLine[]
+
+  @@unique([branchId, voucherNumber])
+  @@index([branchId, voucherDate])
+  @@index([branchId, dayEndDate])
+  @@map("accounts_voucher")
+}
+
+model AccountsVoucherLine {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  hospitalId  String   @map("hospital_id") @db.Uuid
+  branchId    String   @map("branch_id") @db.Uuid
+  voucherId   String   @map("voucher_id") @db.Uuid
+  ledgerId    String   @map("ledger_id") @db.Uuid
+  // One of the two is 0.
+  debitMinor  Int      @default(0) @map("debit_minor")
+  creditMinor Int      @default(0) @map("credit_minor")
+  note        String?
+  position    Int
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy   String?  @map("created_by") @db.Uuid
+  updatedBy   String?  @map("updated_by") @db.Uuid
+
+  voucher AccountsVoucher @relation(fields: [voucherId], references: [id])
+  ledger  AccountsLedger  @relation(fields: [ledgerId], references: [id])
+
+  @@index([voucherId])
+  @@index([ledgerId])
+  @@map("accounts_voucher_line")
+}
