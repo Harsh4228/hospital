@@ -1,79 +1,115 @@
 "use client";
 
-import { LogIn, LogOut } from "lucide-react";
+import { CheckCircle2, LogIn, LogOut } from "lucide-react";
 import { useState } from "react";
 import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
 import { Card } from "@/shared/components/card";
-import { DataTable, type Column } from "@/shared/components/data-table";
 import { Field } from "@/shared/components/field";
-import { MonthPicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
-import { StatusPill } from "@/shared/components/status-pill";
 import { usePermission } from "@/shared/hooks/use-permission";
-import { formatDateTime, formatDay, todayIn } from "@/shared/lib/format";
+import { ApiError } from "@/shared/lib/api-client";
+import { todayIn } from "@/shared/lib/format";
 import { useSessionInfo } from "@/shared/lib/session-context";
 import { toast } from "@/shared/lib/toast";
 import { useMarkAttendance, useMonthAttendance, useSelfAttendance, useSelfMonth } from "../hooks/use-hr";
-import { DAY_LABELS, DAY_TONES, type HrMonthAttendance } from "../types";
+import type { HrAttendance, HrMonthAttendance } from "../types";
+import { AttendanceCalendar } from "./attendance-calendar";
 import { StaffPicker } from "./staff-picker";
-
-type Day = HrMonthAttendance["days"][number];
-
-function MonthTable({ data, loading, error }: { data: HrMonthAttendance | undefined; loading: boolean; error?: string }) {
-  const { hospital } = useSessionInfo();
-  const columns: Column<Day>[] = [
-    { key: "date", header: "Date", cell: (d) => <span className="font-mono">{formatDay(d.date)}</span> },
-    { key: "status", header: "Status", cell: (d) => <StatusPill tone={DAY_TONES[d.status]}>{d.leaveType ? `${DAY_LABELS[d.status]}: ${d.leaveType}` : DAY_LABELS[d.status]}</StatusPill> },
-    { key: "shifts", header: "Rostered", cell: (d) => d.shifts.join(", ") || "—" },
-    { key: "in", header: "In", cell: (d) => <span className="font-mono">{d.attendance ? formatDateTime(d.attendance.checkInAt, hospital.timezone) : "—"}</span> },
-    { key: "out", header: "Out", cell: (d) => <span className="font-mono">{d.attendance?.checkOutAt ? formatDateTime(d.attendance.checkOutAt, hospital.timezone) : "—"}</span> },
-  ];
-  return (
-    <>
-      {data && (
-        <p className="text-label text-ink-muted">
-          Present {data.summary.present}, absent {data.summary.absent}, on leave {data.summary.onLeave}, off {data.summary.off}.
-        </p>
-      )}
-      <DataTable caption="Attendance this month" columns={columns} rows={data?.days} rowKey={(d) => d.date} loading={loading} error={error} />
-    </>
-  );
-}
 
 const thisMonth = (tz: string) => todayIn(tz).slice(0, 7);
 
+const clock = (iso: string, timeZone: string) =>
+  new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone }).format(new Date(iso));
+
+// "8 h 24 min" between check-in and check-out.
+export function workedLabel(checkInAt: string, checkOutAt: string) {
+  const minutes = Math.max(0, Math.round((new Date(checkOutAt).getTime() - new Date(checkInAt).getTime()) / 60_000));
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return h > 0 ? `${h} h ${m} min` : `${m} min`;
+}
+
+// "Checked in at 09:41" / "Checked out at 18:05, 8 h 24 min".
+export function attendanceToast(a: HrAttendance, kind: "in" | "out", timeZone: string, who?: string) {
+  const verb = who ? `${who} checked` : "Checked";
+  if (kind === "in" || !a.checkOutAt) return `${verb} in at ${clock(a.checkInAt, timeZone)}`;
+  return `${verb} out at ${clock(a.checkOutAt, timeZone)}, ${workedLabel(a.checkInAt, a.checkOutAt)}`;
+}
+
+export const errorText = (e: unknown) => (e instanceof ApiError ? e.message : "The server could not be reached. Try again.");
+
+export type AttendanceState = { state: "none" } | { state: "open"; record: HrAttendance } | { state: "done"; record: HrAttendance };
+
+// Where today stands: an open check-in (today's, or last night's shift still open), done, or not yet in.
+export function attendanceState(data: HrMonthAttendance | undefined, today: string, now = Date.now()): AttendanceState {
+  const days = data?.days ?? [];
+  const todays = days.find((d) => d.date === today)?.attendance ?? null;
+  if (todays) return todays.checkOutAt ? { state: "done", record: todays } : { state: "open", record: todays };
+  const yesterday = new Date(`${today}T00:00:00Z`);
+  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+  const last = days.find((d) => d.date === yesterday.toISOString().slice(0, 10))?.attendance ?? null;
+  // Last night's shift still open, within the 26 hours the server will close.
+  if (last && !last.checkOutAt && now - new Date(last.checkInAt).getTime() <= 26 * 3_600_000) return { state: "open", record: last };
+  return { state: "none" };
+}
+
+function StateButtons({ state, pending, timeZone, onAct, inLabel, outLabel }: { state: AttendanceState; pending: boolean; timeZone: string; onAct: (kind: "in" | "out") => void; inLabel: string; outLabel: string }) {
+  if (state.state === "done") {
+    return (
+      <span className="inline-flex items-center gap-2 text-label text-success">
+        <CheckCircle2 size={18} aria-hidden /> Done for today: {clock(state.record.checkInAt, timeZone)}–{clock(state.record.checkOutAt!, timeZone)}
+      </span>
+    );
+  }
+  if (state.state === "open") {
+    return (
+      <div className="flex items-center gap-3">
+        <span className="text-label text-ink-muted">
+          In since <span className="font-mono">{clock(state.record.checkInAt, timeZone)}</span>
+        </span>
+        <Button variant="secondary" onClick={() => onAct("out")} disabled={pending}>
+          <LogOut size={18} aria-hidden /> {outLabel}
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <Button onClick={() => onAct("in")} disabled={pending}>
+      <LogIn size={18} aria-hidden /> {inLabel}
+    </Button>
+  );
+}
+
 export function AttendancePage() {
   const { hospital } = useSessionInfo();
+  const tz = hospital.timezone;
   const canMark = usePermission("hr.attendance.manage");
   const [staff, setStaff] = useState({ id: "", name: "" });
-  const [month, setMonth] = useState(() => thisMonth(hospital.timezone));
+  const [month, setMonth] = useState(() => thisMonth(tz));
   const data = useMonthAttendance(staff.id, month);
+  // Today's state comes from the current month, whatever month is on screen.
+  const current = useMonthAttendance(staff.id, thisMonth(tz));
   const mark = useMarkAttendance();
   const [error, setError] = useState<string | null>(null);
+  const state = attendanceState(current.data, todayIn(tz));
   const act = (kind: "in" | "out") => {
     setError(null);
-    mark.mutate({ staffId: staff.id, kind }, { onSuccess: () => toast(kind === "in" ? `${staff.name} checked in` : `${staff.name} checked out`), onError: (e) => setError(e.message) });
+    mark.mutate({ staffId: staff.id, kind }, { onSuccess: (a) => toast(attendanceToast(a, kind, tz, staff.name)), onError: (e) => setError(errorText(e)) });
+  };
+  const pick = (id: string, name: string) => {
+    setError(null);
+    setStaff({ id, name });
   };
   return (
     <>
       <PageHeader title="Attendance" description="Mark check-in and check-out, and see a staff member's month." />
       <div className="flex flex-wrap items-end gap-3">
         <Field label="Staff member" htmlFor="att-staff">
-          <StaffPicker id="att-staff" value={staff.id} selectedLabel={staff.name} onChange={(id, name) => setStaff({ id, name })} />
+          <StaffPicker id="att-staff" value={staff.id} selectedLabel={staff.name} onChange={pick} />
         </Field>
-        <Field label="Month" htmlFor="att-month">
-          <MonthPicker id="att-month" className="font-mono" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
-        </Field>
-        {canMark && staff.id && (
-          <>
-            <Button onClick={() => act("in")} disabled={mark.isPending}>
-              <LogIn size={18} aria-hidden /> Check in now
-            </Button>
-            <Button variant="secondary" onClick={() => act("out")} disabled={mark.isPending}>
-              <LogOut size={18} aria-hidden /> Check out now
-            </Button>
-          </>
+        {canMark && staff.id && current.data && (
+          <StateButtons state={state} pending={mark.isPending} timeZone={tz} onAct={act} inLabel="Check in now" outLabel="Check out now" />
         )}
       </div>
       {error && (
@@ -82,10 +118,18 @@ export function AttendancePage() {
         </Alert>
       )}
       {staff.id ? (
-        <MonthTable data={data.data} loading={data.isPending} error={data.error?.message} />
+        <AttendanceCalendar
+          month={month}
+          onMonthChange={setMonth}
+          today={todayIn(tz)}
+          timeZone={tz}
+          data={data.data}
+          loading={data.isPending}
+          error={data.error ? errorText(data.error) : undefined}
+        />
       ) : (
         <Alert tone="info" title="Choose a staff member">
-          Their month shows each day as present, absent (rostered but not checked in), on leave or off.
+          Their month shows each day as present, half day, absent (rostered but not checked in), on leave or off.
         </Alert>
       )}
     </>
@@ -95,37 +139,46 @@ export function AttendancePage() {
 // The logged-in staff member's own attendance; leave is composed in by the page.
 export function MyAttendanceCard() {
   const { hospital } = useSessionInfo();
-  const [month, setMonth] = useState(() => thisMonth(hospital.timezone));
+  const tz = hospital.timezone;
+  const [month, setMonth] = useState(() => thisMonth(tz));
   const data = useSelfMonth(month);
+  const current = useSelfMonth(thisMonth(tz));
   const mark = useSelfAttendance();
   const [error, setError] = useState<string | null>(null);
+  const state = attendanceState(current.data, todayIn(tz));
   const act = (kind: "in" | "out") => {
     setError(null);
-    mark.mutate(kind, { onSuccess: () => toast(kind === "in" ? "Checked in" : "Checked out"), onError: (e) => setError(e.message) });
+    mark.mutate(kind, { onSuccess: (a) => toast(attendanceToast(a, kind, tz)), onError: (e) => setError(errorText(e)) });
   };
+  const noProfile = [current.error, data.error].some((e) => e instanceof ApiError && e.code === "NO_STAFF_PROFILE");
+  if (noProfile) {
+    return (
+      <Card title="My attendance">
+        <Alert tone="info" title="No staff profile linked">
+          Your login is not linked to a staff profile, so you cannot check in here. Ask HR to link your login to your staff profile.
+        </Alert>
+      </Card>
+    );
+  }
   return (
     <Card
       title="My attendance"
-      action={
-        <div className="flex gap-2">
-          <Button onClick={() => act("in")} disabled={mark.isPending}>
-            <LogIn size={18} aria-hidden /> Check in
-          </Button>
-          <Button variant="secondary" onClick={() => act("out")} disabled={mark.isPending}>
-            <LogOut size={18} aria-hidden /> Check out
-          </Button>
-        </div>
-      }
+      action={current.data ? <StateButtons state={state} pending={mark.isPending} timeZone={tz} onAct={act} inLabel="Check in" outLabel="Check out" /> : null}
     >
       {error && (
         <Alert tone="warning" title="Not marked">
           {error}
         </Alert>
       )}
-      <Field label="Month" htmlFor="my-month">
-        <MonthPicker id="my-month" className="font-mono" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
-      </Field>
-      <MonthTable data={data.data} loading={data.isPending} error={data.error?.message} />
+      <AttendanceCalendar
+        month={month}
+        onMonthChange={setMonth}
+        today={todayIn(tz)}
+        timeZone={tz}
+        data={data.data}
+        loading={data.isPending}
+        error={data.error ? errorText(data.error) : undefined}
+      />
     </Card>
   );
 }

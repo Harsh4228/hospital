@@ -1,9 +1,9 @@
 "use client";
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useIdempotencyKey } from "@/shared/hooks/use-idempotency-key";
 import { hrApi, type ApplyLeaveBody, type CredentialBody, type LeaveTypeBody, type RosterBody, type ShiftBody, type StructureBody } from "../api/hr-api";
-import type { CredentialsQuery, HrPayrollRunDetail, LeaveQuery } from "../types";
+import type { CredentialsQuery, HrAttendance, HrMonthAttendance, HrPayrollRunDetail, LeaveQuery } from "../types";
 
 export const hrKeys = {
   shifts: ["hr", "shifts"] as const,
@@ -66,15 +66,26 @@ export function useSelfMonth(month: string) {
   return useQuery({ queryKey: hrKeys.selfMonth(month), queryFn: () => hrApi.selfMonth(month) });
 }
 
+// Puts a saved check-in/out into every cached month that holds its day, so the buttons switch at
+// once, then refetches so the day's status (present, half day) comes from the server.
+function applyAttendance(queryClient: QueryClient, record: HrAttendance) {
+  queryClient.setQueriesData<HrMonthAttendance>({ queryKey: hrKeys.attendance }, (month) =>
+    month && month.staffId === record.staffId
+      ? { ...month, days: month.days.map((d) => (d.date === record.workDate ? { ...d, attendance: record } : d)) }
+      : month,
+  );
+  return queryClient.invalidateQueries({ queryKey: hrKeys.attendance });
+}
+
 export function useMarkAttendance() {
   const queryClient = useQueryClient();
   const idem = useIdempotencyKey();
   return useMutation({
     mutationFn: ({ staffId, kind }: { staffId: string; kind: "in" | "out" }) =>
       kind === "in" ? hrApi.checkIn(staffId, idem.keyFor({ staffId, kind })) : hrApi.checkOut(staffId, idem.keyFor({ staffId, kind })),
-    onSuccess: () => {
+    onSuccess: (record) => {
       idem.reset();
-      queryClient.invalidateQueries({ queryKey: hrKeys.attendance });
+      return applyAttendance(queryClient, record);
     },
   });
 }
@@ -84,9 +95,9 @@ export function useSelfAttendance() {
   const idem = useIdempotencyKey();
   return useMutation({
     mutationFn: (kind: "in" | "out") => (kind === "in" ? hrApi.selfCheckIn(idem.keyFor({ kind })) : hrApi.selfCheckOut(idem.keyFor({ kind }))),
-    onSuccess: () => {
+    onSuccess: (record) => {
       idem.reset();
-      queryClient.invalidateQueries({ queryKey: hrKeys.attendance });
+      return applyAttendance(queryClient, record);
     },
   });
 }

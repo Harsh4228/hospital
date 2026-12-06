@@ -81,8 +81,8 @@ export const hrRepository = {
     return db.hrAttendance.create({ data });
   },
 
-  async updateAttendance(id: string, data: Prisma.HrAttendanceUncheckedUpdateInput, db: Db) {
-    return db.hrAttendance.update({ where: { id }, data: { ...data, ...bumpVersion } });
+  async updateAttendance(id: string, data: Prisma.HrAttendanceUncheckedUpdateInput, db: Db, expectedVersion?: number) {
+    return db.hrAttendance.update({ where: { id, ...versionWhere(expectedVersion) }, data: { ...data, ...bumpVersion } });
   },
 
   async attendanceBetween(branchId: string, staffIds: string[] | null, from: Date, to: Date, db: Db = prisma) {

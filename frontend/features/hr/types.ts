@@ -3,7 +3,7 @@
 export type LeaveStatus = "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
 export type PayrollStatus = "DRAFT" | "FINALISED";
 export type CredentialStatus = "VALID" | "EXPIRING" | "EXPIRED" | "NO_EXPIRY";
-export type DayStatus = "PRESENT" | "ABSENT" | "LEAVE" | "OFF";
+export type DayStatus = "PRESENT" | "HALF_DAY" | "ABSENT" | "LEAVE" | "OFF";
 
 export interface NamedRef {
   id: string;
@@ -44,7 +44,7 @@ export interface HrMonthAttendance {
   staffName: string | null;
   month: string;
   days: { date: string; status: DayStatus; shifts: string[]; attendance: HrAttendance | null; leaveType: string | null }[];
-  summary: { present: number; absent: number; onLeave: number; off: number };
+  summary: { present: number; halfDay: number; absent: number; onLeave: number; off: number };
 }
 
 export interface HrLeaveType {
@@ -165,6 +165,6 @@ export const LEAVE_STATUS_LABELS: Record<LeaveStatus, string> = { PENDING: "Pend
 export const LEAVE_STATUS_TONES = { PENDING: "warning", APPROVED: "success", REJECTED: "critical", CANCELLED: "neutral" } as const;
 export const CREDENTIAL_LABELS: Record<CredentialStatus, string> = { VALID: "Valid", EXPIRING: "Expiring soon", EXPIRED: "Expired", NO_EXPIRY: "No expiry" };
 export const CREDENTIAL_TONES = { VALID: "success", EXPIRING: "warning", EXPIRED: "critical", NO_EXPIRY: "neutral" } as const;
-export const DAY_LABELS: Record<DayStatus, string> = { PRESENT: "Present", ABSENT: "Absent", LEAVE: "On leave", OFF: "Off" };
-export const DAY_TONES = { PRESENT: "success", ABSENT: "critical", LEAVE: "info", OFF: "neutral" } as const;
+export const DAY_LABELS: Record<DayStatus, string> = { PRESENT: "Present", HALF_DAY: "Half day", ABSENT: "Absent", LEAVE: "On leave", OFF: "Off" };
+export const DAY_TONES = { PRESENT: "success", HALF_DAY: "warning", ABSENT: "critical", LEAVE: "info", OFF: "neutral" } as const;
 export const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

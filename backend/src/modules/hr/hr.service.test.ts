@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeCtx } from '../../test/context.ts';
 import { mockDbModule } from '../../test/mock-db.ts';
 
@@ -47,6 +47,10 @@ function leave(o: Record<string, unknown> = {}) {
   };
 }
 
+function attendanceRow(o: Record<string, unknown> = {}) {
+  return { id: 'att-1', staffId: 'staff-me', workDate: new Date('2026-12-06T00:00:00Z'), checkInAt: new Date('2026-12-06T04:11:00Z'), checkOutAt: null, source: 'SELF', note: null, version: 1, ...o };
+}
+
 vi.mock('./hr.repository.ts', () => ({
   hrRepository: {
     lockStaffLeave: vi.fn(),
@@ -63,10 +67,14 @@ vi.mock('./hr.repository.ts', () => ({
     findRun: vi.fn(),
     updateRun: vi.fn(),
     replacePayslips: vi.fn(),
+    findAttendance: vi.fn(async () => null),
+    findOpenAttendance: vi.fn(async () => null),
+    createAttendance: vi.fn(async (data: Record<string, unknown>) => ({ id: "att-1", note: null, version: 1, checkOutAt: null, ...data })),
+    updateAttendance: vi.fn(async (_id: string, data: Record<string, unknown>) => ({ ...attendanceRow(), ...data, version: 2 })),
   },
 }));
 
-const { hrService, computePayslip, findOverlaps, leaveDays, shiftSpan } = await import('./hr.service.ts');
+const { hrService, computePayslip, dayStatus, findOverlaps, leaveDays, shiftSpan } = await import('./hr.service.ts');
 const { hrRepository: repo } = await import('./hr.repository.ts');
 
 const ctx = makeCtx(['hr.leave.apply', 'hr.leave.approve']);
@@ -182,5 +190,80 @@ describe('payroll', () => {
   it('refuses finalising a run with no payslips', async () => {
     vi.mocked(repo.findRun).mockResolvedValueOnce({ id: 'run-1', status: 'DRAFT', version: 1, payslips: [] } as never);
     await expect(hrService.finaliseRun(ctx, 'run-1', 1)).rejects.toMatchObject({ code: 'RUN_EMPTY' });
+  });
+});
+
+describe('dayStatus', () => {
+  const at = (h: number, m = 0) => new Date(Date.UTC(2026, 11, 3, h, m));
+  const base = { leave: null, rostered: true, past: true };
+
+  it('is present for a full day of work, and while still checked in', () => {
+    expect(dayStatus({ ...base, mark: { checkInAt: at(3), checkOutAt: at(11) } })).toBe('PRESENT');
+    expect(dayStatus({ ...base, mark: { checkInAt: at(3), checkOutAt: null } })).toBe('PRESENT');
+  });
+
+  it('is a half day when checked out before 4.5 hours, or on approved half-day leave', () => {
+    expect(dayStatus({ ...base, mark: { checkInAt: at(3), checkOutAt: at(7) } })).toBe('HALF_DAY');
+    expect(dayStatus({ ...base, mark: { checkInAt: at(3), checkOutAt: at(11) }, leave: { halfDay: true } })).toBe('HALF_DAY');
+    expect(dayStatus({ ...base, mark: null, leave: { halfDay: true } })).toBe('HALF_DAY');
+  });
+
+  it('is leave, absent or off without a check-in', () => {
+    expect(dayStatus({ ...base, mark: null, leave: { halfDay: false } })).toBe('LEAVE');
+    expect(dayStatus({ ...base, mark: null })).toBe('ABSENT');
+    expect(dayStatus({ ...base, mark: null, past: false })).toBe('OFF');
+    expect(dayStatus({ ...base, mark: null, rostered: false })).toBe('OFF');
+  });
+});
+
+describe('attendance', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('files a check-in near midnight IST under the hospital-local day, not the UTC day', async () => {
+    // 00:20 IST on 7 Dec is still 6 Dec in UTC.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-06T18:50:00Z'));
+    const result = await hrService.selfIn(ctx, null);
+    expect(vi.mocked(repo.findAttendance).mock.calls[0]![1]).toEqual(new Date('2026-12-07T00:00:00Z'));
+    expect(vi.mocked(repo.createAttendance).mock.calls[0]![0]).toMatchObject({ staffId: 'staff-me', workDate: new Date('2026-12-07T00:00:00Z'), source: 'SELF' });
+    expect(result.workDate).toBe('2026-12-07');
+  });
+
+  it('refuses a second check-in on the same day, saying when the first was', async () => {
+    vi.mocked(repo.findAttendance).mockResolvedValueOnce(attendanceRow() as never);
+    await expect(hrService.selfIn(ctx, null)).rejects.toMatchObject({ code: 'ALREADY_CHECKED_IN', message: 'Already checked in today at 09:41.' });
+    expect(repo.createAttendance).not.toHaveBeenCalled();
+  });
+
+  it('refuses checking out without a check-in', async () => {
+    await expect(hrService.selfOut(ctx, null)).rejects.toMatchObject({ code: 'NOT_CHECKED_IN' });
+    expect(repo.updateAttendance).not.toHaveBeenCalled();
+  });
+
+  it('refuses a second check-out once the day is closed', async () => {
+    vi.mocked(repo.findAttendance).mockResolvedValueOnce(attendanceRow({ checkOutAt: new Date('2026-12-06T12:35:00Z') }) as never);
+    await expect(hrService.selfOut(ctx, null)).rejects.toMatchObject({ code: 'ALREADY_CHECKED_OUT', message: 'Already checked out today at 18:05.' });
+  });
+
+  it('refuses a check-out before the check-in', async () => {
+    vi.mocked(repo.findOpenAttendance).mockResolvedValueOnce(attendanceRow() as never);
+    await expect(
+      hrService.markOut(ctx, { staffId: 'staff-me', at: new Date('2026-12-06T04:00:00Z'), note: null }),
+    ).rejects.toMatchObject({ code: 'INVALID_TIME' });
+  });
+
+  it('closes an open night-shift check-in the next morning, pinned to its version', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-07T03:00:00Z')); // 08:30 IST
+    vi.mocked(repo.findOpenAttendance).mockResolvedValueOnce(attendanceRow({ checkInAt: new Date('2026-12-06T14:30:00Z'), version: 4 }) as never);
+    const result = await hrService.selfOut(ctx, null);
+    expect(vi.mocked(repo.findOpenAttendance).mock.calls[0]![1]).toEqual(new Date('2026-12-06T00:00:00Z'));
+    expect(vi.mocked(repo.updateAttendance).mock.calls[0]![3]).toBe(4);
+    expect(result.checkOutAt).toEqual(new Date('2026-12-07T03:00:00Z'));
+  });
+
+  it('does not close a check-in left open for days', async () => {
+    vi.mocked(repo.findOpenAttendance).mockResolvedValueOnce(attendanceRow({ checkInAt: new Date('2026-12-04T04:00:00Z') }) as never);
+    await expect(hrService.markOut(ctx, { staffId: 'staff-me', at: new Date('2026-12-06T05:00:00Z'), note: null })).rejects.toMatchObject({ code: 'NOT_CHECKED_IN' });
   });
 });
