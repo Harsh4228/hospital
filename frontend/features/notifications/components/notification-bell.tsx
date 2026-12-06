@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, BedDouble, FlaskConical, Package, Pill, TriangleAlert, type LucideIcon } from "lucide-react";
+import { Bell, BedDouble, FlaskConical, Package, Pill, SprayCan, TriangleAlert, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/shared/components/button";
@@ -23,6 +23,7 @@ const icons: Record<NotificationKind, LucideIcon> = {
   PHARMACY_STOCK_LOW: Pill,
   INVENTORY_STOCK_LOW: Package,
   IPD_ADMISSION: BedDouble,
+  CSSD_RECALL: SprayCan,
 };
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;

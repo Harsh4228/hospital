@@ -18,3 +18,6 @@ export { IndentDetailPage } from "./components/indent-detail-page";
 export { IndentReturnPage } from "./components/indent-return-page";
 export type { PharmacySaleSummary, PharmacySaleDetail, PharmacyMedicineSummary } from "./types";
 export { PharmacyTimelineSource } from "./components/pharmacy-timeline-source";
+export { ControlledRegisterPage, ControlledRegisterPrintPage } from "./components/controlled-register-page";
+export { ExpiryReportPage } from "./components/expiry-report-page";
+export { SupplierReturnsPage, NewSupplierReturnPage, SupplierReturnDetailPage } from "./components/supplier-returns-page";

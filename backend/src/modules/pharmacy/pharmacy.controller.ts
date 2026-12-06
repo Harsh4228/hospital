@@ -12,6 +12,13 @@ import {
   createPurchaseBody,
   createReturnBody,
   createSaleBody,
+  createSupplierReturnBody,
+  creditSupplierReturnBody,
+  expiryReportQuery,
+  listRegisterQuery,
+  listSupplierReturnsQuery,
+  sendSupplierReturnBody,
+  witnessesQuery,
   dispensePrescriptionBody,
   idParams,
   listBatchesQuery,
@@ -118,5 +125,41 @@ export const pharmacyController = {
 
   cancelIndent: validate({ params: idParams, body: cancelIndentBody }, async (req, res) => {
     res.json({ data: await pharmacyService.cancelIndent(authed(req.ctx), req.valid.params.id, req.valid.body) });
+  }),
+
+  listRegister: validate({ query: listRegisterQuery }, async (req, res) => {
+    res.json(await pharmacyService.listRegister(authed(req.ctx), req.valid.query));
+  }),
+
+  expiryReport: validate({ query: expiryReportQuery }, async (req, res) => {
+    res.json(await pharmacyService.expiryReport(authed(req.ctx), req.valid.query));
+  }),
+
+  substitutes: validate({ params: idParams }, async (req, res) => {
+    res.json({ data: await pharmacyService.substitutes(authed(req.ctx), req.valid.params.id) });
+  }),
+
+  listWitnesses: validate({ query: witnessesQuery }, async (req, res) => {
+    res.json({ data: await pharmacyService.witnesses(authed(req.ctx), req.valid.query) });
+  }),
+
+  listSupplierReturns: validate({ query: listSupplierReturnsQuery }, async (req, res) => {
+    res.json(await pharmacyService.listSupplierReturns(authed(req.ctx), req.valid.query));
+  }),
+
+  getSupplierReturn: validate({ params: idParams }, async (req, res) => {
+    res.json({ data: await pharmacyService.getSupplierReturn(authed(req.ctx), req.valid.params.id) });
+  }),
+
+  createSupplierReturn: validate({ body: createSupplierReturnBody }, async (req, res) => {
+    res.status(201).json({ data: await pharmacyService.createSupplierReturn(authed(req.ctx), req.valid.body) });
+  }),
+
+  sendSupplierReturn: validate({ params: idParams, body: sendSupplierReturnBody }, async (req, res) => {
+    res.json({ data: await pharmacyService.sendSupplierReturn(authed(req.ctx), req.valid.params.id, req.valid.body) });
+  }),
+
+  creditSupplierReturn: validate({ params: idParams, body: creditSupplierReturnBody }, async (req, res) => {
+    res.json({ data: await pharmacyService.creditSupplierReturn(authed(req.ctx), req.valid.params.id, req.valid.body) });
   }),
 };

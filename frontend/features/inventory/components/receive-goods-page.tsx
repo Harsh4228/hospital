@@ -10,18 +10,36 @@ import { Alert } from "@/shared/components/alert";
 import { Button, buttonClass } from "@/shared/components/button";
 import { Field, Input, Select } from "@/shared/components/field";
 import { PageHeader } from "@/shared/components/page-header";
-import { formatMoney, parseMoneyToMinor } from "@/shared/lib/format";
+import { PageSkeleton } from "@/shared/components/skeleton";
+import { formatMoney, minorToInput, parseMoneyToMinor } from "@/shared/lib/format";
+import { usePurchaseOrder } from "../hooks/use-purchase-orders";
+import type { PurchaseOrderDetail } from "../po-types";
 import { applyApiErrors } from "@/shared/lib/forms";
 import { useSessionInfo } from "@/shared/lib/session-context";
 import { toast } from "@/shared/lib/toast";
 import { useItemChoices, useLocationChoices, useReceiveGoods, useSupplierChoices } from "../hooks/use-inventory";
 import { purchaseFormToBody, purchaseSchema, type PurchaseFormInput, type PurchaseFormValues } from "../schemas/inventory-schemas";
 
-const EMPTY_LINE = { itemId: "", batchNumber: "", expiryDate: "", quantity: "", unitCost: "", locationId: "" };
+const EMPTY_LINE = { itemId: "", purchaseOrderLineId: "", batchNumber: "", expiryDate: "", quantity: "", unitCost: "", locationId: "" };
+
+// Started from a purchase order (?po=...): the supplier and the open lines are filled in.
+export function ReceiveGoodsPage({ purchaseOrderId }: { purchaseOrderId?: string }) {
+  const order = usePurchaseOrder(purchaseOrderId);
+  if (!purchaseOrderId) return <ReceiveGoodsForm />;
+  if (order.isPending) return <PageSkeleton />;
+  if (order.isError) {
+    return (
+      <Alert tone="critical" title="Purchase order could not load">
+        {order.error.message}
+      </Alert>
+    );
+  }
+  return <ReceiveGoodsForm order={order.data} />;
+}
 
 // Recording a delivery: who it came from, then one line per item and batch, at the price on
 // the supplier's invoice. Saving takes every line into stock at once.
-export function ReceiveGoodsPage() {
+function ReceiveGoodsForm({ order }: { order?: PurchaseOrderDetail }) {
   const router = useRouter();
   const { hospital } = useSessionInfo();
   const suppliers = useSupplierChoices();
@@ -38,7 +56,18 @@ export function ReceiveGoodsPage() {
     formState: { errors },
   } = useForm<PurchaseFormInput, unknown, PurchaseFormValues>({
     resolver: zodResolver(purchaseSchema),
-    defaultValues: { supplierId: "", supplierInvoiceNumber: "", invoiceDate: "", note: "", lines: [EMPTY_LINE] },
+    defaultValues: order
+      ? {
+          supplierId: order.supplier.id,
+          supplierInvoiceNumber: "",
+          invoiceDate: "",
+          note: "",
+          purchaseOrderId: order.id,
+          lines: order.lines
+            .filter((l) => l.quantityOpen > 0)
+            .map((l) => ({ ...EMPTY_LINE, itemId: l.item.id, purchaseOrderLineId: l.id, quantity: String(l.quantityOpen), unitCost: minorToInput(l.unitRateMinor) })),
+        }
+      : { supplierId: "", supplierInvoiceNumber: "", invoiceDate: "", note: "", lines: [EMPTY_LINE] },
   });
   const lines = useFieldArray({ control, name: "lines" });
   const watched = useWatch({ control, name: "lines" });
@@ -64,7 +93,10 @@ export function ReceiveGoodsPage() {
 
   return (
     <>
-      <PageHeader title="Receive goods" description="A number (GRN) is given when you save" />
+      <PageHeader
+        title={order ? `Receive goods against ${order.poNumber}` : "Receive goods"}
+        description={order ? "Up to what is still open on each line. A number (GRN) is given when you save" : "A number (GRN) is given when you save"}
+      />
       {(noSuppliers || noItems) && (
         <Alert tone="info" title="Set up the store first">
           {noSuppliers && "Add a supplier under Suppliers. "}
@@ -145,9 +177,13 @@ export function ReceiveGoodsPage() {
             );
           })}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <Button variant="secondary" size="sm" onClick={() => lines.append(EMPTY_LINE)}>
-              <Plus size={16} aria-hidden /> Add another item
-            </Button>
+            {order ? (
+              <span />
+            ) : (
+              <Button variant="secondary" size="sm" onClick={() => lines.append(EMPTY_LINE)}>
+                <Plus size={16} aria-hidden /> Add another item
+              </Button>
+            )}
             <p className="text-ink-muted">
               Total <span className="font-mono text-[20px] font-medium text-ink">{formatMoney(total, hospital.currency)}</span>
             </p>

@@ -1,5 +1,6 @@
 import { createRouter } from '../../common/router.ts';
 import { inventoryController as c } from './inventory.controller.ts';
+import { purchaseOrdersController as p } from './purchase-orders.controller.ts';
 
 const r = createRouter();
 const read = { permission: 'inventory.read' } as const;
@@ -34,5 +35,20 @@ r.get('/inventory/indents/:id', read, c.getIndent);
 r.post('/inventory/indents/:id/issue', { permission: 'inventory.indents.issue' }, c.issueIndent);
 // The requester may cancel their own; the store may cancel any (the service checks which).
 r.post('/inventory/indents/:id/cancel', { permission: 'inventory.indents.create' }, c.cancelIndent);
+
+// Purchase orders: drafted and submitted by the store, approved by someone else.
+const po = { permission: 'inventory.po.manage' } as const;
+r.get('/inventory/purchase-orders', read, p.listOrders);
+r.post('/inventory/purchase-orders', po, p.createOrder);
+r.get('/inventory/purchase-orders/:id', read, p.getOrder);
+r.patch('/inventory/purchase-orders/:id', po, p.updateOrder);
+r.post('/inventory/purchase-orders/:id/submit', po, p.submitOrder);
+r.post('/inventory/purchase-orders/:id/cancel', po, p.cancelOrder);
+r.post('/inventory/purchase-orders/:id/approve', { permission: 'inventory.po.approve' }, p.approveOrder);
+r.post('/inventory/purchase-orders/:id/reject', { permission: 'inventory.po.approve' }, p.rejectOrder);
+
+r.get('/inventory/vendor-returns', read, p.listReturns);
+r.post('/inventory/vendor-returns', { permission: 'inventory.returns.manage' }, p.createReturn);
+r.get('/inventory/vendor-returns/:id', read, p.getReturn);
 
 export const inventoryRoutes = r.router;

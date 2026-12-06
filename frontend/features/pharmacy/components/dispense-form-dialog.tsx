@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useForm, useWatch, type FieldErrors, type UseFormRegister, type UseFormSetValue } from "react-hook-form";
 import { PatientHeader } from "@/features/patients";
 import { Alert } from "@/shared/components/alert";
@@ -14,12 +14,14 @@ import { usePermission } from "@/shared/hooks/use-permission";
 import { formatDate, formatMoney } from "@/shared/lib/format";
 import { toast } from "@/shared/lib/toast";
 import { allergyWarningsOf, saleErrorOf } from "../api/pharmacy-api";
-import { useDispense, useMedicineDetails, useMedicines, usePrescription } from "../hooks/use-pharmacy";
+import { useCachedBatches, useDispense, useMedicineDetails, useMedicines, usePrescription, useSubstitutes } from "../hooks/use-pharmacy";
 import {
   allergyMatches,
   dispenseFormSchema,
   dispenseFormToBody,
+  firstBatchId,
   isSubstitution,
+  withFirstBatches,
   issuableBatches,
   linePrice,
   sumPrices,
@@ -73,6 +75,8 @@ function defaultsFor(prescription: PharmacyPrescriptionDetail): DispenseFormValu
   return {
     note: "",
     allergyOverrideReason: "",
+    prescriberName: "",
+    prescriberRegistrationNumber: "",
     items: prescription.items.map((item) => ({
       include: Boolean(item.medicineId) && item.availableStock > 0,
       prescriptionItemId: item.id,
@@ -91,6 +95,7 @@ function DispenseForm({ prescription, onDone }: { prescription: PharmacyPrescrip
   const medicines = useMedicines({ pageSize: 100, isActive: true });
   const [apiWarnings, setApiWarnings] = useState<AllergyWarning[] | null>(null);
   const [formError, setFormError] = useState<{ title: string; message: string } | null>(null);
+  const cachedBatches = useCachedBatches();
   const {
     register,
     control,
@@ -98,21 +103,18 @@ function DispenseForm({ prescription, onDone }: { prescription: PharmacyPrescrip
     setValue,
     setError,
     formState: { errors },
-  } = useForm<DispenseFormValues>({ resolver: zodResolver(dispenseFormSchema), defaultValues: defaultsFor(prescription) });
+  } = useForm<DispenseFormValues>({
+    // Checked with each empty batch filled in from its medicine's loaded batches, as shown.
+    resolver: (values, context, options) => zodResolver(dispenseFormSchema)(withFirstBatches(values, cachedBatches), context, options),
+    defaultValues: defaultsFor(prescription),
+  });
 
-  const items = useWatch({ control, name: "items" });
-  const details = useMedicineDetails(items.map((i) => i.medicineId));
-
-  // A medicine picked before its batches had loaded gets its first-expiry batch once they arrive.
-  useEffect(() => {
-    items.forEach((line, idx) => {
-      const detail = details[line.medicineId];
-      if (line.include && detail && !line.batchId) {
-        const first = issuableBatches(detail.batches)[0];
-        if (first) setValue(`items.${idx}.batchId`, first.id);
-      }
-    });
-  }, [items, details, setValue]);
+  const watched = useWatch({ control, name: "items" });
+  const details = useMedicineDetails(watched.map((i) => i.medicineId));
+  // A line with no batch chosen shows and sends its medicine's first-to-expire batch, derived from
+  // the loaded batches rather than copied into form state by an effect.
+  const items = watched.map((line) => ({ ...line, batchId: firstBatchId(line, details[line.medicineId]?.batches) }));
+  const hasScheduled = items.some((line) => line.include && details[line.medicineId]?.schedule);
 
   const included = items.filter((i) => i.include);
   const localWarnings: AllergyWarning[] = included.flatMap((line) => {
@@ -189,6 +191,21 @@ function DispenseForm({ prescription, onDone }: { prescription: PharmacyPrescrip
         ))}
       </ul>
       {listError && <p className="text-label text-critical">{listError}</p>}
+
+      {hasScheduled && (
+        <fieldset className="grid gap-3 rounded-md border border-border p-3 sm:grid-cols-2">
+          <legend className="px-1 text-label font-medium text-ink">Controlled drug register</legend>
+          <p className="text-label text-ink-muted sm:col-span-2">
+            A scheduled medicine is on this prescription. Left empty, the prescriber is taken from {prescription.doctorName}&apos;s staff record.
+          </p>
+          <Field label="Prescriber's name" htmlFor="dispense-prescriber" error={errors.prescriberName?.message}>
+            <Input id="dispense-prescriber" invalid={!!errors.prescriberName} {...register("prescriberName")} />
+          </Field>
+          <Field label="Registration number" htmlFor="dispense-prescriber-reg" error={errors.prescriberRegistrationNumber?.message}>
+            <Input id="dispense-prescriber-reg" className="font-mono" invalid={!!errors.prescriberRegistrationNumber} {...register("prescriberRegistrationNumber")} />
+          </Field>
+        </fieldset>
+      )}
 
       {warnings.length > 0 && (
         <AllergyOverride
@@ -327,8 +344,17 @@ function DispenseLine({
             </Select>
           </Field>
 
+          <Substitutes
+            medicineId={item.medicineId ?? null}
+            currentId={line?.medicineId ?? ""}
+            onChoose={(id) => {
+              setValue(`items.${idx}.medicineId`, id);
+              setValue(`items.${idx}.batchId`, "");
+            }}
+          />
+
           <Field label="Batch" htmlFor={`${prefix}-batch`} required error={e?.batchId?.message} hint="First to expire is listed first">
-            <Select id={`${prefix}-batch`} invalid={!!e?.batchId} className="font-mono" {...register(`items.${idx}.batchId`)}>
+            <Select id={`${prefix}-batch`} invalid={!!e?.batchId} className="font-mono" {...register(`items.${idx}.batchId`)} value={line?.batchId ?? ""}>
               <option value="">{line?.medicineId && batches.length === 0 && detail ? "No batch in stock" : "Choose a batch"}</option>
               {batches.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -381,5 +407,27 @@ function DispenseLine({
         </div>
       )}
     </li>
+  );
+}
+
+// Other medicines in date stock with the prescribed one's generic name and strength.
+function Substitutes({ medicineId, currentId, onChoose }: { medicineId: string | null; currentId: string; onChoose: (id: string) => void }) {
+  const canDispense = usePermission("pharmacy.dispense");
+  const substitutes = useSubstitutes(canDispense ? medicineId : null);
+  const options = (substitutes.data ?? []).filter((m) => m.id !== currentId);
+  if (!medicineId || options.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1 sm:col-span-2" aria-label="Generic substitutes">
+      <span className="text-label font-medium text-ink">Same generic and strength in stock</span>
+      <ul className="flex flex-wrap gap-2">
+        {options.map((m) => (
+          <li key={m.id}>
+            <Button variant="secondary" size="sm" type="button" onClick={() => onChoose(m.id)}>
+              Give {m.name} ({m.availableStock} in stock, {formatMoney(m.priceMinor)})
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

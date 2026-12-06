@@ -1,4 +1,5 @@
 import type {
+  CssdLoadRecalledEvent,
   InventoryStockLowEvent,
   IpdPatientAdmittedEvent,
   LabCriticalResultEvent,
@@ -14,7 +15,7 @@ import { staffService } from '../staff/index.ts';
 import { notificationsRepository as repo, type NewNotification } from './notifications.repository.ts';
 import type { ListNotificationsQuery } from './notifications.schemas.ts';
 
-export const NOTIFICATION_KINDS = ['LAB_RESULT', 'LAB_CRITICAL', 'PHARMACY_STOCK_LOW', 'INVENTORY_STOCK_LOW', 'IPD_ADMISSION'] as const;
+export const NOTIFICATION_KINDS = ['LAB_RESULT', 'LAB_CRITICAL', 'PHARMACY_STOCK_LOW', 'INVENTORY_STOCK_LOW', 'IPD_ADMISSION', 'CSSD_RECALL'] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
 interface Message {
@@ -189,6 +190,28 @@ export const notificationsService = {
           title: `Low stock: ${e.itemName}`,
           body: `${e.currentStock} left, reorder level ${e.reorderLevel}.`,
           link: `/inventory/items/${e.itemId}`,
+        }),
+      },
+      tx,
+    );
+  },
+
+  // A failed sterilisation load: CSSD staff must fetch back every set still out at a department.
+  async onCssdLoadRecalled(ctx: AuthedContext, e: CssdLoadRecalledEvent, tx: Db) {
+    const cssdStaff = await usersService.idsWithPermission(ctx, e.branchId, 'cssd.manage', tx);
+    const out = e.issuedSets.length;
+    await deliver(
+      ctx,
+      {
+        kind: 'CSSD_RECALL',
+        recipients: cssdStaff,
+        entityId: e.cycleId,
+        branchId: e.branchId,
+        hospitalId: e.hospitalId,
+        message: () => ({
+          title: `Load recalled: ${e.cycleNumber}`,
+          body: out > 0 ? `${e.setIds.length} sets need reprocessing; ${out} still out at a department: ${e.issuedSets.map((s) => s.code).join(', ')}.` : `${e.setIds.length} sets need reprocessing.`,
+          link: `/cssd/cycles/${e.cycleId}`,
         }),
       },
       tx,

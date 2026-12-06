@@ -1,5 +1,6 @@
 // Test data for the inventory feature's tests, shaped like the API's responses.
 import { todayIn } from "@/shared/lib/format";
+import type { PurchaseOrderDetail } from "./po-types";
 import type { InventoryBatch, InventoryItemDetail, StockOverview } from "./types";
 
 // "YYYY-MM-DD", `days` from today in the test hospital's time zone (Asia/Kolkata).
@@ -40,6 +41,49 @@ export function itemDetail(overrides: Partial<InventoryItemDetail> = {}): Invent
     updatedAt: "2026-10-01T04:30:00Z",
     batches: [batch()],
     movements: [],
+    ...overrides,
+  };
+}
+
+export function purchaseOrder(overrides: Partial<PurchaseOrderDetail> = {}): PurchaseOrderDetail {
+  return {
+    id: "po-1",
+    poNumber: "PO-26-27-00001",
+    supplier: { id: "sup-1", name: "MedSupply Traders" },
+    status: "APPROVED",
+    expectedDate: null,
+    notes: null,
+    subtotalMinor: 25000,
+    taxMinor: 4500,
+    totalMinor: 29500,
+    createdBy: { id: "user-store", name: "Store keeper" },
+    createdAt: "2026-11-01T04:30:00Z",
+    submittedBy: null,
+    submittedAt: null,
+    approvedBy: null,
+    approvedAt: null,
+    rejectedBy: null,
+    rejectedAt: null,
+    rejectionReason: null,
+    cancelledBy: null,
+    cancelledAt: null,
+    cancelReason: null,
+    version: 3,
+    lines: [
+      {
+        id: "pol-1",
+        item: { id: "item-1", code: "GAUZE-10", name: "Gauze swab 10 cm", unit: "pack", quantityOnHand: 40 },
+        quantityOrdered: 20,
+        quantityReceived: 8,
+        quantityOpen: 12,
+        unitRateMinor: 1250,
+        taxRateBasisPoints: 1800,
+        lineSubtotalMinor: 25000,
+        lineTaxMinor: 4500,
+        lineTotalMinor: 29500,
+      },
+    ],
+    receipts: [],
     ...overrides,
   };
 }

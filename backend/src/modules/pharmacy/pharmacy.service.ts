@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { auditService } from '../../audit/index.ts';
+import { auditService, diffChanges } from '../../audit/index.ts';
 import { businessRule, conflict, notFound } from '../../common/errors.ts';
 import { publish } from '../../common/events.ts';
 import { assertVersion, staleRecord } from '../../common/optimistic-lock.ts';
@@ -24,7 +24,14 @@ import type {
   CreatePurchaseBody,
   CreateReturnBody,
   CreateSaleBody,
+  CreateSupplierReturnBody,
+  CreditSupplierReturnBody,
   DispenseIndentBody,
+  ExpiryReportQuery,
+  ListRegisterQuery,
+  ListSupplierReturnsQuery,
+  SendSupplierReturnBody,
+  WitnessesQuery,
   DispensePrescriptionBody,
   IndentMedicinesQuery,
   ListBatchesQuery,
@@ -105,6 +112,61 @@ export function allergyMatches(allergies: string[], medicine: { name: string; ge
 
 type Indent = NonNullable<Awaited<ReturnType<typeof repo.findIndentById>>>;
 
+// ---- Controlled-drug register ----------------------------------------------------
+
+type Schedule = 'H' | 'H1' | 'X' | 'NDPS';
+type RegisterEntryType = 'PURCHASE' | 'DISPENSE' | 'SALE' | 'RETURN' | 'ADJUSTMENT' | 'WASTAGE' | 'SUPPLIER_RETURN';
+
+// Days before expiry from which stock may go back to the supplier (expired stock always may).
+export const SUPPLIER_RETURN_WINDOW_DAYS = 90;
+
+// A scheduled medicine handed over needs who prescribed it, by name and council registration.
+export function needsPrescriber(schedule: Schedule | null | undefined, prescriber: { name: string | null; registrationNumber: string | null }) {
+  return Boolean(schedule) && (!prescriber.name || !prescriber.registrationNumber);
+}
+
+// One register row for a stock change of a scheduled medicine, with the batch's balance after it,
+// inside the caller's transaction. Nothing for a medicine without a schedule.
+async function recordControlled(
+  ctx: AuthedContext,
+  medicine: { id: string; schedule: Schedule | null },
+  batchId: string,
+  entry: {
+    entryType: RegisterEntryType;
+    quantity: number;
+    referenceId: string;
+    referenceNumber: string;
+    patientId?: string | null;
+    prescriberName?: string | null;
+    prescriberRegistrationNumber?: string | null;
+    witnessId?: string | null;
+    note?: string | null;
+  },
+  tx: Db,
+) {
+  if (!medicine.schedule) return;
+  const batchBalanceAfter = await repo.batchBalance(batchId, tx);
+  await repo.createRegisterEntry(
+    {
+      ...scope(ctx),
+      ...stamp(ctx),
+      medicineId: medicine.id,
+      batchId,
+      schedule: medicine.schedule,
+      batchBalanceAfter,
+      ...entry,
+      patientId: entry.patientId ?? null,
+      prescriberName: entry.prescriberName ?? null,
+      prescriberRegistrationNumber: entry.prescriberRegistrationNumber ?? null,
+      witnessId: entry.witnessId ?? null,
+      note: entry.note ?? null,
+    },
+    tx,
+  );
+}
+
+type Prescriber = { name: string | null; registrationNumber: string | null };
+
 type SaleItem = { medicineId: string; batchId: string; quantity: number; prescriptionItemId?: string | null; substitutionReason?: string | null };
 
 // The lines of a dispense or counter sale, inside the caller's transaction. Each line is priced
@@ -114,7 +176,16 @@ type SaleItem = { medicineId: string; batchId: string; quantity: number; prescri
 async function sellLines(
   ctx: AuthedContext,
   items: SaleItem[],
-  opts: { allergies: string[]; allergyOverrideReason: string | null; movementType: 'DISPENSE' | 'SALE'; referenceId: string; referenceNumber: string; note: string },
+  opts: {
+    allergies: string[];
+    allergyOverrideReason: string | null;
+    movementType: 'DISPENSE' | 'SALE';
+    referenceId: string;
+    referenceNumber: string;
+    note: string;
+    patientId: string | null;
+    prescriber: Prescriber;
+  },
   tx: Db,
 ) {
   const { date: today } = await hospitalToday(ctx);
@@ -129,6 +200,15 @@ async function sellLines(
       throw businessRule('EXPIRED_BATCH', `Batch ${batch.batchNumber} of ${medicine.name} expired on ${batch.expiryDate.toISOString().slice(0, 10)}. Expired stock is never sold.`);
     }
     picked.push({ item, medicine, batch });
+  }
+
+  const controlled = picked.find(({ medicine }) => needsPrescriber(medicine.schedule, opts.prescriber));
+  if (controlled) {
+    throw businessRule(
+      'PRESCRIBER_REQUIRED',
+      `${controlled.medicine.name} is a Schedule ${controlled.medicine.schedule} drug. Enter the prescriber's name and registration number for the register.`,
+      { medicineId: controlled.medicine.id },
+    );
   }
 
   const allergyWarnings = picked
@@ -190,6 +270,22 @@ async function sellLines(
       },
       tx,
     );
+    await recordControlled(
+      ctx,
+      medicine,
+      batch.id,
+      {
+        entryType: opts.movementType,
+        quantity: -item.quantity,
+        referenceId: opts.referenceId,
+        referenceNumber: opts.referenceNumber,
+        patientId: opts.patientId,
+        prescriberName: opts.prescriber.name,
+        prescriberRegistrationNumber: opts.prescriber.registrationNumber,
+        note: opts.note,
+      },
+      tx,
+    );
     if (balance <= medicine.reorderLevel) {
       await publish(
         ctx,
@@ -200,6 +296,35 @@ async function sellLines(
   }
   return { saleLines, billItems, subtotalMinor, taxMinor, totalMinor: subtotalMinor + taxMinor, allergyWarnings };
 }
+
+// Wastage is destroyed in front of a second staff user: an active login of this hospital, not the
+// person recording it.
+async function assertWitness(ctx: AuthedContext, witnessId: string | null) {
+  if (!witnessId) throw businessRule('WITNESS_REQUIRED', 'Wastage needs a witness. Choose the staff member who saw it destroyed.');
+  if (witnessId === ctx.user.id) throw businessRule('WITNESS_SELF', 'The witness must be someone other than you.');
+  const witness = await usersService.get(ctx, witnessId).catch(() => null);
+  if (!witness || !witness.isActive) throw businessRule('INVALID_WITNESS', 'Choose an active staff member as the witness.');
+}
+
+// The prescriber as typed, else the visit's doctor as their staff record has them.
+async function prescriberFor(ctx: AuthedContext, input: { prescriberName: string | null; prescriberRegistrationNumber: string | null }, doctorId: string): Promise<Prescriber> {
+  if (input.prescriberName && input.prescriberRegistrationNumber) return { name: input.prescriberName, registrationNumber: input.prescriberRegistrationNumber };
+  const doctor = await Promise.resolve()
+    .then(() => staffService.prescriber(ctx, doctorId))
+    .catch(() => null);
+  return { name: input.prescriberName ?? doctor?.fullName ?? null, registrationNumber: input.prescriberRegistrationNumber ?? doctor?.registrationNumber ?? null };
+}
+
+const dayOf = (d: Date) => d.toISOString().slice(0, 10);
+
+// Supplier id -> name, from the store's supplier list.
+async function supplierNames(ctx: AuthedContext, ids: string[], db: Db = prisma) {
+  const unique = [...new Set(ids)];
+  const rows = await Promise.all(unique.map((id) => inventoryService.findSupplier(ctx.user.hospitalId, id, db)));
+  return new Map(rows.filter((s): s is NonNullable<typeof s> => Boolean(s)).map((s) => [s.id, s.name]));
+}
+
+type SupplierReturn = NonNullable<Awaited<ReturnType<typeof repo.findSupplierReturnById>>>;
 
 const allergyNote = (warnings: { medicine: string; allergens: string[] }[], reason: string | null) =>
   warnings.length > 0 ? `; given despite recorded allergy (${warnings.map((w) => w.allergens.join(', ')).join('; ')}): ${reason}` : '';
@@ -253,6 +378,7 @@ export const pharmacyService = {
       reorderLevel: r.reorderLevel,
       quantityOnHand: r.quantityOnHand,
       isActive: r.isActive,
+      schedule: r.schedule,
       batchesCount: r._count.batches,
     }));
     return toPage(data, total, query);
@@ -277,6 +403,7 @@ export const pharmacyService = {
       reorderLevel: medicine.reorderLevel,
       quantityOnHand: medicine.quantityOnHand,
       isActive: medicine.isActive,
+      schedule: medicine.schedule,
       batchesCount: medicine.batches.length,
       version: medicine.version,
       batches: medicine.batches.map((b) => ({
@@ -315,7 +442,7 @@ export const pharmacyService = {
           action: 'create',
           entity: 'pharmacy_medicine',
           entityId: medicine.id,
-          summary: `Added medicine ${medicine.name} (${medicine.code})`,
+          summary: `Added medicine ${medicine.name} (${medicine.code})${medicine.schedule ? `, Schedule ${medicine.schedule}` : ''}`,
         },
         tx,
       );
@@ -334,6 +461,7 @@ export const pharmacyService = {
         reorderLevel: medicine.reorderLevel,
         quantityOnHand: medicine.quantityOnHand,
         isActive: medicine.isActive,
+        schedule: medicine.schedule,
         batchesCount: 0,
         version: medicine.version,
         batches: [],
@@ -357,6 +485,7 @@ export const pharmacyService = {
           entity: 'pharmacy_medicine',
           entityId: updated.id,
           summary: `Updated medicine ${updated.name} (${updated.code})`,
+          changes: diffChanges(existing, updated, ['name', 'genericName', 'strength', 'priceMinor', 'taxPercent', 'reorderLevel', 'isActive', 'schedule']),
         },
         tx,
       );
@@ -520,6 +649,8 @@ export const pharmacyService = {
           },
           tx,
         );
+        const medicine = medicines.find((m) => m.id === line.medicineId)!;
+        await recordControlled(ctx, medicine, batch.id, { entryType: 'PURCHASE', quantity: line.quantity, referenceId: purchase.id, referenceNumber: purchaseNumber, note: `GRN from ${supplier.name}` }, tx);
       }
 
       await auditService.record(
@@ -552,7 +683,13 @@ export const pharmacyService = {
       }
     }
 
-    if (input.kind === 'REMOVE' || input.kind === 'WRITE_OFF_EXPIRED') {
+    // The register keeps a balance per batch, so a controlled drug is adjusted batch by batch.
+    if (medicine.schedule && !batch) {
+      throw businessRule('BATCH_REQUIRED', `${medicine.name} is a Schedule ${medicine.schedule} drug. Choose the batch to adjust.`);
+    }
+    if (input.kind === 'WASTAGE') await assertWitness(ctx, input.witnessId);
+
+    if (input.kind === 'REMOVE' || input.kind === 'WRITE_OFF_EXPIRED' || input.kind === 'WASTAGE') {
       if (input.quantityChange >= 0) {
         throw businessRule('INVALID_QUANTITY', 'Quantity change for removal must be negative.');
       }
@@ -579,6 +716,7 @@ export const pharmacyService = {
           reason: input.reason,
           quantityChange: input.quantityChange,
           note: input.note,
+          witnessId: input.kind === 'WASTAGE' ? input.witnessId : null,
         },
         tx,
       );
@@ -610,6 +748,22 @@ export const pharmacyService = {
         },
         tx,
       );
+      if (batch) {
+        await recordControlled(
+          ctx,
+          medicine,
+          batch.id,
+          {
+            entryType: input.kind === 'WASTAGE' ? 'WASTAGE' : 'ADJUSTMENT',
+            quantity: delta,
+            referenceId: adj.id,
+            referenceNumber: adjustmentNumber,
+            witnessId: input.kind === 'WASTAGE' ? input.witnessId : null,
+            note: `${input.kind}: ${input.reason}`,
+          },
+          tx,
+        );
+      }
 
       await auditService.record(
         ctx,
@@ -649,6 +803,7 @@ export const pharmacyService = {
         reason: adj.reason,
         quantityChange: adj.quantityChange,
         note: adj.note,
+        witnessId: adj.witnessId,
         createdAt: adj.createdAt.toISOString(),
       };
     });
@@ -793,7 +948,11 @@ export const pharmacyService = {
       }
     }
 
-    const [patient, allergies] = await Promise.all([patientsService.brief(ctx, input.patientId), patientsService.allergies(ctx, input.patientId)]);
+    const [patient, allergies, prescriber] = await Promise.all([
+      patientsService.brief(ctx, input.patientId),
+      patientsService.allergies(ctx, input.patientId),
+      prescriberFor(ctx, input, visit.doctorId),
+    ]);
 
     return prisma.$transaction(async (tx) => {
       const saleNumber = await settingsService.nextId(ctx, 'pharmacy_sale', tx);
@@ -801,7 +960,16 @@ export const pharmacyService = {
       const lines = await sellLines(
         ctx,
         input.items,
-        { allergies, allergyOverrideReason: input.allergyOverrideReason, movementType: 'DISPENSE', referenceId: saleId, referenceNumber: saleNumber, note: `Dispensed for prescription ${visit.visitNumber}` },
+        {
+          allergies,
+          allergyOverrideReason: input.allergyOverrideReason,
+          movementType: 'DISPENSE',
+          referenceId: saleId,
+          referenceNumber: saleNumber,
+          note: `Dispensed for prescription ${visit.visitNumber}`,
+          patientId: input.patientId,
+          prescriber,
+        },
         tx,
       );
       const billId = await billingService.createSaleBill(ctx, { patientId: input.patientId, note: `Pharmacy sale ${saleNumber}`, items: lines.billItems }, tx);
@@ -924,7 +1092,16 @@ export const pharmacyService = {
       const lines = await sellLines(
         ctx,
         input.items,
-        { allergies, allergyOverrideReason: input.allergyOverrideReason, movementType: 'SALE', referenceId: saleId, referenceNumber: saleNumber, note: 'Counter sale' },
+        {
+          allergies,
+          allergyOverrideReason: input.allergyOverrideReason,
+          movementType: 'SALE',
+          referenceId: saleId,
+          referenceNumber: saleNumber,
+          note: 'Counter sale',
+          patientId: input.patientId,
+          prescriber: { name: input.prescriberName, registrationNumber: input.prescriberRegistrationNumber },
+        },
         tx,
       );
       const billId = input.patientId
@@ -1028,6 +1205,13 @@ export const pharmacyService = {
             note: `Returned: ${input.reason}`,
             createdBy: ctx.user.id,
           },
+          tx,
+        );
+        await recordControlled(
+          ctx,
+          { id: line.medicineId, schedule: line.medicine.schedule },
+          line.batchId,
+          { entryType: 'RETURN', quantity, referenceId: ret.id, referenceNumber: returnNumber, patientId: sale.patientId, note: `Returned: ${input.reason}` },
           tx,
         );
       }
@@ -1308,7 +1492,16 @@ export const pharmacyService = {
       const lines = await sellLines(
         ctx,
         items,
-        { allergies, allergyOverrideReason: input.allergyOverrideReason, movementType: 'DISPENSE', referenceId: saleId, referenceNumber: saleNumber, note: `Ward indent ${indent.indentNumber}` },
+        {
+          allergies,
+          allergyOverrideReason: input.allergyOverrideReason,
+          movementType: 'DISPENSE',
+          referenceId: saleId,
+          referenceNumber: saleNumber,
+          note: `Ward indent ${indent.indentNumber}`,
+          patientId: indent.patientId,
+          prescriber: { name: input.prescriberName, registrationNumber: input.prescriberRegistrationNumber },
+        },
         tx,
       );
       const billed = await billingService.changeRunningBill(
@@ -1384,5 +1577,285 @@ export const pharmacyService = {
       );
       return this.indentDetail(ctx, (await repo.findIndentById(ctx.user.branchId, id, tx))!, tx);
     });
+  },
+
+  // ---- Controlled-drug register (wave 4) ----------------------------------------
+  // Every stock change of a scheduled medicine, oldest first, with the batch's balance after it.
+  // Dates are the hospital's days. Rows that name a patient are audited as reads of their record.
+
+  async listRegister(ctx: AuthedContext, query: ListRegisterQuery) {
+    const { timezone } = await hospitalToday(ctx);
+    const range = {
+      start: query.from ? dayRangeIn(timezone, query.from).start : undefined,
+      end: query.to ? dayRangeIn(timezone, query.to).end : undefined,
+    };
+    const { rows, total } = await repo.listRegister(ctx.user.branchId, query, range);
+    const patientIds = [...new Set(rows.map((r) => r.patientId).filter((x): x is string => Boolean(x)))];
+    const [patients, names] = await Promise.all([
+      patientsService.briefs(ctx, patientIds),
+      usersService.names(ctx, rows.flatMap((r) => [r.createdBy, r.witnessId])),
+    ]);
+    for (const patientId of patientIds) {
+      await auditService.record(ctx, { action: 'read', entity: 'pharmacy_controlled_register', entityId: patientId, patientId, summary: 'Viewed the controlled-drug register' });
+    }
+    const data = rows.map((r) => {
+      const p = r.patientId ? patients.get(r.patientId) : null;
+      return {
+        id: r.id,
+        createdAt: r.createdAt.toISOString(),
+        medicineId: r.medicineId,
+        medicineCode: r.medicine.code,
+        medicineName: r.medicine.name,
+        strength: r.medicine.strength,
+        schedule: r.schedule,
+        batchId: r.batchId,
+        batchNumber: r.batch.batchNumber,
+        expiryDate: dayOf(r.batch.expiryDate),
+        entryType: r.entryType,
+        quantity: r.quantity,
+        batchBalanceAfter: r.batchBalanceAfter,
+        referenceId: r.referenceId,
+        referenceNumber: r.referenceNumber,
+        patientId: r.patientId,
+        patientName: p?.fullName ?? null,
+        uhid: p?.mrn ?? null,
+        prescriberName: r.prescriberName,
+        prescriberRegistrationNumber: r.prescriberRegistrationNumber,
+        witnessName: r.witnessId ? (names.get(r.witnessId) ?? null) : null,
+        recordedByName: r.createdBy ? (names.get(r.createdBy) ?? null) : null,
+        note: r.note,
+      };
+    });
+    return toPage(data, total, query);
+  },
+
+  // ---- Returns to the supplier (wave 4) -----------------------------------------
+  // Expired or near-expiry stock (within SUPPLIER_RETURN_WINDOW_DAYS) goes back to the supplier.
+  // DRAFT holds the lines at their batch cost; SENT takes the stock (all lines or none); CREDITED
+  // records what the supplier gave back, in paise.
+
+  async listSupplierReturns(ctx: AuthedContext, query: ListSupplierReturnsQuery) {
+    const { rows, total } = await repo.listSupplierReturns(ctx.user.branchId, query);
+    const suppliers = await supplierNames(ctx, rows.map((r) => r.supplierId));
+    const data = rows.map((r) => ({
+      id: r.id,
+      returnNumber: r.returnNumber,
+      supplierId: r.supplierId,
+      supplierName: suppliers.get(r.supplierId) ?? 'Supplier',
+      status: r.status,
+      reason: r.reason,
+      totalMinor: r.totalMinor,
+      creditAmountMinor: r.creditAmountMinor,
+      lineCount: r._count.lines,
+      createdAt: r.createdAt.toISOString(),
+      sentAt: r.sentAt?.toISOString() ?? null,
+      creditedAt: r.creditedAt?.toISOString() ?? null,
+    }));
+    return toPage(data, total, query);
+  },
+
+  async getSupplierReturn(ctx: AuthedContext, id: string, db: Db = prisma) {
+    const ret = await repo.findSupplierReturnById(ctx.user.branchId, id, db);
+    if (!ret) throw notFound('Supplier return');
+    return this.supplierReturnDetail(ctx, ret, db);
+  },
+
+  async supplierReturnDetail(ctx: AuthedContext, ret: SupplierReturn, db: Db = prisma) {
+    const [suppliers, names] = await Promise.all([supplierNames(ctx, [ret.supplierId], db), usersService.names(ctx, [ret.createdBy, ret.sentBy, ret.creditedBy])]);
+    const nameOf = (userId: string | null) => (userId ? (names.get(userId) ?? null) : null);
+    return {
+      id: ret.id,
+      returnNumber: ret.returnNumber,
+      supplierId: ret.supplierId,
+      supplierName: suppliers.get(ret.supplierId) ?? 'Supplier',
+      status: ret.status,
+      reason: ret.reason,
+      note: ret.note,
+      totalMinor: ret.totalMinor,
+      creditAmountMinor: ret.creditAmountMinor,
+      creditNoteNumber: ret.creditNoteNumber,
+      lineCount: ret.lines.length,
+      createdAt: ret.createdAt.toISOString(),
+      createdByName: nameOf(ret.createdBy),
+      sentAt: ret.sentAt?.toISOString() ?? null,
+      sentByName: nameOf(ret.sentBy),
+      creditedAt: ret.creditedAt?.toISOString() ?? null,
+      creditedByName: nameOf(ret.creditedBy),
+      version: ret.version,
+      lines: ret.lines.map((l) => ({
+        id: l.id,
+        medicineId: l.medicineId,
+        medicineCode: l.medicine.code,
+        medicineName: l.medicine.name,
+        batchId: l.batchId,
+        batchNumber: l.batch.batchNumber,
+        expiryDate: dayOf(l.batch.expiryDate),
+        quantity: l.quantity,
+        unitCostMinor: l.unitCostMinor,
+        lineTotalMinor: l.lineTotalMinor,
+      })),
+    };
+  },
+
+  async createSupplierReturn(ctx: AuthedContext, input: CreateSupplierReturnBody) {
+    const supplier = await inventoryService.findSupplier(ctx.user.hospitalId, input.supplierId);
+    if (!supplier || !supplier.isActive) throw businessRule('INVALID_SUPPLIER', 'Choose an active supplier from the central store list.');
+    const { date: today } = await hospitalToday(ctx);
+    const windowEnd = addDays(today, SUPPLIER_RETURN_WINDOW_DAYS);
+
+    const lines: { hospitalId: string; branchId: string; medicineId: string; batchId: string; quantity: number; unitCostMinor: number; lineTotalMinor: number }[] = [];
+    for (const item of input.lines) {
+      const batch = await repo.findBatchById(ctx.user.branchId, item.batchId);
+      if (!batch) throw businessRule('INVALID_BATCH', 'One of the batches could not be found.');
+      if (batch.expiryDate > windowEnd) {
+        throw businessRule(
+          'NOT_NEAR_EXPIRY',
+          `Batch ${batch.batchNumber} of ${batch.medicine.name} expires on ${dayOf(batch.expiryDate)}. Only expired stock, or stock expiring within ${SUPPLIER_RETURN_WINDOW_DAYS} days, goes back to the supplier.`,
+        );
+      }
+      if (item.quantity > batch.quantity) {
+        throw businessRule('INSUFFICIENT_STOCK', `Batch ${batch.batchNumber} of ${batch.medicine.name} has ${batch.quantity} left, ${item.quantity} asked for.`);
+      }
+      lines.push({ ...scope(ctx), medicineId: batch.medicineId, batchId: batch.id, quantity: item.quantity, unitCostMinor: batch.unitCostMinor, lineTotalMinor: item.quantity * batch.unitCostMinor });
+    }
+    const totalMinor = lines.reduce((sum, l) => sum + l.lineTotalMinor, 0);
+
+    return prisma.$transaction(async (tx) => {
+      const returnNumber = await settingsService.nextId(ctx, 'pharmacy_supplier_return', tx);
+      const ret = await repo.createSupplierReturn(
+        { ...scope(ctx), ...stamp(ctx), returnNumber, supplierId: supplier.id, status: 'DRAFT', reason: input.reason, note: input.note, totalMinor },
+        lines,
+        tx,
+      );
+      await auditService.record(
+        ctx,
+        { action: 'create', entity: 'pharmacy_supplier_return', entityId: ret.id, summary: `Return to supplier ${returnNumber} for ${supplier.name} drafted (${lines.length} batches, ₹${(totalMinor / 100).toFixed(2)} at cost)` },
+        tx,
+      );
+      return this.supplierReturnDetail(ctx, (await repo.findSupplierReturnById(ctx.user.branchId, ret.id, tx))!, tx);
+    });
+  },
+
+  // The stock leaves: each line comes off its batch with a conditional update, so a batch sold
+  // since the draft stops the whole return.
+  async sendSupplierReturn(ctx: AuthedContext, id: string, input: SendSupplierReturnBody) {
+    const ret = await repo.findSupplierReturnById(ctx.user.branchId, id);
+    if (!ret) throw notFound('Supplier return');
+    if (ret.status !== 'DRAFT') throw businessRule('RETURN_NOT_DRAFT', `Return ${ret.returnNumber} has already been sent.`);
+    assertVersion('supplier return', ret, input.version);
+
+    return prisma.$transaction(async (tx) => {
+      const claimed = await repo.claimSupplierReturn(id, input.version, 'DRAFT', { status: 'SENT', sentAt: new Date(), sentBy: ctx.user.id, updatedBy: ctx.user.id }, tx);
+      if (!claimed) throw staleRecord('supplier return');
+      for (const line of ret.lines) {
+        const balance = await repo.changeStock(line.medicineId, line.batchId, -line.quantity, tx);
+        if (balance === null) {
+          throw businessRule('INSUFFICIENT_STOCK', `Not enough ${line.medicine.name} left in batch ${line.batch.batchNumber} to send ${line.quantity}. Make a new return with what is left.`);
+        }
+        const note = `Returned to supplier: ${ret.reason}`;
+        await repo.createMovement(
+          { ...scope(ctx), medicineId: line.medicineId, batchId: line.batchId, type: 'SUPPLIER_RETURN', quantity: -line.quantity, balanceAfter: balance, referenceId: ret.id, referenceNumber: ret.returnNumber, note, createdBy: ctx.user.id },
+          tx,
+        );
+        await recordControlled(ctx, { id: line.medicineId, schedule: line.medicine.schedule }, line.batchId, { entryType: 'SUPPLIER_RETURN', quantity: -line.quantity, referenceId: ret.id, referenceNumber: ret.returnNumber, note }, tx);
+      }
+      await auditService.record(
+        ctx,
+        { action: 'update', entity: 'pharmacy_supplier_return', entityId: ret.id, summary: `Sent return ${ret.returnNumber} to the supplier; stock taken (₹${(ret.totalMinor / 100).toFixed(2)} at cost)` },
+        tx,
+      );
+      return this.supplierReturnDetail(ctx, (await repo.findSupplierReturnById(ctx.user.branchId, id, tx))!, tx);
+    });
+  },
+
+  async creditSupplierReturn(ctx: AuthedContext, id: string, input: CreditSupplierReturnBody) {
+    const ret = await repo.findSupplierReturnById(ctx.user.branchId, id);
+    if (!ret) throw notFound('Supplier return');
+    if (ret.status !== 'SENT') {
+      throw businessRule('RETURN_NOT_SENT', ret.status === 'DRAFT' ? `Send return ${ret.returnNumber} before recording the credit.` : `Return ${ret.returnNumber} is already credited.`);
+    }
+    assertVersion('supplier return', ret, input.version);
+    if (input.creditAmountMinor > ret.totalMinor) {
+      throw businessRule('CREDIT_OVER_VALUE', `The credit cannot be more than the return's value at cost, ₹${(ret.totalMinor / 100).toFixed(2)}.`);
+    }
+
+    return prisma.$transaction(async (tx) => {
+      const claimed = await repo.claimSupplierReturn(
+        id,
+        input.version,
+        'SENT',
+        { status: 'CREDITED', creditAmountMinor: input.creditAmountMinor, creditNoteNumber: input.creditNoteNumber, creditedAt: new Date(), creditedBy: ctx.user.id, updatedBy: ctx.user.id },
+        tx,
+      );
+      if (!claimed) throw staleRecord('supplier return');
+      await auditService.record(
+        ctx,
+        {
+          action: 'update',
+          entity: 'pharmacy_supplier_return',
+          entityId: ret.id,
+          summary: `Supplier credit on return ${ret.returnNumber}: ₹${(input.creditAmountMinor / 100).toFixed(2)} of ₹${(ret.totalMinor / 100).toFixed(2)}${input.creditNoteNumber ? ` (credit note ${input.creditNoteNumber})` : ''}`,
+        },
+        tx,
+      );
+      return this.supplierReturnDetail(ctx, (await repo.findSupplierReturnById(ctx.user.branchId, id, tx))!, tx);
+    });
+  },
+
+  // ---- Expiry report (wave 4) ---------------------------------------------------
+  // Batches in stock expiring within N days of the hospital's today (expired ones too), valued at cost.
+
+  async expiryReport(ctx: AuthedContext, query: ExpiryReportQuery) {
+    const { day, date: today } = await hospitalToday(ctx);
+    const until = addDays(today, query.days);
+    const [{ rows, total }, value] = await Promise.all([repo.expiringBatches(ctx.user.branchId, query, until), repo.expiringValue(ctx.user.branchId, dayOf(until), day)]);
+    const data = rows.map((b) => ({
+      id: b.id,
+      medicineId: b.medicineId,
+      medicineCode: b.medicine.code,
+      medicineName: b.medicine.name,
+      schedule: b.medicine.schedule,
+      batchNumber: b.batchNumber,
+      expiryDate: dayOf(b.expiryDate),
+      daysToExpiry: Math.round((b.expiryDate.getTime() - today.getTime()) / 86_400_000),
+      quantity: b.quantity,
+      unitCostMinor: b.unitCostMinor,
+      costValueMinor: b.quantity * b.unitCostMinor,
+      isExpired: b.expiryDate < today,
+    }));
+    return { ...toPage(data, total, query), summary: { days: query.days, until: dayOf(until), costValueMinor: Number(value.cost), expiredCostValueMinor: Number(value.expired) } };
+  },
+
+  // ---- Generic substitutes (wave 4) ---------------------------------------------
+  // Other active medicines in date stock with the same generic name and strength.
+
+  async substitutes(ctx: AuthedContext, medicineId: string) {
+    const medicine = await repo.findMedicineById(ctx.user.branchId, medicineId);
+    if (!medicine) throw notFound('Medicine');
+    if (!medicine.genericName) return [];
+    const { date: today } = await hospitalToday(ctx);
+    const rows = await repo.findSubstitutes(ctx.user.branchId, { id: medicine.id, genericName: medicine.genericName, strength: medicine.strength }, today);
+    return rows
+      .map((m) => ({
+        id: m.id,
+        code: m.code,
+        name: m.name,
+        genericName: m.genericName,
+        strength: m.strength,
+        form: m.form,
+        unit: m.unit,
+        priceMinor: m.priceMinor,
+        taxPercent: m.taxPercent,
+        schedule: m.schedule,
+        availableStock: m.batches.reduce((sum, b) => sum + b.quantity, 0),
+        firstBatchId: m.batches[0]?.id ?? null,
+      }))
+      .filter((m) => m.availableStock > 0);
+  },
+
+  // Who can witness wastage: active logins of the hospital other than the caller.
+  async witnesses(ctx: AuthedContext, query: WitnessesQuery) {
+    const page = await usersService.list(ctx, { page: 1, pageSize: 50, search: query.search, isActive: true, status: undefined, roleId: undefined, sort: undefined });
+    return page.data.filter((u) => u.id !== ctx.user.id).map((u) => ({ id: u.id, fullName: u.fullName }));
   },
 };

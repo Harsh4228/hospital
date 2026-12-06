@@ -39,5 +39,16 @@ r.get('/pharmacy/indents/:id', { permission: 'pharmacy.indents.read' }, c.getInd
 r.post('/pharmacy/indents/:id/dispense', { permission: 'pharmacy.dispense' }, c.dispenseIndent);
 r.post('/pharmacy/indents/:id/cancel', { permission: 'pharmacy.indents.create' }, c.cancelIndent);
 
+// Wave 4: controlled-drug register, returns to the supplier, expiry report, generic substitutes.
+r.get('/pharmacy/register', { permission: 'pharmacy.register.read' }, c.listRegister);
+r.get('/pharmacy/expiry-report', read, c.expiryReport);
+r.get('/pharmacy/medicines/:id/substitutes', { permission: 'pharmacy.dispense' }, c.substitutes);
+r.get('/pharmacy/witnesses', { permission: 'pharmacy.stock.adjust' }, c.listWitnesses);
+r.get('/pharmacy/supplier-returns', read, c.listSupplierReturns);
+r.post('/pharmacy/supplier-returns', { permission: 'pharmacy.supplier_returns.manage' }, c.createSupplierReturn);
+r.get('/pharmacy/supplier-returns/:id', read, c.getSupplierReturn);
+r.post('/pharmacy/supplier-returns/:id/send', { permission: 'pharmacy.supplier_returns.manage' }, c.sendSupplierReturn);
+r.post('/pharmacy/supplier-returns/:id/credit', { permission: 'pharmacy.supplier_returns.manage' }, c.creditSupplierReturn);
+
 export const pharmacyRoutes = r.router;
 

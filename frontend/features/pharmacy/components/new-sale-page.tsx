@@ -85,6 +85,8 @@ function SaleForm({ patientId, allergies }: { patientId: string; allergies: stri
       patientId: "",
       note: "",
       allergyOverrideReason: "",
+      prescriberName: "",
+      prescriberRegistrationNumber: "",
       items: [EMPTY_LINE],
     },
   });
@@ -98,6 +100,7 @@ function SaleForm({ patientId, allergies }: { patientId: string; allergies: stri
     return detail && allergens.length > 0 ? [{ medicineId: detail.id, medicine: detail.name, allergens }] : [];
   });
   const warnings = patientId ? mergeWarnings(localWarnings, apiWarnings) : [];
+  const hasScheduled = items.some((line) => details[line.medicineId]?.schedule);
   const totals = sumPrices(
     items.flatMap((line) => {
       const detail = details[line.medicineId];
@@ -112,6 +115,11 @@ function SaleForm({ patientId, allergies }: { patientId: string; allergies: stri
       setError("allergyOverrideReason", {
         message: "Give the reason to sell anyway",
       });
+      return;
+    }
+    if (hasScheduled && (!values.prescriberName || !values.prescriberRegistrationNumber)) {
+      if (!values.prescriberName) setError("prescriberName", { message: "Enter the prescriber for a scheduled medicine" });
+      if (!values.prescriberRegistrationNumber) setError("prescriberRegistrationNumber", { message: "Enter the registration number" });
       return;
     }
     createSale.mutate(saleFormToBody({ ...values, patientId }), {
@@ -224,6 +232,19 @@ function SaleForm({ patientId, allergies }: { patientId: string; allergies: stri
         </Button>
       </div>
       {errors.items?.message && <p className="text-label text-critical">{errors.items.message}</p>}
+
+      {hasScheduled && (
+        <fieldset className="grid gap-3 rounded-md border border-border p-3 sm:grid-cols-2">
+          <legend className="px-1 text-label font-medium text-ink">Controlled drug register</legend>
+          <p className="text-label text-ink-muted sm:col-span-2">A scheduled medicine is in this sale. Enter the prescriber from the prescription.</p>
+          <Field label="Prescriber's name" htmlFor="sale-prescriber" required error={errors.prescriberName?.message}>
+            <Input id="sale-prescriber" invalid={!!errors.prescriberName} {...register("prescriberName")} />
+          </Field>
+          <Field label="Registration number" htmlFor="sale-prescriber-reg" required error={errors.prescriberRegistrationNumber?.message}>
+            <Input id="sale-prescriber-reg" className="font-mono" invalid={!!errors.prescriberRegistrationNumber} {...register("prescriberRegistrationNumber")} />
+          </Field>
+        </fieldset>
+      )}
 
       {warnings.length > 0 && (
         <AllergyOverride

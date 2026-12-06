@@ -153,10 +153,13 @@ export const createPurchaseBody = z.object({
   supplierInvoiceNumber: optionalText(40),
   invoiceDate: day.nullish().transform((value) => value ?? null),
   note: optionalText(500),
+  // Received against an approved purchase order: every line then names its order line.
+  purchaseOrderId: optionalId,
   lines: z
     .array(
       z.object({
         itemId: id,
+        purchaseOrderLineId: optionalId,
         batchNumber: optionalText(40),
         expiryDate: day.nullish().transform((value) => value ?? null),
         quantity,

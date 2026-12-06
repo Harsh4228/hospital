@@ -41,6 +41,7 @@ describe("medicineSchema", () => {
       priceMinor: 2550,
       taxPercent: 5,
       reorderLevel: 20,
+      schedule: null,
     });
   });
 
@@ -109,7 +110,7 @@ describe("dispenseFormSchema", () => {
   const line = { include: true, prescriptionItemId: "item-1", prescribedMedicineId: "med-1", medicineId: "med-1", batchId: "batch-1", quantity: "5", substitutionReason: "" };
 
   it("needs a reason when a different medicine is given", () => {
-    const result = dispenseFormSchema.safeParse({ note: "", allergyOverrideReason: "", items: [{ ...line, medicineId: "med-3" }] });
+    const result = dispenseFormSchema.safeParse({ note: "", allergyOverrideReason: "", prescriberName: "", prescriberRegistrationNumber: "", items: [{ ...line, medicineId: "med-3" }] });
     expect(errors(result)).toMatchObject({ "items.0.substitutionReason": "Give the reason for giving a different medicine" });
   });
 
@@ -117,6 +118,8 @@ describe("dispenseFormSchema", () => {
     const values = dispenseFormSchema.parse({
       note: "",
       allergyOverrideReason: "Doctor confirmed",
+      prescriberName: "",
+      prescriberRegistrationNumber: "",
       items: [
         { ...line, medicineId: "med-3", substitutionReason: "Out of stock" },
         { ...line, include: false, prescriptionItemId: "item-2" },
@@ -127,12 +130,14 @@ describe("dispenseFormSchema", () => {
       patientId: "patient-1",
       note: null,
       allergyOverrideReason: "Doctor confirmed",
+      prescriberName: null,
+      prescriberRegistrationNumber: null,
       items: [{ prescriptionItemId: "item-1", medicineId: "med-3", batchId: "batch-1", quantity: 5, substitutionReason: "Out of stock" }],
     });
   });
 
   it("needs at least one medicine", () => {
-    expect(errors(dispenseFormSchema.safeParse({ note: "", allergyOverrideReason: "", items: [{ ...line, include: false }] }))).toMatchObject({
+    expect(errors(dispenseFormSchema.safeParse({ note: "", allergyOverrideReason: "", prescriberName: "", prescriberRegistrationNumber: "", items: [{ ...line, include: false }] }))).toMatchObject({
       items: "Choose at least one medicine to dispense",
     });
   });

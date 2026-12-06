@@ -1,0 +1,154 @@
+// cssd: Central Sterile Services. Instrument sets, sterilisation cycles (loads) with their
+// chemical and biological indicator results, and the issue of sterile sets to departments.
+// Owned by the cssd module; only its repository queries these tables. Departments and users are
+// plain UUID columns. Nothing here is deleted: sets are made inactive, cycles keep their results.
+
+enum CssdSetStatus {
+  // Sterile and on the shelf (expired once sterile_until has passed).
+  AVAILABLE
+  // Out at a department (OT, ward).
+  ISSUED
+  // Back from a department, used: goes into the next cycle.
+  DIRTY
+  // Loaded in a steriliser now.
+  IN_CYCLE
+  // Its load failed an indicator: must be sterilised again before use.
+  NEEDS_REPROCESSING
+
+  @@map("cssd_set_status")
+}
+
+enum CssdMethod {
+  STEAM
+  ETO
+  PLASMA
+
+  @@map("cssd_method")
+}
+
+enum CssdIndicatorResult {
+  PENDING
+  PASS
+  FAIL
+
+  @@map("cssd_indicator_result")
+}
+
+enum CssdCycleStatus {
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+
+  @@map("cssd_cycle_status")
+}
+
+model CssdSet {
+  id                   String        @id @default(uuid(7)) @db.Uuid
+  hospitalId           String        @map("hospital_id") @db.Uuid
+  branchId             String        @map("branch_id") @db.Uuid
+  code                 String
+  name                 String
+  // [{ "name": "Mayo scissors", "quantity": 2 }, ...]
+  contents             Json          @default("[]")
+  // Home department (settings), e.g. the OT the set belongs to.
+  departmentId         String?       @map("department_id") @db.Uuid
+  // Days a sterile set stays usable after its cycle ends.
+  sterileDays          Int           @default(30) @map("sterile_days")
+  isActive             Boolean       @default(true) @map("is_active")
+  status               CssdSetStatus @default(DIRTY)
+  sterileUntil         DateTime?     @map("sterile_until") @db.Timestamptz(3)
+  // The cycle that last sterilised it (or is sterilising it now).
+  lastCycleId          String?       @map("last_cycle_id") @db.Uuid
+  issuedToDepartmentId String?       @map("issued_to_department_id") @db.Uuid
+  issuedAt             DateTime?     @map("issued_at") @db.Timestamptz(3)
+  recalledAt           DateTime?     @map("recalled_at") @db.Timestamptz(3)
+  recallCycleId        String?       @map("recall_cycle_id") @db.Uuid
+  version              Int           @default(1)
+  createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy            String?       @map("created_by") @db.Uuid
+  updatedBy            String?       @map("updated_by") @db.Uuid
+
+  loads  CssdCycleSet[]
+  issues CssdIssue[]
+
+  @@unique([branchId, code])
+  @@index([branchId, status])
+  @@index([lastCycleId])
+  @@map("cssd_set")
+}
+
+model CssdCycle {
+  id               String              @id @default(uuid(7)) @db.Uuid
+  hospitalId       String              @map("hospital_id") @db.Uuid
+  branchId         String              @map("branch_id") @db.Uuid
+  // CSSD-2026-000123, from settings nextId('cssd_cycle').
+  cycleNumber      String              @map("cycle_number")
+  sterilizerName   String              @map("sterilizer_name")
+  loadNumber       String              @map("load_number")
+  method           CssdMethod
+  status           CssdCycleStatus     @default(IN_PROGRESS)
+  startedAt        DateTime            @map("started_at") @db.Timestamptz(3)
+  endedAt          DateTime?           @map("ended_at") @db.Timestamptz(3)
+  chemicalResult   CssdIndicatorResult @default(PENDING) @map("chemical_result")
+  biologicalResult CssdIndicatorResult @default(PENDING) @map("biological_result")
+  note             String?
+  failedAt         DateTime?           @map("failed_at") @db.Timestamptz(3)
+  version          Int                 @default(1)
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy        String?             @map("created_by") @db.Uuid
+  updatedBy        String?             @map("updated_by") @db.Uuid
+
+  sets CssdCycleSet[]
+
+  @@unique([branchId, cycleNumber])
+  @@index([branchId, startedAt])
+  @@map("cssd_cycle")
+}
+
+// One set in one load. Kept as loaded, even after the set changes.
+model CssdCycleSet {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  hospitalId String   @map("hospital_id") @db.Uuid
+  branchId   String   @map("branch_id") @db.Uuid
+  cycleId    String   @map("cycle_id") @db.Uuid
+  setId      String   @map("set_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy  String?  @map("created_by") @db.Uuid
+  updatedBy  String?  @map("updated_by") @db.Uuid
+
+  cycle CssdCycle @relation(fields: [cycleId], references: [id])
+  set   CssdSet   @relation(fields: [setId], references: [id])
+
+  @@unique([cycleId, setId])
+  @@index([setId])
+  @@map("cssd_cycle_set")
+}
+
+// A set issued to a department, and when it came back.
+model CssdIssue {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  hospitalId   String    @map("hospital_id") @db.Uuid
+  branchId     String    @map("branch_id") @db.Uuid
+  setId        String    @map("set_id") @db.Uuid
+  departmentId String    @map("department_id") @db.Uuid
+  // The cycle the set was sterilised in, for tracing a recall to where the set went.
+  cycleId      String?   @map("cycle_id") @db.Uuid
+  issuedAt     DateTime  @map("issued_at") @db.Timestamptz(3)
+  issuedBy     String    @map("issued_by") @db.Uuid
+  returnedAt   DateTime? @map("returned_at") @db.Timestamptz(3)
+  returnedBy   String?   @map("returned_by") @db.Uuid
+  note         String?
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy    String?   @map("created_by") @db.Uuid
+  updatedBy    String?   @map("updated_by") @db.Uuid
+
+  set CssdSet @relation(fields: [setId], references: [id])
+
+  @@index([setId, issuedAt])
+  @@index([cycleId])
+  @@map("cssd_issue")
+}

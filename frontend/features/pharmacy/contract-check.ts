@@ -20,7 +20,10 @@ import type {
   PharmacyPrescriptionSummary,
   PharmacyPurchaseDetail,
   PharmacyPurchaseSummary,
+  PharmacyRegisterEntry,
   PharmacyReturnDetail,
+  PharmacySubstitute,
+  PharmacySupplierReturnDetail,
   PharmacySaleDetail,
   PharmacySaleSummary,
   ReturnBody,
@@ -56,5 +59,8 @@ export const contract: [
   SameFields<CreateIndentBody, ApiSchema<"CreatePharmacyIndentInput">>,
   SameFields<DispenseIndentBody, ApiSchema<"DispensePharmacyIndentInput">>,
   SameFields<CancelIndentBody, ApiSchema<"CancelPharmacyIndentInput">>,
-] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];
+  SameFields<PharmacyRegisterEntry, ApiSchema<"PharmacyRegisterEntry">>,
+  SameFields<PharmacySupplierReturnDetail, ApiSchema<"PharmacySupplierReturnDetail">>,
+  SameFields<PharmacySubstitute, ApiSchema<"PharmacySubstitute">>,
+] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];
 

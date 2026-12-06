@@ -157,6 +157,20 @@ describe('low stock', () => {
   });
 });
 
+describe('CssdLoadRecalled', () => {
+  it('tells CSSD staff which recalled sets are still out', async () => {
+    holdersByPermission['cssd.manage'] = ['cssd-tech'];
+    await service.onCssdLoadRecalled(
+      ctx,
+      { name: 'CssdLoadRecalled', cycleId: 'cyc-1', cycleNumber: 'CSSD-2026-000001', setIds: ['s1', 's2'], issuedSets: [{ setId: 's2', code: 'LAP-01', departmentId: 'd1' }], ...ids },
+      tx as never,
+    );
+    expect(sent()).toEqual([
+      { userId: 'cssd-tech', kind: 'CSSD_RECALL', title: 'Load recalled: CSSD-2026-000001', body: '2 sets need reprocessing; 1 still out at a department: LAP-01.', link: '/cssd/cycles/cyc-1' },
+    ]);
+  });
+});
+
 describe('IpdPatientAdmitted', () => {
   const event = { name: 'IpdPatientAdmitted' as const, admissionId: 'adm-1', patientId: 'patient-1', wardId: 'w', bedId: 'b', ...ids };
 

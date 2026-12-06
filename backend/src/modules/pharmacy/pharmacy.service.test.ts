@@ -77,6 +77,8 @@ vi.mock('./pharmacy.repository.ts', () => ({
     createSale: vi.fn(),
     createReturn: vi.fn(),
     createMovement: vi.fn(),
+    batchBalance: vi.fn(async () => 0),
+    createRegisterEntry: vi.fn(),
     overviewStats: vi.fn(),
   },
 }));
@@ -154,6 +156,7 @@ describe('pharmacyService', () => {
         priceMinor: 2000,
         taxPercent: 5,
         reorderLevel: 50,
+        schedule: null,
         quantityOnHand: 0,
         isActive: true,
         deletedAt: null,
@@ -175,6 +178,7 @@ describe('pharmacyService', () => {
         priceMinor: 2000,
         taxPercent: 5,
         reorderLevel: 50,
+        schedule: null,
       });
 
       expect(result.id).toBe('med-1');
@@ -197,6 +201,7 @@ describe('pharmacyService', () => {
           priceMinor: 2000,
           taxPercent: 5,
           reorderLevel: 50,
+          schedule: null,
         }),
       ).rejects.toThrow(/already exists/);
     });
@@ -308,12 +313,12 @@ describe('pharmacyService', () => {
       const { patientsService } = await import('../patients/index.ts');
       vi.mocked(patientsService.allergies).mockResolvedValue(['Amoxicillin']);
       await expect(
-        pharmacyService.createSale(pharmacist, { patientId: 'patient-1', note: null, allergyOverrideReason: null, items: [{ medicineId: 'med-1', batchId: 'batch-1', quantity: 1 }] }),
+        pharmacyService.createSale(pharmacist, { patientId: 'patient-1', note: null, allergyOverrideReason: null, prescriberName: null, prescriberRegistrationNumber: null, items: [{ medicineId: 'med-1', batchId: 'batch-1', quantity: 1 }] }),
       ).rejects.toMatchObject({ code: 'ALLERGY_WARNING' });
     });
 
     it('sells to a walk-in customer without a bill', async () => {
-      await pharmacyService.createSale(pharmacist, { patientId: null, note: null, allergyOverrideReason: null, items: [{ medicineId: 'med-1', batchId: 'batch-1', quantity: 1 }] });
+      await pharmacyService.createSale(pharmacist, { patientId: null, note: null, allergyOverrideReason: null, prescriberName: null, prescriberRegistrationNumber: null, items: [{ medicineId: 'med-1', batchId: 'batch-1', quantity: 1 }] });
       expect(billingService.createSaleBill).not.toHaveBeenCalled();
       expect(vi.mocked(repo.createSale).mock.calls[0]![0]).toMatchObject({ billId: null, totalMinor: 2100 });
     });
@@ -469,7 +474,7 @@ describe('pharmacyService', () => {
   describe("expiry uses the hospital's date, not the server's", () => {
     afterEach(() => vi.useRealTimers());
     const medicine = { id: 'med-1', code: 'MED-1', name: 'Amoxicillin', genericName: null, isActive: true, priceMinor: 100, taxPercent: 0, quantityOnHand: 50, reorderLevel: 0 };
-    const sell = () => pharmacyService.createSale(pharmacist, { patientId: null, note: null, allergyOverrideReason: null, items: [{ medicineId: 'med-1', batchId: 'batch-1', quantity: 1 }] });
+    const sell = () => pharmacyService.createSale(pharmacist, { patientId: null, note: null, allergyOverrideReason: null, prescriberName: null, prescriberRegistrationNumber: null, items: [{ medicineId: 'med-1', batchId: 'batch-1', quantity: 1 }] });
 
     beforeEach(() => {
       vi.mocked(repo.findMedicineById).mockResolvedValue(medicine as never);
@@ -530,7 +535,7 @@ describe('pharmacyService', () => {
       lines: [{ id: 'il-1', medicineId: 'med-1', quantity: 10, dispensedQuantity: 0, note: null, medicine: med }],
       ...over,
     });
-    const dispense = (quantity: number, extra: object = {}) => pharmacyService.dispenseIndent(pharmacist, 'ind-1', { version: 1, note: null, allergyOverrideReason: null, items: [{ indentLineId: 'il-1', quantity }], ...extra });
+    const dispense = (quantity: number, extra: object = {}) => pharmacyService.dispenseIndent(pharmacist, 'ind-1', { version: 1, note: null, allergyOverrideReason: null, prescriberName: null, prescriberRegistrationNumber: null, items: [{ indentLineId: 'il-1', quantity }], ...extra });
     const nurse = makeCtx(['pharmacy.indents.read', 'pharmacy.indents.create']);
 
     beforeEach(async () => {

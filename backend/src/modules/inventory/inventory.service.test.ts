@@ -88,7 +88,8 @@ describe('inventoryService.createPurchase', () => {
     supplierInvoiceNumber: 'INV-77',
     invoiceDate: null,
     note: null,
-    lines: [{ itemId: gauze.id, batchNumber: 'B12', expiryDate: '2099-01-31', quantity: 20, unitCostMinor: 4500, locationId: null }],
+    purchaseOrderId: null,
+    lines: [{ itemId: gauze.id, purchaseOrderLineId: null, batchNumber: 'B12', expiryDate: '2099-01-31', quantity: 20, unitCostMinor: 4500, locationId: null }],
   };
 
   beforeEach(() => {

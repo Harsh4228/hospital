@@ -375,6 +375,7 @@ export const inventoryRepository = {
       where: { id, branchId },
       include: {
         supplier: { select: { id: true, name: true } },
+        purchaseOrder: { select: { id: true, poNumber: true } },
         lines: { include: { item: { select: itemSummary } }, orderBy: { createdAt: 'asc' } },
       },
     });

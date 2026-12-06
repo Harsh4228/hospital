@@ -113,6 +113,8 @@ describe("DispenseFormDialog", () => {
           patientId: "patient-1",
           note: null,
           allergyOverrideReason: "Doctor confirmed",
+          prescriberName: null,
+          prescriberRegistrationNumber: null,
           items: [{ prescriptionItemId: "item-1", medicineId: "med-3", batchId: "batch-3", quantity: 1, substitutionReason: "Paracetamol out of stock" }],
         },
         expect.any(String),

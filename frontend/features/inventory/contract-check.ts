@@ -13,6 +13,7 @@ import type {
   StoreBatch,
   Supplier,
 } from "./types";
+import type { PurchaseOrderDetail, PurchaseOrderSummary, VendorReturnDetail, VendorReturnSummary } from "./po-types";
 
 export const contract: [
   SameFields<InventoryItem, ApiSchema<"InventoryItem">>,
@@ -26,4 +27,8 @@ export const contract: [
   SameFields<StoreBatch, ApiSchema<"StoreBatch">>,
   SameFields<StorageLocation, ApiSchema<"StorageLocation">>,
   SameFields<StockOverview, ApiSchema<"StockOverview">>,
-] = [true, true, true, true, true, true, true, true, true, true, true];
+  SameFields<PurchaseOrderSummary, ApiSchema<"PurchaseOrderSummary">>,
+  SameFields<PurchaseOrderDetail, ApiSchema<"PurchaseOrderDetail">>,
+  SameFields<VendorReturnSummary, ApiSchema<"VendorReturnSummary">>,
+  SameFields<VendorReturnDetail, ApiSchema<"VendorReturnDetail">>,
+] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];

@@ -3,6 +3,9 @@ import { prisma, type Db } from '../../database/client.ts';
 import { bumpVersion } from '../../common/optimistic-lock.ts';
 import { orderByFor, skipTake } from '../../common/pagination.ts';
 import type {
+  ExpiryReportQuery,
+  ListRegisterQuery,
+  ListSupplierReturnsQuery,
   ListBatchesQuery,
   ListIndentsQuery,
   ListMedicinesQuery,
@@ -370,7 +373,7 @@ export const pharmacyRepository = {
       include: {
         lines: {
           include: {
-            medicine: { select: { id: true, name: true, code: true, unit: true } },
+            medicine: { select: { id: true, name: true, code: true, unit: true, schedule: true } },
             batch: { select: { id: true, batchNumber: true, expiryDate: true } },
           },
         },
@@ -493,6 +496,149 @@ export const pharmacyRepository = {
 
   async createMovement(data: Prisma.PharmacyMovementUncheckedCreateInput, db: Db = prisma) {
     return db.pharmacyMovement.create({ data });
+  },
+
+  // ---- Controlled-drug register (wave 4) ------------------------------------
+
+  // A batch's quantity now, inside the caller's transaction: the register's running balance.
+  async batchBalance(batchId: string, db: Db = prisma) {
+    const row = await db.pharmacyBatch.findUniqueOrThrow({ where: { id: batchId }, select: { quantity: true } });
+    return row.quantity;
+  },
+
+  async createRegisterEntry(data: Prisma.PharmacyControlledRegisterUncheckedCreateInput, db: Db = prisma) {
+    return db.pharmacyControlledRegister.create({ data });
+  },
+
+  // Oldest first, as a register is read. `range` is the hospital's days as UTC instants.
+  async listRegister(branchId: string, query: ListRegisterQuery, range: { start?: Date; end?: Date }, db: Db = prisma) {
+    const where: Prisma.PharmacyControlledRegisterWhereInput = {
+      branchId,
+      medicineId: query.medicineId,
+      ...(range.start || range.end ? { createdAt: { ...(range.start && { gte: range.start }), ...(range.end && { lt: range.end }) } } : {}),
+    };
+    const [rows, total] = await Promise.all([
+      db.pharmacyControlledRegister.findMany({
+        where,
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        ...skipTake(query),
+        include: {
+          medicine: { select: { id: true, code: true, name: true, strength: true, form: true } },
+          batch: { select: { id: true, batchNumber: true, expiryDate: true } },
+        },
+      }),
+      db.pharmacyControlledRegister.count({ where }),
+    ]);
+    return { rows, total };
+  },
+
+  // ---- Returns to the supplier (wave 4) --------------------------------------
+
+  async listSupplierReturns(branchId: string, query: ListSupplierReturnsQuery, db: Db = prisma) {
+    const where: Prisma.PharmacySupplierReturnWhereInput = {
+      branchId,
+      deletedAt: null,
+      status: query.status,
+      supplierId: query.supplierId,
+      ...(query.search ? { returnNumber: { contains: query.search, mode: 'insensitive' } } : {}),
+    };
+    const [rows, total] = await Promise.all([
+      db.pharmacySupplierReturn.findMany({
+        where,
+        orderBy: orderByFor<string, Prisma.PharmacySupplierReturnOrderByWithRelationInput>(
+          query.sort,
+          { createdAt: (d) => ({ createdAt: d }), returnNumber: (d) => ({ returnNumber: d }) },
+          [{ createdAt: 'desc' }, { id: 'desc' }],
+        ),
+        ...skipTake(query),
+        include: { _count: { select: { lines: true } } },
+      }),
+      db.pharmacySupplierReturn.count({ where }),
+    ]);
+    return { rows, total };
+  },
+
+  async findSupplierReturnById(branchId: string, id: string, db: Db = prisma) {
+    return db.pharmacySupplierReturn.findFirst({
+      where: { branchId, id, deletedAt: null },
+      include: {
+        lines: {
+          orderBy: { createdAt: 'asc' },
+          include: {
+            medicine: { select: { id: true, code: true, name: true, schedule: true, reorderLevel: true } },
+            batch: { select: { id: true, batchNumber: true, expiryDate: true } },
+          },
+        },
+      },
+    });
+  },
+
+  async createSupplierReturn(
+    data: Prisma.PharmacySupplierReturnUncheckedCreateInput,
+    lines: Prisma.PharmacySupplierReturnLineUncheckedCreateWithoutReturnInput[],
+    db: Db = prisma,
+  ) {
+    return db.pharmacySupplierReturn.create({ data: { ...data, lines: { create: lines } } });
+  },
+
+  // Moves a return on from `from`, only at the version the user saw. False when it was not.
+  async claimSupplierReturn(id: string, version: number, from: 'DRAFT' | 'SENT', data: Prisma.PharmacySupplierReturnUncheckedUpdateManyInput, db: Db) {
+    const { count } = await db.pharmacySupplierReturn.updateMany({ where: { id, version, status: from, deletedAt: null }, data: { ...data, ...bumpVersion } });
+    return count === 1;
+  },
+
+  // ---- Expiry report (wave 4) -------------------------------------------------
+
+  // Batches in stock expiring on or before `until` (expired ones included), first to expire first.
+  async expiringBatches(branchId: string, query: ExpiryReportQuery, until: Date, db: Db = prisma) {
+    const where: Prisma.PharmacyBatchWhereInput = {
+      branchId,
+      quantity: { gt: 0 },
+      expiryDate: { lte: until },
+      ...(query.search
+        ? { OR: [{ batchNumber: { contains: query.search, mode: 'insensitive' } }, { medicine: { name: { contains: query.search, mode: 'insensitive' } } }] }
+        : {}),
+    };
+    const [rows, total] = await Promise.all([
+      db.pharmacyBatch.findMany({
+        where,
+        orderBy: [{ expiryDate: 'asc' }, { id: 'asc' }],
+        ...skipTake(query),
+        include: { medicine: { select: { id: true, code: true, name: true, schedule: true } } },
+      }),
+      db.pharmacyBatch.count({ where }),
+    ]);
+    return { rows, total };
+  },
+
+  // The whole report's value at cost, not only the page's (search ignored: the total is the shelf's).
+  async expiringValue(branchId: string, until: string, today: string) {
+    const rows = await prisma.$queryRaw<{ cost: bigint | null; expired: bigint | null }[]>`
+      SELECT SUM(quantity::bigint * unit_cost_minor)::bigint AS cost,
+             SUM(quantity::bigint * unit_cost_minor) FILTER (WHERE expiry_date < ${today}::date)::bigint AS expired
+      FROM pharmacy_batch
+      WHERE branch_id = ${branchId}::uuid AND quantity > 0 AND expiry_date <= ${until}::date`;
+    return { cost: rows[0]?.cost ?? 0n, expired: rows[0]?.expired ?? 0n };
+  },
+
+  // ---- Generic substitutes (wave 4) -------------------------------------------
+
+  // Other active medicines with the same generic name and strength (any case), with their
+  // unexpired batches in stock.
+  async findSubstitutes(branchId: string, medicine: { id: string; genericName: string; strength: string | null }, today: Date, db: Db = prisma) {
+    return db.pharmacyMedicine.findMany({
+      where: {
+        branchId,
+        isActive: true,
+        id: { not: medicine.id },
+        genericName: { equals: medicine.genericName, mode: 'insensitive' },
+        strength: medicine.strength === null ? null : { equals: medicine.strength, mode: 'insensitive' },
+        quantityOnHand: { gt: 0 },
+      },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      take: 20,
+      include: { batches: { where: { quantity: { gt: 0 }, expiryDate: { gte: today } }, orderBy: { expiryDate: 'asc' } } },
+    });
   },
 
   // ---- Overview stats -------------------------------------------------------

@@ -182,6 +182,8 @@ function DispenseIndentForm({ indent }: { indent: PharmacyIndentDetail }) {
     defaultValues: {
       note: "",
       allergyOverrideReason: "",
+      prescriberName: "",
+      prescriberRegistrationNumber: "",
       lines: indent.lines.map((l) => ({ indentLineId: l.id, asked: l.quantity, quantity: String(Math.min(l.quantity, l.availableQuantity)) })),
     },
   });
@@ -258,6 +260,17 @@ function DispenseIndentForm({ indent }: { indent: PharmacyIndentDetail }) {
         {warnings.length > 0 && (
           <AllergyOverride warnings={warnings} confirmedByApi={apiWarnings !== null} reason={register("allergyOverrideReason")} error={errors.allergyOverrideReason?.message} />
         )}
+
+        <fieldset className="grid gap-3 rounded-md border border-border p-3 sm:grid-cols-2">
+          <legend className="px-1 text-label font-medium text-ink">Prescriber, for scheduled medicines</legend>
+          <p className="text-label text-ink-muted sm:col-span-2">Needed only when the indent has a Schedule H, H1, X or NDPS medicine; it goes in the controlled-drug register.</p>
+          <Field label="Prescriber's name" htmlFor="indent-prescriber" error={errors.prescriberName?.message}>
+            <Input id="indent-prescriber" invalid={!!errors.prescriberName} {...register("prescriberName")} />
+          </Field>
+          <Field label="Registration number" htmlFor="indent-prescriber-reg" error={errors.prescriberRegistrationNumber?.message}>
+            <Input id="indent-prescriber-reg" className="font-mono" invalid={!!errors.prescriberRegistrationNumber} {...register("prescriberRegistrationNumber")} />
+          </Field>
+        </fieldset>
 
         <Field label="Note" htmlFor="indent-dispense-note" error={errors.note?.message}>
           <Input id="indent-dispense-note" invalid={!!errors.note} {...register("note")} />

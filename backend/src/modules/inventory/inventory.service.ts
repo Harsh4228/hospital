@@ -10,6 +10,7 @@ import type { InventoryAdjustmentKind, InventoryAdjustmentReason, InventoryBatch
 import { usersService } from '../auth/index.ts';
 import { settingsService } from '../settings/index.ts';
 import { inventoryRepository as repo } from './inventory.repository.ts';
+import { purchaseOrdersService } from './purchase-orders.service.ts';
 import type {
   AdjustStockInput,
   CreateIndentInput,
@@ -566,6 +567,11 @@ export const inventoryService = {
     }
 
     const id = await prisma.$transaction(async (tx) => {
+      // Against a purchase order: check the open quantities and move the order on, in the same
+      // transaction as the stock.
+      if (input.purchaseOrderId) {
+        await purchaseOrdersService.receiveAgainstOrder(ctx, tx, input.purchaseOrderId, supplier.id, input.lines);
+      }
       const purchaseNumber = await settingsService.nextId(ctx, 'inventory_purchase', tx);
       const lines = input.lines.map((l) => ({ ...l, lineTotalMinor: l.quantity * l.unitCostMinor }));
       const purchase = await repo.createPurchase(
@@ -577,11 +583,13 @@ export const inventoryService = {
           supplierInvoiceNumber: input.supplierInvoiceNumber,
           invoiceDate: input.invoiceDate ? toDate(input.invoiceDate) : null,
           note: input.note,
+          purchaseOrderId: input.purchaseOrderId ?? null,
           totalMinor: lines.reduce((sum, l) => sum + l.lineTotalMinor, 0),
           lines: {
             create: lines.map((l) => ({
               ...scope(ctx),
               itemId: l.itemId,
+              purchaseOrderLineId: input.purchaseOrderId ? (l.purchaseOrderLineId ?? null) : null,
               batchNumber: l.batchNumber,
               expiryDate: l.expiryDate ? toDate(l.expiryDate) : null,
               quantity: l.quantity,

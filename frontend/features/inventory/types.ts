@@ -133,6 +133,9 @@ export interface PurchaseDetail {
   totalMinor: number;
   note: string | null;
   receivedBy: { id: string; name: string | null } | null;
+  // Set when the receipt was made against a purchase order.
+  purchaseOrderId?: string | null;
+  purchaseOrder?: { id?: string; poNumber?: string } | null;
   lines: PurchaseLine[];
 }
 

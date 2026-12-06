@@ -96,10 +96,13 @@ export const purchaseSchema = z.object({
     .trim()
     .transform((value) => value || null),
   note: optional(500),
+  // Set when receiving against an approved purchase order; each line then names its order line.
+  purchaseOrderId: optionalChoice.optional().transform((value) => value ?? null),
   lines: z
     .array(
       z.object({
         itemId: z.string().min(1, "Choose an item"),
+        purchaseOrderLineId: optionalChoice.optional().transform((value) => value ?? null),
         batchNumber: optional(40),
         expiryDate: z
           .string()

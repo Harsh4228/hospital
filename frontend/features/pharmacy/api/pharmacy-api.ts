@@ -34,6 +34,16 @@ import type {
   SaleBody,
   SalesQuery,
   SupplierOption,
+  CreateSupplierReturnBody,
+  CreditSupplierReturnBody,
+  PharmacyExpiryReport,
+  PharmacyRegisterEntry,
+  PharmacySubstitute,
+  PharmacySupplierReturnDetail,
+  PharmacySupplierReturnSummary,
+  RegisterQuery,
+  SupplierReturnsQuery,
+  WitnessOption,
 } from "../types";
 
 const unwrap = <T,>(res: { data: T }) => res.data;
@@ -88,6 +98,21 @@ export const pharmacyApi = {
     apiRequest<Page<PharmacyIndentMedicine>>("/pharmacy/indent-medicines", { query: { pageSize: 100, search: search || undefined } }),
   getIndentAdmission: (admissionId: string) =>
     apiRequest<{ data: PharmacyIndentAdmission }>(`/pharmacy/indent-admissions/${admissionId}`).then(unwrap),
+
+  // ---- Wave 4 ----
+  listRegister: (query: RegisterQuery) => apiRequest<Page<PharmacyRegisterEntry>>("/pharmacy/register", { query: { ...query } }),
+  expiryReport: (query: { days: 30 | 60 | 90; page?: number; pageSize?: number; search?: string }) =>
+    apiRequest<PharmacyExpiryReport>("/pharmacy/expiry-report", { query: { ...query, days: String(query.days) } }),
+  substitutes: (medicineId: string) => apiRequest<{ data: PharmacySubstitute[] }>(`/pharmacy/medicines/${medicineId}/substitutes`).then(unwrap),
+  listWitnesses: (search: string) => apiRequest<{ data: WitnessOption[] }>("/pharmacy/witnesses", { query: { search: search || undefined } }).then(unwrap),
+  listSupplierReturns: (query: SupplierReturnsQuery) => apiRequest<Page<PharmacySupplierReturnSummary>>("/pharmacy/supplier-returns", { query: { ...query } }),
+  getSupplierReturn: (id: string) => apiRequest<{ data: PharmacySupplierReturnDetail }>(`/pharmacy/supplier-returns/${id}`).then(unwrap),
+  createSupplierReturn: (body: CreateSupplierReturnBody, idempotencyKey?: string) =>
+    apiRequest<{ data: PharmacySupplierReturnDetail }>("/pharmacy/supplier-returns", { method: "POST", body, idempotencyKey }).then(unwrap),
+  sendSupplierReturn: (id: string, version: number) =>
+    apiRequest<{ data: PharmacySupplierReturnDetail }>(`/pharmacy/supplier-returns/${id}/send`, { method: "POST", body: { version } }).then(unwrap),
+  creditSupplierReturn: (id: string, body: CreditSupplierReturnBody) =>
+    apiRequest<{ data: PharmacySupplierReturnDetail }>(`/pharmacy/supplier-returns/${id}/credit`, { method: "POST", body }).then(unwrap),
 };
 
 // The medicines and allergens the API matched when it answers 422 ALLERGY_WARNING; null for any
@@ -111,7 +136,17 @@ const STOCK_ERROR_TITLES: Record<string, string> = {
   INDENT_NOT_OPEN: "Indent already closed",
   ADMISSION_NOT_ACTIVE: "Patient discharged",
   BILL_NOT_DRAFT: "Inpatient bill already final",
-  STALE_RECORD: "Indent changed",
+  STALE_RECORD: "Changed by someone else",
+  PRESCRIBER_REQUIRED: "Prescriber needed for a scheduled drug",
+  WITNESS_REQUIRED: "Witness needed",
+  WITNESS_SELF: "Witness must be someone else",
+  INVALID_WITNESS: "Witness not valid",
+  BATCH_REQUIRED: "Choose the batch",
+  NOT_NEAR_EXPIRY: "Not near expiry",
+  RETURN_NOT_DRAFT: "Return already sent",
+  RETURN_NOT_SENT: "Return not sent yet",
+  CREDIT_OVER_VALUE: "Credit more than the value",
+  INVALID_SUPPLIER: "Supplier not available",
 };
 
 export function saleErrorOf(error: unknown): { title: string; message: string } {

@@ -26,6 +26,8 @@ export interface PharmacyMedicineSummary {
   reorderLevel: number;
   quantityOnHand: number;
   isActive: boolean;
+  // Controlled-drug schedule; null when not controlled.
+  schedule?: DrugSchedule | null;
   batchesCount: number;
 }
 
@@ -100,6 +102,7 @@ export interface PharmacyAdjustmentDetail {
   reason: string;
   quantityChange: number;
   note?: string | null;
+  witnessId?: string | null;
   createdAt: string;
 }
 
@@ -231,6 +234,9 @@ export interface DispenseBody {
   note?: string | null;
   // Required when a medicine matches the patient's recorded allergy (API: ALLERGY_WARNING).
   allergyOverrideReason?: string | null;
+  // Required when a line is a scheduled medicine (API: PRESCRIBER_REQUIRED).
+  prescriberName?: string | null;
+  prescriberRegistrationNumber?: string | null;
   items: DispenseItemBody[];
 }
 
@@ -244,6 +250,8 @@ export interface SaleBody {
   patientId?: string | null;
   note?: string | null;
   allergyOverrideReason?: string | null;
+  prescriberName?: string | null;
+  prescriberRegistrationNumber?: string | null;
   items: SaleItemBody[];
 }
 
@@ -279,6 +287,7 @@ export interface MedicineBody {
   priceMinor: number;
   taxPercent: number;
   reorderLevel: number;
+  schedule?: DrugSchedule | null;
 }
 
 export type MedicineUpdateBody = Partial<Omit<MedicineBody, "code">> & { version: number; isActive?: boolean };
@@ -303,10 +312,12 @@ export interface PurchaseBody {
 export interface AdjustmentBody {
   medicineId: string;
   batchId?: string | null;
-  kind: "ADD" | "REMOVE" | "COUNT" | "WRITE_OFF_EXPIRED";
+  kind: "ADD" | "REMOVE" | "COUNT" | "WRITE_OFF_EXPIRED" | "WASTAGE";
   reason: string;
   quantityChange: number;
   note?: string | null;
+  // Required for WASTAGE: another staff user.
+  witnessId?: string | null;
 }
 
 // A supplier from the store's list, as the purchase form needs it.
@@ -446,6 +457,8 @@ export interface DispenseIndentBody {
   version: number;
   note?: string | null;
   allergyOverrideReason?: string | null;
+  prescriberName?: string | null;
+  prescriberRegistrationNumber?: string | null;
   items: { indentLineId: string; quantity: number }[];
 }
 
@@ -458,4 +471,159 @@ export interface IndentsQuery extends ListQuery {
   status?: PharmacyIndentStatus;
   admissionId?: string;
   sort?: string;
+}
+
+// ---- Pharmacy extras (wave 4) ----
+
+export type DrugSchedule = "H" | "H1" | "X" | "NDPS";
+export const DRUG_SCHEDULES: DrugSchedule[] = ["H", "H1", "X", "NDPS"];
+
+export type RegisterEntryType = "PURCHASE" | "DISPENSE" | "SALE" | "RETURN" | "ADJUSTMENT" | "WASTAGE" | "SUPPLIER_RETURN";
+
+export const REGISTER_ENTRY_LABEL: Record<RegisterEntryType, string> = {
+  PURCHASE: "Received",
+  DISPENSE: "Dispensed",
+  SALE: "Sold",
+  RETURN: "Patient return",
+  ADJUSTMENT: "Adjustment",
+  WASTAGE: "Wastage",
+  SUPPLIER_RETURN: "Returned to supplier",
+};
+
+export interface PharmacyRegisterEntry {
+  id: string;
+  createdAt: string;
+  medicineId: string;
+  medicineCode: string;
+  medicineName: string;
+  strength?: string | null;
+  schedule: DrugSchedule;
+  batchId: string;
+  batchNumber: string;
+  expiryDate: string;
+  entryType: RegisterEntryType;
+  quantity: number;
+  batchBalanceAfter: number;
+  referenceId: string;
+  referenceNumber: string;
+  patientId?: string | null;
+  patientName?: string | null;
+  uhid?: string | null;
+  prescriberName?: string | null;
+  prescriberRegistrationNumber?: string | null;
+  witnessName?: string | null;
+  recordedByName?: string | null;
+  note?: string | null;
+}
+
+export interface RegisterQuery extends ListQuery {
+  medicineId?: string;
+  from?: string;
+  to?: string;
+}
+
+export type SupplierReturnStatus = "DRAFT" | "SENT" | "CREDITED";
+
+export const SUPPLIER_RETURN_STATUS: Record<SupplierReturnStatus, { label: string; tone: Tone }> = {
+  DRAFT: { label: "Draft", tone: "neutral" },
+  SENT: { label: "Sent, awaiting credit", tone: "warning" },
+  CREDITED: { label: "Credited", tone: "success" },
+};
+
+export interface PharmacySupplierReturnSummary {
+  id: string;
+  returnNumber: string;
+  supplierId: string;
+  supplierName: string;
+  status: SupplierReturnStatus;
+  reason: string;
+  totalMinor: number;
+  creditAmountMinor?: number | null;
+  lineCount: number;
+  createdAt: string;
+  sentAt?: string | null;
+  creditedAt?: string | null;
+}
+
+export interface PharmacySupplierReturnLine {
+  id: string;
+  medicineId: string;
+  medicineCode: string;
+  medicineName: string;
+  batchId: string;
+  batchNumber: string;
+  expiryDate: string;
+  quantity: number;
+  unitCostMinor: number;
+  lineTotalMinor: number;
+}
+
+export interface PharmacySupplierReturnDetail extends PharmacySupplierReturnSummary {
+  note?: string | null;
+  creditNoteNumber?: string | null;
+  createdByName?: string | null;
+  sentByName?: string | null;
+  creditedByName?: string | null;
+  version: number;
+  lines: PharmacySupplierReturnLine[];
+}
+
+export interface SupplierReturnsQuery extends ListQuery {
+  status?: SupplierReturnStatus;
+  supplierId?: string;
+  sort?: string;
+}
+
+export interface CreateSupplierReturnBody {
+  supplierId: string;
+  reason: string;
+  note?: string | null;
+  lines: { batchId: string; quantity: number }[];
+}
+
+export interface CreditSupplierReturnBody {
+  version: number;
+  creditAmountMinor: number;
+  creditNoteNumber?: string | null;
+}
+
+export interface PharmacyExpiryRow {
+  id: string;
+  medicineId: string;
+  medicineCode: string;
+  medicineName: string;
+  schedule?: DrugSchedule | null;
+  batchNumber: string;
+  expiryDate: string;
+  daysToExpiry: number;
+  quantity: number;
+  unitCostMinor: number;
+  costValueMinor: number;
+  isExpired: boolean;
+}
+
+export interface PharmacyExpiryReport {
+  data: PharmacyExpiryRow[];
+  meta: { page: number; pageSize: number; total: number };
+  summary: { days: 30 | 60 | 90; until: string; costValueMinor: number; expiredCostValueMinor: number };
+}
+
+export interface PharmacySubstitute {
+  id: string;
+  code: string;
+  name: string;
+  genericName?: string | null;
+  strength?: string | null;
+  form: string;
+  unit: string;
+  priceMinor: number;
+  taxPercent: number;
+  schedule?: DrugSchedule | null;
+  availableStock: number;
+  firstBatchId?: string | null;
+}
+
+export interface WitnessOption {
+  id: string;
+  fullName: string;
 }

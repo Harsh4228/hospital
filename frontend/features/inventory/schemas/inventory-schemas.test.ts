@@ -82,7 +82,8 @@ describe("purchaseSchema", () => {
 
   it("sends unit costs in paise", () => {
     const values = purchaseSchema.parse({ supplierId: "sup-1", supplierInvoiceNumber: "", invoiceDate: "", note: "", lines: [line] });
-    expect(purchaseFormToBody(values).lines).toEqual([{ itemId: "item-1", batchNumber: null, expiryDate: null, quantity: 10, unitCostMinor: 1250, locationId: null }]);
+    expect(purchaseFormToBody(values).lines).toEqual([{ itemId: "item-1", purchaseOrderLineId: null, batchNumber: null, expiryDate: null, quantity: 10, unitCostMinor: 1250, locationId: null }]);
+    expect(purchaseFormToBody(values).purchaseOrderId).toBeNull();
   });
 
   it("needs a supplier, a quantity above 0 and a price on each line", () => {

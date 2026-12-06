@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { parseMoneyToMinor } from "@/shared/lib/format";
-import type { CreateIndentBody, DispenseBody, DispenseIndentBody, MedicineBody, PurchaseBody, ReturnBody, SaleBody } from "../types";
+import type { CreateSupplierReturnBody, CreditSupplierReturnBody, DrugSchedule, CreateIndentBody, DispenseBody, DispenseIndentBody, MedicineBody, PurchaseBody, ReturnBody, SaleBody } from "../types";
 
 // Form schemas for pharmacy. Inputs arrive as strings from the form; each schema turns them into
 // the body the API expects (numbers, paise, nulls for empty fields).
@@ -46,6 +46,8 @@ export const medicineSchema = z.object({
   price: rupees(false),
   taxPercent: wholeNumber(0, 100, "Enter 0 to 100"),
   reorderLevel: wholeNumber(0, 1_000_000, "Enter 0 or more"),
+  // "" for a medicine that is not a controlled drug.
+  schedule: z.enum(["", "H", "H1", "X", "NDPS"]).default("").transform((v): DrugSchedule | null => (v === "" ? null : v)),
 });
 
 export type MedicineFormInput = z.input<typeof medicineSchema>;
@@ -160,6 +162,10 @@ export const dispenseLineSchema = z
 export const dispenseFormSchema = z.object({
   note: text(300),
   allergyOverrideReason: overrideReason,
+  // Recorded in the controlled-drug register for scheduled medicines. Left empty, the API uses the
+  // visit doctor's staff record.
+  prescriberName: text(120),
+  prescriberRegistrationNumber: text(60),
   items: z.array(dispenseLineSchema).refine((items) => items.some((i) => i.include), "Choose at least one medicine to dispense"),
 });
 
@@ -172,6 +178,8 @@ export function dispenseFormToBody(values: DispenseFormValues, visit: { visitId:
     patientId: visit.patientId,
     note: values.note || null,
     allergyOverrideReason: values.allergyOverrideReason || null,
+    prescriberName: values.prescriberName || null,
+    prescriberRegistrationNumber: values.prescriberRegistrationNumber || null,
     items: values.items
       .filter((i) => i.include)
       .map((i) => ({
@@ -196,16 +204,27 @@ export const saleFormSchema = z.object({
   patientId: z.string(),
   note: text(300),
   allergyOverrideReason: overrideReason,
+  // Needed when a scheduled (H, H1, X, NDPS) medicine is sold; the API refuses it otherwise.
+  prescriberName: text(120).optional(),
+  prescriberRegistrationNumber: text(60).optional(),
   items: z.array(saleLineSchema).min(1, "Add at least one medicine"),
 });
 
 export type SaleFormValues = z.infer<typeof saleFormSchema>;
+
+// Sent only when filled in, so sales of unscheduled medicines stay as they were.
+function prescriber(values: { prescriberName?: string; prescriberRegistrationNumber?: string }) {
+  return values.prescriberName || values.prescriberRegistrationNumber
+    ? { prescriberName: values.prescriberName || null, prescriberRegistrationNumber: values.prescriberRegistrationNumber || null }
+    : {};
+}
 
 export function saleFormToBody(values: SaleFormValues): SaleBody {
   return {
     patientId: values.patientId || null,
     note: values.note || null,
     allergyOverrideReason: values.allergyOverrideReason || null,
+    ...prescriber(values),
     items: values.items.map((i) => ({ medicineId: i.medicineId, batchId: i.batchId, quantity: Number(i.quantity) })),
   };
 }
@@ -289,6 +308,8 @@ export const indentDispenseLineSchema = z
 export const indentDispenseSchema = z.object({
   note: text(300),
   allergyOverrideReason: overrideReason,
+  prescriberName: text(120).optional(),
+  prescriberRegistrationNumber: text(60).optional(),
   lines: z.array(indentDispenseLineSchema).refine((lines) => lines.some((l) => Number(l.quantity) > 0), "Enter how many to give for at least one medicine"),
 });
 
@@ -299,9 +320,71 @@ export function indentDispenseToBody(values: IndentDispenseValues, version: numb
     version,
     note: values.note || null,
     allergyOverrideReason: values.allergyOverrideReason || null,
+    ...prescriber(values),
     items: values.lines.filter((l) => Number(l.quantity) > 0).map((l) => ({ indentLineId: l.indentLineId, quantity: Number(l.quantity) })),
   };
 }
 
 export const cancelIndentSchema = z.object({ reason: required(300, "Give the reason to withdraw it") });
 export type CancelIndentValues = z.infer<typeof cancelIndentSchema>;
+
+// A line with no batch chosen takes its medicine's first-to-expire batch. Derived when the form is
+// read (and when it is checked), never copied into form state.
+export function firstBatchId(line: { batchId: string; medicineId: string }, batches: readonly { id: string; quantity: number; expiryDate: string; isExpired?: boolean }[] | undefined) {
+  return line.batchId || (batches ? (issuableBatches(batches)[0]?.id ?? "") : "");
+}
+
+export function withFirstBatches<V extends { items: { batchId: string; medicineId: string }[] }>(
+  values: V,
+  batchesOf: (medicineId: string) => readonly { id: string; quantity: number; expiryDate: string; isExpired?: boolean }[] | undefined,
+): V {
+  return { ...values, items: values.items.map((line) => ({ ...line, batchId: firstBatchId(line, batchesOf(line.medicineId)) })) };
+}
+
+// ---- Wastage witness -------------------------------------------------------
+
+export function needsWitness(kind: string) {
+  return kind === "WASTAGE";
+}
+
+// ---- Return to the supplier ------------------------------------------------
+// Every expired or near-expiry batch is listed; an empty or 0 quantity leaves it out.
+
+export const supplierReturnLineSchema = z
+  .object({ batchId: z.string(), available: z.number(), quantity: z.string().trim() })
+  .superRefine((line, ctx) => {
+    if (line.quantity === "") return;
+    if (!WHOLE.test(line.quantity)) ctx.addIssue({ code: "custom", path: ["quantity"], message: "Enter a whole number" });
+    else if (Number(line.quantity) > line.available) ctx.addIssue({ code: "custom", path: ["quantity"], message: `At most ${line.available}, what is in stock` });
+  });
+
+export const supplierReturnSchema = z.object({
+  supplierId: z.string().min(1, "Choose the supplier"),
+  reason: required(300, "Give the reason, like Expired or Near expiry"),
+  note: orNull(300),
+  lines: z.array(supplierReturnLineSchema).refine((lines) => lines.some((l) => Number(l.quantity) > 0), "Enter how many to return for at least one batch"),
+});
+
+export type SupplierReturnFormInput = z.input<typeof supplierReturnSchema>;
+export type SupplierReturnValues = z.output<typeof supplierReturnSchema>;
+
+export function supplierReturnToBody(values: SupplierReturnValues): CreateSupplierReturnBody {
+  return {
+    supplierId: values.supplierId,
+    reason: values.reason,
+    note: values.note,
+    lines: values.lines.filter((l) => Number(l.quantity) > 0).map((l) => ({ batchId: l.batchId, quantity: Number(l.quantity) })),
+  };
+}
+
+export const supplierCreditSchema = z.object({
+  credit: rupees(true),
+  creditNoteNumber: orNull(50),
+});
+
+export type SupplierCreditInput = z.input<typeof supplierCreditSchema>;
+export type SupplierCreditValues = z.output<typeof supplierCreditSchema>;
+
+export function supplierCreditToBody(values: SupplierCreditValues, version: number): CreditSupplierReturnBody {
+  return { version, creditAmountMinor: values.credit, creditNoteNumber: values.creditNoteNumber };
+}

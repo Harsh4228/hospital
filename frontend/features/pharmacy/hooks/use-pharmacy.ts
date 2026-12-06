@@ -21,6 +21,10 @@ import type {
   ReturnBody,
   SaleBody,
   SalesQuery,
+  CreateSupplierReturnBody,
+  CreditSupplierReturnBody,
+  RegisterQuery,
+  SupplierReturnsQuery,
 } from "../types";
 
 export const pharmacyKeys = {
@@ -40,6 +44,12 @@ export const pharmacyKeys = {
   indent: (id: string) => ["pharmacy", "indent", id] as const,
   indentMedicines: (search: string) => ["pharmacy", "indent-medicines", search] as const,
   indentAdmission: (admissionId: string) => ["pharmacy", "indent-admission", admissionId] as const,
+  register: (query: RegisterQuery) => ["pharmacy", "register", query] as const,
+  expiry: (days: number, page: number, search?: string) => ["pharmacy", "expiry", days, page, search] as const,
+  substitutes: (medicineId: string) => ["pharmacy", "substitutes", medicineId] as const,
+  witnesses: (search: string) => ["pharmacy", "witnesses", search] as const,
+  supplierReturns: (query: SupplierReturnsQuery) => ["pharmacy", "supplier-returns", query] as const,
+  supplierReturn: (id: string) => ["pharmacy", "supplier-return", id] as const,
 };
 
 // Stock and sales move together: a sale or return changes batches, the overview and the patient's
@@ -240,4 +250,71 @@ export function useCancelIndent(id: string) {
       invalidateStock(queryClient);
     },
   });
+}
+
+// ---- Wave 4: register, supplier returns, expiry report, substitutes ----
+
+export function useRegister(query: RegisterQuery, enabled = true) {
+  return useQuery({ queryKey: pharmacyKeys.register(query), queryFn: () => pharmacyApi.listRegister(query), placeholderData: keepPreviousData, enabled });
+}
+
+export function useExpiryReport(days: 30 | 60 | 90, page: number, search?: string) {
+  return useQuery({ queryKey: pharmacyKeys.expiry(days, page, search), queryFn: () => pharmacyApi.expiryReport({ days, page, search }), placeholderData: keepPreviousData });
+}
+
+export function useSubstitutes(medicineId: string | null | undefined) {
+  return useQuery({ queryKey: pharmacyKeys.substitutes(medicineId ?? ""), queryFn: () => pharmacyApi.substitutes(medicineId!), enabled: Boolean(medicineId) });
+}
+
+export function useWitnesses(search: string) {
+  return useQuery({ queryKey: pharmacyKeys.witnesses(search), queryFn: () => pharmacyApi.listWitnesses(search), placeholderData: keepPreviousData });
+}
+
+export function useSupplierReturns(query: SupplierReturnsQuery) {
+  return useQuery({ queryKey: pharmacyKeys.supplierReturns(query), queryFn: () => pharmacyApi.listSupplierReturns(query), placeholderData: keepPreviousData });
+}
+
+export function useSupplierReturn(id: string) {
+  return useQuery({ queryKey: pharmacyKeys.supplierReturn(id), queryFn: () => pharmacyApi.getSupplierReturn(id) });
+}
+
+export function useCreateSupplierReturn() {
+  const queryClient = useQueryClient();
+  const idem = useIdempotencyKey();
+  return useMutation({
+    mutationFn: (body: CreateSupplierReturnBody) => pharmacyApi.createSupplierReturn(body, idem.keyFor(body)),
+    onSuccess: () => {
+      idem.reset();
+      invalidateStock(queryClient);
+    },
+  });
+}
+
+export function useSendSupplierReturn(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (version: number) => pharmacyApi.sendSupplierReturn(id, version),
+    onSuccess: (ret) => {
+      queryClient.setQueryData(pharmacyKeys.supplierReturn(id), ret);
+      invalidateStock(queryClient);
+    },
+  });
+}
+
+export function useCreditSupplierReturn(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CreditSupplierReturnBody) => pharmacyApi.creditSupplierReturn(id, body),
+    onSuccess: (ret) => {
+      queryClient.setQueryData(pharmacyKeys.supplierReturn(id), ret);
+      invalidateStock(queryClient);
+    },
+  });
+}
+
+// A medicine's loaded batches from the cache (no fetch), for deriving a line's first-expiry batch
+// when the form is checked.
+export function useCachedBatches() {
+  const queryClient = useQueryClient();
+  return (medicineId: string) => queryClient.getQueryData<PharmacyMedicineDetail>(pharmacyKeys.medicine(medicineId))?.batches;
 }

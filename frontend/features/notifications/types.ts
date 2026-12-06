@@ -1,6 +1,6 @@
 // Written to match backend/openapi.yaml (Notification, NotificationCounts); contract-check.ts guards it.
 
-export type NotificationKind = "LAB_RESULT" | "LAB_CRITICAL" | "PHARMACY_STOCK_LOW" | "INVENTORY_STOCK_LOW" | "IPD_ADMISSION";
+export type NotificationKind = "LAB_RESULT" | "LAB_CRITICAL" | "PHARMACY_STOCK_LOW" | "INVENTORY_STOCK_LOW" | "IPD_ADMISSION" | "CSSD_RECALL";
 
 export interface Notification {
   id: string;

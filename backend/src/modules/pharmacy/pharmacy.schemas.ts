@@ -17,6 +17,9 @@ export const listMedicinesQuery = paginationQuery.extend({
   lowStock: booleanQuery,
 });
 
+// Drugs and Cosmetics Rules schedule, or NDPS. Null: not a controlled drug.
+export const drugSchedule = z.enum(['H', 'H1', 'X', 'NDPS']);
+
 export const createMedicineBody = z.object({
   code: z.string().trim().min(1).max(30),
   name: z.string().trim().min(1).max(120),
@@ -28,6 +31,7 @@ export const createMedicineBody = z.object({
   priceMinor: z.coerce.number().int().min(0),
   taxPercent: z.coerce.number().int().min(0).max(100).default(0),
   reorderLevel: z.coerce.number().int().min(0).default(0),
+  schedule: drugSchedule.nullish().transform((v) => v ?? null),
 });
 
 export const updateMedicineBody = z.object({
@@ -42,6 +46,7 @@ export const updateMedicineBody = z.object({
   taxPercent: z.coerce.number().int().min(0).max(100).optional(),
   reorderLevel: z.coerce.number().int().min(0).optional(),
   isActive: z.boolean().optional(),
+  schedule: drugSchedule.nullable().optional(),
 });
 
 // ---- Batches ----------------------------------------------------------------
@@ -81,10 +86,12 @@ export const createPurchaseBody = z.object({
 export const createAdjustmentBody = z.object({
   medicineId: id,
   batchId: id.nullish().transform((v) => v || null),
-  kind: z.enum(['ADD', 'REMOVE', 'COUNT', 'WRITE_OFF_EXPIRED']),
+  kind: z.enum(['ADD', 'REMOVE', 'COUNT', 'WRITE_OFF_EXPIRED', 'WASTAGE']),
   reason: z.string().trim().min(1).max(200),
   quantityChange: z.coerce.number().int(),
   note: z.string().trim().max(300).nullish().transform((v) => v || null),
+  // Required for WASTAGE: another staff user who saw it destroyed.
+  witnessId: id.nullish().transform((v) => v || null),
 });
 
 // ---- Prescriptions & Dispensing ----------------------------------------------
@@ -108,6 +115,9 @@ export const dispensePrescriptionBody = z.object({
   note: z.string().trim().max(300).nullish().transform((v) => v || null),
   // Required only when a medicine matches a recorded drug allergy (the API answers ALLERGY_WARNING).
   allergyOverrideReason: z.string().trim().max(300).nullish().transform((v) => v || null),
+  // Required when a line is a scheduled (controlled) medicine; written to the register.
+  prescriberName: z.string().trim().max(120).nullish().transform((v) => v || null),
+  prescriberRegistrationNumber: z.string().trim().max(60).nullish().transform((v) => v || null),
   items: z.array(dispenseItemSchema).min(1),
 });
 
@@ -130,6 +140,9 @@ export const createSaleBody = z.object({
   note: z.string().trim().max(300).nullish().transform((v) => v || null),
   // Required only when a medicine matches a recorded drug allergy (the API answers ALLERGY_WARNING).
   allergyOverrideReason: z.string().trim().max(300).nullish().transform((v) => v || null),
+  // Required when a line is a scheduled (controlled) medicine; written to the register.
+  prescriberName: z.string().trim().max(120).nullish().transform((v) => v || null),
+  prescriberRegistrationNumber: z.string().trim().max(60).nullish().transform((v) => v || null),
   items: z.array(createSaleItemSchema).min(1),
 });
 
@@ -177,6 +190,9 @@ export const dispenseIndentBody = z.object({
   note,
   // Required only when a medicine matches a recorded drug allergy (the API answers ALLERGY_WARNING).
   allergyOverrideReason: note,
+  // Required when a line is a scheduled (controlled) medicine; written to the register.
+  prescriberName: z.string().trim().max(120).nullish().transform((v) => v || null),
+  prescriberRegistrationNumber: z.string().trim().max(60).nullish().transform((v) => v || null),
   // Batches are chosen by the API, first to expire first.
   items: z.array(z.object({ indentLineId: id, quantity: z.coerce.number().int().min(1) })).min(1),
 });
@@ -184,6 +200,54 @@ export const dispenseIndentBody = z.object({
 export const cancelIndentBody = z.object({
   version,
   reason: z.string().trim().min(1).max(300),
+});
+
+// ---- Controlled-drug register -------------------------------------------------
+
+export const listRegisterQuery = paginationQuery.extend({
+  medicineId: id.optional(),
+  from: day.optional(),
+  to: day.optional(),
+  pageSize: z.coerce.number().int().min(1).max(500).default(100),
+});
+
+// ---- Returns to the supplier --------------------------------------------------
+
+export const SUPPLIER_RETURN_STATUSES = ['DRAFT', 'SENT', 'CREDITED'] as const;
+
+export const listSupplierReturnsQuery = paginationQuery.extend({
+  status: z.enum(SUPPLIER_RETURN_STATUSES).optional(),
+  supplierId: id.optional(),
+  sort: sortQuery(['createdAt', 'returnNumber']),
+});
+
+export const createSupplierReturnBody = z.object({
+  supplierId: id,
+  reason: z.string().trim().min(1).max(300),
+  note,
+  lines: z
+    .array(z.object({ batchId: id, quantity: z.coerce.number().int().min(1) }))
+    .min(1)
+    .max(100)
+    .refine((lines) => new Set(lines.map((l) => l.batchId)).size === lines.length, 'Each batch once; change its quantity instead'),
+});
+
+export const sendSupplierReturnBody = z.object({ version });
+
+export const creditSupplierReturnBody = z.object({
+  version,
+  creditAmountMinor: z.coerce.number().int().min(0),
+  creditNoteNumber: z.string().trim().max(50).nullish().transform((v) => v || null),
+});
+
+// Staff who can witness wastage: active logins, searched by name.
+export const witnessesQuery = z.object({ search: z.string().trim().max(100).optional().transform((v) => v || undefined) });
+export type WitnessesQuery = z.infer<typeof witnessesQuery>;
+
+// ---- Expiry report ------------------------------------------------------------
+
+export const expiryReportQuery = paginationQuery.extend({
+  days: z.enum(['30', '60', '90']).default('30').transform(Number),
 });
 
 // Types inferred
@@ -204,3 +268,11 @@ export type IndentMedicinesQuery = z.infer<typeof indentMedicinesQuery>;
 export type CreateIndentBody = z.infer<typeof createIndentBody>;
 export type DispenseIndentBody = z.infer<typeof dispenseIndentBody>;
 export type CancelIndentBody = z.infer<typeof cancelIndentBody>;
+
+export type ListRegisterQuery = z.infer<typeof listRegisterQuery>;
+export type ListSupplierReturnsQuery = z.infer<typeof listSupplierReturnsQuery>;
+export type CreateSupplierReturnBody = z.infer<typeof createSupplierReturnBody>;
+export type SendSupplierReturnBody = z.infer<typeof sendSupplierReturnBody>;
+export type CreditSupplierReturnBody = z.infer<typeof creditSupplierReturnBody>;
+export type ExpiryReportQuery = z.infer<typeof expiryReportQuery>;
+export type DrugSchedule = z.infer<typeof drugSchedule>;
