@@ -47,19 +47,19 @@ export function CardSkeleton({ rows = 4 }: { rows?: number }) {
   );
 }
 
+// Loader rule: the HealingLoader never gets its own box. Pages float it, centred and transparent,
+// over faint skeleton shapes; panels use PanelLoader, which takes the card or dialog colour.
 // Two cards with the HealingLoader resting on top: the body of a page whose header is already on
 // screen (hospital profile, roles).
 export function ContentSkeleton() {
   return (
-    <div className="relative">
-      <div className="grid gap-4 xl:grid-cols-2">
+    <div className="relative min-h-80">
+      <div className="grid gap-4 opacity-50 xl:grid-cols-2">
         <CardSkeleton rows={5} />
         <CardSkeleton rows={4} />
       </div>
       <div className="absolute inset-0 grid place-items-center">
-        <div className="rounded-md border border-border bg-surface/90 px-6 py-4 shadow-overlay backdrop-blur-sm">
-          <HealingLoader size="md" />
-        </div>
+        <HealingLoader size="md" />
       </div>
     </div>
   );
@@ -101,7 +101,7 @@ export function PageSkeleton({ variant = "page", tabs = false }: { variant?: "pa
 // A card, panel, tab or dialog body loading: the small HealingLoader, centred, with short words.
 export function PanelLoader({ label }: { label: string }) {
   return (
-    <div className="grid place-items-center py-6">
+    <div className="grid min-h-40 place-items-center py-6">
       <HealingLoader size="sm" label={label} />
     </div>
   );
