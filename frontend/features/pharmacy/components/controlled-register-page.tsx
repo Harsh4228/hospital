@@ -6,7 +6,8 @@ import { useHospital } from "@/features/settings";
 import { Alert } from "@/shared/components/alert";
 import { buttonClass } from "@/shared/components/button";
 import { DataTable, type Column } from "@/shared/components/data-table";
-import { Field, Input, Select } from "@/shared/components/field";
+import { Field, Select } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { PrintLayout } from "@/shared/components/print-layout";
 import { PageSkeleton } from "@/shared/components/skeleton";
@@ -107,10 +108,10 @@ export function ControlledRegisterPage() {
               </Select>
             </Field>
             <Field label="From" htmlFor="reg-from">
-              <Input id="reg-from" type="date" value={filter.from ?? ""} onChange={(e) => change({ from: e.target.value || undefined })} />
+              <DatePicker id="reg-from" value={filter.from ?? ""} onChange={(e) => change({ from: e.target.value || undefined })} />
             </Field>
             <Field label="To" htmlFor="reg-to">
-              <Input id="reg-to" type="date" value={filter.to ?? ""} onChange={(e) => change({ to: e.target.value || undefined })} />
+              <DatePicker id="reg-to" value={filter.to ?? ""} onChange={(e) => change({ to: e.target.value || undefined })} />
             </Field>
           </div>
         }

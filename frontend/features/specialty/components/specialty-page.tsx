@@ -11,6 +11,7 @@ import { Button } from "@/shared/components/button";
 import { DataTable, type Column } from "@/shared/components/data-table";
 import { Dialog } from "@/shared/components/dialog";
 import { Checkbox, Field, Input, Select, Textarea } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { SearchInput } from "@/shared/components/search-input";
 import { StatusPill } from "@/shared/components/status-pill";
@@ -149,10 +150,10 @@ function PregnancyForm({ patient, onDone }: { patient: PickedPatient; onDone: (p
       )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Last menstrual period" htmlFor="preg-lmp" required error={errors.lmp?.message}>
-          <Input id="preg-lmp" type="date" invalid={!!errors.lmp} {...register("lmp")} />
+          <DatePicker id="preg-lmp" invalid={!!errors.lmp} {...register("lmp")} />
         </Field>
         <Field label="EDD (optional)" htmlFor="preg-edd" error={errors.edd?.message} hint={lmp ? `LMP + 280 days: ${formatDay(eddFromLmp(lmp))}` : "Leave empty for LMP + 280 days"}>
-          <Input id="preg-edd" type="date" invalid={!!errors.edd} {...register("edd")} />
+          <DatePicker id="preg-edd" invalid={!!errors.edd} {...register("edd")} />
         </Field>
         <Field label="Gravida" htmlFor="preg-g" required error={errors.gravida?.message}>
           <Input id="preg-g" inputMode="numeric" className="font-mono" invalid={!!errors.gravida} {...register("gravida")} />
@@ -309,7 +310,7 @@ function DialysisForm({ patient, onDone }: { patient: PickedPatient; onDone: (s:
       )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Date" htmlFor="dia-date" required error={errors.sessionDate?.message}>
-          <Input id="dia-date" type="date" invalid={!!errors.sessionDate} {...register("sessionDate")} />
+          <DatePicker id="dia-date" invalid={!!errors.sessionDate} {...register("sessionDate")} />
         </Field>
         <Field label="Access" htmlFor="dia-access" required error={errors.accessType?.message}>
           <Select id="dia-access" invalid={!!errors.accessType} {...register("accessType")}>
@@ -439,7 +440,7 @@ function PlanForm({ patient, onDone }: { patient: PickedPatient; onDone: (p: Phy
       </Field>
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Start date" htmlFor="plan-start" required error={errors.startDate?.message}>
-          <Input id="plan-start" type="date" invalid={!!errors.startDate} {...register("startDate")} />
+          <DatePicker id="plan-start" invalid={!!errors.startDate} {...register("startDate")} />
         </Field>
         <Field label="Frequency" htmlFor="plan-freq" required hint="e.g. 3 times a week" error={errors.frequency?.message}>
           <Input id="plan-freq" invalid={!!errors.frequency} {...register("frequency")} />

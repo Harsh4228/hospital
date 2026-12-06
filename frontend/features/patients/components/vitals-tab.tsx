@@ -7,7 +7,7 @@ import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input } from "@/shared/components/field";
-import { HealingLoader } from "@/shared/components/healing-loader";
+import { PanelLoader } from "@/shared/components/skeleton";
 import { Pagination } from "@/shared/components/pagination";
 import { useMinimumLoading } from "@/shared/hooks/use-minimum-loading";
 import { usePermission } from "@/shared/hooks/use-permission";
@@ -144,8 +144,8 @@ export function VitalsTab({ patientId }: { patientId: string }) {
           <tbody className="font-mono">
             {showLoading || vitals.isPending ? (
               <tr>
-                <td colSpan={10} className="p-6 text-center font-sans">
-                  <HealingLoader size="sm" label="Loading vitals…" />
+                <td colSpan={10} className="font-sans">
+                  <PanelLoader label="Loading vitals…" />
                 </td>
               </tr>
             ) : vitals.data?.data.length === 0 ? (

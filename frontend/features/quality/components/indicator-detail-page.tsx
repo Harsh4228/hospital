@@ -8,6 +8,7 @@ import { Button } from "@/shared/components/button";
 import { Card } from "@/shared/components/card";
 import { DetailList, DetailRow } from "@/shared/components/detail-list";
 import { Field, Input } from "@/shared/components/field";
+import { MonthPicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { PageSkeleton } from "@/shared/components/skeleton";
 import { StatusPill } from "@/shared/components/status-pill";
@@ -51,7 +52,7 @@ function ValueForm({ indicator, values }: { indicator: QualityIndicator; values:
         )}
         <div className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_2fr_auto] sm:items-end">
           <Field label="Month" htmlFor="val-month" required error={errors.month?.message}>
-            <Input id="val-month" type="month" invalid={!!errors.month} {...register("month")} />
+            <MonthPicker id="val-month" invalid={!!errors.month} {...register("month")} />
           </Field>
           <Field label="Numerator" htmlFor="val-num" required error={errors.numerator?.message}>
             <Input id="val-num" inputMode="numeric" className="font-mono" invalid={!!errors.numerator} {...register("numerator")} />

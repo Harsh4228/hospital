@@ -11,6 +11,7 @@ import { StatusPill } from "@/shared/components/status-pill";
 import { Alert } from "@/shared/components/alert";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input, Select } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { formatDay, formatMoney } from "@/shared/lib/format";
 import { toast } from "@/shared/lib/toast";
 import {
@@ -603,9 +604,8 @@ export function BedSetupPage() {
           </div>
 
           <Field label="From" required htmlFor="tariff-date">
-            <Input
+            <DatePicker
               id="tariff-date"
-              type="date"
               required
               value={tariffForm.effectiveFrom}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) =>

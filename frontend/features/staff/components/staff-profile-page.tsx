@@ -12,6 +12,7 @@ import { Card } from "@/shared/components/card";
 import { DetailList, DetailRow } from "@/shared/components/detail-list";
 import { Dialog } from "@/shared/components/dialog";
 import { Checkbox, Field, Input, Select } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageSkeleton } from "@/shared/components/skeleton";
 import { StatusPill } from "@/shared/components/status-pill";
 import { useMinimumLoading } from "@/shared/hooks/use-minimum-loading";
@@ -273,10 +274,10 @@ function LeaveCard({ staff, canEdit }: { staff: StaffProfile; canEdit: boolean }
           {problem && <Alert tone="critical" title="Not saved">{problem}</Alert>}
           <div className="flex flex-wrap gap-3">
             <Field label="First day" htmlFor="leave-start">
-              <Input id="leave-start" type="date" min={todayIn(hospital.timezone)} className="w-44" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
+              <DatePicker id="leave-start" min={todayIn(hospital.timezone)} className="w-44" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
             </Field>
             <Field label="Last day" htmlFor="leave-end">
-              <Input id="leave-end" type="date" min={form.startDate || todayIn(hospital.timezone)} className="w-44" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} />
+              <DatePicker id="leave-end" min={form.startDate || todayIn(hospital.timezone)} className="w-44" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} />
             </Field>
             <Field label="Reason (optional)" htmlFor="leave-reason" className="min-w-60 flex-1">
               <Input id="leave-reason" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />

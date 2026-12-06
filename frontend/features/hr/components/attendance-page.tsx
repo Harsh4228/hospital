@@ -6,7 +6,8 @@ import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
 import { Card } from "@/shared/components/card";
 import { DataTable, type Column } from "@/shared/components/data-table";
-import { Field, Input } from "@/shared/components/field";
+import { Field } from "@/shared/components/field";
+import { MonthPicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { StatusPill } from "@/shared/components/status-pill";
 import { usePermission } from "@/shared/hooks/use-permission";
@@ -62,7 +63,7 @@ export function AttendancePage() {
           <StaffPicker id="att-staff" value={staff.id} selectedLabel={staff.name} onChange={(id, name) => setStaff({ id, name })} />
         </Field>
         <Field label="Month" htmlFor="att-month">
-          <Input id="att-month" type="month" className="font-mono" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
+          <MonthPicker id="att-month" className="font-mono" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
         </Field>
         {canMark && staff.id && (
           <>
@@ -122,7 +123,7 @@ export function MyAttendanceCard() {
         </Alert>
       )}
       <Field label="Month" htmlFor="my-month">
-        <Input id="my-month" type="month" className="font-mono" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
+        <MonthPicker id="my-month" className="font-mono" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
       </Field>
       <MonthTable data={data.data} loading={data.isPending} error={data.error?.message} />
     </Card>

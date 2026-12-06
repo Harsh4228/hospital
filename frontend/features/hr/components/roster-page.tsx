@@ -10,6 +10,7 @@ import { Button } from "@/shared/components/button";
 import { Card } from "@/shared/components/card";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input, Select } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { ContentSkeleton } from "@/shared/components/skeleton";
 import { StatusPill } from "@/shared/components/status-pill";
@@ -164,7 +165,7 @@ export function RosterPage() {
           </Select>
         </Field>
         <Field label="Week starting" htmlFor="roster-week">
-          <Input id="roster-week" type="date" className="font-mono" value={weekStart} onChange={(e) => e.target.value && setWeekStart(mondayOf(e.target.value))} />
+          <DatePicker id="roster-week" className="font-mono" value={weekStart} onChange={(e) => e.target.value && setWeekStart(mondayOf(e.target.value))} />
         </Field>
         <span className="pb-2 text-label text-ink-muted">
           Shifts: {activeShifts.map((s) => `${s.name} ${s.startTime}-${s.endTime}`).join(", ") || "none yet"}

@@ -8,6 +8,7 @@ import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input, Select } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { formatDay } from "@/shared/lib/format";
 import { applyApiErrors } from "@/shared/lib/forms";
 import { useSessionInfo } from "@/shared/lib/session-context";
@@ -86,7 +87,7 @@ function AddForm({ item, onDone }: { item: InventoryItemDetail; onDone: () => vo
         <Input id="adj-batch" className="font-mono" invalid={!!errors.batchNumber} {...register("batchNumber")} />
       </Field>
       <Field label="Expiry" htmlFor="adj-expiry" error={errors.expiryDate?.message}>
-        <Input id="adj-expiry" type="date" invalid={!!errors.expiryDate} {...register("expiryDate")} />
+        <DatePicker id="adj-expiry" invalid={!!errors.expiryDate} {...register("expiryDate")} />
       </Field>
       <Field label={`Unit cost (${hospital.currency})`} htmlFor="adj-cost" hint="For stock value. Leave empty if unknown." error={errors.unitCost?.message}>
         <Input id="adj-cost" inputMode="decimal" className="max-w-40 font-mono" invalid={!!errors.unitCost} {...register("unitCost")} />

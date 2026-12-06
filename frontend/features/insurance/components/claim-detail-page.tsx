@@ -10,6 +10,7 @@ import { Card } from "@/shared/components/card";
 import { DetailList, DetailRow } from "@/shared/components/detail-list";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { PageSkeleton } from "@/shared/components/skeleton";
 import { StatusPill } from "@/shared/components/status-pill";
@@ -84,7 +85,7 @@ export function SettleClaimDialog({ claim, onClose }: { claim: InsuranceClaim; o
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Settled on" htmlFor="st-on" required error={errors.settledOn?.message}>
-            <Input id="st-on" type="date" invalid={!!errors.settledOn} {...register("settledOn")} />
+            <DatePicker id="st-on" invalid={!!errors.settledOn} {...register("settledOn")} />
           </Field>
           <Field label="UTR or reference (optional)" htmlFor="st-ref">
             <Input id="st-ref" className="font-mono" {...register("settlementReference")} />

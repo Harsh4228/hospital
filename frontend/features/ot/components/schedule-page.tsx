@@ -13,6 +13,7 @@ import { Button } from "@/shared/components/button";
 import { Combobox } from "@/shared/components/combobox";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input, Select } from "@/shared/components/field";
+import { DateTimePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { ContentSkeleton } from "@/shared/components/skeleton";
 import { StatusPill } from "@/shared/components/status-pill";
@@ -140,7 +141,7 @@ function BookSurgeryDialog({ open, onClose, day }: { open: boolean; onClose: () 
               </Select>
             </Field>
             <Field label="Start" htmlFor="srg-start" required error={errors.plannedStart?.message}>
-              <Input id="srg-start" type="datetime-local" className="font-mono" invalid={!!errors.plannedStart} {...register("plannedStart")} />
+              <DateTimePicker id="srg-start" className="font-mono" invalid={!!errors.plannedStart} {...register("plannedStart")} />
             </Field>
             <Field label="Planned minutes" htmlFor="srg-minutes" required error={errors.plannedMinutes?.message}>
               <Input id="srg-minutes" inputMode="numeric" className="font-mono" invalid={!!errors.plannedMinutes} {...register("plannedMinutes")} />

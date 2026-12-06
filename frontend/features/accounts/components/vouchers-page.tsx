@@ -7,6 +7,7 @@ import { Button, buttonClass } from "@/shared/components/button";
 import { DataTable, type Column } from "@/shared/components/data-table";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input, Select } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { SearchInput } from "@/shared/components/search-input";
 import { StatusPill } from "@/shared/components/status-pill";
@@ -165,10 +166,10 @@ export function VouchersPage() {
               </Select>
             </Field>
             <Field label="From" htmlFor="voucher-filter-from">
-              <Input id="voucher-filter-from" type="date" className="font-mono" value={list.filters.from} onChange={(e) => list.setFilter("from", e.target.value)} />
+              <DatePicker id="voucher-filter-from" className="font-mono" value={list.filters.from} onChange={(e) => list.setFilter("from", e.target.value)} />
             </Field>
             <Field label="To" htmlFor="voucher-filter-to">
-              <Input id="voucher-filter-to" type="date" className="font-mono" value={list.filters.to} onChange={(e) => list.setFilter("to", e.target.value)} />
+              <DatePicker id="voucher-filter-to" className="font-mono" value={list.filters.to} onChange={(e) => list.setFilter("to", e.target.value)} />
             </Field>
           </div>
         }

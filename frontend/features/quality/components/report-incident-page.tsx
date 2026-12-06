@@ -9,6 +9,7 @@ import { Alert } from "@/shared/components/alert";
 import { Button, buttonClass } from "@/shared/components/button";
 import { Card } from "@/shared/components/card";
 import { Checkbox, Field, Input, Select, Textarea } from "@/shared/components/field";
+import { DateTimePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { applyApiErrors } from "@/shared/lib/forms";
 import { useReportIncident } from "../hooks/use-quality";
@@ -92,7 +93,7 @@ export function ReportIncidentPage() {
                 </Select>
               </Field>
               <Field label="When" htmlFor="inc-when" required error={errors.occurredAt?.message}>
-                <Input id="inc-when" type="datetime-local" invalid={!!errors.occurredAt} {...register("occurredAt")} />
+                <DateTimePicker id="inc-when" invalid={!!errors.occurredAt} {...register("occurredAt")} />
               </Field>
               <Field label="Where" htmlFor="inc-where" required error={errors.location?.message} hint="Ward, room or area">
                 <Input id="inc-where" invalid={!!errors.location} {...register("location")} />

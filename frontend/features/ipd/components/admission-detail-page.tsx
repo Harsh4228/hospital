@@ -30,6 +30,7 @@ import type { IpdAdmissionDetail, IpdDoseStatus, IpdNoteKind } from '../types';
 import { DischargePanel } from './discharge-panel';
 import { ReasonDialog } from './reason-dialog';
 import { StayBillPanel } from './stay-bill-panel';
+import { DatePicker } from "@/shared/components/date-picker";
 
 type Tab = 'notes' | 'medications' | 'bill' | 'discharge';
 
@@ -401,7 +402,7 @@ function MedicationsTab({ admission }: { admission: IpdAdmissionDetail }) {
             <Input id="order-frequency" required {...field('frequency')} />
           </Field>
           <Field label="Start date" htmlFor="order-start" required>
-            <Input id="order-start" type="date" required {...field('startDate')} />
+            <DatePicker id="order-start" required {...field('startDate')} />
           </Field>
           <Field label="Instructions" htmlFor="order-instructions" className="sm:col-span-2">
             <Input id="order-instructions" placeholder="After food" {...field('instructions')} />

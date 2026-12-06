@@ -10,6 +10,7 @@ import { Button } from "@/shared/components/button";
 import { DataTable, type Column } from "@/shared/components/data-table";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input, Select, Textarea } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { SearchInput } from "@/shared/components/search-input";
 import { StatusPill } from "@/shared/components/status-pill";
@@ -124,7 +125,7 @@ export function NewLeadDialog({ onClose }: { onClose: () => void }) {
             <AssigneeSelect id="lead-owner" emptyLabel="Me" {...register("ownerId")} />
           </Field>
           <Field label="Follow up on" htmlFor="lead-follow" error={errors.nextFollowUpOn?.message}>
-            <Input id="lead-follow" type="date" className="font-mono" {...register("nextFollowUpOn")} />
+            <DatePicker id="lead-follow" className="font-mono" {...register("nextFollowUpOn")} />
           </Field>
         </div>
         <Field label="Note (optional)" htmlFor="lead-note">
@@ -197,7 +198,7 @@ export function AddFollowUpDialog({ lead, onClose }: { lead: CrmLead; onClose: (
       <form id="task-form" onSubmit={submit} noValidate className="flex flex-col gap-4">
         {formError && <Alert tone="warning" title="Not saved">{formError}</Alert>}
         <Field label="Due on" htmlFor="task-due" required error={errors.dueOn?.message}>
-          <Input id="task-due" type="date" className="font-mono" invalid={!!errors.dueOn} {...register("dueOn")} />
+          <DatePicker id="task-due" className="font-mono" invalid={!!errors.dueOn} {...register("dueOn")} />
         </Field>
         <Field label="Owner" htmlFor="task-owner">
           <AssigneeSelect id="task-owner" emptyLabel="The enquiry's owner" {...register("ownerId")} />

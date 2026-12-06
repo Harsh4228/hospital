@@ -9,6 +9,7 @@ import { Button } from "@/shared/components/button";
 import { DataTable, type Column } from "@/shared/components/data-table";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input, Select } from "@/shared/components/field";
+import { DateTimePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { ContentSkeleton } from "@/shared/components/skeleton";
 import { StatusPill } from "@/shared/components/status-pill";
@@ -81,7 +82,7 @@ function AddEntryDialog({ admissionId, onClose, timeZone }: { admissionId: strin
           </Alert>
         )}
         <Field label="Time" htmlFor="io-time" required error={errors.recordedAt?.message} hint="Up to 48 hours back">
-          <Input id="io-time" type="datetime-local" className="font-mono" invalid={!!errors.recordedAt} {...register("recordedAt")} />
+          <DateTimePicker id="io-time" className="font-mono" invalid={!!errors.recordedAt} {...register("recordedAt")} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Kind" htmlFor="io-kind" required>

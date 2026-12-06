@@ -9,6 +9,7 @@ import { Button } from "@/shared/components/button";
 import { DataTable, type Column } from "@/shared/components/data-table";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input, Select, Textarea } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { SearchInput } from "@/shared/components/search-input";
 import { StatusPill } from "@/shared/components/status-pill";
@@ -70,10 +71,10 @@ function NewCampaignDialog({ onClose }: { onClose: () => void }) {
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Starts on" htmlFor="camp-start" required error={errors.startsOn?.message}>
-            <Input id="camp-start" type="date" className="font-mono" invalid={!!errors.startsOn} {...register("startsOn")} />
+            <DatePicker id="camp-start" className="font-mono" invalid={!!errors.startsOn} {...register("startsOn")} />
           </Field>
           <Field label="Ends on" htmlFor="camp-end" error={errors.endsOn?.message}>
-            <Input id="camp-end" type="date" className="font-mono" invalid={!!errors.endsOn} {...register("endsOn")} />
+            <DatePicker id="camp-end" className="font-mono" invalid={!!errors.endsOn} {...register("endsOn")} />
           </Field>
         </div>
       </form>

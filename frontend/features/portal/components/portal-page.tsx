@@ -7,6 +7,7 @@ import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
 import { Card } from "@/shared/components/card";
 import { Field, Input } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { ContentSkeleton } from "@/shared/components/skeleton";
 import { StatCard } from "@/shared/components/stat-card";
 import { StatusPill, type Tone } from "@/shared/components/status-pill";
@@ -47,7 +48,7 @@ function VerifyForm({ token }: { token: string }) {
         </Alert>
       )}
       <Field label="Your date of birth" htmlFor="my-dob" required error={errors.dateOfBirth?.message}>
-        <Input id="my-dob" type="date" invalid={!!errors.dateOfBirth} {...register("dateOfBirth")} />
+        <DatePicker id="my-dob" invalid={!!errors.dateOfBirth} {...register("dateOfBirth")} />
       </Field>
       <Field label="Last 4 digits of your phone number" htmlFor="my-phone" required hint="The number the hospital has for you" error={errors.phoneLast4?.message}>
         <Input id="my-phone" inputMode="numeric" maxLength={4} autoComplete="off" className="max-w-32 font-mono" invalid={!!errors.phoneLast4} {...register("phoneLast4")} />

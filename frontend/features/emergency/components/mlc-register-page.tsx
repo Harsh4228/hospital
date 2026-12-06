@@ -1,7 +1,8 @@
 "use client";
 
 import { DataTable, toSortParam, type Column } from "@/shared/components/data-table";
-import { Field, Input, Select } from "@/shared/components/field";
+import { Field, Select } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { SearchInput } from "@/shared/components/search-input";
 import { StatusPill } from "@/shared/components/status-pill";
@@ -87,10 +88,10 @@ export function MlcRegisterPage() {
               </Select>
             </Field>
             <Field label="From" htmlFor="mlc-from">
-              <Input id="mlc-from" type="date" className="font-mono" value={list.filters.from} onChange={(e) => list.setFilter("from", e.target.value)} />
+              <DatePicker id="mlc-from" className="font-mono" value={list.filters.from} onChange={(e) => list.setFilter("from", e.target.value)} />
             </Field>
             <Field label="To" htmlFor="mlc-to">
-              <Input id="mlc-to" type="date" className="font-mono" value={list.filters.to} onChange={(e) => list.setFilter("to", e.target.value)} />
+              <DatePicker id="mlc-to" className="font-mono" value={list.filters.to} onChange={(e) => list.setFilter("to", e.target.value)} />
             </Field>
           </div>
         }

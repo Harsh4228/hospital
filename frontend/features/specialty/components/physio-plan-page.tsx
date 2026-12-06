@@ -10,6 +10,7 @@ import { Card } from "@/shared/components/card";
 import { DetailList, DetailRow } from "@/shared/components/detail-list";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input, Textarea } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { PageSkeleton } from "@/shared/components/skeleton";
 import { StatusPill } from "@/shared/components/status-pill";
@@ -71,7 +72,7 @@ export function AddSessionDialog({ plan, onClose }: { plan: PhysioPlan; onClose:
           </Alert>
         )}
         <Field label="Date" htmlFor="ses-date" required error={errors.sessionDate?.message}>
-          <Input id="ses-date" type="date" invalid={!!errors.sessionDate} {...register("sessionDate")} />
+          <DatePicker id="ses-date" invalid={!!errors.sessionDate} {...register("sessionDate")} />
         </Field>
         <Field label="Modalities" htmlFor="ses-mod" required hint="e.g. TENS, ultrasound, hot pack" error={errors.modalities?.message}>
           <Input id="ses-mod" invalid={!!errors.modalities} {...register("modalities")} />

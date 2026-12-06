@@ -7,6 +7,7 @@ import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
 import { Dialog } from "@/shared/components/dialog";
 import { Checkbox, Field, Input, Select, Textarea } from "@/shared/components/field";
+import { DateTimePicker } from "@/shared/components/date-picker";
 import { applyApiErrors } from "@/shared/lib/forms";
 import { toast } from "@/shared/lib/toast";
 import { useMortuaryBoard, useMoveChamber, useReleaseBody, useSaveCertificate, useUpdateMortuaryCase } from "../hooks/use-mortuary";
@@ -98,7 +99,7 @@ export function ReleaseDialog({ mortuaryCase: c, onClose }: { mortuaryCase: Mort
             <Input id="rel-witness" invalid={!!errors.witnessName} {...register("witnessName")} />
           </Field>
           <Field label="Released at" htmlFor="rel-at" required error={errors.releasedAt?.message}>
-            <Input id="rel-at" type="datetime-local" className="font-mono" invalid={!!errors.releasedAt} {...register("releasedAt")} />
+            <DateTimePicker id="rel-at" className="font-mono" invalid={!!errors.releasedAt} {...register("releasedAt")} />
           </Field>
           <Field label={c.isMlc ? "Police NOC reference" : "Police NOC reference (optional)"} htmlFor="rel-noc" required={c.isMlc} error={errors.policeNocReference?.message}>
             <Input id="rel-noc" className="font-mono" invalid={!!errors.policeNocReference} {...register("policeNocReference")} />

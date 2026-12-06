@@ -10,6 +10,7 @@ import { Button } from "@/shared/components/button";
 import { Card } from "@/shared/components/card";
 import { Dialog } from "@/shared/components/dialog";
 import { Checkbox, Field, Input, Select, Textarea } from "@/shared/components/field";
+import { DateTimePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { PageSkeleton } from "@/shared/components/skeleton";
 import { StatusPill } from "@/shared/components/status-pill";
@@ -86,10 +87,10 @@ function OrderForm({ admissionId, hasActive }: { admissionId: string; hasActive:
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Start (optional)" htmlFor="diet-order-start" hint="Now if blank" error={errors.startAt?.message}>
-            <Input id="diet-order-start" type="datetime-local" className="font-mono" {...register("startAt")} />
+            <DateTimePicker id="diet-order-start" className="font-mono" {...register("startAt")} />
           </Field>
           <Field label="End (optional)" htmlFor="diet-order-end" error={errors.endAt?.message}>
-            <Input id="diet-order-end" type="datetime-local" className="font-mono" invalid={!!errors.endAt} {...register("endAt")} />
+            <DateTimePicker id="diet-order-end" className="font-mono" invalid={!!errors.endAt} {...register("endAt")} />
           </Field>
         </div>
         <Field label="Notes for the kitchen (optional)" htmlFor="diet-order-notes">

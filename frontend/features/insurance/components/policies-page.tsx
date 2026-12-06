@@ -11,6 +11,7 @@ import { Card } from "@/shared/components/card";
 import { DataTable, type Column } from "@/shared/components/data-table";
 import { Dialog } from "@/shared/components/dialog";
 import { Checkbox, Field, Input, Select } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { StatusPill } from "@/shared/components/status-pill";
 import { usePermission } from "@/shared/hooks/use-permission";
@@ -109,10 +110,10 @@ export function PolicyDialog({ patientId, policy, onClose }: { patientId: string
             </Select>
           </Field>
           <Field label="Valid from" htmlFor="pol-from" required error={errors.validFrom?.message}>
-            <Input id="pol-from" type="date" invalid={!!errors.validFrom} {...register("validFrom")} />
+            <DatePicker id="pol-from" invalid={!!errors.validFrom} {...register("validFrom")} />
           </Field>
           <Field label="Valid to" htmlFor="pol-to" required error={errors.validTo?.message}>
-            <Input id="pol-to" type="date" invalid={!!errors.validTo} {...register("validTo")} />
+            <DatePicker id="pol-to" invalid={!!errors.validTo} {...register("validTo")} />
           </Field>
         </div>
         {relationship !== "SELF" && (

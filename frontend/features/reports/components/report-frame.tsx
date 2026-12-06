@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { Alert } from "@/shared/components/alert";
 import { Button, buttonClass } from "@/shared/components/button";
-import { Field, Input } from "@/shared/components/field";
+import { Field } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { todayIn } from "@/shared/lib/format";
 import { useSessionInfo } from "@/shared/lib/session-context";
@@ -32,10 +33,10 @@ export function DateRangeFields({ range, onChange }: { range: DateRange; onChang
   return (
     <>
       <Field label="From" htmlFor="report-from">
-        <Input id="report-from" type="date" value={range.from} max={range.to || undefined} onChange={(e) => onChange({ from: e.target.value })} />
+        <DatePicker id="report-from" value={range.from} max={range.to || undefined} onChange={(e) => onChange({ from: e.target.value })} />
       </Field>
       <Field label="To" htmlFor="report-to">
-        <Input id="report-to" type="date" value={range.to} min={range.from || undefined} onChange={(e) => onChange({ to: e.target.value })} />
+        <DatePicker id="report-to" value={range.to} min={range.from || undefined} onChange={(e) => onChange({ to: e.target.value })} />
       </Field>
     </>
   );

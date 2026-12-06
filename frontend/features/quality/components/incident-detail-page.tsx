@@ -10,6 +10,7 @@ import { Card } from "@/shared/components/card";
 import { DataTable, type Column } from "@/shared/components/data-table";
 import { DetailList, DetailRow } from "@/shared/components/detail-list";
 import { Field, Input, Textarea } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { PageSkeleton } from "@/shared/components/skeleton";
 import { StatusPill } from "@/shared/components/status-pill";
@@ -119,7 +120,7 @@ function CapaCard({ incident, canManage }: { incident: Incident; canManage: bool
               <Input id="capa-owner" invalid={!!errors.owner} {...register("owner")} />
             </Field>
             <Field label="Due on" htmlFor="capa-due" required error={errors.dueOn?.message}>
-              <Input id="capa-due" type="date" invalid={!!errors.dueOn} {...register("dueOn")} />
+              <DatePicker id="capa-due" invalid={!!errors.dueOn} {...register("dueOn")} />
             </Field>
             <Button type="submit" disabled={add.isPending}>
               Add action

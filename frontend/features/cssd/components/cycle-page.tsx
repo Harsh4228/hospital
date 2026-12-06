@@ -9,6 +9,7 @@ import { Button } from "@/shared/components/button";
 import { Card } from "@/shared/components/card";
 import { DetailList, DetailRow } from "@/shared/components/detail-list";
 import { Field, Input, Select } from "@/shared/components/field";
+import { DateTimePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { PageSkeleton } from "@/shared/components/skeleton";
 import { StatusPill } from "@/shared/components/status-pill";
@@ -70,7 +71,7 @@ function ResultsCard({ cycle }: { cycle: CssdCycle }) {
           <IndicatorSelect id="cssd-chem" label="Chemical indicator" recorded={cycle.chemicalResult} register={register} />
           <IndicatorSelect id="cssd-bio" label="Biological indicator" recorded={cycle.biologicalResult} register={register} />
           <Field label="Cycle ended" htmlFor="cssd-ended" hint="Default: now, once a result is in" error={errors.endedAt?.message}>
-            <Input id="cssd-ended" type="datetime-local" className="font-mono" invalid={!!errors.endedAt} {...register("endedAt")} />
+            <DateTimePicker id="cssd-ended" className="font-mono" invalid={!!errors.endedAt} {...register("endedAt")} />
           </Field>
         </div>
         <Field label="Note (optional)" htmlFor="cssd-results-note" error={errors.note?.message}>

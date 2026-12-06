@@ -12,6 +12,7 @@ import { DataTable, type Column } from "@/shared/components/data-table";
 import { DetailList, DetailRow } from "@/shared/components/detail-list";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input, Select } from "@/shared/components/field";
+import { DateTimePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { PageSkeleton } from "@/shared/components/skeleton";
 import { StatusPill } from "@/shared/components/status-pill";
@@ -204,7 +205,7 @@ function ReactionDialog({ request, onClose }: { request: BloodRequest; onClose: 
           <Input id="rx-reaction" invalid={!!errors.reaction} {...register("reaction")} />
         </Field>
         <Field label="When" htmlFor="rx-at" required error={errors.occurredAt?.message}>
-          <Input id="rx-at" type="datetime-local" className="font-mono" invalid={!!errors.occurredAt} {...register("occurredAt")} />
+          <DateTimePicker id="rx-at" className="font-mono" invalid={!!errors.occurredAt} {...register("occurredAt")} />
         </Field>
         <Field label="Note (optional)" htmlFor="rx-note">
           <Input id="rx-note" {...register("note")} />

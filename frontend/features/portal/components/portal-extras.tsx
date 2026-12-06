@@ -7,6 +7,7 @@ import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
 import { Card } from "@/shared/components/card";
 import { Field, Input, Select, Textarea } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { SkeletonList } from "@/shared/components/skeleton";
 import { StatusPill, type Tone } from "@/shared/components/status-pill";
 import { Tabs } from "@/shared/components/tabs";
@@ -107,7 +108,7 @@ function BookForm({ timezone, patientId }: { timezone: string; patientId?: strin
         </Select>
       </Field>
       <Field label="Day" htmlFor="book-date" required error={errors.date?.message}>
-        <Input id="book-date" type="date" min={todayIn(timezone)} invalid={!!errors.date} {...register("date", { onChange: () => setValue("time", "") })} />
+        <DatePicker id="book-date" min={todayIn(timezone)} invalid={!!errors.date} {...register("date", { onChange: () => setValue("time", "") })} />
       </Field>
       <Field label="Doctor" htmlFor="book-doctor" required error={errors.doctorId?.message}>
         <Select id="book-doctor" disabled={!date} invalid={!!errors.doctorId} {...register("doctorId", { onChange: () => setValue("time", "") })}>
@@ -449,7 +450,7 @@ function Family() {
           <Input id="fam-mrn" className="font-mono" invalid={!!errors.mrn} {...register("mrn")} />
         </Field>
         <Field label="Their date of birth" htmlFor="fam-dob" required error={errors.dateOfBirth?.message}>
-          <Input id="fam-dob" type="date" invalid={!!errors.dateOfBirth} {...register("dateOfBirth")} />
+          <DatePicker id="fam-dob" invalid={!!errors.dateOfBirth} {...register("dateOfBirth")} />
         </Field>
         <Field label="How are you related?" htmlFor="fam-relation" required hint="For example: son, mother" error={errors.relation?.message}>
           <Input id="fam-relation" invalid={!!errors.relation} {...register("relation")} />

@@ -6,7 +6,8 @@ import { useSyncExternalStore } from "react";
 import { Alert } from "@/shared/components/alert";
 import { Button, buttonClass } from "@/shared/components/button";
 import { Combobox } from "@/shared/components/combobox";
-import { Field, Input, Select } from "@/shared/components/field";
+import { Field, Select } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { StatCard } from "@/shared/components/stat-card";
 import { useListState } from "@/shared/hooks/use-list-state";
@@ -95,9 +96,8 @@ export function QueuePage() {
         toolbar={
           <>
             <Field label="Day" htmlFor="queue-date">
-              <Input
+              <DatePicker
                 id="queue-date"
-                type="date"
                 className="max-w-48"
                 value={date}
                 onChange={(e) => queue.setFilter("date", e.target.value)}

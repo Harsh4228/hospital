@@ -10,6 +10,7 @@ import { Button } from "@/shared/components/button";
 import { DataTable, type Column } from "@/shared/components/data-table";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input, Select, Textarea } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { StatusPill } from "@/shared/components/status-pill";
 import { usePermission } from "@/shared/hooks/use-permission";
@@ -155,7 +156,7 @@ function ConductAuditDialog({ checklists, onClose }: { checklists: QualityCheckl
             </Select>
           </Field>
           <Field label="Date" htmlFor="au-date" required>
-            <Input id="au-date" type="date" value={auditDate} onChange={(e) => setAuditDate(e.target.value)} />
+            <DatePicker id="au-date" value={auditDate} onChange={(e) => setAuditDate(e.target.value)} />
           </Field>
         </div>
         {checklist && (

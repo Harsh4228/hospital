@@ -11,6 +11,7 @@ import { Button } from "@/shared/components/button";
 import { Dialog } from "@/shared/components/dialog";
 import { Combobox } from "@/shared/components/combobox";
 import { Field, Input, Select } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { applyApiErrors } from "@/shared/lib/forms";
 import { toast } from "@/shared/lib/toast";
@@ -120,7 +121,7 @@ export function StaffFormDialog({ staff, open, onClose }: { staff: StaffProfile 
           <Input className="max-w-56 font-mono" inputMode="numeric" placeholder="71-1234-5678-9012" {...field("hprId")} />
         </Field>
         <Field label="Joined on (optional)" htmlFor="st-joinedOn" error={errors.joinedOn?.message}>
-          <Input type="date" className="max-w-48" {...field("joinedOn")} />
+          <DatePicker className="max-w-48" {...field("joinedOn")} />
         </Field>
         <Field label="Phone (optional)" htmlFor="st-phone" error={errors.phone?.message}>
           <Input type="tel" className="max-w-56 font-mono" {...field("phone")} />

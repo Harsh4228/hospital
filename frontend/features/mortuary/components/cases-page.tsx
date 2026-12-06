@@ -11,6 +11,7 @@ import { Button } from "@/shared/components/button";
 import { DataTable, type Column } from "@/shared/components/data-table";
 import { Dialog } from "@/shared/components/dialog";
 import { Checkbox, Field, Input, Select, Textarea } from "@/shared/components/field";
+import { DateTimePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { SearchInput } from "@/shared/components/search-input";
 import { StatusPill } from "@/shared/components/status-pill";
@@ -107,7 +108,7 @@ export function AdmitBodyDialog({ onClose }: { onClose: () => void }) {
           )}
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Time of death" htmlFor="adm-tod" required error={errors.timeOfDeath?.message}>
-              <Input id="adm-tod" type="datetime-local" className="font-mono" invalid={!!errors.timeOfDeath} {...register("timeOfDeath")} />
+              <DateTimePicker id="adm-tod" className="font-mono" invalid={!!errors.timeOfDeath} {...register("timeOfDeath")} />
             </Field>
             <Field label="Source" htmlFor="adm-source">
               <Select id="adm-source" {...register("source")}>

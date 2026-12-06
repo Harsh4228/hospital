@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Alert } from "@/shared/components/alert";
-import { Checkbox, Field, Input, Select } from "@/shared/components/field";
+import { Checkbox, Field, Select } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { useListState } from "@/shared/hooks/use-list-state";
 import { todayIn } from "@/shared/lib/format";
@@ -73,9 +74,8 @@ export function OpdVisitsPage() {
 
       <div className="flex flex-wrap items-end gap-3 rounded-md border border-border bg-surface p-3">
         <Field label="Date" htmlFor="opd-filter-date" className="w-auto">
-          <Input
+          <DatePicker
             id="opd-filter-date"
-            type="date"
             value={date}
             onChange={(e) => {
               setDate(e.target.value);

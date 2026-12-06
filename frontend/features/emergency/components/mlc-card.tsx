@@ -11,6 +11,7 @@ import { Card } from "@/shared/components/card";
 import { DetailList, DetailRow } from "@/shared/components/detail-list";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input, Select, Textarea } from "@/shared/components/field";
+import { DateTimePicker } from "@/shared/components/date-picker";
 import { PanelLoader } from "@/shared/components/skeleton";
 import { StatusPill } from "@/shared/components/status-pill";
 import { usePermission } from "@/shared/hooks/use-permission";
@@ -163,7 +164,7 @@ function IntimationDialog({ caseId, open, onClose }: { caseId: string; open: boo
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Told at" htmlFor="int-at" required error={errors.intimatedAt?.message}>
-            <Input id="int-at" type="datetime-local" className="font-mono" invalid={!!errors.intimatedAt} {...register("intimatedAt")} />
+            <DateTimePicker id="int-at" className="font-mono" invalid={!!errors.intimatedAt} {...register("intimatedAt")} />
           </Field>
           <Field label="How" htmlFor="int-mode">
             <Select id="int-mode" {...register("mode")}>

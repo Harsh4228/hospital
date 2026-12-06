@@ -11,6 +11,7 @@ import { Card } from "@/shared/components/card";
 import { DetailList, DetailRow } from "@/shared/components/detail-list";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input, Select, Textarea } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { PageSkeleton } from "@/shared/components/skeleton";
 import { StatusPill } from "@/shared/components/status-pill";
@@ -86,7 +87,7 @@ export function AddVisitDialog({ pregnancy, onClose }: { pregnancy: Pregnancy; o
         )}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Visit date" htmlFor="visit-date" required error={errors.visitDate?.message}>
-            <Input id="visit-date" type="date" invalid={!!errors.visitDate} {...register("visitDate")} />
+            <DatePicker id="visit-date" invalid={!!errors.visitDate} {...register("visitDate")} />
           </Field>
           {num("weightKg", "Weight", "kg")}
           {num("bpSystolic", "BP systolic", "mmHg")}
@@ -183,7 +184,7 @@ function EndPregnancyDialog({ pregnancy, onClose }: { pregnancy: Pregnancy; onCl
           </Select>
         </Field>
         <Field label="Date (optional)" htmlFor="end-date" hint="Today when left empty" error={errors.endedOn?.message}>
-          <Input id="end-date" type="date" {...register("endedOn")} />
+          <DatePicker id="end-date" {...register("endedOn")} />
         </Field>
         <Field label="Outcome note (optional)" htmlFor="end-note">
           <Input id="end-note" {...register("outcomeNote")} />

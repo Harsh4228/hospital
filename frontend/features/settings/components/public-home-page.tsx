@@ -2,6 +2,7 @@
 
 import {
   ArrowRight,
+  BookOpen,
   Building2,
   CalendarClock,
   HeartHandshake,
@@ -17,7 +18,7 @@ import {
 } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
-import { useRef, type ReactNode } from "react";
+import { useRef } from "react";
 import { Alert } from "@/shared/components/alert";
 import { buttonClass } from "@/shared/components/button";
 import { HealingLoader } from "@/shared/components/healing-loader";
@@ -26,6 +27,7 @@ import { formatPhone } from "@/shared/lib/format";
 import { gsap, SplitText, useGSAP } from "@/shared/lib/gsap";
 import { EASE_OUT, prefersReducedMotion, SPRING_SOFT } from "@/shared/lib/motion";
 import { usePublicHospital } from "../hooks/use-settings";
+import { PublicSiteLayout, Reveal, telHref, type SiteLink } from "./public-site-layout";
 import { DEPARTMENT_KIND_LABELS, type DepartmentKind, type PublicHospital } from "../types";
 
 // The public website's front page (design system: PatientSite). Calm and spacious, larger type
@@ -39,49 +41,15 @@ const KIND_ICONS: Record<DepartmentKind, LucideIcon> = {
   ADMINISTRATIVE: Building2,
 };
 
-const telHref = (phone: string) => `tel:${/^[6-9]\d{9}$/.test(phone) ? `+91${phone}` : phone}`;
+const SITE_LINKS: SiteLink[] = [
+  { href: "/#departments", label: "Departments" },
+  { href: "/#visit", label: "Visit us" },
+  { href: "/guide", label: "How it works" },
+];
 
 function mapsHref(h: PublicHospital) {
   const address = [h.name, h.addressLine1, h.addressLine2, h.city, h.state, h.postalCode].filter(Boolean).join(", ");
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
-}
-
-// The hospital's uploaded logo when it has one; otherwise the plain cross mark.
-function Logo({ name, logoUrl }: { name: string; logoUrl?: string | null }) {
-  if (logoUrl) {
-    return (
-      <span className="flex items-center gap-2 font-semibold text-primary">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={logoUrl} alt="" className="h-9 max-w-[140px] shrink-0 object-contain" />
-        <span className="truncate text-[17px]">{name}</span>
-      </span>
-    );
-  }
-  return (
-    <span className="flex items-center gap-2 font-semibold text-primary">
-      <span aria-hidden className="relative size-7 shrink-0 rounded-sm bg-primary motion-safe:animate-[heartbeat_1.6s_ease-in-out_infinite]">
-        <span className="absolute top-[6px] left-[11.5px] h-4 w-[5px] bg-on-primary" />
-        <span className="absolute top-[11.5px] left-[6px] h-[5px] w-4 bg-on-primary" />
-      </span>
-      <span className="truncate text-[17px]">{name}</span>
-    </span>
-  );
-}
-
-// A section that rises into view the first time it scrolls into the screen.
-function Reveal({ children, className = "", id }: { children: ReactNode; className?: string; id?: string }) {
-  return (
-    <motion.section
-      id={id}
-      className={className}
-      initial={{ opacity: 0, y: 40 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.15 }}
-      transition={{ duration: 0.7, ease: EASE_OUT }}
-    >
-      {children}
-    </motion.section>
-  );
 }
 
 // The hero (GSAP): the headline rises word by word, crosses and rings drift in the background,
@@ -118,6 +86,7 @@ function Hero({ hospital }: { hospital: PublicHospital }) {
     { href: telHref(hospital.phone), icon: CalendarClock, label: "Book or ask about an appointment", note: `Call ${formatPhone(hospital.phone)}` },
     { href: "#departments", icon: Stethoscope, label: "Find a department", note: `${hospital.departments.length || "Our"} departments` },
     { href: mapsHref(hospital), icon: Navigation, label: "Get directions", note: `${hospital.city}, ${hospital.state}`, external: true },
+    { href: "/guide", icon: BookOpen, label: "See how the system works", note: "Roles, setup and who does what" },
     { href: "/login", icon: LogIn, label: "Staff login", note: "Doctors, nurses and staff" },
   ];
 
@@ -311,78 +280,42 @@ export function PublicHomePage() {
   const showLoading = useMinimumLoading(hospital.isPending);
   const h = hospital.data;
 
-  return (
-    <div className="flex min-h-full flex-col bg-surface text-[17px] leading-7">
-      <header className="sticky top-0 z-20 border-b border-border bg-surface/80 backdrop-blur-xl backdrop-saturate-150">
-        <div className="mx-auto flex h-16 max-w-[1280px] items-center gap-6 px-4 sm:px-8">
-          <Link href="/" className="min-w-0">
-            <Logo name={h?.name ?? "Hospital"} logoUrl={h?.logoUrl} />
-          </Link>
-          <nav aria-label="Site" className="hidden gap-6 text-[15px] md:flex">
-            <a href="#departments" className="text-ink hover:text-primary">
-              Departments
-            </a>
-            <a href="#visit" className="text-ink hover:text-primary">
-              Visit us
-            </a>
-          </nav>
-          <span className="flex-1" />
-          <Link href="/login" className={buttonClass("ghost")}>
-            <LogIn size={18} aria-hidden /> Staff login
-          </Link>
-          {h && (
-            <a href={telHref(h.phone)} className={`${buttonClass("primary")} hidden sm:inline-flex`}>
-              <Phone size={18} aria-hidden /> Call us
-            </a>
-          )}
-        </div>
-      </header>
-
-      {h && (
-        <div className="bg-warning-soft">
-          <p className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-x-2 px-4 py-3 text-[15px] text-ink sm:px-8">
-            <span className="relative flex size-2.5" aria-hidden>
-              <span className="absolute inline-flex size-full rounded-full bg-warning opacity-60 motion-safe:animate-ping" />
-              <span className="relative inline-flex size-2.5 rounded-full bg-warning" />
-            </span>
-            <Siren size={18} aria-hidden className="text-warning" />
-            <strong className="text-warning">Emergency?</strong> Call{" "}
-            <a href={telHref(h.phone)} className="font-mono font-semibold text-ink underline underline-offset-2">
-              {formatPhone(h.phone)}
-            </a>{" "}
-            and tell us where you are.
-          </p>
-        </div>
-      )}
-
-      <main className="flex-1">
-        {showLoading || hospital.isPending ? (
-          <div className="grid min-h-[60vh] place-items-center bg-ground">
-            <HealingLoader size="lg" label="Opening the hospital doors…" />
-          </div>
-        ) : hospital.isError || !h ? (
-          <div className="mx-auto max-w-[1280px] px-4 py-16 sm:px-8">
-            <Alert tone="warning" title="Hospital details are not available right now">
-              Please call the hospital, or try again in a few minutes. Staff can still log in.
-            </Alert>
-          </div>
-        ) : (
-          <>
-            <Hero hospital={h} />
-            <Departments hospital={h} />
-            <Visit hospital={h} />
-          </>
-        )}
-      </main>
-
-      <footer className="border-t border-border bg-ground">
-        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3 px-4 py-6 text-[15px] text-ink-muted sm:px-8">
-          <span>{h?.name ?? "Hospital"}</span>
-          <Link href="/login" className="text-primary hover:underline">
-            Staff login
-          </Link>
-        </div>
-      </footer>
+  const banner = h && (
+    <div className="bg-warning-soft">
+      <p className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-x-2 px-4 py-3 text-[15px] text-ink sm:px-8">
+        <span className="relative flex size-2.5" aria-hidden>
+          <span className="absolute inline-flex size-full rounded-full bg-warning opacity-60 motion-safe:animate-ping" />
+          <span className="relative inline-flex size-2.5 rounded-full bg-warning" />
+        </span>
+        <Siren size={18} aria-hidden className="text-warning" />
+        <strong className="text-warning">Emergency?</strong> Call{" "}
+        <a href={telHref(h.phone)} className="font-mono font-semibold text-ink underline underline-offset-2">
+          {formatPhone(h.phone)}
+        </a>{" "}
+        and tell us where you are.
+      </p>
     </div>
+  );
+
+  return (
+    <PublicSiteLayout hospital={h} links={SITE_LINKS} banner={banner}>
+      {showLoading || hospital.isPending ? (
+        <div className="grid min-h-[60vh] place-items-center">
+          <HealingLoader size="lg" label="Opening the hospital doors…" />
+        </div>
+      ) : hospital.isError || !h ? (
+        <div className="mx-auto max-w-[1280px] px-4 py-16 sm:px-8">
+          <Alert tone="warning" title="Hospital details are not available right now">
+            Please call the hospital, or try again in a few minutes. Staff can still log in.
+          </Alert>
+        </div>
+      ) : (
+        <>
+          <Hero hospital={h} />
+          <Departments hospital={h} />
+          <Visit hospital={h} />
+        </>
+      )}
+    </PublicSiteLayout>
   );
 }

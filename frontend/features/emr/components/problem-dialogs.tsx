@@ -7,6 +7,7 @@ import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input, Select, Textarea } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { applyApiErrors } from "@/shared/lib/forms";
 import { toast } from "@/shared/lib/toast";
 import { useAddProblem, useMarkProblemInError, useUpdateProblem } from "../hooks/use-emr";
@@ -76,7 +77,7 @@ export function ProblemDialog({ patientId, problem, resolve = false, onClose }: 
             <Input id="problem-icd" className="font-mono" autoComplete="off" invalid={!!errors.icd10Code} {...register("icd10Code")} />
           </Field>
           <Field label="Onset date (optional)" htmlFor="problem-onset" error={errors.onsetDate?.message}>
-            <Input id="problem-onset" type="date" className="font-mono" invalid={!!errors.onsetDate} {...register("onsetDate")} />
+            <DatePicker id="problem-onset" className="font-mono" invalid={!!errors.onsetDate} {...register("onsetDate")} />
           </Field>
           <Field label="Status" htmlFor="problem-status" required>
             <Select id="problem-status" {...register("status")}>
@@ -89,7 +90,7 @@ export function ProblemDialog({ patientId, problem, resolve = false, onClose }: 
           </Field>
           {status === "RESOLVED" && (
             <Field label="Resolved date" htmlFor="problem-resolved" required error={errors.resolvedDate?.message}>
-              <Input id="problem-resolved" type="date" className="font-mono" invalid={!!errors.resolvedDate} {...register("resolvedDate")} />
+              <DatePicker id="problem-resolved" className="font-mono" invalid={!!errors.resolvedDate} {...register("resolvedDate")} />
             </Field>
           )}
         </div>

@@ -8,6 +8,7 @@ import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
 import { Field, Input, Select } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { ContentSkeleton } from "@/shared/components/skeleton";
 import { formatMoney, todayIn } from "@/shared/lib/format";
@@ -67,7 +68,7 @@ export function VoucherForm({ ledgers, today, onPosted }: { ledgers: AccountLedg
           </Select>
         </Field>
         <Field label="Date" htmlFor="voucher-date" required error={errors.voucherDate?.message}>
-          <Input id="voucher-date" type="date" max={today} className="font-mono" invalid={!!errors.voucherDate} {...register("voucherDate")} />
+          <DatePicker id="voucher-date" max={today} className="font-mono" invalid={!!errors.voucherDate} {...register("voucherDate")} />
         </Field>
         <Field label="Narration" htmlFor="voucher-narration" required error={errors.narration?.message}>
           <Input id="voucher-narration" invalid={!!errors.narration} {...register("narration")} />

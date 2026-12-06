@@ -2,6 +2,7 @@
 
 import { useWatch, type Control, type FieldErrors, type UseFormRegister } from "react-hook-form";
 import { Field, Input, Select } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { CATEGORY_LABELS, GENDER_LABELS, ID_PROOF_LABELS } from "../labels";
 import type { PatientDetailsForm } from "../schemas/patient-schemas";
 import { GENDERS, ID_PROOF_TYPES, PATIENT_CATEGORIES, SCHEME_CATEGORIES } from "../types";
@@ -73,7 +74,7 @@ export function PatientDetailsFields({ register, control, errors, existingIdProo
           </div>
           {birthMode === "dob" ? (
             <Field label="Date of birth" htmlFor="pt-dateOfBirth" required error={errors.dateOfBirth?.message}>
-              <Input type="date" className="max-w-48" {...field("dateOfBirth")} />
+              <DatePicker className="max-w-48" {...field("dateOfBirth")} />
             </Field>
           ) : (
             <Field label="Age in years" htmlFor="pt-ageYears" required hint="The date of birth is estimated from the age." error={errors.ageYears?.message}>
@@ -137,7 +138,7 @@ export function PatientDetailsFields({ register, control, errors, existingIdProo
           <Input autoComplete="off" className="max-w-72 font-mono" {...field("insurancePolicyNumber")} />
         </Field>
         <Field label="Policy valid until" htmlFor="pt-insuranceValidUntil" error={errors.insuranceValidUntil?.message}>
-          <Input type="date" className="max-w-48" {...field("insuranceValidUntil")} />
+          <DatePicker className="max-w-48" {...field("insuranceValidUntil")} />
         </Field>
       </Section>
 

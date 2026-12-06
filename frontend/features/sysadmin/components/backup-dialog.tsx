@@ -7,6 +7,7 @@ import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input, Select } from "@/shared/components/field";
+import { DateTimePicker } from "@/shared/components/date-picker";
 import { applyApiErrors } from "@/shared/lib/forms";
 import { toast } from "@/shared/lib/toast";
 import { useRecordBackup } from "../hooks/use-sysadmin";
@@ -60,7 +61,7 @@ export function BackupDialog({ onClose }: { onClose: () => void }) {
         )}
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Ran at" htmlFor="bk-ran" required error={errors.ranAt?.message}>
-            <Input id="bk-ran" type="datetime-local" className="font-mono" invalid={!!errors.ranAt} {...register("ranAt")} />
+            <DateTimePicker id="bk-ran" className="font-mono" invalid={!!errors.ranAt} {...register("ranAt")} />
           </Field>
           <Field label="Type" htmlFor="bk-type">
             <Select id="bk-type" {...register("type")}>

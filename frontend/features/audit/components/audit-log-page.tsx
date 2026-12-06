@@ -1,7 +1,8 @@
 "use client";
 
 import { DataTable, type Column } from "@/shared/components/data-table";
-import { Field, Input, Select } from "@/shared/components/field";
+import { Field, Select } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { SearchInput } from "@/shared/components/search-input";
 import { StatusPill, type Tone } from "@/shared/components/status-pill";
@@ -126,10 +127,10 @@ export function AuditLogPage() {
               ))}
             </Select>
             <Field label="From" htmlFor="audit-from">
-              <Input id="audit-from" type="date" className="w-44" value={from} onChange={(e) => list.setFilter("from", e.target.value)} />
+              <DatePicker id="audit-from" className="w-44" value={from} onChange={(e) => list.setFilter("from", e.target.value)} />
             </Field>
             <Field label="To" htmlFor="audit-to">
-              <Input id="audit-to" type="date" className="w-44" value={to} onChange={(e) => list.setFilter("to", e.target.value)} />
+              <DatePicker id="audit-to" className="w-44" value={to} onChange={(e) => list.setFilter("to", e.target.value)} />
             </Field>
           </>
         }

@@ -7,6 +7,7 @@ import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
 import { Dialog } from "@/shared/components/dialog";
 import { Checkbox, Field, Input } from "@/shared/components/field";
+import { DateTimePicker } from "@/shared/components/date-picker";
 import { applyApiErrors } from "@/shared/lib/forms";
 import { toast } from "@/shared/lib/toast";
 import { useOutsourceTests, useReceiveOutsourced } from "../hooks/use-lab";
@@ -106,10 +107,10 @@ export function OutsourceDialog({ order, open, onClose }: { order: LabOrderDetai
         </Field>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Sent at" htmlFor="out-sent" hint="Leave empty for now" error={errors.sentAt?.message}>
-            <Input id="out-sent" type="datetime-local" className="font-mono" {...register("sentAt")} />
+            <DateTimePicker id="out-sent" className="font-mono" {...register("sentAt")} />
           </Field>
           <Field label="Report expected by" htmlFor="out-expected" error={errors.expectedAt?.message}>
-            <Input id="out-expected" type="datetime-local" className="font-mono" invalid={!!errors.expectedAt} {...register("expectedAt")} />
+            <DateTimePicker id="out-expected" className="font-mono" invalid={!!errors.expectedAt} {...register("expectedAt")} />
           </Field>
         </div>
         <Field label="Their reference (optional)" htmlFor="out-ref" error={errors.reference?.message}>
@@ -175,7 +176,7 @@ export function ReceiveOutsourcedDialog({ order, open, onClose }: { order: LabOr
         />
         {errors.orderItemIds?.message && <p className="text-caption text-critical">{errors.orderItemIds.message}</p>}
         <Field label="Received at" htmlFor="recv-at" hint="Leave empty for now" error={errors.receivedAt?.message}>
-          <Input id="recv-at" type="datetime-local" className="font-mono" {...register("receivedAt")} />
+          <DateTimePicker id="recv-at" className="font-mono" {...register("receivedAt")} />
         </Field>
       </form>
     </Dialog>

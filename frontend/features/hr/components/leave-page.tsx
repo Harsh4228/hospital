@@ -10,6 +10,7 @@ import { Card } from "@/shared/components/card";
 import { DataTable, type Column } from "@/shared/components/data-table";
 import { Dialog } from "@/shared/components/dialog";
 import { Checkbox, Field, Input, Select } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { StatusPill } from "@/shared/components/status-pill";
 import { usePermission } from "@/shared/hooks/use-permission";
@@ -94,10 +95,10 @@ export function ApplyLeaveDialog({ onClose }: { onClose: () => void }) {
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="From" htmlFor="leave-from" required error={errors.fromDate?.message}>
-            <Input id="leave-from" type="date" className="font-mono" invalid={!!errors.fromDate} {...register("fromDate")} />
+            <DatePicker id="leave-from" className="font-mono" invalid={!!errors.fromDate} {...register("fromDate")} />
           </Field>
           <Field label="To" htmlFor="leave-to" required error={errors.toDate?.message}>
-            <Input id="leave-to" type="date" className="font-mono" invalid={!!errors.toDate} {...register("toDate")} />
+            <DatePicker id="leave-to" className="font-mono" invalid={!!errors.toDate} {...register("toDate")} />
           </Field>
         </div>
         <Checkbox id="leave-half" label="Half day" {...register("halfDay")} />

@@ -12,6 +12,7 @@ import { Card } from "@/shared/components/card";
 import { DetailList, DetailRow } from "@/shared/components/detail-list";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input, Textarea } from "@/shared/components/field";
+import { DateTimePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { PageSkeleton } from "@/shared/components/skeleton";
 import { StatusPill } from "@/shared/components/status-pill";
@@ -91,7 +92,7 @@ function ScheduleDialog({ order, onClose }: { order: RadiologyOrder; onClose: ()
       <form id="rad-schedule-form" onSubmit={submit} noValidate className="flex flex-col gap-4">
         <ActionError error={act.error} fallback="Not scheduled" />
         <Field label="Date and time" htmlFor="rad-slot" required error={errors.scheduledAt?.message}>
-          <Input id="rad-slot" type="datetime-local" className="font-mono" invalid={!!errors.scheduledAt} {...register("scheduledAt")} />
+          <DateTimePicker id="rad-slot" className="font-mono" invalid={!!errors.scheduledAt} {...register("scheduledAt")} />
         </Field>
         <Field label="Room or machine (optional)" htmlFor="rad-room">
           <Input id="rad-room" placeholder="e.g. CT 1" {...register("room")} />

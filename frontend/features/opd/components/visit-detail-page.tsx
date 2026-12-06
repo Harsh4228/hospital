@@ -13,6 +13,7 @@ import { Button, buttonClass } from "@/shared/components/button";
 import { Card } from "@/shared/components/card";
 import { Dialog } from "@/shared/components/dialog";
 import { Checkbox, Field, Input } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageSkeleton } from "@/shared/components/skeleton";
 import { StatusPill } from "@/shared/components/status-pill";
 import { usePermission } from "@/shared/hooks/use-permission";
@@ -557,9 +558,8 @@ export function VisitDetailPage({ visitId }: { visitId: string }) {
               </Field>
 
               <Field label="Follow-up date (optional)" htmlFor="opd-follow-up">
-                <Input
+                <DatePicker
                   id="opd-follow-up"
-                  type="date"
                   className="w-48 font-mono"
                   {...register("followUpDate")}
                 />

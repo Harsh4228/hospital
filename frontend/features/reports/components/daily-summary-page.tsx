@@ -5,7 +5,8 @@ import { useState } from "react";
 import { Card } from "@/shared/components/card";
 import { CountUp } from "@/shared/components/count-up";
 import { DataTable, type Column } from "@/shared/components/data-table";
-import { Field, Input } from "@/shared/components/field";
+import { Field } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { StatCard } from "@/shared/components/stat-card";
 import { formatMoney } from "@/shared/lib/format";
 import { useSessionInfo } from "@/shared/lib/session-context";
@@ -38,7 +39,7 @@ export function DailySummaryPage() {
       error={report.error?.message}
       filters={
         <Field label="Day" htmlFor="report-day">
-          <Input id="report-day" type="date" value={date} max={today || undefined} onChange={(e) => setTyped(e.target.value)} />
+          <DatePicker id="report-day" value={date} max={today || undefined} onChange={(e) => setTyped(e.target.value)} />
         </Field>
       }
     >

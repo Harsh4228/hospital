@@ -9,6 +9,7 @@ import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
 import { Dialog } from "@/shared/components/dialog";
 import { Checkbox, Field, Input, Select, Textarea } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { applyApiErrors } from "@/shared/lib/forms";
 import { toast } from "@/shared/lib/toast";
 import { useAssets, useAssignBreakdown, useCondemnAsset, useCreateAsset, useCreateSchedule, useRecordCalibration, useRecordVisit, useReportBreakdown, useResolveBreakdown } from "../hooks/use-assets";
@@ -144,7 +145,7 @@ export function RegisterAssetDialog({ onClose }: { onClose: (asset?: Asset) => v
             <Input id="asset-supplier" {...register("supplier")} />
           </Field>
           <Field label="Purchase date" htmlFor="asset-purchased" error={errors.purchaseDate?.message}>
-            <Input id="asset-purchased" type="date" className="font-mono" {...register("purchaseDate")} />
+            <DatePicker id="asset-purchased" className="font-mono" {...register("purchaseDate")} />
           </Field>
           <Field label="Cost (Rs)" htmlFor="asset-cost" error={errors.cost?.message}>
             <Input id="asset-cost" inputMode="decimal" className="font-mono" invalid={!!errors.cost} {...register("cost")} />
@@ -156,10 +157,10 @@ export function RegisterAssetDialog({ onClose }: { onClose: (asset?: Asset) => v
             <Input id="asset-life" inputMode="numeric" className="font-mono" {...register("usefulLifeYears")} />
           </Field>
           <Field label="Warranty ends" htmlFor="asset-warranty" error={errors.warrantyEndsOn?.message}>
-            <Input id="asset-warranty" type="date" className="font-mono" {...register("warrantyEndsOn")} />
+            <DatePicker id="asset-warranty" className="font-mono" {...register("warrantyEndsOn")} />
           </Field>
           <Field label="AMC ends" htmlFor="asset-amc">
-            <Input id="asset-amc" type="date" className="font-mono" {...register("amcEndsOn")} />
+            <DatePicker id="asset-amc" className="font-mono" {...register("amcEndsOn")} />
           </Field>
         </div>
       </form>
@@ -234,7 +235,7 @@ export function AddScheduleDialog({ asset, onClose }: { asset: Asset; onClose: (
             <Input id="pm-freq" inputMode="numeric" className="font-mono" {...register("frequencyDays")} />
           </Field>
           <Field label="First due" htmlFor="pm-due" required error={errors.nextDueOn?.message}>
-            <Input id="pm-due" type="date" className="font-mono" {...register("nextDueOn")} />
+            <DatePicker id="pm-due" className="font-mono" {...register("nextDueOn")} />
           </Field>
         </div>
         <Field label="Checklist" htmlFor="pm-checklist" hint="One check per line">
@@ -274,7 +275,7 @@ export function RecordVisitDialog({ schedule, today, onClose }: { schedule: PmSc
       <form id="visit-form" onSubmit={submit} noValidate className="flex flex-col gap-4">
         <FormError title="Visit not recorded" message={record.error?.message} />
         <Field label="Done on" htmlFor="visit-date" required error={errors.doneOn?.message}>
-          <Input id="visit-date" type="date" className="font-mono" {...register("doneOn")} />
+          <DatePicker id="visit-date" className="font-mono" {...register("doneOn")} />
         </Field>
         {schedule.checklist.length > 0 && (
           <fieldset className="flex flex-col gap-2">
@@ -464,10 +465,10 @@ export function RecordCalibrationDialog({ asset, today, onClose }: { asset: Asse
         <FormError title="Calibration not recorded" message={record.error?.message} />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Calibrated on" htmlFor="cal-on" required error={errors.calibratedOn?.message}>
-            <Input id="cal-on" type="date" className="font-mono" {...register("calibratedOn")} />
+            <DatePicker id="cal-on" className="font-mono" {...register("calibratedOn")} />
           </Field>
           <Field label="Next due" htmlFor="cal-due" required error={errors.dueOn?.message}>
-            <Input id="cal-due" type="date" className="font-mono" {...register("dueOn")} />
+            <DatePicker id="cal-due" className="font-mono" {...register("dueOn")} />
           </Field>
           <Field label="Result" htmlFor="cal-result" required error={errors.result?.message}>
             <Select id="cal-result" invalid={!!errors.result} {...register("result")}>

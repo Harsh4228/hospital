@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { Alert } from "@/shared/components/alert";
-import { Field, Input } from "@/shared/components/field";
+import { Field } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { todayIn } from "@/shared/lib/format";
 import { useSessionInfo } from "@/shared/lib/session-context";
@@ -67,10 +68,10 @@ export function MisFrame({
       </nav>
       <div className="flex flex-wrap items-end gap-3 rounded-md border border-border bg-surface p-3">
         <Field label="From" htmlFor="mis-from">
-          <Input id="mis-from" type="date" value={range.from} max={range.to || undefined} onChange={(e) => onRangeChange({ from: e.target.value })} />
+          <DatePicker id="mis-from" value={range.from} max={range.to || undefined} onChange={(e) => onRangeChange({ from: e.target.value })} />
         </Field>
         <Field label="To" htmlFor="mis-to" error={invalid ?? undefined}>
-          <Input id="mis-to" type="date" value={range.to} min={range.from || undefined} invalid={!!invalid} onChange={(e) => onRangeChange({ to: e.target.value })} />
+          <DatePicker id="mis-to" value={range.to} min={range.from || undefined} invalid={!!invalid} onChange={(e) => onRangeChange({ to: e.target.value })} />
         </Field>
       </div>
       {error && (

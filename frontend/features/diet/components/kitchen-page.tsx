@@ -6,7 +6,8 @@ import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
 import { Card } from "@/shared/components/card";
 import { DataTable, type Column } from "@/shared/components/data-table";
-import { Field, Input, Select } from "@/shared/components/field";
+import { Field, Select } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { StatusPill } from "@/shared/components/status-pill";
 import { usePermission } from "@/shared/hooks/use-permission";
@@ -95,7 +96,7 @@ export function KitchenPage() {
       <PageHeader title="Kitchen meals" description="Admitted patients with a diet order, by ward. Discharged patients drop off the list." />
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <Field label="Day" htmlFor="kitchen-date">
-          <Input id="kitchen-date" type="date" className="font-mono" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
+          <DatePicker id="kitchen-date" className="font-mono" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
         </Field>
         <Field label="Meal" htmlFor="kitchen-meal">
           <Select id="kitchen-meal" value={meal} onChange={(e) => setMeal(e.target.value as DietMeal)}>

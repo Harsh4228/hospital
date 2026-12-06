@@ -5,7 +5,8 @@ import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
 import { Card } from "@/shared/components/card";
 import { DataTable, type Column } from "@/shared/components/data-table";
-import { Field, Input } from "@/shared/components/field";
+import { Field } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { StatusPill } from "@/shared/components/status-pill";
 import { usePermission } from "@/shared/hooks/use-permission";
@@ -63,7 +64,7 @@ export function DayEndPage() {
       />
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <Field label="Day" htmlFor="day-end-date">
-          <Input id="day-end-date" type="date" max={today} className="font-mono" value={date} onChange={(e) => setDate(e.target.value)} />
+          <DatePicker id="day-end-date" max={today} className="font-mono" value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
         {p && <StatusPill tone={p.posted ? "success" : "warning"}>{p.posted ? `Posted as ${p.voucher?.voucherNumber}` : "Not posted"}</StatusPill>}
       </div>

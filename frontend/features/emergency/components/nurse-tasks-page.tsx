@@ -4,7 +4,8 @@ import { useState, type ReactNode } from "react";
 import { Alert } from "@/shared/components/alert";
 import { Card } from "@/shared/components/card";
 import { DataTable, type Column } from "@/shared/components/data-table";
-import { Field, Input, Select } from "@/shared/components/field";
+import { Field, Select } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { ContentSkeleton } from "@/shared/components/skeleton";
 import { StatusPill } from "@/shared/components/status-pill";
@@ -100,7 +101,7 @@ export function NurseTasksPage() {
           </Select>
         </Field>
         <Field label="Day" htmlFor="nt-date">
-          <Input id="nt-date" type="date" value={query.date ?? ""} onChange={(e) => set({ date: e.target.value || undefined })} />
+          <DatePicker id="nt-date" value={query.date ?? ""} onChange={(e) => set({ date: e.target.value || undefined })} />
         </Field>
         <Field label="Ward" htmlFor="nt-ward">
           <Select id="nt-ward" value={query.wardId ?? ""} onChange={(e) => set({ wardId: e.target.value || undefined })}>

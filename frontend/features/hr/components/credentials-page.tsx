@@ -9,6 +9,7 @@ import { Button } from "@/shared/components/button";
 import { DataTable, type Column } from "@/shared/components/data-table";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input, Select } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { SearchInput } from "@/shared/components/search-input";
 import { StatusPill } from "@/shared/components/status-pill";
@@ -86,10 +87,10 @@ function AddCredentialDialog({ onClose }: { onClose: () => void }) {
             <Input id="cred-authority" invalid={!!errors.authority} {...register("authority")} />
           </Field>
           <Field label="Issued on" htmlFor="cred-issued" error={errors.issuedOn?.message}>
-            <Input id="cred-issued" type="date" className="font-mono" {...register("issuedOn")} />
+            <DatePicker id="cred-issued" className="font-mono" {...register("issuedOn")} />
           </Field>
           <Field label="Expires on" htmlFor="cred-expires" error={errors.expiresOn?.message}>
-            <Input id="cred-expires" type="date" className="font-mono" invalid={!!errors.expiresOn} {...register("expiresOn")} />
+            <DatePicker id="cred-expires" className="font-mono" invalid={!!errors.expiresOn} {...register("expiresOn")} />
           </Field>
         </div>
         <Field label="Scanned document (optional)" htmlFor="cred-file" hint="PDF, JPEG or PNG">

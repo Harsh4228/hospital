@@ -7,6 +7,7 @@ import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input, Select, Textarea } from "@/shared/components/field";
+import { DateTimePicker } from "@/shared/components/date-picker";
 import { applyApiErrors } from "@/shared/lib/forms";
 import { toast } from "@/shared/lib/toast";
 import { useCreateAnnouncement, useUpdateAnnouncement } from "../hooks/use-sysadmin";
@@ -105,10 +106,10 @@ export function AnnouncementDialog({ announcement, onClose }: { announcement?: A
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Starts" htmlFor="ann-starts" required error={errors.startsAt?.message}>
-            <Input id="ann-starts" type="datetime-local" className="font-mono" invalid={!!errors.startsAt} {...register("startsAt")} />
+            <DateTimePicker id="ann-starts" className="font-mono" invalid={!!errors.startsAt} {...register("startsAt")} />
           </Field>
           <Field label="Ends (optional)" htmlFor="ann-ends" hint="Blank: until you end it" error={errors.endsAt?.message}>
-            <Input id="ann-ends" type="datetime-local" className="font-mono" invalid={!!errors.endsAt} {...register("endsAt")} />
+            <DateTimePicker id="ann-ends" className="font-mono" invalid={!!errors.endsAt} {...register("endsAt")} />
           </Field>
         </div>
         <Field label="Only for roles (optional)" htmlFor="ann-audience" hint="Role keys separated by commas, e.g. nurse, doctor. Blank: everyone" error={errors.audience?.message}>

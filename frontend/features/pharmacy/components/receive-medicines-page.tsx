@@ -9,6 +9,7 @@ import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { Alert } from "@/shared/components/alert";
 import { Button, buttonClass } from "@/shared/components/button";
 import { Field, Input, Select } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { applyApiErrors } from "@/shared/lib/forms";
 import { formatMoney } from "@/shared/lib/format";
@@ -92,7 +93,7 @@ export function ReceiveMedicinesPage() {
             <Input id="grn-invoice" className="font-mono" invalid={!!errors.supplierInvoiceNumber} {...register("supplierInvoiceNumber")} />
           </Field>
           <Field label="Invoice date" htmlFor="grn-date" error={errors.invoiceDate?.message}>
-            <Input id="grn-date" type="date" invalid={!!errors.invoiceDate} {...register("invoiceDate")} />
+            <DatePicker id="grn-date" invalid={!!errors.invoiceDate} {...register("invoiceDate")} />
           </Field>
         </div>
 
@@ -118,7 +119,7 @@ export function ReceiveMedicinesPage() {
                   <Input id={`l-${index}-batch`} className="font-mono" invalid={!!e?.batchNumber} {...register(`lines.${index}.batchNumber`)} />
                 </Field>
                 <Field label="Expiry" htmlFor={`l-${index}-expiry`} required error={e?.expiryDate?.message}>
-                  <Input id={`l-${index}-expiry`} type="date" invalid={!!e?.expiryDate} {...register(`lines.${index}.expiryDate`)} />
+                  <DatePicker id={`l-${index}-expiry`} invalid={!!e?.expiryDate} {...register(`lines.${index}.expiryDate`)} />
                 </Field>
                 <Field label="Quantity" htmlFor={`l-${index}-qty`} required error={e?.quantity?.message}>
                   <Input id={`l-${index}-qty`} inputMode="numeric" className="font-mono" invalid={!!e?.quantity} {...register(`lines.${index}.quantity`)} />

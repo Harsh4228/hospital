@@ -10,6 +10,7 @@ import { Card } from "@/shared/components/card";
 import { DataTable, type Column } from "@/shared/components/data-table";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input, Select } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { StatusPill } from "@/shared/components/status-pill";
 import { usePermission } from "@/shared/hooks/use-permission";
@@ -73,10 +74,10 @@ function VehicleDialog({ onClose }: { onClose: () => void }) {
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Fitness valid until" htmlFor="veh-fitness" error={errors.fitnessExpiresOn?.message}>
-            <Input id="veh-fitness" type="date" {...register("fitnessExpiresOn")} />
+            <DatePicker id="veh-fitness" {...register("fitnessExpiresOn")} />
           </Field>
           <Field label="Insurance valid until" htmlFor="veh-insurance" error={errors.insuranceExpiresOn?.message}>
-            <Input id="veh-insurance" type="date" {...register("insuranceExpiresOn")} />
+            <DatePicker id="veh-insurance" {...register("insuranceExpiresOn")} />
           </Field>
         </div>
         <Field label="Note (optional)" htmlFor="veh-note">

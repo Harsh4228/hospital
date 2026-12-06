@@ -10,6 +10,7 @@ import { Alert } from "@/shared/components/alert";
 import { Button, buttonClass } from "@/shared/components/button";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { usePermission } from "@/shared/hooks/use-permission";
 import { formatDateTime, formatDay } from "@/shared/lib/format";
 import { toast } from "@/shared/lib/toast";
@@ -121,9 +122,8 @@ function RescheduleDialog({ appointment, open, onClose }: { appointment: Appoint
           </Alert>
         )}
         <Field label="Day" htmlFor="resched-date">
-          <Input
+          <DatePicker
             id="resched-date"
-            type="date"
             className="max-w-48"
             value={date}
             onChange={(e) => {

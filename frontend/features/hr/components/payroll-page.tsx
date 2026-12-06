@@ -13,6 +13,7 @@ import { Card } from "@/shared/components/card";
 import { DataTable, type Column } from "@/shared/components/data-table";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input } from "@/shared/components/field";
+import { MonthPicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { PrintLayout } from "@/shared/components/print-layout";
 import { PageSkeleton } from "@/shared/components/skeleton";
@@ -175,7 +176,7 @@ function NewRunDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
           </Alert>
         )}
         <Field label="Month" htmlFor="run-month" required error={errors.month?.message}>
-          <Input id="run-month" type="month" className="font-mono" invalid={!!errors.month} {...register("month")} />
+          <MonthPicker id="run-month" className="font-mono" invalid={!!errors.month} {...register("month")} />
         </Field>
       </form>
     </Dialog>

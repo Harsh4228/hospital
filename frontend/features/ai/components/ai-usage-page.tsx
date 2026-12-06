@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { Alert } from "@/shared/components/alert";
 import { DataTable, type Column } from "@/shared/components/data-table";
-import { Field, Input, Select } from "@/shared/components/field";
+import { Field, Select } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { StatCard } from "@/shared/components/stat-card";
 import { StatusPill } from "@/shared/components/status-pill";
@@ -53,10 +54,10 @@ export function AiUsagePage() {
         )}
         <div className="flex flex-wrap items-end gap-3">
           <Field label="From" htmlFor="ai-from">
-            <Input id="ai-from" type="date" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} />
+            <DatePicker id="ai-from" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} />
           </Field>
           <Field label="To" htmlFor="ai-to" error={parsed.success ? undefined : parsed.error.issues[0]?.message}>
-            <Input id="ai-to" type="date" value={range.to} invalid={!parsed.success} onChange={(e) => setRange({ ...range, to: e.target.value })} />
+            <DatePicker id="ai-to" value={range.to} invalid={!parsed.success} onChange={(e) => setRange({ ...range, to: e.target.value })} />
           </Field>
         </div>
         <div className="grid gap-4 sm:grid-cols-3">

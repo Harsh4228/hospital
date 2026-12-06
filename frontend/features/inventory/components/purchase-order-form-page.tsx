@@ -9,6 +9,7 @@ import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { Alert } from "@/shared/components/alert";
 import { Button, buttonClass } from "@/shared/components/button";
 import { Field, Input, Select } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { PageSkeleton } from "@/shared/components/skeleton";
 import { formatMoney, minorToInput, parseMoneyToMinor } from "@/shared/lib/format";
@@ -120,7 +121,7 @@ function OrderForm({ order }: { order?: PurchaseOrderDetail }) {
             </Select>
           </Field>
           <Field label="Expected delivery" htmlFor="po-expected" error={errors.expectedDate?.message}>
-            <Input id="po-expected" type="date" invalid={!!errors.expectedDate} {...register("expectedDate")} />
+            <DatePicker id="po-expected" invalid={!!errors.expectedDate} {...register("expectedDate")} />
           </Field>
         </div>
 

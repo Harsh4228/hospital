@@ -7,7 +7,8 @@ import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
 import { Card } from "@/shared/components/card";
 import { DataTable, type Column } from "@/shared/components/data-table";
-import { Field, Input } from "@/shared/components/field";
+import { Field } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { formatDay, formatMoney, todayIn } from "@/shared/lib/format";
 import { useSessionInfo } from "@/shared/lib/session-context";
@@ -48,10 +49,10 @@ export function LedgerStatementPage({ ledgerId }: { ledgerId: string }) {
       <PageHeader title={s ? `${s.ledger.name} (${s.ledger.code})` : "Ledger statement"} description={s ? `${s.ledger.groupName}, ${NATURE_LABELS[s.ledger.nature]}` : undefined} />
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <Field label="From" htmlFor="statement-from">
-          <Input id="statement-from" type="date" className="font-mono" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <DatePicker id="statement-from" className="font-mono" value={from} onChange={(e) => setFrom(e.target.value)} />
         </Field>
         <Field label="To" htmlFor="statement-to">
-          <Input id="statement-to" type="date" className="font-mono" value={to} onChange={(e) => setTo(e.target.value)} />
+          <DatePicker id="statement-to" className="font-mono" value={to} onChange={(e) => setTo(e.target.value)} />
         </Field>
       </div>
       {s && (
@@ -111,7 +112,7 @@ export function TrialBalancePage() {
       <PageHeader title="Trial balance" description="Every ledger's closing balance, including opening balances. Debits and credits must agree." />
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <Field label="As on" htmlFor="tb-as-on">
-          <Input id="tb-as-on" type="date" className="font-mono" value={asOn} onChange={(e) => setAsOn(e.target.value)} />
+          <DatePicker id="tb-as-on" className="font-mono" value={asOn} onChange={(e) => setAsOn(e.target.value)} />
         </Field>
       </div>
       {t && t.debitMinor !== t.creditMinor && (
@@ -129,10 +130,10 @@ export function TrialBalancePage() {
         <Card title="Export for Tally" description="Vouchers in a date range as Tally import XML. Ledger names must match the ledgers in Tally.">
           <div className="flex flex-wrap items-end gap-3">
             <Field label="From" htmlFor="tally-from">
-              <Input id="tally-from" type="date" className="font-mono" value={from} onChange={(e) => setFrom(e.target.value)} />
+              <DatePicker id="tally-from" className="font-mono" value={from} onChange={(e) => setFrom(e.target.value)} />
             </Field>
             <Field label="To" htmlFor="tally-to">
-              <Input id="tally-to" type="date" className="font-mono" value={to} onChange={(e) => setTo(e.target.value)} />
+              <DatePicker id="tally-to" className="font-mono" value={to} onChange={(e) => setTo(e.target.value)} />
             </Field>
             <Button variant="secondary" onClick={() => accountsApi.downloadTally({ from, to })} disabled={!from || !to}>
               <Download size={18} aria-hidden /> Download Tally XML

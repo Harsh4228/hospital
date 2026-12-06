@@ -11,6 +11,7 @@ import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input, Select } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { applyApiErrors } from "@/shared/lib/forms";
 import { useSessionInfo } from "@/shared/lib/session-context";
 import { toast } from "@/shared/lib/toast";
@@ -143,7 +144,7 @@ export function CompleteDetailsDialog({ c, open, onClose }: { c: EmergencyCaseDe
           </Select>
         </Field>
         <Field label="Date of birth (optional)" htmlFor="cd-dob" hint="If known. Leave both empty to keep what the record has." error={errors.dateOfBirth?.message}>
-          <Input id="cd-dob" type="date" className="font-mono" invalid={!!errors.dateOfBirth} {...register("dateOfBirth")} />
+          <DatePicker id="cd-dob" className="font-mono" invalid={!!errors.dateOfBirth} {...register("dateOfBirth")} />
         </Field>
         <Field label="Or age in years (optional)" htmlFor="cd-age" hint="A guess is fine when the date is not known" error={errors.ageYears?.message}>
           <Input id="cd-age" inputMode="numeric" className="font-mono" invalid={!!errors.ageYears} {...register("ageYears")} />

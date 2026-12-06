@@ -9,6 +9,7 @@ import { Button } from "@/shared/components/button";
 import { DataTable, type Column } from "@/shared/components/data-table";
 import { Dialog } from "@/shared/components/dialog";
 import { Checkbox, Field, Input, Select } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { SearchInput } from "@/shared/components/search-input";
 import { StatusPill } from "@/shared/components/status-pill";
@@ -94,10 +95,10 @@ export function RegisterDonorDialog({ onClose }: { onClose: () => void }) {
             </Select>
           </Field>
           <Field label="Date of birth" htmlFor="donor-dob" required error={errors.dateOfBirth?.message}>
-            <Input id="donor-dob" type="date" className="font-mono" invalid={!!errors.dateOfBirth} {...register("dateOfBirth")} />
+            <DatePicker id="donor-dob" className="font-mono" invalid={!!errors.dateOfBirth} {...register("dateOfBirth")} />
           </Field>
           <Field label="Last donation (optional)" htmlFor="donor-last" error={errors.lastDonationAt?.message}>
-            <Input id="donor-last" type="date" className="font-mono" invalid={!!errors.lastDonationAt} {...register("lastDonationAt")} />
+            <DatePicker id="donor-last" className="font-mono" invalid={!!errors.lastDonationAt} {...register("lastDonationAt")} />
           </Field>
         </div>
       </form>

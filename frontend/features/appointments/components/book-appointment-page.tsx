@@ -10,6 +10,7 @@ import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
 import { Combobox } from "@/shared/components/combobox";
 import { Checkbox, Field, Input, Select } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
 import { PageHeader } from "@/shared/components/page-header";
 import { ContentSkeleton } from "@/shared/components/skeleton";
 import { formatDay, todayIn } from "@/shared/lib/format";
@@ -106,9 +107,8 @@ function BookingForm({ patientId, today }: { patientId: string; today: string })
       </fieldset>
       <div className="grid gap-4 sm:grid-cols-[12rem_1fr]">
         <Field label="Day" htmlFor="appt-date" required error={errors.date?.message} hint={walkIn ? "Walk-ins join today's queue" : undefined}>
-          <Input
+          <DatePicker
             id="appt-date"
-            type="date"
             min={today}
             disabled={walkIn}
             invalid={!!errors.date}

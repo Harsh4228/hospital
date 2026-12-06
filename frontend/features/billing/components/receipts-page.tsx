@@ -2,7 +2,8 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { Card } from "@/shared/components/card";
-import { Field, Input, Select } from "@/shared/components/field";
+import { DatePicker } from "@/shared/components/date-picker";
+import { Field, Select } from "@/shared/components/field";
 import { PageHeader } from "@/shared/components/page-header";
 import { SearchInput } from "@/shared/components/search-input";
 import { PanelLoader } from "@/shared/components/skeleton";
@@ -30,7 +31,7 @@ function DailyCollection() {
       description={date ? `Money in and out on ${formatDay(date)}, by how it was paid. "From deposit" moves money within the hospital and is not counted.` : undefined}
       action={
         <Field label="Day" htmlFor="collection-day">
-          <Input id="collection-day" type="date" value={date} max={today} onChange={(e) => setChosen(e.target.value)} />
+          <DatePicker id="collection-day" value={date} max={today} onChange={(e) => setChosen(e.target.value)} />
         </Field>
       }
     >
