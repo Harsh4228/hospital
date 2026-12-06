@@ -1,0 +1,36 @@
+// emr: the patient's problem list. The clinical summary is assembled from other modules'
+// services and stores nothing here. Patients are plain UUID columns. Nothing is deleted: a wrong
+// entry is marked entered in error with a reason and stays on record.
+
+enum EmrProblemStatus {
+  ACTIVE
+  RESOLVED
+
+  @@map("emr_problem_status")
+}
+
+model EmrProblem {
+  id             String           @id @default(uuid(7)) @db.Uuid
+  hospitalId     String           @map("hospital_id") @db.Uuid
+  branchId       String           @map("branch_id") @db.Uuid
+  patientId      String           @map("patient_id") @db.Uuid
+  title          String
+  // Free text, e.g. "E11.9". Not checked against a code list.
+  icd10Code      String?          @map("icd10_code")
+  onsetDate      DateTime?        @map("onset_date") @db.Date
+  status         EmrProblemStatus @default(ACTIVE)
+  resolvedDate   DateTime?        @map("resolved_date") @db.Date
+  notes          String?
+  enteredInError Boolean          @default(false) @map("entered_in_error")
+  errorReason    String?          @map("error_reason")
+  errorAt        DateTime?        @map("error_at") @db.Timestamptz(3)
+  errorBy        String?          @map("error_by") @db.Uuid
+  version        Int              @default(1)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy      String?          @map("created_by") @db.Uuid
+  updatedBy      String?          @map("updated_by") @db.Uuid
+
+  @@index([patientId, status])
+  @@map("emr_problem")
+}

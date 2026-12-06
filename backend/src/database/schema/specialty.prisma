@@ -1,0 +1,199 @@
+// specialty: specialty clinic records for a patient. Antenatal care (a pregnancy and its visits),
+// dialysis sessions, and physiotherapy (a plan and its sessions). Owned by the specialty module;
+// only its repository queries these tables. Patients and staff are plain UUID columns. Nothing is
+// deleted: a wrong record is marked entered in error, with the reason, and stays visible struck out.
+
+enum SpecialtyPregnancyStatus {
+  ONGOING
+  DELIVERED
+  CLOSED
+
+  @@map("specialty_pregnancy_status")
+}
+
+enum SpecialtyDialysisAccess {
+  AV_FISTULA
+  AV_GRAFT
+  CATHETER
+
+  @@map("specialty_dialysis_access")
+}
+
+enum SpecialtyPhysioPlanStatus {
+  ACTIVE
+  COMPLETED
+  DISCONTINUED
+
+  @@map("specialty_physio_plan_status")
+}
+
+// One pregnancy of a patient. Gestational age is not stored: it is worked out from the EDD
+// (280 days less the days still to go), so a corrected EDD corrects every visit.
+model SpecialtyPregnancy {
+  id             String                   @id @default(uuid(7)) @db.Uuid
+  hospitalId     String                   @map("hospital_id") @db.Uuid
+  branchId       String                   @map("branch_id") @db.Uuid
+  patientId      String                   @map("patient_id") @db.Uuid
+  lmp            DateTime                 @db.Date
+  // LMP + 280 days unless staff corrected it (dating scan).
+  edd            DateTime                 @db.Date
+  gravida        Int
+  para           Int
+  living         Int
+  abortions      Int
+  // Codes from RISK_FLAGS in specialty.schemas.ts.
+  riskFlags      String[]                 @default([]) @map("risk_flags")
+  status         SpecialtyPregnancyStatus @default(ONGOING)
+  // The day it was marked delivered or closed.
+  endedOn        DateTime?                @map("ended_on") @db.Date
+  outcomeNote    String?                  @map("outcome_note")
+  note           String?
+  enteredInError Boolean                  @default(false) @map("entered_in_error")
+  errorReason    String?                  @map("error_reason")
+  errorAt        DateTime?                @map("error_at") @db.Timestamptz(3)
+  errorBy        String?                  @map("error_by") @db.Uuid
+  version        Int                      @default(1)
+  createdAt      DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy      String?                  @map("created_by") @db.Uuid
+  updatedBy      String?                  @map("updated_by") @db.Uuid
+
+  visits SpecialtyAncVisit[]
+
+  @@index([branchId, status, edd])
+  @@index([patientId, createdAt])
+  @@map("specialty_pregnancy")
+}
+
+model SpecialtyAncVisit {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  hospitalId     String    @map("hospital_id") @db.Uuid
+  branchId       String    @map("branch_id") @db.Uuid
+  pregnancyId    String    @map("pregnancy_id") @db.Uuid
+  patientId      String    @map("patient_id") @db.Uuid
+  visitDate      DateTime  @map("visit_date") @db.Date
+  bpSystolic     Int?      @map("bp_systolic")
+  bpDiastolic    Int?      @map("bp_diastolic")
+  weightKg       Decimal?  @map("weight_kg") @db.Decimal(5, 1)
+  fundalHeightCm Int?      @map("fundal_height_cm")
+  // Fetal heart rate, beats a minute.
+  fetalHeartRate Int?      @map("fetal_heart_rate")
+  // CEPHALIC, BREECH, TRANSVERSE, OBLIQUE, NOT_DETERMINED.
+  presentation   String?
+  // NONE, MILD, MODERATE, SEVERE.
+  oedema         String?
+  note           String?
+  enteredInError Boolean   @default(false) @map("entered_in_error")
+  errorReason    String?   @map("error_reason")
+  errorAt        DateTime? @map("error_at") @db.Timestamptz(3)
+  errorBy        String?   @map("error_by") @db.Uuid
+  version        Int       @default(1)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy      String?   @map("created_by") @db.Uuid
+  updatedBy      String?   @map("updated_by") @db.Uuid
+
+  pregnancy SpecialtyPregnancy @relation(fields: [pregnancyId], references: [id])
+
+  @@index([pregnancyId, visitDate])
+  @@index([patientId])
+  @@map("specialty_anc_visit")
+}
+
+model SpecialtyDialysisSession {
+  id              String                  @id @default(uuid(7)) @db.Uuid
+  hospitalId      String                  @map("hospital_id") @db.Uuid
+  branchId        String                  @map("branch_id") @db.Uuid
+  patientId       String                  @map("patient_id") @db.Uuid
+  sessionDate     DateTime                @map("session_date") @db.Date
+  machine         String?
+  accessType      SpecialtyDialysisAccess @map("access_type")
+  preWeightKg     Decimal                 @map("pre_weight_kg") @db.Decimal(5, 1)
+  postWeightKg    Decimal?                @map("post_weight_kg") @db.Decimal(5, 1)
+  preBpSystolic   Int?                    @map("pre_bp_systolic")
+  preBpDiastolic  Int?                    @map("pre_bp_diastolic")
+  postBpSystolic  Int?                    @map("post_bp_systolic")
+  postBpDiastolic Int?                    @map("post_bp_diastolic")
+  ufGoalMl        Int?                    @map("uf_goal_ml")
+  ufRemovedMl     Int?                    @map("uf_removed_ml")
+  durationMinutes Int?                    @map("duration_minutes")
+  heparinUnits    Int?                    @map("heparin_units")
+  complications   String?
+  // The nurse who ran the session (a user id).
+  nurseId         String                  @map("nurse_id") @db.Uuid
+  note            String?
+  enteredInError  Boolean                 @default(false) @map("entered_in_error")
+  errorReason     String?                 @map("error_reason")
+  errorAt         DateTime?               @map("error_at") @db.Timestamptz(3)
+  errorBy         String?                 @map("error_by") @db.Uuid
+  version         Int                     @default(1)
+  createdAt       DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy       String?                 @map("created_by") @db.Uuid
+  updatedBy       String?                 @map("updated_by") @db.Uuid
+
+  @@index([branchId, sessionDate])
+  @@index([patientId, sessionDate])
+  @@map("specialty_dialysis_session")
+}
+
+model SpecialtyPhysioPlan {
+  id              String                    @id @default(uuid(7)) @db.Uuid
+  hospitalId      String                    @map("hospital_id") @db.Uuid
+  branchId        String                    @map("branch_id") @db.Uuid
+  patientId       String                    @map("patient_id") @db.Uuid
+  diagnosis       String
+  goals           String
+  // e.g. "Daily", "3 times a week".
+  frequency       String
+  plannedSessions Int                       @map("planned_sessions")
+  startDate       DateTime                  @map("start_date") @db.Date
+  status          SpecialtyPhysioPlanStatus @default(ACTIVE)
+  note            String?
+  enteredInError  Boolean                   @default(false) @map("entered_in_error")
+  errorReason     String?                   @map("error_reason")
+  errorAt         DateTime?                 @map("error_at") @db.Timestamptz(3)
+  errorBy         String?                   @map("error_by") @db.Uuid
+  version         Int                       @default(1)
+  createdAt       DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy       String?                   @map("created_by") @db.Uuid
+  updatedBy       String?                   @map("updated_by") @db.Uuid
+
+  sessions SpecialtyPhysioSession[]
+
+  @@index([branchId, status, createdAt])
+  @@index([patientId, createdAt])
+  @@map("specialty_physio_plan")
+}
+
+model SpecialtyPhysioSession {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  hospitalId     String    @map("hospital_id") @db.Uuid
+  branchId       String    @map("branch_id") @db.Uuid
+  planId         String    @map("plan_id") @db.Uuid
+  patientId      String    @map("patient_id") @db.Uuid
+  sessionDate    DateTime  @map("session_date") @db.Date
+  // Modalities used (TENS, ultrasound, hot pack ...) and the exercises done.
+  modalities     String
+  exercises      String?
+  // Pain on a 0 to 10 scale.
+  painBefore     Int?      @map("pain_before")
+  painAfter      Int?      @map("pain_after")
+  note           String?
+  enteredInError Boolean   @default(false) @map("entered_in_error")
+  errorReason    String?   @map("error_reason")
+  errorAt        DateTime? @map("error_at") @db.Timestamptz(3)
+  errorBy        String?   @map("error_by") @db.Uuid
+  version        Int       @default(1)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdBy      String?   @map("created_by") @db.Uuid
+  updatedBy      String?   @map("updated_by") @db.Uuid
+
+  plan SpecialtyPhysioPlan @relation(fields: [planId], references: [id])
+
+  @@index([planId, sessionDate])
+  @@index([patientId])
+  @@map("specialty_physio_session")
+}
