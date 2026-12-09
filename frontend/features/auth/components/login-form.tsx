@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useForm } from "react-hook-form";
 import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
@@ -34,8 +34,23 @@ export function LoginForm() {
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors },
   } = useForm<LoginValues>({ resolver: zodResolver(loginSchema) });
+
+  // TEST ONLY. On in local dev; in a deployed build it stays off unless NEXT_PUBLIC_TEST_AUTOFILL=true
+  // is set for that deployment. A link like /login#email=a@b.c&password=... fills the form, for the
+  // demo login sheet. The part after "#" is never sent to a server; it is removed from the address bar at once.
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_TEST_AUTOFILL !== "true") return;
+    const params = new URLSearchParams(window.location.hash.slice(1));
+    const email = params.get("email");
+    const password = params.get("password");
+    if (!email && !password) return;
+    if (email) setValue("email", email);
+    if (password) setValue("password", password);
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  }, [setValue]);
 
   const onSubmit = handleSubmit((values) => {
     login.mutate(values, { onSuccess: () => router.replace(safeNextPath()) });
