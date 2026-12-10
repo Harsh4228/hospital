@@ -13,6 +13,7 @@ import { formatAge, formatDay } from "@/shared/lib/format";
 import { useSessionInfo } from "@/shared/lib/session-context";
 import { usePatient } from "../hooks/use-patients";
 import { BLOOD_GROUP_LABELS } from "../labels";
+import { BackButton } from "@/shared/components/back-button";
 
 const SEX = { MALE: "M", FEMALE: "F", OTHER: "O", UNKNOWN: "Sex not known" } as const;
 
@@ -41,6 +42,7 @@ export function WristbandPage({ patientId }: { patientId: string }) {
     <>
       <style>{`@media print { @page { size: 250mm 25mm; margin: 0; } }`}</style>
       <div className="flex flex-wrap items-center gap-2 print:hidden">
+        <BackButton fallback="/dashboard" className="-ml-2" />
         <h1 className="text-page-title">Wristband</h1>
         <span className="flex-1" />
         <Link href={`/patients/${p.id}`} className={buttonClass("secondary")}>

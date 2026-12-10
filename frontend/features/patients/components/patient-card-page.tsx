@@ -13,6 +13,7 @@ import { useSessionInfo } from "@/shared/lib/session-context";
 import { usePatient } from "../hooks/use-patients";
 import { patientsApi } from "../api/patients-api";
 import { BLOOD_GROUP_LABELS, categoryTag, GENDER_LABELS } from "../labels";
+import { BackButton } from "@/shared/components/back-button";
 
 // The patient ID card: credit-card size (85.6 × 54 mm), MRN as a Code 128 barcode for scanners
 // at registration, OPD, lab and pharmacy.
@@ -35,6 +36,7 @@ export function PatientCardPage({ patientId }: { patientId: string }) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-2 print:hidden">
+        <BackButton fallback="/dashboard" className="-ml-2" />
         <h1 className="text-page-title">Patient card</h1>
         <span className="flex-1" />
         <Link href={`/patients/${p.id}`} className={buttonClass("secondary")}>

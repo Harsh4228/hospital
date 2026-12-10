@@ -27,6 +27,7 @@ import { scheduleSchema, type ScheduleForm } from "../schemas/staff-schemas";
 import { DAY_NAMES, STAFF_TYPE_LABELS, VISIT_TYPE_LABELS, VISIT_TYPES, type StaffProfile, type VisitType } from "../types";
 import { CreateLoginDialog } from "./create-login-dialog";
 import { StaffFormDialog } from "./staff-form-dialog";
+import { BackButton } from "@/shared/components/back-button";
 
 // ---- Consultation fees --------------------------------------------------------
 
@@ -403,6 +404,7 @@ export function StaffProfilePage({ staffId }: { staffId: string }) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <BackButton fallback="/dashboard" className="-ml-2" />
         <h1 className="text-page-title">{s.fullName}</h1>
         <span className="text-ink-muted">
           {STAFF_TYPE_LABELS[s.staffType]}

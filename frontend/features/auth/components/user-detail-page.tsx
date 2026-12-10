@@ -19,6 +19,7 @@ import { ResetPasswordDialog } from "./reset-password-dialog";
 import { SessionsList } from "./sessions-list";
 import { UserFormDialog } from "./user-form-dialog";
 import { UserStatus } from "./user-status";
+import { BackButton } from "@/shared/components/back-button";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -77,6 +78,7 @@ export function UserDetailPage({ userId, linkedStaff, activity }: UserDetailPage
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <BackButton fallback="/dashboard" className="-ml-2" />
         <h1 className="text-page-title">{u.fullName}</h1>
         <span className="text-ink-muted">{roleNames(u.roles)}</span>
         <UserStatus user={u} />

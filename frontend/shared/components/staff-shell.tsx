@@ -7,7 +7,6 @@ import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/r
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { BackButton } from "@/shared/components/back-button";
 import { NAVIGATION } from "@/shared/config/navigation";
 import { EASE_OUT, prefersReducedMotion, SPRING } from "@/shared/lib/motion";
 import { useSessionInfo } from "@/shared/lib/session-context";
@@ -264,7 +263,6 @@ export function StaffShell({ userMenu, notifications, children }: { userMenu: Re
           {menuOpen ? <X size={20} aria-hidden /> : <Menu size={20} aria-hidden />}
         </button>
         <Logo busy={busy} />
-        <BackButton fallback="/dashboard" hideOn={["/dashboard"]} />
         <span className="flex-1" />
         {notifications}
         {userMenu}

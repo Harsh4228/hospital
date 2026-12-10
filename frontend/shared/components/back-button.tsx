@@ -4,11 +4,8 @@ import { ArrowLeft } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 
 // Goes to the previous page, or to `fallback` when this tab has no history.
-// Hidden on the pages listed in `hideOn` (the first page of an area, where there is nowhere to go back to).
-export function BackButton({ fallback = "/", hideOn = [], className = "" }: { fallback?: string; hideOn?: string[]; className?: string }) {
+export function BackButton({ fallback = "/", className = "" }: { fallback?: string; className?: string }) {
   const router = useRouter();
-  const pathname = usePathname();
-  if (hideOn.includes(pathname)) return null;
   return (
     <button
       type="button"
@@ -19,4 +16,10 @@ export function BackButton({ fallback = "/", hideOn = [], className = "" }: { fa
       Back
     </button>
   );
+}
+
+// For layouts: hidden on the first page of an area, where there is nowhere to go back to.
+export function BackButtonExceptOn({ paths, ...props }: { paths: string[]; fallback?: string; className?: string }) {
+  const pathname = usePathname();
+  return paths.includes(pathname) ? null : <BackButton {...props} />;
 }
