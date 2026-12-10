@@ -34,6 +34,11 @@ import { Dialog } from "@/shared/components/dialog";
   <form id="dept-form" onSubmit={onSubmit}>...</form>
 </Dialog>
 
+import { ConfirmDialog } from "@/shared/components/confirm-dialog";
+<ConfirmDialog open={open} onClose={close} title="Remove document?" confirmLabel="Remove document" tone="danger" pending={m.isPending} error={m.error?.message} onConfirm={run}>
+  It is kept for the record.
+</ConfirmDialog>
+
 import { StatusPill } from "@/shared/components/status-pill";
 <StatusPill tone="success">Active</StatusPill>                         // info | primary | warning | success | critical | neutral
 
@@ -101,6 +106,7 @@ import { PrintLayout } from "@/shared/components/print-layout";
 | `SignaturePad` | `signature-pad.tsx` | Signing with a finger, stylus or mouse; gives a PNG (black on white in both themes) or null when cleared. |
 | `SearchInput` | `search-input.tsx` | The search box above lists. |
 | `Dialog` | `dialog.tsx` | A modal on the native `<dialog>`, with title, body and footer buttons. |
+| `ConfirmDialog` | `confirm-dialog.tsx` | The "Are you sure?" step: title, short explanation, Cancel and one confirm button (`tone` primary or danger, `pending` disables it, `error` shows an Alert). Use it instead of hand-building a Dialog for any yes/no step. |
 
 ## Feedback and loading
 

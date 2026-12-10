@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
 import { DataTable, type Column } from "@/shared/components/data-table";
+import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input, Select } from "@/shared/components/field";
 import { usePermission } from "@/shared/hooks/use-permission";
@@ -158,23 +159,17 @@ export function DocumentsTab({ patientId }: { patientId: string }) {
       <DataTable caption="Documents" columns={columns} rows={documents.data} rowKey={(d) => d.id} loading={documents.isPending} emptyMessage="No documents yet." />
 
       {canUpload && <UploadDialog patientId={patientId} open={uploading} onClose={() => setUploading(false)} />}
-      <Dialog
+      <ConfirmDialog
         open={removing !== null}
         onClose={() => setRemoving(null)}
         title={`Remove “${removing?.title ?? ""}”?`}
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setRemoving(null)}>
-              Cancel
-            </Button>
-            <Button variant="danger" disabled={remove.isPending} onClick={() => removing && remove.mutate(removing.id, { onSuccess: () => { setRemoving(null); toast("Document removed"); } })}>
-              Remove document
-            </Button>
-          </>
-        }
+        confirmLabel="Remove document"
+        tone="danger"
+        pending={remove.isPending}
+        onConfirm={() => removing && remove.mutate(removing.id, { onSuccess: () => { setRemoving(null); toast("Document removed"); } })}
       >
         <p>Use this only for a document uploaded to the wrong patient or by mistake. The file is kept for the record and the removal is logged.</p>
-      </Dialog>
+      </ConfirmDialog>
     </div>
   );
 }

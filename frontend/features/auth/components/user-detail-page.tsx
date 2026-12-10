@@ -6,7 +6,7 @@ import { useState, type ReactNode } from "react";
 import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
 import { Card } from "@/shared/components/card";
-import { Dialog } from "@/shared/components/dialog";
+import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { PageSkeleton } from "@/shared/components/skeleton";
 import { useMinimumLoading } from "@/shared/hooks/use-minimum-loading";
 import { usePermission } from "@/shared/hooks/use-permission";
@@ -35,10 +35,12 @@ interface UserDetailPageProps {
   // Filled in by the page from other features: the linked staff profile and recent activity.
   linkedStaff?: ReactNode;
   activity?: ReactNode;
+  // Inside a staff profile: no page title or Back button, the actions sit in a bar above the cards.
+  embedded?: boolean;
 }
 
 // One login account: who it is, its state, where it is logged in, and every admin action.
-export function UserDetailPage({ userId, linkedStaff, activity }: UserDetailPageProps) {
+export function UserDetailPage({ userId, linkedStaff, activity, embedded = false }: UserDetailPageProps) {
   const { hospital, userId: myId } = useSessionInfo();
   const user = useUser(userId);
   const showLoading = useMinimumLoading(user.isPending);
@@ -78,8 +80,14 @@ export function UserDetailPage({ userId, linkedStaff, activity }: UserDetailPage
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <BackButton fallback="/dashboard" className="-ml-2" />
-        <h1 className="text-page-title">{u.fullName}</h1>
+        {embedded ? (
+          <h2 className="text-section-title">Login and access</h2>
+        ) : (
+          <>
+            <BackButton fallback="/dashboard" className="-ml-2" />
+            <h1 className="text-page-title">{u.fullName}</h1>
+          </>
+        )}
         <span className="text-ink-muted">{roleNames(u.roles)}</span>
         <UserStatus user={u} />
         <div className="ml-auto flex flex-wrap gap-2">
@@ -174,22 +182,16 @@ export function UserDetailPage({ userId, linkedStaff, activity }: UserDetailPage
 
       {canUpdate && <UserFormDialog user={u} open={editing} onClose={() => setEditing(false)} />}
       <ResetPasswordDialog user={resetting ? u : null} onClose={() => setResetting(false)} />
-      <Dialog
+      <ConfirmDialog
         open={confirm !== null}
         onClose={() => setConfirm(null)}
         title={
           confirm === "deactivate" ? `Deactivate ${u.fullName}?` : confirm === "reactivate" ? `Reactivate ${u.fullName}?` : `Log ${u.fullName} out everywhere?`
         }
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setConfirm(null)}>
-              Cancel
-            </Button>
-            <Button variant={confirm === "reactivate" ? "primary" : "danger"} disabled={update.isPending || endAll.isPending} onClick={runConfirm}>
-              {confirm === "deactivate" ? "Deactivate login" : confirm === "reactivate" ? "Reactivate login" : "Log out everywhere"}
-            </Button>
-          </>
-        }
+        confirmLabel={confirm === "deactivate" ? "Deactivate login" : confirm === "reactivate" ? "Reactivate login" : "Log out everywhere"}
+        tone={confirm === "reactivate" ? "primary" : "danger"}
+        pending={update.isPending || endAll.isPending}
+        onConfirm={runConfirm}
       >
         <p>
           {confirm === "deactivate"
@@ -198,7 +200,7 @@ export function UserDetailPage({ userId, linkedStaff, activity }: UserDetailPage
               ? "They can log in again with their current password."
               : "Every device they are logged in on is logged out now. Their password does not change. Use this if a device was lost or left logged in."}
         </p>
-      </Dialog>
+      </ConfirmDialog>
     </>
   );
 }

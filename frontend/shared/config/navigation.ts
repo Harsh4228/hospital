@@ -161,8 +161,7 @@ export const NAVIGATION: NavGroup[] = [
   {
     label: "Staff and access",
     items: [
-      { href: "/staff", label: "Staff", icon: Stethoscope, description: "Doctors, nurses, schedules, fees and leave", permission: "staff.read" },
-      { href: "/settings/users", label: "Users", icon: Users, description: "Logins, roles and sessions", permission: "users.read" },
+      { href: "/staff", label: "Staff", icon: Stethoscope, description: "Doctors, nurses and everyone else: profile, login, roles, schedules, fees and leave", permission: "staff.read" },
       { href: "/settings/roles", label: "Roles", icon: ShieldCheck, description: "What each role can see and do", permission: "roles.read" },
       { href: "/settings/audit-log", label: "Audit log", icon: ScrollText, description: "Who did what, and when", permission: "audit.read" },
     ],

@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { Alert } from "@/shared/components/alert";
 import { Button } from "@/shared/components/button";
+import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { Dialog } from "@/shared/components/dialog";
 import { Field, Input } from "@/shared/components/field";
 import { PanelLoader } from "@/shared/components/skeleton";
@@ -195,30 +196,20 @@ export function VitalsTab({ patientId }: { patientId: string }) {
       {vitals.data && vitals.data.meta.total > vitals.data.meta.pageSize && <Pagination {...vitals.data.meta} onPageChange={setPage} />}
 
       {canRecord && <RecordVitalsDialog patientId={patientId} open={recording} onClose={() => setRecording(false)} />}
-      <Dialog
+      <ConfirmDialog
         open={voiding !== null}
         onClose={() => setVoiding(null)}
         title="Mark this reading as entered in error?"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setVoiding(null)}>
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              disabled={markError.isPending}
-              onClick={() => voiding && markError.mutate(voiding.id, { onSuccess: () => { setVoiding(null); toast("Reading marked as entered in error"); } })}
-            >
-              Mark as entered in error
-            </Button>
-          </>
-        }
+        confirmLabel="Mark as entered in error"
+        tone="danger"
+        pending={markError.isPending}
+        onConfirm={() => voiding && markError.mutate(voiding.id, { onSuccess: () => { setVoiding(null); toast("Reading marked as entered in error"); } })}
       >
         <p>
           The reading from <span className="font-mono">{voiding && formatDateTime(voiding.recordedAt, hospital.timezone)}</span> is hidden from
           the chart. It stays in the record and the audit log.
         </p>
-      </Dialog>
+      </ConfirmDialog>
     </div>
   );
 }
