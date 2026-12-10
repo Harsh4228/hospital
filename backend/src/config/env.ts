@@ -26,7 +26,8 @@ const envSchema = z.object({
   // Absolute session length; staff log in again after this, whatever their activity.
   REFRESH_TOKEN_TTL_HOURS: z.coerce.number().int().positive().default(12),
   COOKIE_SECURE: booleanString.default(false),
-  LOGIN_MAX_FAILED_ATTEMPTS: z.coerce.number().int().positive().default(5),
+  // 0 turns the lockout off (local development only).
+  LOGIN_MAX_FAILED_ATTEMPTS: z.coerce.number().int().nonnegative().default(5),
   LOGIN_LOCK_MINUTES: z.coerce.number().int().positive().default(15),
   // A temporary password (new account or reset) stops working after this many hours unused.
   TEMPORARY_PASSWORD_TTL_HOURS: z.coerce.number().int().positive().default(72),

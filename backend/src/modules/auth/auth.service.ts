@@ -56,7 +56,7 @@ export const authService = {
 
     if (!passwordOk) {
       const attempts = await repo.addFailedLogin(user.id);
-      const lock = attempts >= env.LOGIN_MAX_FAILED_ATTEMPTS;
+      const lock = env.LOGIN_MAX_FAILED_ATTEMPTS > 0 && attempts >= env.LOGIN_MAX_FAILED_ATTEMPTS;
       if (lock) await repo.updateUser(user.id, { failedLoginCount: 0, lockedUntil: new Date(Date.now() + env.LOGIN_LOCK_MINUTES * 60_000) });
       await failed(lock ? 'Wrong password, account locked' : 'Wrong password');
       throw invalidCredentials();

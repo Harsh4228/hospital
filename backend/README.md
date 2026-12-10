@@ -67,7 +67,7 @@ The API checks its own variables at startup (`src/config/env.ts`) and refuses to
 | `ACCESS_TOKEN_TTL_MINUTES` | `15` | Access token lifetime |
 | `REFRESH_TOKEN_TTL_HOURS` | `12` | Longest a session can last |
 | `COOKIE_SECURE` | `false` | `true` in production (HTTPS only cookies) |
-| `LOGIN_MAX_FAILED_ATTEMPTS` | `5` | Wrong passwords before lockout |
+| `LOGIN_MAX_FAILED_ATTEMPTS` | `5` | Wrong passwords before lockout (`0` = never lock, for local development) |
 | `LOGIN_LOCK_MINUTES` | `15` | Lockout length |
 | `TEMPORARY_PASSWORD_TTL_HOURS` | `72` | A temporary password stops working after this |
 | `STORAGE_DRIVER` | `local` | Where uploaded files go. Only `local` for now |
@@ -129,22 +129,44 @@ backend/
     │   ├── connection-problem.ts  One-line, password-free explanation of "cannot use the database" errors
     │   └── generated/         Generated Prisma client (not committed)
     ├── modules/
-    │   ├── auth/              Login, sessions, users, roles, permissions
-    │   ├── settings/          Hospital profile (and its public view, GET /public/hospital), departments, taxes, services, ID formats
-    │   ├── patients/          Registration, search, medical history, vitals, documents, consents, timeline
-    │   ├── staff/             Staff profiles, consultation fees, weekly schedule, leave
-    │   ├── inventory/         Central store: items, batches, locations, suppliers, goods received, indents, adjustments, stock ledger, overview
-    │   ├── billing/           Bills from the service master, payments, deposits, refunds, discounts with approval, daily collection
-    │   ├── appointments/      Doctor slots (from staff schedules), bookings, walk-ins, the day's queue
-    │   ├── opd/               Consultations: notes, diagnosis, prescriptions, orders, the visit's bill
-    │   ├── lab/               Test master, orders (OPD, IPD, walk-in), samples, results, verification, corrections
-    │   ├── pharmacy/          Medicines, batches, goods received, dispensing, counter sales, returns, adjustments
-    │   ├── beds/              Wards, rooms, beds, tariffs, the bed board, assignments and room-charge days
-    │   ├── ipd/               Admissions, transfers, notes, medication chart, running bill, discharge
-    │   ├── emergency/         Quick registration, triage, case notes, status, admit; the nurse task list
-    │   ├── reports/           Daily summary, revenue, occupancy, pharmacy, pending dues; Excel export
-    │   ├── notifications/     In-app alerts for staff, created by domain events
-    │   └── portal/            Links shared with patients, and the read-only patient view (decision 0016)
+    │   ├── accounts/        Double-entry chart of accounts, vouchers, trial balance, day-end posting, Tally export
+    │   ├── ai/              Switch-controlled AI clinical drafting helpers and token usage telemetry
+    │   ├── ambulance/       Dispatch board, trip timeline and billing, fleet fitness and crew
+    │   ├── appointments/    Doctor slots (from staff schedules), bookings, walk-ins, queue, waiting-room display
+    │   ├── assets/          Biomedical equipment register, preventive maintenance, calibrations and breakdowns
+    │   ├── auth/            Login, rotating refresh sessions, users, 23 default roles, 140+ permissions
+    │   ├── beds/            Wards, rooms, beds, tariffs, the bed board, assignments and room-charge days
+    │   ├── billing/         Bills, tariffs, corporates, payments, deposits, refunds, credit notes, daily collection
+    │   ├── bloodbank/       Donors, screening, component bag inventory, cross-match, issue and reactions
+    │   ├── crm/             Enquiries, follow-ups, campaigns, referral sources and complaints desk
+    │   ├── cssd/            Sterile instrument sets, autoclave steriliser cycles, indicators and load recall
+    │   ├── diet/            Diet masters, inpatient diet orders and ward-wise kitchen meal tracking
+    │   ├── emergency/       Quick registration, Manchester triage (1-5), notes, disposition, MLC register, nurse tasks
+    │   ├── emr/             Longitudinal patient clinical summary and active problem list
+    │   ├── frontdesk/       Hospital enquiry desk, visitor and attendant passes
+    │   ├── housekeeping/    Cleaning requests, checklists and automatic discharge bed cleaning
+    │   ├── hr/              Shifts, weekly duty roster, attendance, leave, credentials and monthly payroll
+    │   ├── icu/             Hourly ICU flowsheet, computed MAP, ventilator settings and urine output
+    │   ├── insurance/       Insurers/TPAs, patient policies, admission pre-auths, claims and settlements
+    │   ├── inventory/       Central store: items, batches, locations, PO approvals, GRNs, indents, vendor returns
+    │   ├── ipd/             Admissions, transfers, notes, medication chart, running bill, discharge summary & clearance
+    │   ├── lab/             Test master, packages, orders, samples, results, dual-person verification, outsourced tracking
+    │   ├── mis/             Executive KPIs, doctor performance and aggregated disease statistics
+    │   ├── mortuary/        Cold chambers, body register, death certificate details and relative/police release
+    │   ├── notifications/   In-app staff alerts and SMS/WhatsApp outbox via domain events
+    │   ├── nursing/         SBAR shift handovers and 24-hour fluid intake/output chart
+    │   ├── opd/             Consultations: notes, diagnosis, e-prescriptions, orders, visit bill
+    │   ├── ot/              Operation theatres, non-overlapping bookings, WHO safety checklist, op notes & addenda
+    │   ├── patients/        Registration, duplicate merge, medical history, vitals, documents, consents, timeline
+    │   ├── pharmacy/        Medicines, FEFO batches, dispensing, ward indents, counter sales, returns, NDPS register
+    │   ├── portal/          Expiring patient share links, family access approvals and portal feedback
+    │   ├── quality/         NABH incidents (RCA/CAPA), monthly quality indicators and compliance audits
+    │   ├── radiology/       Imaging orders, worklist, reports, dual verification, addenda and PACS viewer link
+    │   ├── reports/         Daily summary, revenue, occupancy, pharmacy, pending dues; Excel export
+    │   ├── settings/        Hospital profile (and public view), departments, taxes, services, ID formats
+    │   ├── specialty/       Antenatal care (ANC), haemodialysis sessions and physiotherapy plans
+    │   ├── staff/           Staff profiles, consultation fees, weekly schedule, leave
+    │   └── sysadmin/        System status, migrations, service switches, announcements and backup logs
     └── test/                  Test helpers: mocked database, request context, OpenAPI contract check
 ```
 
