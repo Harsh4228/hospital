@@ -35,6 +35,7 @@ The app forwards every `/api/*` request to the API at `API_URL` (default `http:/
 | `npm test` | Vitest: schemas, hooks and components in jsdom (`npm run test:watch` while working) |
 | `npx tsc --noEmit` | Type check (run `npx next typegen` first if route types are stale) |
 | `npm run test:e2e` | Playwright end-to-end flows in `e2e/`, against a running app on a test database (see below) |
+| `npm run screenshots` | Capture verified Playwright screenshots (`scripts/screenshots.mjs`) into `public/docs/screenshots/` after details finish loading |
 | `npm run gen:api` | Regenerate `shared/api/openapi.d.ts` from `backend/openapi.yaml`; each feature's `contract-check.ts` then fails `tsc` if its types drifted |
 
 ## Folder structure
@@ -46,6 +47,7 @@ frontend/
 │   ├── not-found.tsx            "Page not found" (NotFoundView)
 │   ├── globals.css              Design tokens (light and night-shift themes), shared keyframes
 │   ├── (public)/page.tsx        / : the public website (PublicHomePage, settings feature)
+│   ├── (public)/guide/          /guide : interactive system guide & module walkthrough (guide feature; /docs redirects here)
 │   ├── (public)/my/[token]/     /my/<token>: a patient's own bills and appointments from a shared link (portal)
 │   ├── (auth)/                  /login, /change-password
 │   └── (dashboard)/             Staff screens: session check + StaffShell layout
@@ -75,20 +77,24 @@ frontend/
 │   │                            motion (shared timing), gsap (GSAP with its plugins registered)
 │   └── config/navigation.ts     Sidebar links, their groups, permissions and descriptions
 ├── providers/                   TanStack Query client, MotionProvider (reduced motion for Framer Motion)
-├── proxy.ts                     Public paths (/, /login); everything else needs a session
+├── scripts/screenshots.mjs      Playwright runner that waits for details to load before capturing screenshots
+├── public/docs/screenshots/     Captured PNG screenshots served by /guide
+├── proxy.ts                     Public paths (/, /login, /guide, /docs, /my/*); everything else needs a session
 └── next.config.ts               /api/* rewrite, Cache Components
 ```
 
-Features today: `auth` (login, session, idle logout, users, roles), `settings` (hospital profile, master data, the public website), `audit` (audit log viewer), `patients` (search, registration, profile, vitals, documents, consents, patient card, patient picker), `staff` (staff list, profiles, fees, schedule, leave), `inventory` (store overview, items, batches, locations, stock adjustments, suppliers, goods received, indents), `billing` (bills, payments, deposits, refunds, receipts, patient tabs), `appointments` (queue, booking, slots, patient tab), `portal` (patient link tab, the patient's page).
+Features today (38 modules + `guide`): `accounts`, `ai`, `ambulance`, `appointments`, `assets`, `audit`, `auth`, `beds`, `billing`, `bloodbank`, `crm`, `cssd`, `diet`, `emergency`, `emr`, `frontdesk`, `guide`, `housekeeping`, `hr`, `icu`, `insurance`, `inventory`, `ipd`, `lab`, `mis`, `mortuary`, `notifications`, `nursing`, `opd`, `ot`, `patients`, `pharmacy`, `portal`, `quality`, `radiology`, `reports`, `settings`, `specialty`, `staff`, `sysadmin`.
 
 ## Routes
 
 | Path | Who | What |
 | --- | --- | --- |
 | `/` | Everyone | Public website: hospital details, emergency number, departments, directions, staff login |
+| `/guide`, `/docs` | Everyone | Interactive documentation: workflows, all 39 modules, 23 roles, safety controls and captured screenshots |
 | `/login`, `/change-password` | Visitors / staff with a temporary password | Logging in |
 | `/dashboard` | Staff | Staff home; where login lands |
-| `/patients`, `/staff`, `/appointments`, `/opd`, `/billing`, `/lab`, `/pharmacy`, `/beds`, `/ipd`, `/emergency`, `/nursing/tasks`, `/inventory`, `/reports`, `/settings/...`, `/account` | Staff, by permission | The modules |
+| `/patients`, `/emr`, `/appointments`, `/opd`, `/frontdesk`, `/emergency`, `/ipd`, `/beds`, `/nursing/*`, `/icu`, `/ot`, `/cssd`, `/diet/*`, `/specialty`, `/lab`, `/radiology`, `/bloodbank`, `/pharmacy`, `/inventory`, `/assets`, `/billing`, `/insurance`, `/accounts`, `/hr/*`, `/housekeeping`, `/ambulance`, `/mortuary`, `/crm`, `/quality`, `/reports`, `/mis`, `/ai`, `/staff`, `/settings/*`, `/sysadmin`, `/account` | Staff, by permission | The modules |
+| `/queue-display` | Front desk | Waiting-room TV token screen (no clinical detail) |
 | anything else | Staff | "Page not found" (visitors without a session go to `/login` first) |
 
 `proxy.ts` only reads a hint cookie to redirect early; the API checks the real tokens on every call.
@@ -244,6 +250,23 @@ E2E_BASE_URL=http://localhost:3100 E2E_EMAIL=admin@example.com E2E_PASSWORD=... 
 ```
 
 Without the three variables the test is skipped. Failures keep a trace and screenshot in `test-results/` (`npx playwright show-trace <file>`).
+
+## Documentation screenshots (`npm run screenshots`)
+
+[`scripts/screenshots.mjs`](scripts/screenshots.mjs) uses Playwright to capture verified, compact WebP screenshots across the public site, all staff modules, populated detail screens, and night-shift theme views into `public/docs/screenshots/` (served directly on `/guide`).
+
+Before taking each screenshot, `waitForDetailsLoaded` verifies:
+- Zero in-flight `/api/*` requests (`networkidle` + request tracker)
+- Web fonts (`document.fonts.ready`) and visible images finished loading
+- No `[aria-busy="true"]`, `.animate-pulse` skeletons, or `HealingLoader` status nodes remain
+
+```bash
+# With backend (:4100) and frontend (:3100) running:
+SCREENSHOT_EMAIL=admin@example.com SCREENSHOT_PASSWORD=... npm run screenshots
+npm run screenshots -- --theme=both         # light + night-shift captures
+npm run screenshots -- --only=01,18b,53b    # capture specific screens
+npm run screenshots -- --format=png         # save lossless PNG instead of WebP
+```
 
 ## Debugging
 

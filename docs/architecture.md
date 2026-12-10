@@ -45,7 +45,24 @@ Every hospital module has the same name on both sides:
 | nursing | `frontend/features/nursing` | `backend/src/modules/nursing` | `nursing_handover`, `nursing_io_entry` (nurse tasks stay in emergency) | + |
 | cssd | `frontend/features/cssd` | `backend/src/modules/cssd` | `cssd_set`, `cssd_cycle`, `cssd_cycle_set`, `cssd_issue` (a failed indicator recalls the load) | + |
 | ot | `frontend/features/ot` | `backend/src/modules/ot` | `ot_theatre`, `ot_surgery` (checklist as JSON, notes locked after completion), `ot_addendum` | + |
-| portal | `frontend/features/portal` | `backend/src/modules/portal` | `portal_link` | + |
+| portal | `frontend/features/portal` | `backend/src/modules/portal` | `portal_link`, `portal_family_link`, `portal_feedback` | + |
+| radiology | `frontend/features/radiology` | `backend/src/modules/radiology` | `radiology_order`, `radiology_report`, `radiology_addendum` | + |
+| bloodbank | `frontend/features/bloodbank` | `backend/src/modules/bloodbank` | `bloodbank_donor`, `bloodbank_donation`, `bloodbank_bag`, `bloodbank_request`, `bloodbank_crossmatch`, `bloodbank_reaction` | + |
+| emr | `frontend/features/emr` | `backend/src/modules/emr` | `emr_problem` (reads clinical data across modules) | + |
+| specialty | `frontend/features/specialty` | `backend/src/modules/specialty` | `specialty_pregnancy`, `specialty_anc_visit`, `specialty_dialysis_session`, `specialty_physio_plan`, `specialty_physio_session` | + |
+| insurance | `frontend/features/insurance` | `backend/src/modules/insurance` | `insurance_payer`, `insurance_policy`, `insurance_preauth`, `insurance_claim` | + |
+| accounts | `frontend/features/accounts` | `backend/src/modules/accounts` | `accounts_group`, `accounts_ledger`, `accounts_voucher`, `accounts_voucher_line`, `accounts_day_end` | + |
+| hr | `frontend/features/hr` | `backend/src/modules/hr` | `hr_shift`, `hr_roster`, `hr_attendance`, `hr_leave_type`, `hr_leave`, `hr_credential`, `hr_salary_structure`, `hr_payroll_run`, `hr_payslip` | + |
+| housekeeping | `frontend/features/housekeeping` | `backend/src/modules/housekeeping` | `housekeeping_checklist`, `housekeeping_request` | + |
+| diet | `frontend/features/diet` | `backend/src/modules/diet` | `diet_type`, `diet_order`, `diet_meal_log` | + |
+| ambulance | `frontend/features/ambulance` | `backend/src/modules/ambulance` | `ambulance_vehicle`, `ambulance_crew`, `ambulance_trip` | + |
+| assets | `frontend/features/assets` | `backend/src/modules/assets` | `assets_asset`, `assets_pm_schedule`, `assets_pm_visit`, `assets_breakdown`, `assets_calibration` | + |
+| mortuary | `frontend/features/mortuary` | `backend/src/modules/mortuary` | `mortuary_chamber`, `mortuary_case` | + |
+| crm | `frontend/features/crm` | `backend/src/modules/crm` | `crm_lead`, `crm_followup`, `crm_campaign`, `crm_referral_source`, `crm_complaint` | + |
+| quality | `frontend/features/quality` | `backend/src/modules/quality` | `quality_incident`, `quality_indicator`, `quality_indicator_value`, `quality_checklist`, `quality_audit` | + |
+| mis | `frontend/features/mis` | `backend/src/modules/mis` | none: aggregated KPIs across clinical and billing services | + |
+| ai | `frontend/features/ai` | `backend/src/modules/ai` | `ai_usage_log` (telemetry only; no prompts or drafts stored) | + |
+| sysadmin | `frontend/features/sysadmin` | `backend/src/modules/sysadmin` | `sysadmin_announcement`, `sysadmin_backup_run` | + |
 
 The full map is in [features.md](features.md#module-map).
 
@@ -175,9 +192,10 @@ MRNs, bill numbers, receipt numbers and similar come from `settings_id_sequence`
 ```
 frontend/
 ├── app/                  Routes only: each page renders one feature component
-│   ├── (public)/         / : the hospital's public website, no login
+│   ├── (public)/         / : the hospital's public website, /guide (/docs): interactive system guide, /my/[token]: shared patient link
 │   ├── (auth)/           /login, /change-password (centred card, no sidebar)
 │   ├── (dashboard)/      Everything behind login, inside the staff layout; staff home at /dashboard
+│   ├── (display)/        /queue-display: waiting-room TV token screen
 │   └── not-found.tsx     Any address that matches no page
 ├── features/<module>/
 │   ├── api/              Calls to the API, through apiRequest
@@ -193,7 +211,8 @@ frontend/
 │   ├── lib/              api-client, format, forms, session-context, theme, toast
 │   └── config/           navigation (sidebar links and their permissions)
 ├── providers/            TanStack Query client
-└── proxy.ts              Redirects to /login when there is no session
+├── scripts/              screenshots.mjs (Playwright capture after details load)
+└── proxy.ts              Redirects to /login when there is no session (allows /, /login, /guide, /docs, /my/*)
 ```
 
 ESLint enforces the boundaries: no imports of another feature's internal files, and nothing in `shared/` imports from `features/`.

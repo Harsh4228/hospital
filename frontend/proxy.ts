@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 // Sends visitors without a session to /login before any staff page renders, and logged-in users
 // from /login to their dashboard. "/" is the public website, open to everyone. This only reads a hint cookie; the API checks the real tokens on every call.
 const SESSION_HINT_COOKIE = "hs_session";
-const PUBLIC_PATHS = ["/", "/login"];
+const PUBLIC_PATHS = ["/", "/login", "/guide", "/docs"];
 
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;

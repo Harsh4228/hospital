@@ -33,6 +33,25 @@ Same name on both sides: `frontend/features/<module>` and `backend/src/modules/<
 | ICU | `icu` | hourly flowsheet entries | + |
 | Nursing | `nursing` | SBAR shift handovers, intake/output chart | + |
 | Operation theatre | `ot` | theatres, surgery bookings, safety checklist, operation notes, addenda | + |
+| CSSD | `cssd` | instrument sets, steriliser cycles, issue and recall | + |
+| Radiology | `radiology` | imaging orders, reports, addenda, PACS link | + |
+| Blood bank | `bloodbank` | donors, donations, bags per component, requests, cross-match | + |
+| EMR | `emr` | longitudinal clinical summary, problem list | + |
+| Specialty clinics | `specialty` | antenatal care, dialysis sessions, physiotherapy plans | + |
+| Insurance & TPA | `insurance` | payers, patient policies, pre-authorisations, claims | + |
+| Accounts | `accounts` | chart of accounts, ledgers, vouchers, trial balance, day-end posting | + |
+| HR & payroll | `hr` | shifts, duty roster, attendance, leave, credentials, payroll | + |
+| Housekeeping | `housekeeping` | checklists, cleaning requests, discharge bed release | + |
+| Diet & kitchen | `diet` | diet types, inpatient diet orders, ward meal list | + |
+| Ambulance | `ambulance` | fleet, crew, dispatch trips | + |
+| Assets | `assets` | biomedical register, PM schedules, breakdowns, calibration | + |
+| Mortuary | `mortuary` | cold chambers, body register, release | + |
+| Patient relations (CRM) | `crm` | enquiries, follow-ups, campaigns, referral sources, complaints | + |
+| Quality (NABH) | `quality` | incidents (RCA/CAPA), quality indicators, audits | + |
+| MIS | `mis` | none (aggregated executive KPIs, doctor and disease metrics) | + |
+| AI helpers | `ai` | usage telemetry (no prompts or drafts stored) | + |
+| System admin | `sysadmin` | announcements, backup/restore log, runtime status | + |
+| Interactive guide (frontend) | `guide` | `/guide` (`/docs`): walkthroughs, all 39 modules, roles, Playwright screenshots | + |
 
 ## Build order
 

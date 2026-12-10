@@ -177,3 +177,18 @@ flowchart LR
 
 Every report can be exported as CSV.
 
+## Additional clinical, diagnostic, finance & operational flows
+
+For an interactive walkthrough with live routes and captured screenshots of all 39 modules and 23 staff roles, open `/guide` (or `/docs`) in the web app (`frontend/`).
+
+| Domain | Who | Key screens | What is recorded |
+| --- | --- | --- | --- |
+| Clinical summary (EMR) | Doctor, nurse | `/emr`, `/emr/[patientId]` | Longitudinal allergies, active problems (with entered-in-error), visits, vitals and results; every read is audited |
+| ICU & Operation theatre | ICU nurse, surgeon, anaesthetist, CSSD | `/icu`, `/ot`, `/ot/theatres`, `/cssd`, `/cssd/cycles` | Hourly ICU vitals & MAP, non-overlapping surgery slots, sequential WHO safety checklist, locked op notes with addenda, steriliser load recalls |
+| Radiology & Blood bank | Radiologist, blood bank | `/radiology`, `/bloodbank`, `/bloodbank/requests`, `/bloodbank/donors` | Imaging reports with dual-person verification & PACS link; donor screening, per-bag component stock, cross-match gate and bill charge on issue |
+| Specialty clinics & Diet | Doctor, nurse, dietitian | `/specialty`, `/diet/kitchen`, `/diet/types` | ANC visits, dialysis sessions, physiotherapy plans; single active inpatient diet order and ward-wise kitchen meal service |
+| Insurance & Accounts | Insurance desk, accountant | `/insurance/preauths`, `/insurance/claims`, `/accounts`, `/accounts/day-end`, `/accounts/trial-balance` | TPA pre-auths, enhancements & claims settlement; double-entry vouchers, day-end billing posting, trial balance and Tally export |
+| HR, Housekeeping & Support | HR, housekeeping, biomedical, ambulance, mortuary | `/hr/me`, `/hr/roster`, `/hr/attendance`, `/hr/payroll`, `/housekeeping`, `/ambulance`, `/assets`, `/mortuary` | Shifts, duty roster, attendance, leave & payroll; discharge cleaning to free beds; ambulance dispatch & fleet; asset PM & breakdowns; cold chambers & MLC NOC release |
+| CRM, Quality, MIS & Sysadmin | Patient relations, quality manager, management, IT admin | `/crm`, `/quality`, `/mis`, `/ai`, `/sysadmin` | Leads, campaigns & complaints; NABH incidents (RCA/CAPA), indicators & audits; executive KPIs; switch-controlled AI usage telemetry; system status, announcements & backups |
+
+

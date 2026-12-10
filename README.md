@@ -155,6 +155,7 @@ The `migrate` service applies migrations, creates the restricted `hospital_app` 
 | frontend | `npm run lint` | ESLint, including the feature-boundary rules |
 | frontend | `npx tsc --noEmit` | TypeScript check |
 | frontend | `npx next build` | Production build |
+| frontend | `npm run screenshots` | Capture verified Playwright screenshots into `frontend/public/docs/screenshots/` after details load |
 | frontend | `npm run gen:api` | Regenerate types from `backend/openapi.yaml` (checked by `tsc`) |
 
 There is no CI (the GitHub Actions workflows were removed): run these checks locally before pushing.
@@ -191,10 +192,12 @@ The order comes from [docs/features.md](docs/features.md#build-order).
 | 4. Lab and pharmacy | Lab: test master with ranges, orders from OPD and walk-in, samples, results with flags, verification by a second person, printed report. Pharmacy: medicines and batches, goods received, dispensing against OPD prescriptions with an allergy check, counter sales, returns against a sale, ward indents from IPD charged to the stay, low-stock and expiry lists | Done |
 | 5. IPD flow | Wards, rooms, beds and tariffs, bed board, admission with deposit, transfers, notes, medication chart, running bill with room charges, discharge summary with print, final bill and clearance (unpaid balance needs a reason); emergency quick registration, triage, notes and nurse task list | Done |
 | 6. Store and reports | Inventory; reports (daily summary, revenue, bed occupancy, pharmacy sales and stock value, pending dues) with Excel export; in-app notifications | Done |
-| 7a. Wave 1: front office | Duplicate patient merge (decision 0020), wristband print, appointment channel and video-call mode, SMS outbox with resend (off until a provider is set, decision 0021), reminders, call next, waiting-room TV screen, enquiry desk, visitor and attendant passes with QR, tariffs by patient category, corporate clients, payer share, credit notes, cheque payments | Built, not yet tested |
-| 7. Later additions | Insurance, OT and ICU, patient portal, HR, integrations, multi-branch | |
+| 7a. Wave 1: front office | Duplicate patient merge (decision 0020), wristband print, appointment channel and video-call mode, SMS outbox with resend (off until a provider is set, decision 0021), reminders, call next, waiting-room TV screen, enquiry desk, visitor and attendant passes with QR, tariffs by patient category, corporate clients, payer share, credit notes, cheque payments | Done |
+| 7b. Acute, diagnostics & specialty | EMR clinical summary and problem list, ICU hourly flowsheet, OT scheduling & WHO checklist, CSSD sterile sets & autoclave cycles, nursing SBAR shift handovers & 24h I/O chart, radiology worklist & PACS viewer link, component-level blood bank & cross-match, specialty clinics (ANC, dialysis, physiotherapy), MLC register | Done |
+| 7c. Finance, ops, HR & governance | Insurance/TPA pre-auths & claims, double-entry chart of accounts / vouchers / trial balance / day-end posting / Tally export, HR duty roster / attendance / leave / credentials / payroll, diet & kitchen, housekeeping bed turnaround, ambulance dispatch & fleet, biomedical assets & PM, mortuary & chambers, CRM & portal feedback, NABH quality & incidents, MIS executive KPIs, AI clinical helpers, sysadmin status / announcements / backups | Done |
+| + Documentation | Interactive `/guide` (`/docs`) walkthrough route in `frontend/` and Playwright screenshot suite (`npm run screenshots`) | Done |
 
-Still open: daily backups, background jobs (Redis), more end-to-end browser tests (admit to discharge is written), Go-live items are listed in [decision 0010](docs/decisions/0010-hosting-in-india.md).
+Still open: daily automated backup execution and Redis/BullMQ background jobs. Go-live items are listed in [decision 0010](docs/decisions/0010-hosting-in-india.md).
 
 ## Open questions
 
