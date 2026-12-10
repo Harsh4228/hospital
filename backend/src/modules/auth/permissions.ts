@@ -605,6 +605,10 @@ export const DEFAULT_ROLES: ReadonlyArray<{
       'staff.read',
       'staff.manage',
       'staff.schedules.manage',
+      // HR gives a new staff member their login from the staff page. Password resets, unlocking and
+      // deactivating stay with Admin and IT admin.
+      'users.read',
+      'users.create',
       'hr.read',
       'hr.roster.manage',
       'hr.attendance.manage',
