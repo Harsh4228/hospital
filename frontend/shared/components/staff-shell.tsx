@@ -1,11 +1,11 @@
 "use client";
 
 import { useIsFetching, useIsMutating } from "@tanstack/react-query";
-import { ChevronDown, Menu, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, Menu, X } from "lucide-react";
 import { animate, stagger } from "motion";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
 import Link, { useLinkStatus } from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { NAVIGATION } from "@/shared/config/navigation";
 import { EASE_OUT, prefersReducedMotion, SPRING } from "@/shared/lib/motion";
@@ -220,6 +220,7 @@ export function StaffShell({ userMenu, notifications, children }: { userMenu: Re
   const [menuOpen, setMenuOpen] = useState(false);
   const busy = useBusy();
   const pathname = usePathname();
+  const router = useRouter();
   const mainRef = useRef<HTMLElement>(null);
 
   // Each new page arrives as a cascade: its sections rise out of a soft blur one after another.
@@ -263,6 +264,16 @@ export function StaffShell({ userMenu, notifications, children }: { userMenu: Re
           {menuOpen ? <X size={20} aria-hidden /> : <Menu size={20} aria-hidden />}
         </button>
         <Logo busy={busy} />
+        {pathname !== "/dashboard" && (
+          <button
+            type="button"
+            className="flex items-center gap-1 rounded-sm px-2 py-1 text-ink-muted hover:bg-surface-sunken hover:text-ink"
+            onClick={() => (window.history.length > 1 ? router.back() : router.push("/dashboard"))}
+          >
+            <ArrowLeft size={20} aria-hidden />
+            Back
+          </button>
+        )}
         <span className="flex-1" />
         {notifications}
         {userMenu}
