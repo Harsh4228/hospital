@@ -2,8 +2,8 @@
 //   1. two migration folders share a timestamp
 //   2. a migration that is already on origin/main was edited, renamed or deleted
 //   3. the .prisma schema and the migrations differ (a schema change without its migration, or a
-//      hand edit). Replays the migrations on the shadow database (SHADOW_DATABASE_URL, start it
-//      with `npm run db:shadow`); never touches the real database.
+//      hand edit). Replays the migrations on the shadow database (SHADOW_DATABASE_URL, an empty
+//      local `hospital_shadow` database); never touches the real database.
 //
 //   npm run db:check
 import 'dotenv/config';
@@ -49,7 +49,7 @@ if (!process.env['SHADOW_DATABASE_URL']) {
   if (diff.status === 2) {
     problems.push(`The schema has changes no migration makes. Run npm run db:migrate -- --name <change>. Missing SQL:\n${diff.stdout}`);
   } else if (diff.status !== 0) {
-    problems.push(`prisma migrate diff failed (is the shadow database running? npm run db:shadow):\n${diff.stderr || diff.stdout}`);
+    problems.push(`prisma migrate diff failed (does the empty hospital_shadow database exist, and is SHADOW_DATABASE_URL set?):\n${diff.stderr || diff.stdout}`);
   }
 }
 

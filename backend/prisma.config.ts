@@ -14,8 +14,8 @@ export default defineConfig({
   // (see src/database/app-role.ts). Without MIGRATION_DATABASE_URL both use DATABASE_URL.
   datasource: {
     url: buildMigrationUrl(rawUrl, process.env['DATABASE_SSL_CA']),
-    // Throwaway local Postgres (docker-compose.yml, `npm run db:shadow`) that `migrate dev` and
-    // `db:check` replay the migrations on. Never the real database.
+    // An empty scratch database in your local PostgreSQL (see docs/migrations.md) that `migrate dev`
+    // and `db:check` replay the migrations on. Never the real database.
     shadowDatabaseUrl: process.env['SHADOW_DATABASE_URL'],
   },
 });

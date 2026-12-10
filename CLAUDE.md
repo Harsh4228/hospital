@@ -81,11 +81,11 @@ Source of truth: https://claude.ai/artifact/6mmfQuzqXHvreG2QAyEyFt. A copy lives
 - Structured logs with a request ID; a health-check endpoint. Logs never contain patient data: no query strings, headers or bodies (see `common/logger.ts`). Never log a patient object or a search term.
 
 ## GitHub
-- No GitHub Actions for now: Render (backend) and Vercel (frontend) deploy from Git on push to `main`, so run lint, typecheck and tests locally before pushing. If CI comes back, free features only (standard `ubuntu-latest` runners, official or free actions, `timeout-minutes` on every job).
+- Local development only: nothing is deployed, and there is no Docker and no CI. Run lint, typecheck and tests locally before pushing. If CI comes back, free features only (standard `ubuntu-latest` runners, official or free actions, `timeout-minutes` on every job).
 
 ## Commands
 - Install with `npm ci` in each app (never `npm install`, which can rewrite the lockfile under personal npm settings).
-- Backend (`backend/`): `npm run dev`, `npm test`, `npm run typecheck`, `npm run db:shadow` (start the Docker shadow DB, once), `npm run db:migrate -- --name x` (only creates the migration file, for review), `npm run db:deploy` (apply), `npm run db:check` (schema and migrations agree, no clashes or edits), `npm run db:seed`. API docs at http://localhost:4100/api/docs.
+- Backend (`backend/`): `npm run dev`, `npm test`, `npm run typecheck`, `npm run db:migrate -- --name x` (only creates the migration file, for review), `npm run db:deploy` (apply), `npm run db:check` (schema and migrations agree, no clashes or edits), `npm run db:seed`. API docs at http://localhost:4100/api/docs.
 - Frontend (`frontend/`): `npm run dev` (http://localhost:3100), `npm run lint`, `npx tsc --noEmit`, `npm test`, `npx next build`, `npm run gen:api` (types from `openapi.yaml`).
 - Backend API tests: `npm run test:api` with `API_URL`, `ADMIN_PASSWORD` set, against a test database.
 

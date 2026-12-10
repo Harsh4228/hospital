@@ -41,7 +41,6 @@ Check it is up: http://localhost:4100/api/health returns `{"status":"ok","databa
 | `npm run typecheck` | `tsc`, types only (Node runs the code; nothing is compiled) |
 | `npm run db:generate` | Regenerate the Prisma client after editing the schema |
 | `npm run db:migrate -- --name x` | Create a new migration file only, for review; apply it with `db:deploy` ([docs/migrations.md](../docs/migrations.md)) |
-| `npm run db:shadow` | Start the throwaway Docker Postgres that Prisma uses as its shadow database |
 | `npm run db:check` | Fail if the schema and migrations differ, timestamps clash, or a pushed migration was edited |
 | `npm run db:deploy` | Apply committed migrations (any environment) |
 | `npm run db:app-role` | Create or update the restricted login the API runs as ([decision 0009](../docs/decisions/0009-restricted-database-login.md)) |

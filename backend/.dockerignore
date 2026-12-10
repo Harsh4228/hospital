@@ -1,9 +1,0 @@
-node_modules
-.env
-.env.*
-!.env.example
-uploads
-test-uploads
-coverage
-src/database/generated
-*.log

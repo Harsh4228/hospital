@@ -129,15 +129,6 @@ The API checks the database when it starts and logs either `Database connected` 
 
 While the database is unavailable, the API answers `503 DATABASE_UNAVAILABLE`; it recovers on its own once the database is fixed.
 
-### Or run everything with Docker
-
-```bash
-cp .env.example .env       # set the passwords and secrets
-docker compose up --build  # PostgreSQL, migrations and seed, API, web app on http://localhost:3100
-```
-
-The `migrate` service applies migrations, creates the restricted `hospital_app` login and seeds, then exits; the API starts after it. Uploaded files and the database live in Docker volumes.
-
 ## Everyday commands
 
 | Where | Command | What it does |
@@ -147,7 +138,7 @@ The `migrate` service applies migrations, creates the restricted `hospital_app` 
 | backend | `npm run test:api` | Contract and concurrency tests against a running API on a test database |
 | backend | `npm run typecheck` | TypeScript check |
 | backend | `npm run db:migrate -- --name x` | Create (not apply) a migration after changing a schema file in `src/database/schema/` ([docs/migrations.md](docs/migrations.md)) |
-| backend | `npm run db:check` | Check the schema and migrations agree (needs `npm run db:shadow`) |
+| backend | `npm run db:check` | Check the schema and migrations agree (needs the scratch `hospital_shadow` database, see [docs/migrations.md](docs/migrations.md)) |
 | backend | `npm run db:deploy` | Apply migrations |
 | backend | `npm run db:app-role` | Create or update the API's restricted database login (run after the first deploy) |
 | backend | `npm run db:seed` | Sync permissions and roles; safe to re-run |
@@ -158,21 +149,7 @@ The `migrate` service applies migrations, creates the restricted `hospital_app` 
 | frontend | `npm run screenshots` | Capture verified Playwright screenshots into `frontend/public/docs/screenshots/` after details load |
 | frontend | `npm run gen:api` | Regenerate types from `backend/openapi.yaml` (checked by `tsc`) |
 
-There is no CI (the GitHub Actions workflows were removed): run these checks locally before pushing.
-
-## Deploys
-
-Render (API, `backend/render.yaml`) and Vercel (web app, `frontend/vercel.json`) deploy straight from Git on every push to `main`. Nothing checks the code in between, so a push to `main` goes live.
-
-### Vercel project for the web app (once)
-
-1. Vercel > Add New > Project > import the GitHub repo. Set **Root Directory** to `frontend`. Framework, install (`npm ci`) and build come from `frontend/vercel.json`.
-2. Environment Variables, per environment (Production for `main`, Preview for `develop`):
-   - `API_URL`: the Render API's base URL, e.g. `https://hospital-api.onrender.com` (no trailing `/api`). It is read at **build** time: `next.config.ts` forwards `/api/*` there, so the auth cookies stay same-origin. Change it, then redeploy.
-3. On Render, set the API's `CORS_ORIGIN` to the Vercel URL, and `COOKIE_SECURE=true`.
-4. Vercel deploys `main` straight from Git on every push (`vercel.json`); other branches get preview deploys.
-5. `regions: ["bom1"]` (Mumbai) keeps the server functions in India ([decision 0010](docs/decisions/0010-hosting-in-india.md)).
-- Runtime settings (`NODE_ENV`, `COOKIE_SECURE`, `CORS_ORIGIN`, `DATABASE_URL`, `API_URL`...) stay in Render and Vercel, never in the repo.
+This project runs on your machine only: no Docker, no CI and no hosting. Run these checks locally before pushing.
 
 ## Build status
 
@@ -183,7 +160,7 @@ The order comes from [docs/features.md](docs/features.md#build-order).
 | 1. Foundation | Login, roles and permissions, hospital settings, master data, audit log | Done |
 | 2. Patients and staff | Registration and search, medical history, vitals, documents, patient card, staff profiles, fees, doctor schedules and leave | Done |
 | + User management | Logins created from staff profiles, user pages, sessions and "log out everywhere", unlock, generated temporary passwords, My account | Done |
-| + Hardening | Several roles per user, no privilege escalation, last-Admin lock, temporary passwords expire, server-side idle logout, restricted database login and append-only audit log, optimistic locking, idempotent creates, financial-year numbering, patient model gaps, ABDM registry IDs, contract tests, Docker and CI | Done |
+| + Hardening | Several roles per user, no privilege escalation, last-Admin lock, temporary passwords expire, server-side idle logout, restricted database login and append-only audit log, optimistic locking, idempotent creates, financial-year numbering, patient model gaps, ABDM registry IDs, contract tests | Done |
 | + Public website | Front page at `/` (hospital details, emergency number, departments, directions, staff login) from a public API endpoint; animated with Framer Motion and GSAP; a "page not found" screen | Done |
 | + Store (inventory) | Items incl. surgical instruments, stock by batch with expiry, suppliers, goods received, department indents issued first-expiry-first, low-stock alerts, a full stock ledger; store overview (what to order, what is expiring), storage locations, stock adjustments and write-offs | Done |
 | + Staff app UI | Home page hub with live counts, glass top bar and regrouped sidebar, HealingLoader and skeleton loading, toasts after saves, one DataTable for every list with server-side sorting, flowing night-shift theme change | Done |

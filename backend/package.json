@@ -13,14 +13,12 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev --create-only",
     "db:deploy": "prisma migrate deploy",
-    "db:shadow": "docker compose up -d hospital-shadow",
     "db:check": "node src/database/check-migrations.ts",
     "db:seed": "node src/database/seed.ts",
     "db:reset-roles": "node src/database/reset-roles.ts",
     "db:app-role": "node src/database/app-role.ts",
     "db:studio": "prisma studio",
-    "postinstall": "prisma generate",
-    "predeploy": "npm run db:deploy && npm run db:seed"
+    "postinstall": "prisma generate"
   },
   "devDependencies": {
     "@types/cookie-parser": "^1.4.10",
