@@ -1,7 +1,7 @@
 import { orderByFor, skipTake } from '../../common/pagination.ts';
 import { bumpVersion, versionWhere } from '../../common/optimistic-lock.ts';
 import { prisma, type Db, type Prisma } from '../../database/client.ts';
-import type { DateRange } from '../billing/billing.repository.ts';
+import type { DateRange } from '../../common/date-range.ts';
 import type { ListVisitsQuery } from './opd.schemas.ts';
 
 // Lines replaced while a visit is in progress are kept, marked deleted.

@@ -9,7 +9,8 @@ const itemCount = { _count: { select: { items: { where: liveItems } } } } as con
 const billWithItems = { items: { where: liveItems, orderBy: { position: 'asc' } }, ...itemCount } as const;
 const paymentInclude = { bill: { select: { id: true, billNumber: true } } } as const;
 
-export type DateRange = { start?: Date; end?: Date };
+import type { DateRange } from '../../common/date-range.ts';
+export type { DateRange };
 const between = ({ start, end }: DateRange) => (start || end ? { gte: start, lt: end } : undefined);
 
 export const billingRepository = {
